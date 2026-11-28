@@ -14,6 +14,11 @@ The owner wants every app build published as a GitHub **release**, not left as a
   a build with the same version as new, so the update bar and the cancel-download feature misbehave otherwise.
 - **While an update is downloading, show that it is in progress** ("جاري التنزيل" / "downloading") in the update bar.
 
+## Always publish the site too
+- At the end of every task, also publish the website (repo MedRAM-RAM/MedRAM-RAM.github.io): edit it directly on
+  `main` (or merge any site branch into `main`), point `FALLBACK_RELEASE` in `src/i18n.js` and the version in
+  `index.html` at the new app release, push, and check the "Deploy site to GitHub Pages" run succeeded.
+
 ## Working here
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
