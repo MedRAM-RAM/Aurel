@@ -1576,7 +1576,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("Jellyarr System Setup");
         title.setTextSize(20);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(getPrimaryTextColor());
         title.setGravity(Gravity.CENTER);
         container.addView(title);
@@ -1607,14 +1607,14 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView lblProgress = new TextView(this);
         lblProgress.setText("INSTALLATION & RUNTIME SETUP");
         lblProgress.setTextSize(11);
-        lblProgress.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        lblProgress.setTypeface(UiKit.BOLD);
         lblProgress.setTextColor(getSecondaryTextColor());
         topRow.addView(lblProgress, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
         setupProgressText = new TextView(this);
         setupProgressText.setText("0%");
         setupProgressText.setTextSize(15);
-        setupProgressText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        setupProgressText.setTypeface(UiKit.BOLD);
         setupProgressText.setTextColor(getAccentColor());
         topRow.addView(setupProgressText);
 
@@ -1665,7 +1665,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView sdcTitle = new TextView(this);
         sdcTitle.setText("SYSTEM & PORT PRE-FLIGHT CHECK");
         sdcTitle.setTextSize(11);
-        sdcTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        sdcTitle.setTypeface(UiKit.BOLD);
         sdcTitle.setTextColor(AppTheme.accent());
         setupDiagCard.addView(sdcTitle);
 
@@ -1723,7 +1723,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView logTitle = new TextView(this);
         logTitle.setText("LIVE EXTRACTION LOG");
         logTitle.setTextSize(11);
-        logTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        logTitle.setTypeface(UiKit.BOLD);
         logTitle.setTextColor(getSecondaryTextColor());
         logTitle.setPadding(0, 0, 0, dp(4));
         logCard.addView(logTitle);
@@ -1803,7 +1803,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("REQUIRED PERMISSIONS ONBOARDING");
         title.setTextSize(11);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.accent());
         card.addView(title);
 
@@ -2177,7 +2177,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("EMERGENCY PASSWORD RESET ACTIVE");
         title.setTextSize(11f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.danger());
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
@@ -2481,7 +2481,7 @@ public final class JellyarrActivity extends AppCompatActivity
         header.setText("STORAGE & PLAYBACK STATUS");
         header.setTextSize(10);
         header.setLetterSpacing(0.08f);
-        header.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        header.setTypeface(UiKit.BOLD);
         header.setTextColor(getSecondaryTextColor());
         header.setPadding(0, 0, 0, dp(10));
         card.addView(header);
@@ -2495,14 +2495,14 @@ public final class JellyarrActivity extends AppCompatActivity
         lblStatus.setText("CLIENT PLAYBACK");
         lblStatus.setTextSize(10);
         lblStatus.setLetterSpacing(0.06f);
-        lblStatus.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        lblStatus.setTypeface(UiKit.BOLD);
         lblStatus.setTextColor(getSecondaryTextColor());
         rowStatus.addView(lblStatus, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
         transcodeActiveBadge = new TextView(this);
         transcodeActiveBadge.setText("● IDLE / DIRECT PLAY");
         transcodeActiveBadge.setTextSize(11);
-        transcodeActiveBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        transcodeActiveBadge.setTypeface(UiKit.BOLD);
         transcodeActiveBadge.setTextColor(getSuccessColor());
         rowStatus.addView(transcodeActiveBadge);
         card.addView(rowStatus);
@@ -2530,7 +2530,7 @@ public final class JellyarrActivity extends AppCompatActivity
         lblStorage.setText("INTERNAL STORAGE");
         lblStorage.setTextSize(10);
         lblStorage.setLetterSpacing(0.06f);
-        lblStorage.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        lblStorage.setTypeface(UiKit.BOLD);
         lblStorage.setTextColor(getSecondaryTextColor());
         rowStorage.addView(lblStorage, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
@@ -2558,7 +2558,7 @@ public final class JellyarrActivity extends AppCompatActivity
         lblExt.setText("EXTERNAL USB STORAGE");
         lblExt.setTextSize(10);
         lblExt.setLetterSpacing(0.06f);
-        lblExt.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        lblExt.setTypeface(UiKit.BOLD);
         lblExt.setTextColor(getSecondaryTextColor());
         ((LinearLayout) healthExternalStorageRow).addView(lblExt, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
@@ -2968,7 +2968,7 @@ public final class JellyarrActivity extends AppCompatActivity
         startupProgressHeader = new TextView(this);
         startupProgressHeader.setText("Starting Jellyarr Server");
         startupProgressHeader.setTextSize(13);
-        startupProgressHeader.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        startupProgressHeader.setTypeface(UiKit.BOLD);
         startupProgressHeader.setTextColor(getPrimaryTextColor());
         card.addView(startupProgressHeader);
 
@@ -3444,14 +3444,14 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("ACTIVE DOWNLOADS");
         title.setTextSize(11);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(getSecondaryTextColor());
         headerRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
         homeDownloadsCountBadge = new TextView(this);
         homeDownloadsCountBadge.setText("Idle");
         homeDownloadsCountBadge.setTextSize(10);
-        homeDownloadsCountBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        homeDownloadsCountBadge.setTypeface(UiKit.BOLD);
         homeDownloadsCountBadge.setTextColor(getSecondaryTextColor());
         homeDownloadsCountBadge.setPadding(dp(8), dp(3), dp(8), dp(3));
         homeDownloadsCountBadge.setBackground(createBorderedRoundedDrawable(getSurfaceElevatedColor(), getBorderColor(), dp(1), dp(8)));
@@ -3676,7 +3676,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("DOWNLOAD CENTER");
         title.setTextSize(10.5f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.textMuted());
         title.setLetterSpacing(0.08f);
         headerRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
@@ -3906,7 +3906,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     TextView name = new TextView(this);
                     name.setText(t.name != null ? t.name : "Torrent #" + t.id);
                     name.setTextSize(12);
-                    name.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    name.setTypeface(UiKit.BOLD);
                     name.setTextColor(AppTheme.text());
                     name.setSingleLine(true);
                     name.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -3916,7 +3916,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     TextView pill = new TextView(this);
                     pill.setText(t.getStatusString());
                     pill.setTextSize(8.5f);
-                    pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    pill.setTypeface(UiKit.BOLD);
                     pill.setPadding(dp(5), dp(2), dp(5), dp(2));
 
                     int pillColor = AppTheme.textMuted();
@@ -4063,7 +4063,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView tvTitle = new TextView(this);
         tvTitle.setText(title);
         tvTitle.setTextSize(12.5f);
-        tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        tvTitle.setTypeface(UiKit.BOLD);
         tvTitle.setTextColor(accentColor);
         tile.addView(tvTitle);
 
@@ -4719,7 +4719,7 @@ public final class JellyarrActivity extends AppCompatActivity
         placeholderTitle = new TextView(this);
         placeholderTitle.setTextSize(16f);
         placeholderTitle.setTextColor(AppTheme.text());
-        placeholderTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        placeholderTitle.setTypeface(UiKit.BOLD);
         placeholderTitle.setPadding(0, dp(14), 0, dp(4));
         col.addView(placeholderTitle);
         TextView soon = UiKit.caption(this, "Coming soon");
@@ -5118,7 +5118,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("DIAGNOSTICS CENTRE");
         title.setTextSize(16);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.text());
         titleCol.addView(title);
 
@@ -5179,7 +5179,7 @@ public final class JellyarrActivity extends AppCompatActivity
                             TextView catHeader = new TextView(this);
                             catHeader.setText(lastCategory);
                             catHeader.setTextSize(9.5f);
-                            catHeader.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                            catHeader.setTypeface(UiKit.BOLD);
                             catHeader.setTextColor(AppTheme.textSecondary());
                             catHeader.setLetterSpacing(0.08f);
                             catHeader.setPadding(0, dp(8), 0, dp(3));
@@ -5309,7 +5309,12 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnPresets = UiKit.outline(this, buttonLabel("SETUP PRESETS"), v -> showStackPresetsDialog());
         setupRow.addView(btnPresets, new LinearLayout.LayoutParams(0, dp(44), 1.0f));
         setupRow.addView(new View(this), new LinearLayout.LayoutParams(dp(12), 1));
+        // The account sync card stays hidden until SYNC ACCOUNTS is tapped (tap again to hide it).
         Button btnAccounts = UiKit.outline(this, buttonLabel("SYNC ACCOUNTS"), v -> {
+            if (accountCardView == null) return;
+            boolean show = accountCardView.getVisibility() != View.VISIBLE;
+            accountCardView.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (!show) return;
             if (UnifiedAccount.isConfigured(this)) runUnifiedApply(true, true);
             else showUnifiedAccountDialog(false);
         });
@@ -5319,6 +5324,8 @@ public final class JellyarrActivity extends AppCompatActivity
         header.addView(setupRow, setupLp);
 
         View accountCard = buildUnifiedAccountCard();
+        accountCard.setVisibility(View.GONE);
+        accountCardView = accountCard;
         LinearLayout.LayoutParams accLp = new LinearLayout.LayoutParams(-1, -2);
         accLp.topMargin = dp(16);
         header.addView(accountCard, accLp);
@@ -6872,6 +6879,9 @@ public final class JellyarrActivity extends AppCompatActivity
         });
     }
 
+    /** The account sync card in the Media tab (hidden until SYNC ACCOUNTS is tapped). */
+    private View accountCardView;
+
     private View buildUnifiedAccountCard() {
         LinearLayout card = UiKit.column(this);
         card.setPadding(0, 0, 0, dp(16));
@@ -6974,6 +6984,19 @@ public final class JellyarrActivity extends AppCompatActivity
                 detail.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
                 detail.setPadding(0, dp(4), 0, dp(2));
                 list.addView(detail, new LinearLayout.LayoutParams(-1, -2));
+            }
+            // A failed sign-in can always be done by hand in the service's own web page.
+            if (!syncingRow && "failed".equals(st)) {
+                final String sid = id;
+                Button web = UiKit.tonal(this, buttonLabel("OPEN WEB TO SIGN IN"), v -> {
+                    ManagedService svc = MediaServiceManager.getInstance(this).getService(sid);
+                    if (svc != null) openServiceWeb(svc);
+                    else Toast.makeText(this, I18n.tr("Service not installed"), Toast.LENGTH_SHORT).show();
+                });
+                web.setTextSize(12.5f);
+                LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, dp(36));
+                wlp.topMargin = dp(4);
+                list.addView(web, wlp);
             }
         }
         unifiedAccountBody.addView(list);
@@ -8748,7 +8771,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView selectAllLabel = new TextView(this);
         selectAllLabel.setText("Select All (" + candidates.size() + " available)");
         selectAllLabel.setTextSize(11.5f);
-        selectAllLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        selectAllLabel.setTypeface(UiKit.BOLD);
         selectAllLabel.setTextColor(AppTheme.text());
         selectAllLabel.setPaddingRelative(dp(8), 0, 0, 0);
         selectAllCard.addView(selectAllLabel, new LinearLayout.LayoutParams(0, -2, 1.0f));
@@ -8794,7 +8817,7 @@ public final class JellyarrActivity extends AppCompatActivity
             TextView nameTv = new TextView(this);
             nameTv.setText(s.getDisplayName());
             nameTv.setTextSize(12f);
-            nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            nameTv.setTypeface(UiKit.BOLD);
             nameTv.setTextColor(AppTheme.text());
             textCol.addView(nameTv);
 
@@ -8944,7 +8967,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView selectAllLabel = new TextView(this);
         selectAllLabel.setText("Select All (" + candidates.size() + " installed)");
         selectAllLabel.setTextSize(11.5f);
-        selectAllLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        selectAllLabel.setTypeface(UiKit.BOLD);
         selectAllLabel.setTextColor(AppTheme.text());
         selectAllLabel.setPaddingRelative(dp(8), 0, 0, 0);
         selectAllCard.addView(selectAllLabel, new LinearLayout.LayoutParams(0, -2, 1.0f));
@@ -8990,7 +9013,7 @@ public final class JellyarrActivity extends AppCompatActivity
             TextView nameTv = new TextView(this);
             nameTv.setText(s.getDisplayName());
             nameTv.setTextSize(12f);
-            nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            nameTv.setTypeface(UiKit.BOLD);
             nameTv.setTextColor(AppTheme.text());
             textCol.addView(nameTv);
 
@@ -9633,7 +9656,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView tView = new TextView(this);
         tView.setText(title);
         tView.setTextSize(13.5f);
-        tView.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        tView.setTypeface(UiKit.BOLD);
         tView.setTextColor(AppTheme.text());
         textCol.addView(tView);
 
@@ -9672,7 +9695,7 @@ public final class JellyarrActivity extends AppCompatActivity
         storageHeaderTitle = new TextView(this);
         storageHeaderTitle.setText("Jellyarr Storage");
         storageHeaderTitle.setTextSize(20f);
-        storageHeaderTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        storageHeaderTitle.setTypeface(UiKit.BOLD);
         storageHeaderTitle.setTextColor(AppTheme.text());
         card.addView(storageHeaderTitle);
 
@@ -9838,7 +9861,7 @@ public final class JellyarrActivity extends AppCompatActivity
             TextView dName = new TextView(this);
             dName.setText(drive.name != null ? drive.name : "External Drive");
             dName.setTextSize(14.5f);
-            dName.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            dName.setTypeface(UiKit.BOLD);
             dName.setTextColor(AppTheme.text());
             titleCol.addView(dName);
 
@@ -9853,7 +9876,7 @@ public final class JellyarrActivity extends AppCompatActivity
             boolean isReadOnly = Environment.MEDIA_MOUNTED_READ_ONLY.equalsIgnoreCase(drive.state);
             statusBadge.setText(isReadOnly ? "READ-ONLY" : "MOUNTED (RW)");
             statusBadge.setTextSize(9.5f);
-            statusBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            statusBadge.setTypeface(UiKit.BOLD);
             statusBadge.setPadding(dp(8), dp(3), dp(8), dp(3));
             statusBadge.setBackground(createRoundedDrawable(
                     isReadOnly ? AppTheme.warningContainer() : AppTheme.successContainer(), dp(4)));
@@ -9905,7 +9928,7 @@ public final class JellyarrActivity extends AppCompatActivity
             TextView shieldTitle = new TextView(this);
             shieldTitle.setText("ANTI-CORRUPTION GUARD ACTIVE");
             shieldTitle.setTextSize(10f);
-            shieldTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            shieldTitle.setTypeface(UiKit.BOLD);
             shieldTitle.setTextColor(AppTheme.success());
             shieldBox.addView(shieldTitle);
 
@@ -10069,7 +10092,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     TextView sub = new TextView(this);
                     sub.setText("Total Companion & Runtime Footprint: " + MediaStorageManager.formatBytes(totalBytes));
                     sub.setTextSize(11f);
-                    sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    sub.setTypeface(UiKit.BOLD);
                     sub.setTextColor(AppTheme.warning());
                     sub.setPadding(0, 0, 0, dp(12));
                     content.addView(sub);
@@ -10179,7 +10202,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     TextView sub = new TextView(this);
                     sub.setText("Total Jellyfin Server & Database Footprint: " + MediaStorageManager.formatBytes(totalBytes));
                     sub.setTextSize(11f);
-                    sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    sub.setTypeface(UiKit.BOLD);
                     sub.setTextColor(Color.parseColor("#8B5CF6"));
                     sub.setPadding(0, dp(2), 0, dp(12));
                     content.addView(sub);
@@ -10247,7 +10270,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     TextView sub = new TextView(this);
                     sub.setText("Total Temporary & Cache Footprint: " + MediaStorageManager.formatBytes(totalBytes));
                     sub.setTextSize(11f);
-                    sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    sub.setTypeface(UiKit.BOLD);
                     sub.setTextColor(AppTheme.danger());
                     sub.setPadding(0, dp(2), 0, dp(12));
                     content.addView(sub);
@@ -10318,7 +10341,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView titleTv = new TextView(this);
         titleTv.setText(title);
         titleTv.setTextSize(13f);
-        titleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        titleTv.setTypeface(UiKit.BOLD);
         titleTv.setTextColor(AppTheme.text());
         textCol.addView(titleTv);
 
@@ -10339,7 +10362,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView valTv = new TextView(this);
         valTv.setText(MediaStorageManager.formatBytes(bytes));
         valTv.setTextSize(12.5f);
-        valTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        valTv.setTypeface(UiKit.BOLD);
         valTv.setTextColor(AppTheme.text());
         valCol.addView(valTv);
 
@@ -10374,7 +10397,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView asAppTitle = new TextView(this);
         asAppTitle.setText("Start on App Launch");
         asAppTitle.setTextSize(13.5f);
-        asAppTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        asAppTitle.setTypeface(UiKit.BOLD);
         asAppTitle.setTextColor(AppTheme.text());
         asAppTextCol.addView(asAppTitle);
 
@@ -10411,7 +10434,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView asCompTitle = new TextView(this);
         asCompTitle.setText("Auto-Start Companion Services");
         asCompTitle.setTextSize(13.5f);
-        asCompTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        asCompTitle.setTypeface(UiKit.BOLD);
         asCompTitle.setTextColor(AppTheme.text());
         asCompTextCol.addView(asCompTitle);
 
@@ -10445,7 +10468,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView msTitle = new TextView(this);
         msTitle.setText("Media Stack Subsystem");
         msTitle.setTextSize(13.5f);
-        msTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        msTitle.setTypeface(UiKit.BOLD);
         msTitle.setTextColor(AppTheme.text());
         msTextCol.addView(msTitle);
 
@@ -10478,7 +10501,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView qsTitle = new TextView(this);
         qsTitle.setText("Quick Settings Tile");
         qsTitle.setTextSize(13.5f);
-        qsTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        qsTitle.setTypeface(UiKit.BOLD);
         qsTitle.setTextColor(AppTheme.text());
         qsTextCol.addView(qsTitle);
 
@@ -10540,7 +10563,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(13.5f);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setTypeface(UiKit.BOLD);
         t.setTextColor(AppTheme.text());
         return t;
     }
@@ -10779,6 +10802,15 @@ public final class JellyarrActivity extends AppCompatActivity
                                       final java.util.function.Supplier<String> getter,
                                       final java.util.function.Predicate<String> saver,
                                       boolean multiline, boolean secret, final String savedToast) {
+        addBridgeTextSetting(card, title, hint, getter, saver, multiline, secret, savedToast, null);
+    }
+
+    /** Same, with a TEST button that runs {@code tester} on what is typed (off the UI thread) and shows the verdict. */
+    private void addBridgeTextSetting(LinearLayout card, String title, String hint,
+                                      final java.util.function.Supplier<String> getter,
+                                      final java.util.function.Predicate<String> saver,
+                                      boolean multiline, boolean secret, final String savedToast,
+                                      final java.util.function.Function<String, String> tester) {
         final android.content.Context ctx = this;
         TextView t = UiKit.text(this, I18n.tr(title), 12.5f, AppTheme.text(), UiKit.MEDIUM);
         t.setPadding(0, dp(12), 0, dp(2));
@@ -10806,7 +10838,40 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(32));
         lp.gravity = Gravity.END;
         lp.topMargin = dp(4);
-        card.addView(save, lp);
+        final TextView verdict = UiKit.caption(this, "");
+        verdict.setVisibility(View.GONE);
+        if (tester == null) {
+            card.addView(save, lp);
+        } else {
+            LinearLayout btns = UiKit.row(this);
+            btns.setGravity(Gravity.END);
+            final Button test = createPixelButton("TEST", AppTheme.inner(), AppTheme.text());
+            test.setTextSize(10f);
+            test.setPadding(dp(10), 0, dp(10), 0);
+            test.setOnClickListener(v -> {
+                final String typed = input.getText().toString();
+                test.setEnabled(false);
+                verdict.setVisibility(View.VISIBLE);
+                verdict.setTextColor(AppTheme.textMuted());
+                verdict.setText(I18n.tr("Testing…"));
+                runBg(() -> {
+                    final String r = tester.apply(typed);
+                    runOnUiThread(() -> {
+                        test.setEnabled(true);
+                        verdict.setText(I18n.tr(r));
+                        verdict.setTextColor(r.startsWith("OK") ? AppTheme.success() : AppTheme.danger());
+                    });
+                });
+            });
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, dp(32));
+            tlp.setMarginEnd(dp(6));
+            btns.addView(test, tlp);
+            btns.addView(save, new LinearLayout.LayoutParams(-2, dp(32)));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+            blp.topMargin = dp(4);
+            card.addView(btns, blp);
+        }
+        card.addView(verdict);
         final Runnable dirty = UiStyle.bindDirty(save, input, () -> getter.get());
         save.setOnClickListener(v -> {
             if (!saver.test(input.getText().toString())) {
@@ -10852,6 +10917,25 @@ public final class JellyarrActivity extends AppCompatActivity
         urlBtns.setPadding(0, dp(6), 0, 0);
         Button openStremio = UiKit.tonal(this, buttonLabel("OPEN IN STREMIO"), v -> {
             String url = com.jellyarr.app.services.StremioBridge.getManifestUrl(ctx);
+            if (url.startsWith("https://")) {
+                // Public address set: install it (works everywhere, and it never changes), or copy the home one.
+                final String pubUrl = url;
+                final String lanUrl = com.jellyarr.app.services.StremioBridge.getLanManifestUrl(ctx);
+                LinearLayout choice = UiKit.column(this);
+                choice.addView(UiKit.body(this, I18n.tr("The public address works at home and away, and stays the same after a restart. The home address only works on this network and changes when the phone gets a new IP.")));
+                showOledDialog("Install the addon", null, choice, "PUBLIC", 0, () -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(pubUrl.replaceFirst("^https://", "stremio://"))));
+                    } catch (Throwable t) {
+                        copyUrlToClipboard("Jellyarr addon URL", pubUrl);
+                        Toast.makeText(ctx, I18n.tr("Stremio is not installed here. URL copied."), Toast.LENGTH_LONG).show();
+                    }
+                }, "HOME (COPY)", () -> {
+                    copyUrlToClipboard("Jellyarr addon URL", lanUrl);
+                    Toast.makeText(ctx, I18n.tr("URL copied. In Stremio open Addons and paste it."), Toast.LENGTH_LONG).show();
+                });
+                return;
+            }
             if (!url.startsWith("https://")) {
                 // Stremio's deep link installs over HTTPS only: for a home-network address, copy it to paste in Stremio.
                 copyUrlToClipboard("Jellyarr addon URL", url);
@@ -10920,6 +11004,32 @@ public final class JellyarrActivity extends AppCompatActivity
         pubWarn.setTextColor(AppTheme.danger());
         pubWarn.setPadding(0, 0, 0, dp(4));
         card.addView(pubWarn);
+        final TextView pubVerdict = UiKit.caption(this, "");
+        pubVerdict.setVisibility(View.GONE);
+        final Button pubTest = UiKit.outline(this, buttonLabel("TEST PUBLIC ADDRESS"), null);
+        pubTest.setOnClickListener(v -> {
+            if (com.jellyarr.app.services.StremioBridge.getPublicUrl(ctx).isEmpty()) {
+                Toast.makeText(ctx, I18n.tr("Save a public address first."), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            pubTest.setEnabled(false);
+            pubVerdict.setVisibility(View.VISIBLE);
+            pubVerdict.setTextColor(AppTheme.textMuted());
+            pubVerdict.setText(I18n.tr("Testing…"));
+            runBg(() -> {
+                final String r = com.jellyarr.app.services.StremioBridge.testPublic(ctx);
+                runOnUiThread(() -> {
+                    pubTest.setEnabled(true);
+                    pubVerdict.setText(I18n.tr(r));
+                    pubVerdict.setTextColor(r.startsWith("OK") ? AppTheme.success() : AppTheme.danger());
+                    if (bridgeRefresh != null) bridgeRefresh.run();
+                });
+            });
+        });
+        LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(-1, dp(42));
+        ptLp.topMargin = dp(6);
+        card.addView(pubTest, ptLp);
+        card.addView(pubVerdict);
 
         // Where video, subtitles and posters come from when a public address is set.
         final Button linksBtn = UiKit.outline(this, "", null);
@@ -10947,7 +11057,7 @@ public final class JellyarrActivity extends AppCompatActivity
         card.addView(createSettingsDivider());
         card.addView(UiKit.text(this, I18n.tr("Cloudflare Tunnel"), 13.5f, AppTheme.text(), UiKit.BOLD));
         TextView tunHint = UiKit.caption(this, I18n.tr(
-                "Jellyarr runs the tunnel itself. In the Cloudflare dashboard open Zero Trust > Networks > Tunnels, create a tunnel, add a public hostname with service HTTP and URL localhost:7070, then paste the tunnel token (or the whole install command) below."));
+                "Jellyarr runs the tunnel itself. In the Cloudflare dashboard open Zero Trust > Networks > Tunnels, create a tunnel, add a public hostname with service HTTP and URL 127.0.0.1:7070, then paste the tunnel token (or the whole install command) below."));
         tunHint.setPadding(0, dp(2), 0, dp(6));
         card.addView(tunHint);
         LinearLayout tokRow = UiKit.row(this);
@@ -11058,22 +11168,26 @@ public final class JellyarrActivity extends AppCompatActivity
                 "Free key from subdl.com (Account > API). Jellyarr searches SubDL itself from this phone, so the key stays between you and SubDL.",
                 () -> com.jellyarr.app.services.StremioBridge.getSubdlKey(ctx),
                 text -> com.jellyarr.app.services.StremioBridge.setSubdlKey(ctx, text),
-                false, true, "Saved.");
+                false, true, "Saved.",
+                typed -> com.jellyarr.app.services.StremioBridge.testProvider("subdl", typed));
         addBridgeTextSetting(card, "Wyzie API key",
                 "Key from sub.wyzie.io. Wyzie gathers subtitles from several sources and serves them as UTF-8.",
                 () -> com.jellyarr.app.services.StremioBridge.getWyzieKey(ctx),
                 text -> com.jellyarr.app.services.StremioBridge.setWyzieKey(ctx, text),
-                false, true, "Saved.");
+                false, true, "Saved.",
+                typed -> com.jellyarr.app.services.StremioBridge.testProvider("wyzie", typed));
         addBridgeTextSetting(card, "SubSource API key",
                 "Free key from subsource.net (your profile page).",
                 () -> com.jellyarr.app.services.StremioBridge.getSubsourceKey(ctx),
                 text -> com.jellyarr.app.services.StremioBridge.setSubsourceKey(ctx, text),
-                false, true, "Saved.");
+                false, true, "Saved.",
+                typed -> com.jellyarr.app.services.StremioBridge.testProvider("subsource", typed));
         addBridgeTextSetting(card, "OpenSubtitles.com API key",
                 "Key from opensubtitles.com. Each file counts against the key's daily download limit, so a file is downloaded once and kept.",
                 () -> com.jellyarr.app.services.StremioBridge.getOscomKey(ctx),
                 text -> com.jellyarr.app.services.StremioBridge.setOscomKey(ctx, text),
-                false, true, "Saved.");
+                false, true, "Saved.",
+                typed -> com.jellyarr.app.services.StremioBridge.testProvider("oscom", typed));
         addBridgeTextSetting(card, "Extra subtitle addons",
                 "One addon address per line (up to 5), for example SubSource, SubHero or OpenSubtitles V3+. Their results are merged and sorted with the others.",
                 () -> com.jellyarr.app.services.StremioBridge.getSubAddons(ctx),
@@ -11547,7 +11661,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView diagTitle = new TextView(this);
         diagTitle.setText("System & Port Diagnostics");
         diagTitle.setTextSize(15f);
-        diagTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        diagTitle.setTypeface(UiKit.BOLD);
         diagTitle.setTextColor(AppTheme.text());
         card.addView(diagTitle);
 
@@ -11870,7 +11984,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView dTitle = new TextView(this);
         dTitle.setText("Engine Diagnostics");
         dTitle.setTextSize(13f);
-        dTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        dTitle.setTypeface(UiKit.BOLD);
         dTitle.setTextColor(AppTheme.text());
         dTextCol.addView(dTitle);
 
@@ -11914,7 +12028,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView chTitle = new TextView(this);
         chTitle.setText("Update Channel");
         chTitle.setTextSize(13.5f);
-        chTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        chTitle.setTypeface(UiKit.BOLD);
         chTitle.setTextColor(AppTheme.text());
         chTextCol.addView(chTitle);
 
@@ -11935,7 +12049,7 @@ public final class JellyarrActivity extends AppCompatActivity
         btnChannelStable = new Button(this);
         btnChannelStable.setText("STABLE");
         btnChannelStable.setTextSize(10f);
-        btnChannelStable.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnChannelStable.setTypeface(UiKit.BOLD);
         btnChannelStable.setPadding(dp(12), 0, dp(12), 0);
         btnChannelStable.setGravity(Gravity.CENTER);
         btnChannelStable.setMinHeight(0);
@@ -11950,7 +12064,7 @@ public final class JellyarrActivity extends AppCompatActivity
         btnChannelBeta = new Button(this);
         btnChannelBeta.setText("BETA");
         btnChannelBeta.setTextSize(10f);
-        btnChannelBeta.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnChannelBeta.setTypeface(UiKit.BOLD);
         btnChannelBeta.setPadding(dp(12), 0, dp(12), 0);
         btnChannelBeta.setGravity(Gravity.CENTER);
         btnChannelBeta.setMinHeight(0);
@@ -11980,7 +12094,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView uTitle = new TextView(this);
         uTitle.setText("Software Version");
         uTitle.setTextSize(13.5f);
-        uTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        uTitle.setTypeface(UiKit.BOLD);
         uTitle.setTextColor(AppTheme.text());
         uTextCol.addView(uTitle);
 
@@ -12015,7 +12129,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView intervalTitle = new TextView(this);
         intervalTitle.setText("Background check interval");
         intervalTitle.setTextSize(13.5f);
-        intervalTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        intervalTitle.setTypeface(UiKit.BOLD);
         intervalTitle.setTextColor(AppTheme.text());
         content.addView(intervalTitle);
         LinearLayout intervalRow = new LinearLayout(this);
@@ -12074,7 +12188,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView servicesHeading = new TextView(this);
         servicesHeading.setText("COMPANION SERVICES & ENGINES");
         servicesHeading.setTextSize(10.5f);
-        servicesHeading.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        servicesHeading.setTypeface(UiKit.BOLD);
         servicesHeading.setTextColor(getAccentColor());
         servicesHeading.setLetterSpacing(0.06f);
         servicesHeading.setPadding(0, dp(10), 0, dp(4));
@@ -12107,7 +12221,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView tvName = new TextView(this);
         tvName.setText(svc.displayName);
         tvName.setTextSize(13f);
-        tvName.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        tvName.setTypeface(UiKit.BOLD);
         tvName.setTextColor(AppTheme.text());
         textCol.addView(tvName);
 
@@ -12135,7 +12249,7 @@ public final class JellyarrActivity extends AppCompatActivity
             badge.setBackground(createBorderedRoundedDrawable(AppTheme.successContainer(), AppTheme.successContainer(), dp(1), dp(6)));
         }
         badge.setTextSize(10f);
-        badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        badge.setTypeface(UiKit.BOLD);
         badge.setPadding(dp(8), dp(3), dp(8), dp(3));
         row.addView(badge, new LinearLayout.LayoutParams(-2, -2));
 
@@ -12184,7 +12298,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView statusTitle = new TextView(this);
         statusTitle.setText("BACKUP SNAPSHOT");
         statusTitle.setTextSize(10.5f);
-        statusTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        statusTitle.setTypeface(UiKit.BOLD);
         statusTitle.setTextColor(AppTheme.textMuted());
         statusCard.addView(statusTitle);
 
@@ -12214,7 +12328,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnExport = new Button(this);
         btnExport.setText("EXPORT BACKUP");
         btnExport.setTextSize(11f);
-        btnExport.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnExport.setTypeface(UiKit.BOLD);
         btnExport.setTextColor(AppTheme.card());
         btnExport.setBackground(createBorderedRoundedDrawable(Color.parseColor("#55A9A0"), Color.parseColor("#55A9A0"), 0, dp(8)));
         btnExport.setOnClickListener(v -> triggerExportBackup());
@@ -12225,7 +12339,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnRestore = new Button(this);
         btnRestore.setText("RESTORE...");
         btnRestore.setTextSize(11f);
-        btnRestore.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnRestore.setTypeface(UiKit.BOLD);
         btnRestore.setTextColor(AppTheme.text());
         btnRestore.setBackground(createBorderedRoundedDrawable(AppTheme.inner(), AppTheme.outlineStrong(), dp(1), dp(8)));
         btnRestore.setOnClickListener(v -> showRestoreOptionsDialog());
@@ -12277,7 +12391,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView t = new TextView(this);
         t.setText(titleText);
         t.setTextSize(14f);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setTypeface(UiKit.BOLD);
         t.setTextColor(AppTheme.text());
         t.setGravity(Gravity.CENTER_HORIZONTAL);
         box.addView(t);
@@ -12357,7 +12471,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("BACKUP EXPORTED");
         title.setTextSize(14f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(Color.parseColor("#55A9A0"));
         box.addView(title);
 
@@ -12380,7 +12494,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnShare = new Button(this);
         btnShare.setText("SHARE / SEND");
         btnShare.setTextSize(11f);
-        btnShare.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnShare.setTypeface(UiKit.BOLD);
         btnShare.setTextColor(AppTheme.card());
         btnShare.setBackground(createBorderedRoundedDrawable(Color.parseColor("#55A9A0"), Color.parseColor("#55A9A0"), 0, dp(8)));
         btnShare.setOnClickListener(v -> {
@@ -12393,7 +12507,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnDone = new Button(this);
         btnDone.setText("DONE");
         btnDone.setTextSize(11f);
-        btnDone.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnDone.setTypeface(UiKit.BOLD);
         btnDone.setTextColor(AppTheme.text());
         btnDone.setBackground(createBorderedRoundedDrawable(AppTheme.inner(), AppTheme.outlineStrong(), dp(1), dp(8)));
         btnDone.setOnClickListener(v -> d.dismiss());
@@ -12432,7 +12546,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("RESTORE CONFIGURATION");
         title.setTextSize(14f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.text());
         box.addView(title);
 
@@ -12464,7 +12578,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 TextView nameTv = new TextView(this);
                 nameTv.setText(bf.getName());
                 nameTv.setTextSize(12f);
-                nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                nameTv.setTypeface(UiKit.BOLD);
                 nameTv.setTextColor(AppTheme.text());
                 item.addView(nameTv);
 
@@ -12489,7 +12603,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnPickFile = new Button(this);
         btnPickFile.setText("CHOOSE FROM FILES... (SAF)");
         btnPickFile.setTextSize(11f);
-        btnPickFile.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnPickFile.setTypeface(UiKit.BOLD);
         btnPickFile.setTextColor(Color.parseColor("#55A9A0"));
         btnPickFile.setBackground(createBorderedRoundedDrawable(AppTheme.inner(), Color.parseColor("#55A9A0"), dp(1), dp(8)));
         btnPickFile.setOnClickListener(v -> {
@@ -12605,7 +12719,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("CONFIRM RESTORE");
         title.setTextSize(14f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.warning());
         box.addView(title);
 
@@ -12626,7 +12740,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnProceed = new Button(this);
         btnProceed.setText("RESTORE NOW");
         btnProceed.setTextSize(11f);
-        btnProceed.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnProceed.setTypeface(UiKit.BOLD);
         btnProceed.setTextColor(AppTheme.contrastOn(AppTheme.warning()));
         btnProceed.setBackground(createBorderedRoundedDrawable(AppTheme.warning(), AppTheme.warning(), 0, dp(8)));
         btnProceed.setOnClickListener(v -> {
@@ -12640,7 +12754,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnCancel = new Button(this);
         btnCancel.setText("CANCEL");
         btnCancel.setTextSize(11f);
-        btnCancel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnCancel.setTypeface(UiKit.BOLD);
         btnCancel.setTextColor(AppTheme.text());
         btnCancel.setBackground(createBorderedRoundedDrawable(AppTheme.inner(), AppTheme.outlineStrong(), dp(1), dp(8)));
         btnCancel.setOnClickListener(v -> d.dismiss());
@@ -12675,7 +12789,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("CONFIGURATION RESTORED");
         title.setTextSize(14f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(Color.parseColor("#55A9A0"));
         box.addView(title);
 
@@ -12693,7 +12807,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button btnRestart = new Button(this);
         btnRestart.setText("RESTART JELLYARR");
         btnRestart.setTextSize(11f);
-        btnRestart.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnRestart.setTypeface(UiKit.BOLD);
         btnRestart.setTextColor(AppTheme.card());
         btnRestart.setBackground(createBorderedRoundedDrawable(Color.parseColor("#55A9A0"), Color.parseColor("#55A9A0"), 0, dp(8)));
         d.setCancelable(false);
@@ -12738,7 +12852,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView archHeading = new TextView(this);
         archHeading.setText("SYSTEM ARCHITECTURE & SPECS");
         archHeading.setTextSize(10.5f);
-        archHeading.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        archHeading.setTypeface(UiKit.BOLD);
         archHeading.setTextColor(getAccentColor());
         archHeading.setLetterSpacing(0.06f);
         archHeading.setPadding(0, dp(6), 0, dp(6));
@@ -12768,7 +12882,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView stackHeading = new TextView(this);
         stackHeading.setText("MEDIA STACK & SERVICE VERSIONS");
         stackHeading.setTextSize(10.5f);
-        stackHeading.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        stackHeading.setTypeface(UiKit.BOLD);
         stackHeading.setTextColor(getAccentColor());
         stackHeading.setLetterSpacing(0.06f);
         stackHeading.setPadding(0, dp(8), 0, dp(6));
@@ -12784,7 +12898,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView licHeading = new TextView(this);
         licHeading.setText("OPEN SOURCE LICENSING");
         licHeading.setTextSize(10.5f);
-        licHeading.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        licHeading.setTypeface(UiKit.BOLD);
         licHeading.setTextColor(Color.parseColor("#8B5CF6"));
         licHeading.setLetterSpacing(0.06f);
         licHeading.setPadding(0, dp(8), 0, dp(6));
@@ -12818,7 +12932,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView licTitle = new TextView(this);
         licTitle.setText("License Text & Notices");
         licTitle.setTextSize(13f);
-        licTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        licTitle.setTypeface(UiKit.BOLD);
         licTitle.setTextColor(AppTheme.text());
         licTextCol.addView(licTitle);
 
@@ -13057,7 +13171,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView tvVal = new TextView(this);
         tvVal.setText(value);
         tvVal.setTextSize(13);
-        tvVal.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        tvVal.setTypeface(UiKit.BOLD);
         tvVal.setTextColor(getPrimaryTextColor());
         row.addView(tvVal);
 
@@ -13077,7 +13191,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView titleTv = new TextView(this);
         titleTv.setText(title);
         titleTv.setTextSize(13);
-        titleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        titleTv.setTypeface(UiKit.BOLD);
         titleTv.setTextColor(getPrimaryTextColor());
         item.addView(titleTv);
 
@@ -13278,7 +13392,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView tvName = new TextView(this);
         tvName.setText(name);
         tvName.setTextSize(13);
-        tvName.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        tvName.setTypeface(UiKit.BOLD);
         tvName.setTextColor(getPrimaryTextColor());
         col.addView(tvName);
 
@@ -13300,7 +13414,7 @@ public final class JellyarrActivity extends AppCompatActivity
 
         TextView badge = new TextView(this);
         badge.setTextSize(11);
-        badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        badge.setTypeface(UiKit.BOLD);
         badge.setTag("badge");
         badge.setPadding(dp(10), dp(4), dp(10), dp(4));
         row.addView(badge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -13463,14 +13577,14 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView title = new TextView(this);
         title.setText("ERROR DIAGNOSIS");
         title.setTextSize(11);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.danger());
         headerRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
         errorCardCategoryText = new TextView(this);
         errorCardCategoryText.setText("DETECTED");
         errorCardCategoryText.setTextSize(10);
-        errorCardCategoryText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        errorCardCategoryText.setTypeface(UiKit.BOLD);
         errorCardCategoryText.setTextColor(AppTheme.danger());
         errorCardCategoryText.setBackground(createRoundedDrawable(AppTheme.dangerContainer(), dp(6)));
         errorCardCategoryText.setPadding(dp(8), dp(3), dp(8), dp(3));
@@ -13492,7 +13606,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView lblWhat = new TextView(this);
         lblWhat.setText("WHAT HAPPENED");
         lblWhat.setTextSize(10);
-        lblWhat.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        lblWhat.setTypeface(UiKit.BOLD);
         lblWhat.setTextColor(getSecondaryTextColor());
         lblWhat.setPadding(0, dp(10), 0, dp(2));
         card.addView(lblWhat);
@@ -13500,7 +13614,7 @@ public final class JellyarrActivity extends AppCompatActivity
         errorCardWhatText = new TextView(this);
         errorCardWhatText.setText("Server process exited unexpectedly.");
         errorCardWhatText.setTextSize(13);
-        errorCardWhatText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        errorCardWhatText.setTypeface(UiKit.BOLD);
         errorCardWhatText.setTextColor(getPrimaryTextColor());
         card.addView(errorCardWhatText);
 
@@ -13508,7 +13622,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView lblWhy = new TextView(this);
         lblWhy.setText("ROOT CAUSE & ANALYSIS");
         lblWhy.setTextSize(10);
-        lblWhy.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        lblWhy.setTypeface(UiKit.BOLD);
         lblWhy.setTextColor(getSecondaryTextColor());
         lblWhy.setPadding(0, dp(8), 0, dp(2));
         card.addView(lblWhy);
@@ -13523,7 +13637,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView lblFix = new TextView(this);
         lblFix.setText("RECOMMENDED ACTION");
         lblFix.setTextSize(10);
-        lblFix.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        lblFix.setTypeface(UiKit.BOLD);
         lblFix.setTextColor(getSecondaryTextColor());
         lblFix.setPadding(0, dp(8), 0, dp(2));
         card.addView(lblFix);
@@ -13966,7 +14080,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView titleTv = new TextView(this);
         titleTv.setText("Runtime Components Status");
         titleTv.setTextSize(13);
-        titleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        titleTv.setTypeface(UiKit.BOLD);
         titleTv.setTextColor(getPrimaryTextColor());
         item.addView(titleTv);
 
@@ -14877,7 +14991,7 @@ public final class JellyarrActivity extends AppCompatActivity
     /** One look for every section label in every tab. */
     private void styleSectionLabel(TextView tv) {
         tv.setTextSize(11f);
-        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        tv.setTypeface(UiKit.BOLD);
         tv.setLetterSpacing(0.08f);
         tv.setTextColor(AppTheme.textMuted());
     }
@@ -14899,7 +15013,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView h = new TextView(this);
         h.setText(heading);
         h.setTextSize(10.5f);
-        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        h.setTypeface(UiKit.BOLD);
         h.setTextColor(UpdateManager.CHANNEL_STABLE.equals(ch) ? getAccentColor() : AppTheme.warning());
         h.setLetterSpacing(0.06f);
         box.addView(h);
@@ -14945,7 +15059,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView t = new TextView(this);
         t.setText(title);
         t.setTextSize(13f);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setTypeface(UiKit.BOLD);
         t.setTextColor(AppTheme.text());
         col.addView(t);
         TextView st = new TextView(this);
@@ -15087,6 +15201,7 @@ public final class JellyarrActivity extends AppCompatActivity
     private TextView updateBannerText;
     private ProgressBar updateBannerProgress;
     private Button updateBannerInstallBtn;
+    private Button updateBannerCancelBtn;
     private int updateBannerLastPct = -1;
     private boolean installPromptHandled = false;
 
@@ -15112,6 +15227,16 @@ public final class JellyarrActivity extends AppCompatActivity
         updateBannerInstallBtn.setVisibility(View.GONE);
         updateBannerInstallBtn.setOnClickListener(v -> UpdateManager.getInstance(this).installUpdate(this));
         row.addView(updateBannerInstallBtn, new LinearLayout.LayoutParams(-2, dp(34)));
+
+        // While downloading: cancel (the part already saved is kept, the next download resumes)
+        updateBannerCancelBtn = createPixelButton(I18n.tr("Cancel"), AppTheme.card(), AppTheme.text());
+        updateBannerCancelBtn.setTextSize(11f);
+        updateBannerCancelBtn.setVisibility(View.GONE);
+        updateBannerCancelBtn.setOnClickListener(v -> {
+            UpdateManager.getInstance(this).cancelDownload();
+            Toast.makeText(this, I18n.tr("Download cancelled. It resumes from where it stopped next time."), Toast.LENGTH_SHORT).show();
+        });
+        row.addView(updateBannerCancelBtn, new LinearLayout.LayoutParams(-2, dp(34)));
 
         // "!" : always there, opens the update details
         TextView info = new TextView(this);
@@ -15170,8 +15295,9 @@ public final class JellyarrActivity extends AppCompatActivity
             return;
         }
         UpdateManager.State st = mgr.getCurrentState();
-        boolean downloading = st == UpdateManager.State.DOWNLOADING;
         boolean verifying = st == UpdateManager.State.VERIFYING;
+        // The running download is the truth, whatever state a parallel update check left behind.
+        boolean downloading = !verifying && (st == UpdateManager.State.DOWNLOADING || mgr.isDownloadInProgress());
         boolean ready = mgr.isReadyToInstall(pinned)
                 || st == UpdateManager.State.DOWNLOAD_COMPLETE || st == UpdateManager.State.VERIFICATION_SUCCESSFUL;
         String ver = mgr.getLatestVersionName();
@@ -15186,15 +15312,19 @@ public final class JellyarrActivity extends AppCompatActivity
             updateBannerProgress.setVisibility(View.VISIBLE);
             updateBannerProgress.setProgress(pct);
             updateBannerInstallBtn.setVisibility(View.GONE);
+            if (updateBannerCancelBtn != null) updateBannerCancelBtn.setVisibility(View.VISIBLE);
         } else if (verifying) {
+            if (updateBannerCancelBtn != null) updateBannerCancelBtn.setVisibility(View.GONE);
             updateBannerText.setText(I18n.tr("Verifying update") + v + "...");
             updateBannerProgress.setVisibility(View.GONE);
             updateBannerInstallBtn.setVisibility(View.GONE);
         } else if (ready) {
+            if (updateBannerCancelBtn != null) updateBannerCancelBtn.setVisibility(View.GONE);
             updateBannerText.setText(I18n.tr("Update") + v + " " + I18n.tr("ready to install") + " — 100%");
             updateBannerProgress.setVisibility(View.GONE);
             updateBannerInstallBtn.setVisibility(View.VISIBLE);
         } else {
+            if (updateBannerCancelBtn != null) updateBannerCancelBtn.setVisibility(View.GONE);
             long partial = mgr.getPartialBytes(this);
             updateBannerText.setText(I18n.tr("Update") + v + " " + I18n.tr(partial > 0 ? "download paused" : "available"));
             updateBannerProgress.setVisibility(View.GONE);
@@ -15351,7 +15481,9 @@ public final class JellyarrActivity extends AppCompatActivity
                 break;
             case DOWNLOADING:
                 updateStatusText.setText(verInfo + "Status: Downloading update...");
-                updateActionBtn.setVisibility(View.GONE);
+                updateActionBtn.setText(I18n.tr("Cancel download"));
+                updateActionBtn.setVisibility(View.VISIBLE);
+                updateActionBtn.setOnClickListener(v -> manager.cancelDownload());
                 break;
             case DOWNLOAD_COMPLETE:
                 updateStatusText.setText(verInfo + "Status: Update downloaded successfully.");

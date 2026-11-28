@@ -202,6 +202,13 @@ public final class UnifiedAccount {
         String inst = host.optString("instanceName", "");
         if (inst.isEmpty() || !inst.toLowerCase(Locale.US).contains(name.toLowerCase(Locale.US))) host.put("instanceName", name);
         if (host.optString("branch", "").isEmpty()) host.put("branch", "prowlarr".equals(id) ? "master" : "main");
+        // Radarr 7 validates AllowedHosts as a list of host names and refuses "*" (HTTP 400). The app sets "*" through
+        // the service's environment (*__SERVER__ALLOWEDHOSTS), which still applies at runtime; the body just has
+        // to pass the validator, and an empty list means "no restriction".
+        if (host.has("allowedHosts")) {
+            String ah = host.optString("allowedHosts", "");
+            if (ah.contains("*") || ah.contains("://")) host.put("allowedHosts", "");
+        }
         if (host.has("backupInterval")) {
             int v = host.optInt("backupInterval", 7);
             if (v < 1 || v > 7) host.put("backupInterval", 7);
@@ -348,7 +355,7 @@ public final class UnifiedAccount {
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
             String form = "username=" + java.net.URLEncoder.encode(user, "UTF-8")
-                    + "&password=" + java.net.URLEncoder.encode(pass, "UTF-8") + "&rememberMe=on";
+                    + "&password=" + java.net.URLEncoder.encode(pass, "UTF-8") + "&rememberMe=true";
             OutputStream os = conn.getOutputStream();
             os.write(form.getBytes(StandardCharsets.UTF_8));
             os.close();

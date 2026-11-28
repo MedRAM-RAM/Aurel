@@ -40,12 +40,13 @@ public final class StackPresets {
     public static final class Profile {
         public String id, name, summary, cutoff;
         public final List<String> qualities = new ArrayList<>();
-        /** custom format key -> score. */
-        public final Map<String, Integer> scores = new LinkedHashMap<>();
     }
 
     public static final class Format {
-        public String key, name;
+        public String key, name, description;
+        /** Score in every chosen profile: -10000 rejects the release, a positive score prefers it. */
+        public int score;
+        public boolean defaultOn;
         public JSONArray specs = new JSONArray();
     }
 
@@ -53,7 +54,9 @@ public final class StackPresets {
     public static final class Selection {
         public final Set<String> indexerIds = new HashSet<>();
         public final Set<String> profileIds = new HashSet<>();
-        public boolean radarr = true, sonarr = true, sizeLimits = true, smartFilters = true;
+        public boolean radarr = true, sonarr = true, sizeLimits = true;
+        /** Keys of the smart filters (custom formats) to create and score. */
+        public final Set<String> filterKeys = new HashSet<>();
 
         public boolean isEmpty() { return indexerIds.isEmpty() && profileIds.isEmpty(); }
     }
@@ -118,14 +121,6 @@ public final class StackPresets {
             d.cutoff = o.optString("cutoff", "");
             JSONArray q = o.getJSONArray("qualities");
             for (int j = 0; j < q.length(); j++) d.qualities.add(q.getString(j));
-            JSONObject sc = o.optJSONObject("scores");
-            if (sc != null) {
-                java.util.Iterator<String> it = sc.keys();
-                while (it.hasNext()) {
-                    String k = it.next();
-                    d.scores.put(k, sc.getInt(k));
-                }
-            }
             p.profiles.add(d);
         }
         JSONObject sz = root.optJSONObject("sizes");
@@ -149,6 +144,9 @@ public final class StackPresets {
             Format f = new Format();
             f.key = o.getString("key");
             f.name = o.getString("name");
+            f.description = o.optString("description", "");
+            f.score = o.optInt("score", 0);
+            f.defaultOn = o.optBoolean("default", false);
             f.specs = o.getJSONArray("specs");
             p.formats.add(f);
         }
@@ -424,11 +422,12 @@ public final class StackPresets {
         List<Profile> chosen = new ArrayList<>();
         for (Profile p : profiles) if (sel.profileIds.contains(p.id)) chosen.add(p);
 
-        // 1. custom formats (only the ones the chosen profiles score)
+        // 1. custom formats: the smart filters the user picked
         Map<String, Integer> formatIds = new HashMap<>();
-        if (sel.smartFilters) {
-            Set<String> need = new HashSet<>();
-            for (Profile p : chosen) need.addAll(p.scores.keySet());
+        Map<String, Integer> scores = new HashMap<>();
+        for (Format f : formats) if (sel.filterKeys.contains(f.key)) scores.put(f.key, f.score);
+        {
+            Set<String> need = scores.keySet();
             if (!need.isEmpty()) {
                 try {
                     Map<String, Integer> existing = new HashMap<>();
@@ -509,7 +508,7 @@ public final class StackPresets {
             }
             for (Profile p : chosen) {
                 try {
-                    JSONObject body = profileBody(arr.schema(), p, formatIds);
+                    JSONObject body = profileBody(arr.schema(), p, formatIds, scores);
                     String name = fullName(p.name);
                     body.put("name", name);
                     Integer id = existing.get(name);
@@ -555,7 +554,8 @@ public final class StackPresets {
     }
 
     /** Builds a profile from the service's own template: allowed qualities, cutoff and custom format scores. */
-    static JSONObject profileBody(JSONObject schema, Profile p, Map<String, Integer> formatIds) throws Exception {
+    static JSONObject profileBody(JSONObject schema, Profile p, Map<String, Integer> formatIds,
+                                  Map<String, Integer> scores) throws Exception {
         JSONObject b = new JSONObject(schema.toString());
         b.remove("id");
         b.put("upgradeAllowed", true);
@@ -601,7 +601,7 @@ public final class StackPresets {
         JSONArray fi = b.optJSONArray("formatItems");
         if (fi != null) {
             Map<Integer, Integer> byId = new HashMap<>();
-            for (Map.Entry<String, Integer> e : p.scores.entrySet()) {
+            for (Map.Entry<String, Integer> e : scores.entrySet()) {
                 Integer fid = formatIds.get(e.getKey());
                 if (fid != null) byId.put(fid, e.getValue());
             }

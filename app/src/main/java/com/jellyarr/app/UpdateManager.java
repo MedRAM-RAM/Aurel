@@ -109,6 +109,14 @@ public final class UpdateManager {
     private long downloadedBytes = 0;
     private File downloadedApkFile;
     private boolean isDownloading = false;
+    private volatile boolean cancelRequested = false;
+    private volatile Thread downloadThread;
+
+    /** Stops the running download; the part already saved is kept, so the next download resumes from it. */
+    public void cancelDownload() {
+        synchronized (this) { if (!isDownloading) return; }
+        cancelRequested = true;
+    }
 
     private UpdateManager(Context context) {
         this.prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -304,6 +312,9 @@ public final class UpdateManager {
 
     private void notifyStateChanged(State state) {
         synchronized (this) {
+            // While a download runs, only the download itself changes the state: a check for updates that runs at
+            // the same time used to turn it into UPDATE_AVAILABLE, so the bar said "download paused" mid-download.
+            if (isDownloading && downloadThread != null && downloadThread != Thread.currentThread()) return;
             currentState = state;
         }
         postOnMainThread(() -> {
@@ -719,10 +730,11 @@ public final class UpdateManager {
     private synchronized boolean beginDownload() {
         if (isDownloading) return false;
         isDownloading = true;
+        cancelRequested = false;
         return true;
     }
 
-    private synchronized void endDownload() { isDownloading = false; }
+    private synchronized void endDownload() { isDownloading = false; downloadThread = null; }
 
     private static long headerLong(HttpURLConnection c, String name) {
         try {
@@ -735,6 +747,7 @@ public final class UpdateManager {
 
     /** Resumable download (HTTP Range) into a persistent .part file, then verification. */
     private boolean downloadCore(Context ctx, int code, String url, String shaUrl) {
+        downloadThread = Thread.currentThread();
         File fin = finalApk(ctx, code);
         File part = partApk(ctx, code);
         try {
@@ -806,6 +819,7 @@ public final class UpdateManager {
                     long lastNotify = 0;
                     notifyProgress(done, total);
                     while ((n = in.read(buf)) != -1) {
+                        if (cancelRequested) throw new java.util.concurrent.CancellationException();
                         out.write(buf, 0, n);
                         done += n;
                         long now = android.os.SystemClock.elapsedRealtime();
@@ -817,8 +831,13 @@ public final class UpdateManager {
                     notifyProgress(done, total);
                     if (total > 0 && done < total) throw new java.io.IOException("Incomplete " + done + "/" + total);
                     complete = true;
+                } catch (java.util.concurrent.CancellationException ce) {
+                    Log.i(TAG, "Download cancelled by the user");
+                    notifyStateChanged(State.UPDATE_AVAILABLE);   // partial file is kept for resuming
+                    return false;
                 } catch (java.io.IOException e) {
                     Log.w(TAG, "Download interrupted (attempt " + attempts + "): " + e.getMessage());
+                    if (cancelRequested) { notifyStateChanged(State.UPDATE_AVAILABLE); return false; }
                     if (attempts >= maxAttempts) {
                         notifyStateChanged(State.DOWNLOAD_FAILED);   // partial file is kept for resuming
                         return false;
