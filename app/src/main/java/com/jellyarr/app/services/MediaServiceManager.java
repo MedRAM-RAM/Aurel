@@ -3018,7 +3018,13 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         }
 
         // 6. Enforce Quality Profiles & Custom Formats (No 4K, Strictly 720p/1080p, Max < 20GB, IMAX, HDR, x265, x264, Hindi-English)
-        configureRadarrQualityProfilesAndFormats(radarrKey, log);
+        // Once the user applied Setup presets, quality and size are theirs: the old built-in rules (no 4K,
+        // 100 MB/min cap, delete 4K profiles) would undo them on every sync.
+        if (StackPresets.wasApplied(appContext)) {
+            log.append("[OK] Radarr quality: managed by Setup presets\n");
+        } else {
+            configureRadarrQualityProfilesAndFormats(radarrKey, log);
+        }
 
         return true;
     }
@@ -3076,7 +3082,13 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         }
 
         // 6. Enforce Quality Profiles & Custom Formats (No 4K, Strictly 720p/1080p, Max < 20GB, IMAX, HDR, x265, x264, Hindi-English)
-        configureSonarrQualityProfilesAndFormats(sonarrKey, log);
+        // Once the user applied Setup presets, quality and size are theirs: the old built-in rules (no 4K,
+        // 100 MB/min cap, delete 4K profiles) would undo them on every sync.
+        if (StackPresets.wasApplied(appContext)) {
+            log.append("[OK] Sonarr quality: managed by Setup presets\n");
+        } else {
+            configureSonarrQualityProfilesAndFormats(sonarrKey, log);
+        }
 
         return true;
     }

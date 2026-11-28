@@ -5298,15 +5298,30 @@ public final class JellyarrActivity extends AppCompatActivity
         masterStackGap = new View(this);
         masterRow.addView(masterStackGap, new LinearLayout.LayoutParams(dp(12), 1));
 
-        Button btnSyncAll = UiKit.outline(this, buttonLabel("SYNC STACK"), v -> syncAndAutoWireAllServices());
+        Button btnSyncAll = UiKit.outline(this, buttonLabel("FULL SYNC"), v -> syncAndAutoWireAllServices());
         masterRow.addView(btnSyncAll, new LinearLayout.LayoutParams(0, dp(44), 1.0f));
 
         header.addView(masterRow);
 
+        // Second row: SETUP PRESETS + SYNC ACCOUNTS, then the account sync status (moved here from Settings)
+        LinearLayout setupRow = new LinearLayout(this);
+        setupRow.setOrientation(LinearLayout.HORIZONTAL);
         Button btnPresets = UiKit.outline(this, buttonLabel("SETUP PRESETS"), v -> showStackPresetsDialog());
-        LinearLayout.LayoutParams presetsLp = new LinearLayout.LayoutParams(-1, dp(44));
-        presetsLp.topMargin = dp(8);
-        header.addView(btnPresets, presetsLp);
+        setupRow.addView(btnPresets, new LinearLayout.LayoutParams(0, dp(44), 1.0f));
+        setupRow.addView(new View(this), new LinearLayout.LayoutParams(dp(12), 1));
+        Button btnAccounts = UiKit.outline(this, buttonLabel("SYNC ACCOUNTS"), v -> {
+            if (UnifiedAccount.isConfigured(this)) runUnifiedApply(true, true);
+            else showUnifiedAccountDialog(false);
+        });
+        setupRow.addView(btnAccounts, new LinearLayout.LayoutParams(0, dp(44), 1.0f));
+        LinearLayout.LayoutParams setupLp = new LinearLayout.LayoutParams(-1, -2);
+        setupLp.topMargin = dp(8);
+        header.addView(setupRow, setupLp);
+
+        View accountCard = buildUnifiedAccountCard();
+        LinearLayout.LayoutParams accLp = new LinearLayout.LayoutParams(-1, -2);
+        accLp.topMargin = dp(16);
+        header.addView(accountCard, accLp);
 
         // Section header above the cards with compact Install / Uninstall actions
         LinearLayout cardsHeader = new LinearLayout(this);
@@ -6862,7 +6877,7 @@ public final class JellyarrActivity extends AppCompatActivity
         card.setPadding(0, 0, 0, dp(16));
 
         TextView t = new TextView(this);
-        t.setText("UNIFIED ACCOUNT");
+        t.setText("ACCOUNT SYNC");
         styleSectionLabel(t);
         t.setPadding(0, dp(2), 0, dp(10));
         card.addView(t);
@@ -9198,7 +9213,7 @@ public final class JellyarrActivity extends AppCompatActivity
         sv.addView(content);
         final StringBuilder lines = new StringBuilder();
         final Dialog[] dRef = new Dialog[1];
-        dRef[0] = showOledDialog("Sync Stack", "Live progress", sv, null, 0, null, "CLOSE", null);
+        dRef[0] = showOledDialog("Full Sync", "Live progress", sv, null, 0, null, "CLOSE", null);
 
         String[][] known = {{"Transmission","transmission"},{"Radarr","radarr"},{"Sonarr","sonarr"},
                 {"Prowlarr","prowlarr"}};
@@ -11565,8 +11580,10 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
 
-        // One username / password for every service
-        content.addView(buildUnifiedAccountCard());
+        // The unified account and its sync status live in the Media tab, next to SYNC STACK and SETUP PRESETS.
+        TextView moved = UiKit.caption(this, I18n.tr("Account sync (one username and password for all services) is in the Media tab, next to FULL SYNC."));
+        moved.setPadding(0, 0, 0, dp(12));
+        content.addView(moved);
 
         // Minimal Jellyfin User Accounts & Credentials Manager
         content.addView(buildSecurityJellyfinUsersCard());

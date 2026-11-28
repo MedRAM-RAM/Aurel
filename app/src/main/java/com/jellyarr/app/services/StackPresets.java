@@ -40,8 +40,6 @@ public final class StackPresets {
     public static final class Profile {
         public String id, name, summary, cutoff;
         public final List<String> qualities = new ArrayList<>();
-        /** app ("radarr" / "sonarr") -> {min, preferred, max} in MB per minute. */
-        public final Map<String, double[]> sizes = new HashMap<>();
         /** custom format key -> score. */
         public final Map<String, Integer> scores = new LinkedHashMap<>();
     }
@@ -63,6 +61,12 @@ public final class StackPresets {
     public interface Log { void line(String s); }
 
     public String prefix = "Jellyarr";
+    /** app ("radarr" / "sonarr") -> resolution ("720p", "1080p", "2160p") -> {min, preferred, max} MB per item. */
+    public final Map<String, Map<String, double[]>> sizes = new HashMap<>();
+    /** app -> typical runtime in minutes, used to turn MB per item into the MB per minute *arr stores. */
+    public final Map<String, Integer> runtime = new HashMap<>();
+
+    public static final String[] RESOLUTIONS = {"720p", "1080p", "2160p"};
     public final List<Indexer> indexers = new ArrayList<>();
     public final List<Profile> profiles = new ArrayList<>();
     public final List<Format> formats = new ArrayList<>();
@@ -114,13 +118,6 @@ public final class StackPresets {
             d.cutoff = o.optString("cutoff", "");
             JSONArray q = o.getJSONArray("qualities");
             for (int j = 0; j < q.length(); j++) d.qualities.add(q.getString(j));
-            JSONObject sizes = o.optJSONObject("sizes");
-            if (sizes != null) {
-                for (String app : new String[]{"radarr", "sonarr"}) {
-                    JSONObject s = sizes.optJSONObject(app);
-                    if (s != null) d.sizes.put(app, new double[]{s.optDouble("min", 0), s.optDouble("preferred", 0), s.optDouble("max", 0)});
-                }
-            }
             JSONObject sc = o.optJSONObject("scores");
             if (sc != null) {
                 java.util.Iterator<String> it = sc.keys();
@@ -130,6 +127,21 @@ public final class StackPresets {
                 }
             }
             p.profiles.add(d);
+        }
+        JSONObject sz = root.optJSONObject("sizes");
+        if (sz != null) {
+            JSONObject rt = sz.optJSONObject("runtimeMinutes");
+            for (String app : new String[]{"radarr", "sonarr"}) {
+                p.runtime.put(app, rt == null ? ("radarr".equals(app) ? 120 : 45) : rt.optInt(app, "radarr".equals(app) ? 120 : 45));
+                JSONObject a = sz.optJSONObject(app);
+                if (a == null) continue;
+                Map<String, double[]> m = new LinkedHashMap<>();
+                for (String res : RESOLUTIONS) {
+                    JSONObject r = a.optJSONObject(res);
+                    if (r != null) m.put(res, new double[]{r.optDouble("min", 0), r.optDouble("preferred", 0), r.optDouble("max", 0)});
+                }
+                p.sizes.put(app, m);
+            }
         }
         JSONArray cf = root.optJSONArray("customFormats");
         for (int i = 0; cf != null && i < cf.length(); i++) {
@@ -157,6 +169,47 @@ public final class StackPresets {
 
     public String fullName(String name) { return prefix + " " + name; }
 
+    /** "720p" / "1080p" / "2160p" for a quality name such as "WEBDL-1080p", or "" when it has no resolution. */
+    public static String resolutionOf(String qualityName) {
+        String q = qualityName == null ? "" : qualityName.toLowerCase(Locale.ROOT);
+        for (String r : RESOLUTIONS) if (q.contains(r)) return r;
+        return "";
+    }
+
+    /** Sizes for a resolution in MB per item (movie or episode), or null. */
+    public double[] sizeFor(String app, String res) {
+        Map<String, double[]> m = sizes.get(app);
+        return m == null ? null : m.get(res);
+    }
+
+    /** Human size: "700 MB", "1.5 GB". */
+    public static String human(double mb) {
+        if (mb >= 1000) {
+            double gb = mb / 1024.0;
+            return (gb == Math.floor(gb) ? String.valueOf((int) gb) : String.format(Locale.US, "%.1f", gb)) + " GB";
+        }
+        return ((int) Math.round(mb)) + " MB";
+    }
+
+    private static final String PREFS = "stack_presets";
+
+    /** True once quality profiles were applied: SYNC STACK then leaves quality and size alone. */
+    public static boolean wasApplied(Context ctx) {
+        try {
+            return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("quality_applied", false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static void markApplied(Context ctx) {
+        try {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("quality_applied", true).apply();
+        } catch (Throwable ignored) {
+            // the flag only skips the old built-in rules
+        }
+    }
+
     // ------------------------------------------------------------------ apply
 
     /** Blocking: run it on a worker thread. Progress goes to {@code log}. Returns true when nothing failed. */
@@ -164,8 +217,10 @@ public final class StackPresets {
         boolean ok = true;
         if (!sel.indexerIds.isEmpty()) ok &= applyIndexers(ctx, sel, log);
         if (!sel.profileIds.isEmpty()) {
-            if (sel.radarr) ok &= applyQuality(radarrAdapter(ctx), "radarr", sel, log);
-            if (sel.sonarr) ok &= applyQuality(sonarrAdapter(ctx), "sonarr", sel, log);
+            boolean any = false;
+            if (sel.radarr) { boolean r = applyQuality(radarrAdapter(ctx), "radarr", sel, log); ok &= r; any |= r; }
+            if (sel.sonarr) { boolean r = applyQuality(sonarrAdapter(ctx), "sonarr", sel, log); ok &= r; any |= r; }
+            if (any) markApplied(ctx);
         }
         return ok;
     }
@@ -258,7 +313,7 @@ public final class StackPresets {
                     api.simpleCommand("ApplicationIndexerSync");
                     log.line("  ✔ Indexers are being pushed to Radarr and Sonarr");
                 } catch (Throwable t) {
-                    log.line("  • Could not trigger the push; tap SYNC STACK to finish");
+                    log.line("  • Could not trigger the push; tap FULL SYNC to finish");
                 }
             }
         } catch (Throwable t) {
@@ -411,12 +466,9 @@ public final class StackPresets {
         // 2. size limits (global per quality in *arr)
         if (sel.sizeLimits) {
             try {
-                Map<String, double[]> want = new LinkedHashMap<>();
-                for (Profile p : chosen) {
-                    double[] s = p.sizes.get(app);
-                    if (s == null) continue;
-                    for (String q : p.qualities) want.put(q, s);
-                }
+                // One rule per resolution for every quality of that resolution (web, HDTV, Blu-ray ...), so the
+                // profiles never fight over a shared quality. Remux and raw disc qualities are left alone.
+                double minutes = Math.max(1, runtime.containsKey(app) ? runtime.get(app) : 60);
                 JSONArray defs = arr.defs();
                 int changed = 0;
                 for (int i = 0; i < defs.length(); i++) {
@@ -424,15 +476,23 @@ public final class StackPresets {
                     if (d == null) continue;
                     JSONObject quality = d.optJSONObject("quality");
                     String qn = quality == null ? "" : quality.optString("name");
-                    double[] s = want.get(qn);
+                    String lower = qn.toLowerCase(Locale.ROOT);
+                    if (lower.contains("remux") || lower.contains("raw") || lower.contains("br-disk")) continue;
+                    double[] s = sizeFor(app, resolutionOf(qn));
                     if (s == null) continue;
-                    d.put("minSize", s[0]);
-                    d.put("preferredSize", s[1]);
-                    d.put("maxSize", s[2]);
+                    d.put("minSize", round2(s[0] / minutes));
+                    d.put("preferredSize", round2(s[1] / minutes));
+                    d.put("maxSize", round2(s[2] / minutes));
                     arr.updateDef(d);
                     changed++;
                 }
-                log.line("  ✔ Size limits set for " + changed + " qualities");
+                Map<String, double[]> m = sizes.get(app);
+                StringBuilder sum = new StringBuilder();
+                if (m != null) for (Map.Entry<String, double[]> e : m.entrySet()) {
+                    if (sum.length() > 0) sum.append(", ");
+                    sum.append(e.getKey()).append(' ').append(human(e.getValue()[0])).append('–').append(human(e.getValue()[2]));
+                }
+                log.line("  ✔ Size limits set for " + changed + " qualities (" + sum + ("radarr".equals(app) ? " per movie)" : " per episode)"));
             } catch (Throwable t) {
                 ok = false;
                 log.line("  ✖ Size limits: " + t.getMessage());
@@ -472,6 +532,8 @@ public final class StackPresets {
         }
         return ok;
     }
+
+    private static double round2(double v) { return Math.round(v * 100.0) / 100.0; }
 
     private static JSONObject formatBody(Format f) throws Exception {
         JSONObject b = new JSONObject();

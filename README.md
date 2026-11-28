@@ -37,11 +37,11 @@ All services listen on the phone and on your local network only.
 ## Features
 
 - **One app, one account.** A single username and password for Jellyfin, Sonarr, Radarr, Prowlarr and
-  Transmission (Settings › Security & Identity). With an account set, the web interfaces always ask for it, so
+  Transmission, kept in sync from the Media tab (**SYNC ACCOUNTS**, next to FULL SYNC and SETUP PRESETS). With an account set, the web interfaces always ask for it, so
   signing out really signs out.
 - **Built-in clients.** Full Sonarr, Radarr, Prowlarr and Transmission screens inside the app (library, add,
   interactive search, calendar, queue, history, wanted, system), plus a Jellyfin library browser.
-- **SYNC STACK.** One tap connects everything: download folders, Transmission as the download client,
+- **FULL SYNC.** One tap connects everything: download folders, Transmission as the download client,
   Prowlarr indexers pushed to Sonarr/Radarr, API keys and existing media.
 - **Setup presets.** Ready-made Prowlarr indexers (public, grouped by general / movies / TV / anime, each tested when
   added) and Radarr/Sonarr quality profiles with sensible size limits (*Saver 720p*, *Balanced 1080p*, *High 4K*),
@@ -83,15 +83,24 @@ All services listen on the phone and on your local network only.
 **SETUP PRESETS** (Media tab) applies a curated configuration to Prowlarr, Radarr and Sonarr. The services must be
 installed and running.
 
-| Profile | Qualities | Size limits (Radarr / Sonarr) |
+| Profile | Qualities |
+| :--- | :--- |
+| **Saver 720p** | 720p web / HDTV / Blu-ray, prefers x265 |
+| **Balanced 1080p** | 1080p web / HDTV / Blu-ray |
+| **High 4K** | 4K web / Blu-ray with 1080p as fallback, no remux |
+
+Size limits are set per resolution, for every quality of that resolution:
+
+| Resolution | Movie (min – max, typical) | Episode (min – max, typical) |
 | :--- | :--- | :--- |
-| **Saver 720p** | 720p web / HDTV / Blu-ray, prefers x265 | movie up to ~1.5 GB, episode up to ~500 MB |
-| **Balanced 1080p** | 1080p web / HDTV / Blu-ray | movie up to ~4 GB, episode up to ~1.5 GB |
-| **High 4K** | 4K and 1080p web / Blu-ray, no remux | loose limits, needs plenty of storage |
+| HD 720p | 400 MB – 2 GB (≈ 900 MB) | 100 MB – 700 MB (≈ 250 MB) |
+| FHD 1080p | 700 MB – 4 GB (≈ 1.5 GB) | 150 MB – 1 GB (≈ 400 MB) |
+| 4K | 2 GB – 12 GB (≈ 5 GB) | 400 MB – 3 GB (≈ 1.2 GB) |
 
 - Profiles are created as `Jellyarr <name>`; applying again updates them in place. Your own profiles are never changed.
-- Size limits are quality definitions (MB per minute), which *Radarr and Sonarr share across all profiles*: the last
-  preset applied wins for the qualities it covers. Turn them off in the dialog if you manage them yourself.
+- *Radarr and Sonarr store sizes in MB per minute*; the app converts using a typical runtime of 120 minutes per
+  movie and 45 minutes per episode. Turn them off in the dialog if you manage them yourself.
+- Once presets are applied, FULL SYNC no longer applies its built-in quality rules (no 4K, 100 MB/min cap).
 - Smart filters are custom formats that score CAM/Telesync, 3D and hardcoded-subtitle releases at -10000 (rejected).
   They need Radarr 4+ / Sonarr 4+; on older versions they are skipped.
 - Indexers are 10 popular public trackers. Each one is tested when added and skipped if the test fails; the ones behind
@@ -115,7 +124,7 @@ You are responsible for what you download; check the laws that apply to you.
    - **Unrestricted battery usage**, so Android does not stop the server in the background.
 3. Open Jellyarr and wait for the first-run setup (the runtime is unpacked once).
 4. Create the unified account when asked, then tap **START SERVER**.
-5. Install the companion services from the **Media** tab and tap **SYNC STACK**.
+5. Install the companion services from the **Media** tab and tap **FULL SYNC**.
 6. Optional: tap **SETUP PRESETS** to add indexers and a quality profile (see *Setup presets* below).
 
 Jellyfin is then available at `http://<phone-ip>:8096` from any device on your network.

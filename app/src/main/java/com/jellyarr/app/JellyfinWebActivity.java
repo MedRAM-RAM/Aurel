@@ -141,6 +141,14 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
+        // The web UIs are laid out for the browser's default text size. Following a large system font size
+        // (textZoom > 100) makes Radarr / Sonarr / Prowlarr text overflow their fixed-height rows and toolbars.
+        settings.setTextZoom(100);
+        // The app may run right-to-left (Arabic); the pages handle their own direction, so the WebView itself
+        // stays left-to-right (an RTL WebView can shift the page and its horizontal scrolling).
+        web.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        // No white flash behind the dark *arr pages while they load.
+        web.setBackgroundColor(AppTheme.bg());
 
         String defaultUa = settings.getUserAgentString();
         if (defaultUa != null && !defaultUa.contains("Mobile")) {
