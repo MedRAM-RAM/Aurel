@@ -152,6 +152,83 @@ public final class StremioBridge {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    // ---- per-URL settings: a configured addon URL (/<key>/c/<settings>/...) carries its own settings, like any
+    // other configurable Stremio addon. They override the phone's settings for that request only.
+    private static final ThreadLocal<JSONObject> REQ_CFG = new ThreadLocal<>();
+
+    private static boolean cfgBool(Context c, String k, boolean d) {
+        JSONObject o = REQ_CFG.get();
+        if (o != null && o.has(k)) return o.optBoolean(k, d);
+        return prefs(c).getBoolean(k, d);
+    }
+
+    private static String cfgStr(Context c, String k, String d) {
+        JSONObject o = REQ_CFG.get();
+        if (o != null && o.has(k)) return o.optString(k, d);
+        return prefs(c).getString(k, d);
+    }
+
+    private static int cfgInt(Context c, String k, int d) {
+        JSONObject o = REQ_CFG.get();
+        if (o != null && o.has(k)) return o.optInt(k, d);
+        try {
+            return prefs(c).getInt(k, d);
+        } catch (ClassCastException e) {
+            return d;
+        }
+    }
+
+    /** Setting names a configured URL may carry (the same names the phone stores). */
+    static final String[] URL_SETTINGS = {"torrents", "catalogs", "subtitles", "sub_langs", "subdl_key", "wyzie_key",
+            "subsource_key", "oscom_key", "sub_addons", "cat_addons", "stream_links", "sub_sync", "sub_hi", "sub_titles",
+            "sub_osv3", "sub_verify_oscom", "max_torrents", "sub_max", "sub_verify", "sub_budget", "sub_min_acc"};
+
+    /** base64url (no padding) JSON of {@code settings}, keeping only the names in {@link #URL_SETTINGS}. */
+    public static String encodeUrlSettings(JSONObject settings) {
+        try {
+            JSONObject o = new JSONObject();
+            for (String k : URL_SETTINGS) if (settings.has(k)) o.put(k, settings.get(k));
+            return android.util.Base64.encodeToString(o.toString().getBytes(StandardCharsets.UTF_8),
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    static JSONObject decodeUrlSettings(String seg) {
+        try {
+            byte[] b = android.util.Base64.decode(seg, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING);
+            JSONObject in = new JSONObject(new String(b, StandardCharsets.UTF_8));
+            JSONObject o = new JSONObject();
+            for (String k : URL_SETTINGS) if (in.has(k)) o.put(k, in.get(k));
+            return o;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** The phone's current settings, as a configured URL would carry them (to prefill the web configure page). */
+    public static String currentUrlSettings(Context c) {
+        try {
+            JSONObject o = new JSONObject();
+            java.util.Map<String, ?> all = prefs(c).getAll();
+            for (String k : URL_SETTINGS) if (all.containsKey(k)) o.put(k, all.get(k));
+            return encodeUrlSettings(o);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** Web page (on the Jellyarr site) that builds a configured addon URL. */
+    public static final String CONFIGURE_PAGE = "https://jellyarr.medram.win/addon/";
+
+    /** The configure page, prefilled with this addon's address and the phone's settings (in the #fragment only). */
+    public static String configurePageUrl(Context c) {
+        String pub = getPublicUrl(c);
+        String base = (pub.isEmpty() ? getLanManifestUrl(c).replace("/manifest.json", "") : pub + "/" + getKey(c));
+        return CONFIGURE_PAGE + "#base=" + enc(base) + "&cfg=" + currentUrlSettings(c);
+    }
+
     public static boolean isEnabled(Context c) { return prefs(c).getBoolean("enabled", false); }
 
     public static void setEnabled(Context c, boolean on) {
@@ -159,20 +236,20 @@ public final class StremioBridge {
         if (on) getInstance().start(c); else getInstance().stop();
     }
 
-    public static boolean isTorrentsEnabled(Context c) { return prefs(c).getBoolean("torrents", true); }
+    public static boolean isTorrentsEnabled(Context c) { return cfgBool(c, "torrents", true); }
 
     public static void setTorrentsEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("torrents", on).apply(); }
 
-    public static boolean isCatalogsEnabled(Context c) { return prefs(c).getBoolean("catalogs", true); }
+    public static boolean isCatalogsEnabled(Context c) { return cfgBool(c, "catalogs", true); }
 
     public static void setCatalogsEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("catalogs", on).apply(); }
 
-    public static boolean isSubtitlesEnabled(Context c) { return prefs(c).getBoolean("subtitles", true); }
+    public static boolean isSubtitlesEnabled(Context c) { return cfgBool(c, "subtitles", true); }
 
     public static void setSubtitlesEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("subtitles", on).apply(); }
 
     /** ISO 639-2 codes of the subtitle languages to offer, in order (e.g. "ara,eng"). Empty means every language. */
-    public static String getSubtitleLangs(Context c) { return prefs(c).getString("sub_langs", "ara,eng"); }
+    public static String getSubtitleLangs(Context c) { return cfgStr(c, "sub_langs", "ara,eng"); }
 
     public static void setSubtitleLangs(Context c, String langs) {
         prefs(c).edit().putString("sub_langs", normalizeLangs(langs)).apply();
@@ -195,7 +272,7 @@ public final class StremioBridge {
     }
 
     // SubDL (free API key from the SubDL account page), searched directly from this phone.
-    public static String getSubdlKey(Context c) { return prefs(c).getString("subdl_key", ""); }
+    public static String getSubdlKey(Context c) { return cfgStr(c, "subdl_key", ""); }
 
     public static boolean setSubdlKey(Context c, String key) {
         String v = key == null ? "" : key.trim();
@@ -204,11 +281,11 @@ public final class StremioBridge {
         return true;
     }
 
-    public static String getWyzieKey(Context c) { return prefs(c).getString("wyzie_key", ""); }
+    public static String getWyzieKey(Context c) { return cfgStr(c, "wyzie_key", ""); }
     public static boolean setWyzieKey(Context c, String k) { return saveKey(c, "wyzie_key", k); }
-    public static String getSubsourceKey(Context c) { return prefs(c).getString("subsource_key", ""); }
+    public static String getSubsourceKey(Context c) { return cfgStr(c, "subsource_key", ""); }
     public static boolean setSubsourceKey(Context c, String k) { return saveKey(c, "subsource_key", k); }
-    public static String getOscomKey(Context c) { return prefs(c).getString("oscom_key", ""); }
+    public static String getOscomKey(Context c) { return cfgStr(c, "oscom_key", ""); }
     public static boolean setOscomKey(Context c, String k) { return saveKey(c, "oscom_key", k); }
 
     private static boolean saveKey(Context c, String pref, String key) {
@@ -219,7 +296,7 @@ public final class StremioBridge {
     }
 
     /** Other Stremio subtitle addons to ask as well (SubSource, SubHero, OpenSubtitles V3+...), one address per line. */
-    public static String getSubAddons(Context c) { return prefs(c).getString("sub_addons", ""); }
+    public static String getSubAddons(Context c) { return cfgStr(c, "sub_addons", ""); }
 
     public static boolean setSubAddons(Context c, String text) {
         String n = normalizeAddonList(text);
@@ -229,7 +306,7 @@ public final class StremioBridge {
     }
 
     /** Other Stremio catalog addons whose lists are added to this one, one address per line. */
-    public static String getCatAddons(Context c) { return prefs(c).getString("cat_addons", ""); }
+    public static String getCatAddons(Context c) { return cfgStr(c, "cat_addons", ""); }
 
     public static boolean setCatAddons(Context c, String text) {
         String n = normalizeAddonList(text);
@@ -324,7 +401,7 @@ public final class StremioBridge {
      * and a public one), "lan" (home network only: the tunnel carries just the addon's lists) or "public".
      */
     public static String getStreamLinks(Context c) {
-        String v = prefs(c).getString("stream_links", "both");
+        String v = cfgStr(c, "stream_links", "both");
         return v.equals("lan") || v.equals("public") ? v : "both";
     }
 
@@ -334,7 +411,7 @@ public final class StremioBridge {
 
     // ---- subtitle options
     private static int intPref(Context c, String k, int d, int lo, int hi) {
-        return Math.max(lo, Math.min(hi, prefs(c).getInt(k, d)));
+        return Math.max(lo, Math.min(hi, cfgInt(c, k, d)));
     }
 
     private static boolean saveInt(Context c, String k, String text, int lo, int hi) {
@@ -363,7 +440,7 @@ public final class StremioBridge {
 
     /** "auto" shifts subtitles that are clearly out of sync, "check" only reports it, "off" never touches them. */
     public static String getSubSync(Context c) {
-        String v = prefs(c).getString("sub_sync", "auto");
+        String v = cfgStr(c, "sub_sync", "auto");
         return v.equals("check") || v.equals("off") ? v : "auto";
     }
     public static void setSubSync(Context c, String v) {
@@ -371,21 +448,21 @@ public final class StremioBridge {
     }
     /** "any", "exclude" or "prefer" for hearing-impaired subtitles. */
     public static String getSubHi(Context c) {
-        String v = prefs(c).getString("sub_hi", "any");
+        String v = cfgStr(c, "sub_hi", "any");
         return v.equals("exclude") || v.equals("prefer") ? v : "any";
     }
     public static void setSubHi(Context c, String v) {
         prefs(c).edit().putString("sub_hi", v.equals("exclude") || v.equals("prefer") ? v : "any").apply();
     }
-    public static boolean isSubTitles(Context c) { return prefs(c).getBoolean("sub_titles", true); }
+    public static boolean isSubTitles(Context c) { return cfgBool(c, "sub_titles", true); }
     public static void setSubTitles(Context c, boolean on) { prefs(c).edit().putBoolean("sub_titles", on).apply(); }
-    public static boolean isOsV3(Context c) { return prefs(c).getBoolean("sub_osv3", true); }
+    public static boolean isOsV3(Context c) { return cfgBool(c, "sub_osv3", true); }
     public static void setOsV3(Context c, boolean on) { prefs(c).edit().putBoolean("sub_osv3", on).apply(); }
     /** Checking OpenSubtitles.com results downloads them, which counts against the key's daily quota. */
-    public static boolean isVerifyOscom(Context c) { return prefs(c).getBoolean("sub_verify_oscom", false); }
+    public static boolean isVerifyOscom(Context c) { return cfgBool(c, "sub_verify_oscom", false); }
     public static void setVerifyOscom(Context c, boolean on) { prefs(c).edit().putBoolean("sub_verify_oscom", on).apply(); }
 
-    public static int getMaxTorrents(Context c) { return prefs(c).getInt("max_torrents", 15); }
+    public static int getMaxTorrents(Context c) { return cfgInt(c, "max_torrents", 15); }
 
     public static void setMaxTorrents(Context c, int n) {
         prefs(c).edit().putInt("max_torrents", Math.max(1, Math.min(50, n))).apply();
@@ -577,7 +654,11 @@ public final class StremioBridge {
         } catch (java.net.UnknownHostException e) {
             return "The name " + publicHostName(pub) + " does not exist (DNS). Check the public hostname in Cloudflare and the address typed here.";
         } catch (javax.net.ssl.SSLException e) {
-            return "HTTPS failed: " + e.getMessage();
+            String m = String.valueOf(e.getMessage());
+            if (m.contains("HANDSHAKE_FAILURE") || m.contains("handshake")) {
+                return "HTTPS refused by Cloudflare (SSL handshake failure): this hostname has no certificate. Use a name one level under your domain (for example stremio.example.com, not a.b.example.com), or wait a few minutes after creating it.";
+            }
+            return "HTTPS failed: " + m;
         } catch (java.net.SocketTimeoutException e) {
             return "No answer in time: the tunnel may be starting or the phone has no internet.";
         } catch (Throwable t) {
@@ -736,6 +817,7 @@ public final class StremioBridge {
             Log.d(TAG, "connection: " + t.getMessage());
         } finally {
             LAN_SELF.remove();
+            REQ_CFG.remove();
         }
     }
 
@@ -895,11 +977,22 @@ public final class StremioBridge {
         String prefix = "/" + key + "/";
         if (!path.startsWith(prefix)) return Resp.text(404, "Not found");
         String rest = path.substring(prefix.length());
+        // Configured URL: /<key>/c/<settings>/... carries its own settings, and every link it hands out keeps them.
+        String cfgPart = "";
+        if (rest.startsWith("c/")) {
+            int slash = rest.indexOf('/', 2);
+            String seg = slash < 0 ? rest.substring(2) : rest.substring(2, slash);
+            JSONObject cfg = decodeUrlSettings(seg);
+            if (cfg == null) return Resp.text(400, "Invalid addon settings in the URL. Configure the addon again.");
+            REQ_CFG.set(cfg);
+            cfgPart = "/c/" + seg;
+            rest = slash < 0 ? "" : rest.substring(slash + 1);
+        }
         String pub = getPublicUrl(c);
-        String self = (pub.isEmpty() ? "http://" + publicHost(req.host) + ":" + PORT : pub) + "/" + key;
+        String self = (pub.isEmpty() ? "http://" + publicHost(req.host) + ":" + PORT : pub) + "/" + key + cfgPart;
         if (!pub.isEmpty()) {
             String lanIp = NetworkUtils.getRawLanIp();
-            String lanSelf = lanIp != null && !lanIp.isEmpty() ? "http://" + lanIp + ":" + PORT + "/" + key : null;
+            String lanSelf = lanIp != null && !lanIp.isEmpty() ? "http://" + lanIp + ":" + PORT + "/" + key + cfgPart : null;
             String mode = getStreamLinks(c);
             if (lanSelf != null) {
                 if (mode.equals("lan")) self = lanSelf;        // only the lists travel through the tunnel
@@ -908,7 +1001,14 @@ public final class StremioBridge {
         }
 
         if (rest.equals("manifest.json")) return Resp.json(manifest(c), 0);
-        if (rest.isEmpty() || rest.equals("configure")) return Resp.text(200, "Jellyarr Bridge: add " + self + "/manifest.json to AIOStreams or Stremio.");
+        if (rest.equals("configure")) {
+            // Stremio's "Configure" button: the web page on the Jellyarr site, prefilled (fragment only, never sent).
+            JSONObject cur = REQ_CFG.get();
+            String base = self.replace(cfgPart, "");
+            return Resp.redirect(CONFIGURE_PAGE + "#base=" + enc(base) + "&cfg="
+                    + (cur != null ? encodeUrlSettings(cur) : currentUrlSettings(c)));
+        }
+        if (rest.isEmpty()) return Resp.text(200, "Jellyarr Bridge: add " + self + "/manifest.json to AIOStreams or Stremio.");
 
         String[] seg = rest.split("/");
         if (seg.length >= 2 && seg[0].equals("play")) return play(c, seg[1]);
@@ -1037,7 +1137,7 @@ public final class StremioBridge {
             addExternalCatalogs(c, catalogs);
         }
         m.put("catalogs", catalogs);
-        m.put("behaviorHints", new JSONObject().put("configurable", false).put("configurationRequired", false));
+        m.put("behaviorHints", new JSONObject().put("configurable", true).put("configurationRequired", false));
         return m;
     }
 

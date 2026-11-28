@@ -10958,6 +10958,21 @@ public final class JellyarrActivity extends AppCompatActivity
         urlBtns.addView(openStremio, ob);
         urlBtns.addView(newKey, new LinearLayout.LayoutParams(0, dp(40), 1.0f));
         card.addView(urlBtns);
+        // Like other Stremio addons: a web page builds the addon URL, with the chosen settings inside the URL.
+        Button configureWeb = UiKit.primary(this, buttonLabel("CONFIGURE ON THE WEB"), v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse(com.jellyarr.app.services.StremioBridge.configurePageUrl(ctx))));
+            } catch (Throwable t) {
+                Toast.makeText(ctx, I18n.tr("No browser found."), Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams cwLp = new LinearLayout.LayoutParams(-1, dp(42));
+        cwLp.topMargin = dp(6);
+        card.addView(configureWeb, cwLp);
+        TextView cwHint = UiKit.caption(this, I18n.tr("Opens the Jellyarr site with this addon's address and your current settings. Change them there and install: the settings travel inside the addon URL, so each URL keeps its own."));
+        cwHint.setPadding(0, dp(4), 0, dp(4));
+        card.addView(cwHint);
 
         // Public address: one HTTPS address (tunnel) that reaches port 7070; everything is served through it.
         LinearLayout pubRow = UiKit.row(this);
