@@ -53,7 +53,7 @@ Jellyarr is engineered around strict security invariants to ensure user safety:
 
 ### 4. Local Network & Socket Bounds
 - Kestrel web server bindings are limited to the local loopback interface (`127.0.0.1:8096`) and the device's local Wi-Fi / Tailscale subnet addresses.
-- Jellyarr does not perform automatic UPnP port opening or expose ports to public WAN interfaces without user-configured network tunnels.
+- Jellyarr does not perform automatic UPnP port opening or expose ports to public WAN interfaces.
 
 ### 5. Reproducible Builds & Source Auditing
 - All build configurations, ProGuard/R8 rules, and dependency manifests are fully open-source.
