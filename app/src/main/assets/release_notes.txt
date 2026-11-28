@@ -1,4 +1,14 @@
-What's new in 3.1.0 (beta)
+What's new in 3.1.1 (beta)
+- Setup presets, new size limits per resolution. FHD 1080p: movie 700 MB to 4 GB (about 1.5 GB), episode 150 MB to 1 GB (about 400 MB). HD 720p a little less, 4K more (movie 2 to 12 GB, episode 400 MB to 3 GB).
+- Setup presets screen redesigned: profile cards you tap to choose, showing qualities and sizes; a size table; indexer filters by category with Select all / None; switches; a live summary of what will be applied.
+- Once presets are applied, FULL SYNC no longer applies its old built-in quality rules (no 4K, 100 MB/min cap), which used to undo the presets.
+- Radarr and Sonarr: the search buttons are now Automatic search and Manual search (movie, season, episode and the Wanted lists).
+- Account sync moved to the Media tab, next to FULL SYNC and SETUP PRESETS (new SYNC ACCOUNTS button).
+- SYNC STACK is now called FULL SYNC (Arabic: المزامنة الكاملة).
+- Account sync: when a service refuses a setting it sent back itself (HTTP 400), the field is left out and the request is retried; the error now names the field.
+- Radarr / Sonarr / Prowlarr web screens: text size no longer follows a large system font (broken rows), the page stays left-to-right in Arabic, and no white flash while loading.
+
+From 3.1.0:
 - SETUP PRESETS (Media tab): pick 10 popular public indexers (Cloudflare-protected ones use the built-in solver) and Radarr/Sonarr quality profiles with size limits (Saver 720p, Balanced 1080p, High 4K) plus smart filters.
 - Stremio addon (port 7070): Jellyfin and Prowlarr streams through TorrServer for AIOStreams, with catalogs, subtitles and home-network-only links.
 - Subtitles: automatic timing sync and checking of the best subtitles per language (Stremio and Nuvio), with new options in Settings.

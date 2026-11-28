@@ -761,7 +761,7 @@ public final class SonarrTabView {
             });
         });
 
-        Button search = UiKit.primary(act, I18n.tr("Search"), v ->
+        Button search = UiKit.primary(act, I18n.tr("Automatic search"), v ->
                 runAction(v, api -> { api.searchSeries(id); return null; }, "Search started for monitored episodes.", null));
         Button refreshBtn = UiKit.outline(act, I18n.tr("Refresh"), v ->
                 runAction(v, api -> { api.refreshSeries(id); return null; }, "Refresh queued.", null));
@@ -877,9 +877,9 @@ public final class SonarrTabView {
             });
         });
 
-        Button search = UiKit.outline(act, I18n.tr("Search"), v ->
+        Button search = UiKit.outline(act, I18n.tr("Automatic"), v ->
                 runAction(v, api -> { api.searchSeason(id, seasonNo); return null; }, "Season search started.", null));
-        Button releases = UiKit.outline(act, I18n.tr("Releases"), v ->
+        Button releases = UiKit.outline(act, I18n.tr("Manual"), v ->
                 showReleases(seasonNo, 0, id, series.optString("title", "") + " · " + label));
         final Button toggle = UiKit.tonal(act, I18n.tr(expandedSeasons.contains(seasonNo) ? "Hide" : "Episodes"), null);
         card.addView(UiKit.buttonRow(act, search, releases, toggle));
@@ -995,9 +995,9 @@ public final class SonarrTabView {
             o.setPadding(0, dp(8), 0, 0);
             s.box.addView(o);
         }
-        Button search = UiKit.primary(act, I18n.tr("Search"), v ->
+        Button search = UiKit.primary(act, I18n.tr("Automatic search"), v ->
                 runAction(v, api -> { api.searchEpisode(epId); return null; }, "Episode search started.", s::dismiss));
-        Button releases = UiKit.outline(act, I18n.tr("Releases"), v -> {
+        Button releases = UiKit.outline(act, I18n.tr("Manual search"), v -> {
             s.dismiss();
             showReleases(-1, epId, seriesId, series.optString("title", "") + " · " + code);
         });
@@ -1861,7 +1861,13 @@ public final class SonarrTabView {
         tlp.setMarginEnd(dp(10));
         row.addView(tx, tlp);
         final int epId = e.optInt("id");
-        row.addView(compact(UiKit.outline(act, I18n.tr("Search"), v ->
+        final int wantedSeriesId = s != null ? s.optInt("id") : e.optInt("seriesId");
+        final String wantedTitle = (s != null ? s.optString("title", "") : "") + " · " + episodeCode(e);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, dp(32));
+        mlp.setMarginEnd(dp(6));
+        row.addView(compact(UiKit.outline(act, I18n.tr("Manual"), v ->
+                showReleases(-1, epId, wantedSeriesId, wantedTitle))), mlp);
+        row.addView(compact(UiKit.outline(act, I18n.tr("Automatic"), v ->
                 runAction(v, api -> { api.searchEpisode(epId); return null; }, "Episode search started.", null))),
                 new LinearLayout.LayoutParams(-2, dp(32)));
         if (s != null && s.optInt("id") > 0) {

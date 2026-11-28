@@ -685,12 +685,12 @@ public final class RadarrTabView {
             hero.addView(o);
         }
 
-        final Button search = UiKit.primary(act, tr("Search"), null);
+        final Button search = UiKit.primary(act, tr("Automatic search"), null);
         search.setOnClickListener(v -> action(search, api -> {
             api.searchMovie(id);
             return null;
         }, tr("Search started. Radarr grabs the best release it finds."), null));
-        Button interactive = UiKit.outline(act, tr("Interactive search"), v -> {
+        Button interactive = UiKit.outline(act, tr("Manual search"), v -> {
             if (!debounce()) showReleases(id, title);
         });
         hero.addView(UiKit.buttonRow(act, search, interactive));
@@ -1576,7 +1576,7 @@ public final class RadarrTabView {
         tx.addView(rowMeta(joinDot(q, when)));
         row.addView(tx, textLp());
         final int mid = m.optInt("id");
-        final Button s = UiKit.tonal(act, tr("Search"), null);
+        final Button s = UiKit.tonal(act, tr("Automatic"), null);
         s.setOnClickListener(v -> action(s, api -> {
             api.searchMovie(mid);
             return null;
@@ -1584,6 +1584,13 @@ public final class RadarrTabView {
             s.setText(tr("Queued"));
             setBusy(s, true);
         }));
+        final String mtitle = RadarrApi.str(m, "title");
+        Button manual = UiKit.outline(act, tr("Manual"), v -> {
+            if (!debounce()) showReleases(mid, mtitle);
+        });
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, dp(36));
+        mlp.setMarginEnd(dp(6));
+        row.addView(manual, mlp);
         row.addView(s, new LinearLayout.LayoutParams(-2, dp(36)));
         if (mid > 0) row.setOnClickListener(v -> openMovie(mid));
         return row;

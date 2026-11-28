@@ -260,7 +260,7 @@ public final class UnifiedAccount {
             host.put("username", user);
             host.put("password", pass);
             host.put("passwordConfirmation", pass);
-            http("PUT", base + "/config/host/" + host.optInt("id", 1), key, host.toString(), null);
+            putHostConfig(base, key, host);
 
             // Keep the Transmission download client in Radarr / Sonarr in sync with the new credentials.
             if (!"prowlarr".equals(id)) syncTransmissionClient(base, key, user, pass);
@@ -582,7 +582,22 @@ public final class UnifiedAccount {
             }
             if (t.startsWith("{")) {
                 JSONObject o = new JSONObject(t);
-                return o.optString("message", o.optString("errorMessage", o.optString("title", "")));
+                String m = o.optString("message", o.optString("errorMessage", o.optString("title", "")));
+                // ASP.NET problem details: {"title": "...validation errors...", "errors": {"$.field": ["..."]}}
+                JSONObject errs = o.optJSONObject("errors");
+                if (errs != null && errs.length() > 0) {
+                    StringBuilder sb = new StringBuilder(m);
+                    java.util.Iterator<String> it = errs.keys();
+                    int n = 0;
+                    while (it.hasNext() && n++ < 3) {
+                        String k = it.next();
+                        JSONArray v = errs.optJSONArray(k);
+                        sb.append(sb.length() > 0 ? " " : "").append(k.replace("$.", ""));
+                        if (v != null && v.length() > 0) sb.append(": ").append(v.optString(0));
+                    }
+                    return sb.toString();
+                }
+                return m;
             }
             return t.length() > 160 ? t.substring(0, 160) : t;
         } catch (Throwable e) {
@@ -596,6 +611,60 @@ public final class UnifiedAccount {
             return true;
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    private static final java.util.Set<String> AUTH_FIELDS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "authenticationmethod", "authenticationrequired", "username", "password", "passwordconfirmation", "id"));
+
+    /**
+     * PUT /config/host. A newer *arr can refuse a field it reads back from its own GET with a JSON type error
+     * (HTTP 400 problem details naming "$.field"). Those fields are not the ones being changed, so they are dropped
+     * (the service keeps its own value) and the request is sent once more.
+     */
+    private static void putHostConfig(String base, String key, JSONObject host) throws Exception {
+        String url = base + "/config/host/" + host.optInt("id", 1);
+        try {
+            http("PUT", url, key, host.toString(), null);
+        } catch (HttpError e) {
+            if (e.code != 400) throw e;
+            java.util.List<String> bad = new java.util.ArrayList<>();
+            try {
+                JSONObject o = new JSONObject(e.body.trim());
+                JSONObject errs = o.optJSONObject("errors");
+                if (errs != null) {
+                    java.util.Iterator<String> it = errs.keys();
+                    while (it.hasNext()) {
+                        String k = it.next().replace("$.", "");
+                        int dot = k.indexOf('.');
+                        if (dot > 0) k = k.substring(0, dot);
+                        if (!k.isEmpty() && !AUTH_FIELDS.contains(k.toLowerCase(Locale.US))) bad.add(k);
+                    }
+                }
+            } catch (Throwable ignored) {
+                // not problem details: nothing to drop
+            }
+            if (bad.isEmpty()) throw e;
+            JSONObject retry = new JSONObject(host.toString());
+            java.util.Iterator<String> keys = host.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                for (String b : bad) if (b.equalsIgnoreCase(k)) retry.remove(k);
+            }
+            android.util.Log.w("UnifiedAccount", "host config refused fields " + bad + ", retrying without them");
+            http("PUT", url, key, retry.toString(), null);
+        }
+    }
+
+    /** HTTP failure with its status and raw body, so callers can react to specific answers. */
+    static final class HttpError extends Exception {
+        final int code;
+        final String body;
+
+        HttpError(String msg, int code, String body) {
+            super(msg);
+            this.code = code;
+            this.body = body == null ? "" : body;
         }
     }
 
@@ -630,9 +699,9 @@ public final class UnifiedAccount {
             if (code >= 400) {
                 String detail = readableError(sb.toString());
                 String where = url.replaceAll("\\?.*", "").replaceAll("^http://127\\.0\\.0\\.1:\\d+", "");
-                throw new Exception(detail.isEmpty()
+                throw new HttpError(detail.isEmpty()
                         ? String.format(Locale.US, "HTTP %d at %s", code, where)
-                        : String.format(Locale.US, "HTTP %d: %s", code, detail));
+                        : String.format(Locale.US, "HTTP %d: %s", code, detail), code, sb.toString());
             }
             return sb.toString();
         } finally {
