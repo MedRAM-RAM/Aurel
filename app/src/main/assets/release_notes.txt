@@ -1,4 +1,9 @@
-What's new in 3.1.2 (beta)
+What's new in 3.1.3 (beta)
+- Stremio addon works like other configurable addons: a page on the Jellyarr site (jellyarr.medram.win/addon) builds the addon URL with your settings inside it (content, torrents, subtitles, languages, service keys...), then installs it in Stremio or Stremio Web. Each URL keeps its own settings; phone settings are used for anything a URL does not set.
+- New CONFIGURE ON THE WEB button (Settings > Stremio) opens that page with this addon's address and your current settings. Stremio's own Configure button opens it too.
+- TEST PUBLIC ADDRESS explains Cloudflare's SSL handshake failure: the hostname has no certificate (use a name one level under your domain, or wait a few minutes after creating it).
+
+From 3.1.2:
 - Radarr web page: signing in no longer fails with HTTP 400 ("The value 'on' is not valid for RememberMe"). Radarr 7 wants true/false; the app now sends that for Sonarr, Radarr and Prowlarr.
 - Account sync for Radarr: fixed HTTP 400 "AllowedHosts: Must be a comma separated list...". Radarr 7 refuses "*" there; the app still allows every host through the service's environment.
 - Account sync card in the Media tab now appears only after tapping SYNC ACCOUNTS (tap again to hide). A service whose sign-in failed gets an OPEN WEB TO SIGN IN button to do it by hand.
