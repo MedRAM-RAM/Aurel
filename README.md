@@ -3,8 +3,8 @@
 <h1 align="center">Jellyarr</h1>
 
 <p align="center">
-  <b>Jellyfin server and a complete *arr media stack in one Android app (ARM64)</b><br>
-  <i>Runs natively on the phone: no root, no containers, no cloud.</i>
+  <b>Your phone becomes the whole home cinema: library, search, downloads and streaming, managed from one screen.</b><br>
+  <i>Jellyfin, Radarr, Sonarr, Prowlarr, Transmission and a Stremio addon, set up and kept in sync for you.</i>
 </p>
 
 <p align="center">
@@ -18,8 +18,29 @@
 
 ## What it is
 
-Jellyarr turns an Android phone or TV box into a home media server. It hosts **Jellyfin** for streaming and the
-companion services that find, download and organize your media, and wires them together for you.
+Jellyarr is a home media server you carry in your pocket. Install one APK on an Android phone or TV box and it
+runs the full stack natively, without root, containers or a cloud account, then does the tedious part for you:
+
+- **Set up in minutes, not evenings.** One account for every service, ready-made indexers and quality profiles,
+  and a single **FULL SYNC** that wires downloads, indexers, API keys and folders together.
+- **Run it all from the app.** Native screens for Radarr, Sonarr, Prowlarr and Transmission, file naming and
+  organizing, storage across drives, backups and automation. No web dashboards to juggle.
+- **Watch anywhere at home.** Jellyfin for every device, plus a built-in Stremio addon for Stremio and Nuvio:
+  your library, catalogs, torrents streamed while they download, and subtitles that are checked and synced
+  automatically. Just copy the addon URL; nothing to configure on a router or a domain.
+- **Arabic and English**, right-to-left done properly, Material 3 themes.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/01_home.jpg" width="23%" alt="Home: server status, addresses and services" />
+  <img src="docs/screenshots/04_media.jpg" width="23%" alt="Media: Radarr file handling and naming" />
+  <img src="docs/screenshots/02_prowlarr.jpg" width="23%" alt="Prowlarr indexers inside the app" />
+  <img src="docs/screenshots/03_settings.jpg" width="23%" alt="Settings, including the Stremio and Nuvio addon" />
+</p>
+<p align="center"><sub>Home · Media (file handling) · Prowlarr indexers · Settings</sub></p>
+
+## Services
 
 | Service | Port | Role |
 | :--- | :--- | :--- |
