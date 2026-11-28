@@ -43,12 +43,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Jellyarr Bridge: a Stremio addon served from inside the app, so AIOStreams (and Stremio itself)
- * can use the local stack as one source.
+ * Jellyarr Bridge: a Stremio addon served from inside the app, so Stremio, Nuvio and other
+ * Stremio-addon players on the home network can use the local stack as one source.
  *
  * <ul>
  *   <li><b>Catalogs / meta</b>: the Jellyfin movie and TV libraries. Items with an IMDb id are listed
- *       under that id, so AIOStreams shows the local file next to every other source of the title.</li>
+ *       under that id, so the player shows the local file next to every other source of the title.</li>
  *   <li><b>Streams, local</b>: direct-play URLs from Jellyfin, with Jellyfin's external subtitles.</li>
  *   <li><b>Streams, torrents</b>: Prowlarr search results played through TorrServer. Each result is a
  *       {@code /play/<token>} URL here; opening it hands the torrent to TorrServer, picks the right file
@@ -76,8 +76,6 @@ public final class StremioBridge {
     static String wyzieApi = "https://sub.wyzie.io";
     static String subsourceApi = "https://api.subsource.net/api/v1";
     static String oscomApi = "https://api.opensubtitles.com/api/v1";
-    /** How many of the best torrent results also get a home-network entry when a public address is set. */
-    private static final int LAN_TORRENTS = 5;
     /** How long /stream waits for Prowlarr; slower searches keep running and fill the cache for the next request. */
     static long prowlarrBudgetMs = 12000;
     private static final long PROWLARR_TTL_MS = 15 * 60 * 1000L;
@@ -180,7 +178,7 @@ public final class StremioBridge {
 
     /** Setting names a configured URL may carry (the same names the phone stores). */
     static final String[] URL_SETTINGS = {"torrents", "catalogs", "subtitles", "sub_langs", "subdl_key", "wyzie_key",
-            "subsource_key", "oscom_key", "sub_addons", "cat_addons", "stream_links", "sub_sync", "sub_hi", "sub_titles",
+            "subsource_key", "oscom_key", "sub_addons", "cat_addons", "sub_sync", "sub_hi", "sub_titles",
             "sub_osv3", "sub_verify_oscom", "max_torrents", "sub_max", "sub_verify", "sub_budget", "sub_min_acc"};
 
     /** base64url (no padding) JSON of {@code settings}, keeping only the names in {@link #URL_SETTINGS}. */
@@ -224,8 +222,7 @@ public final class StremioBridge {
 
     /** The configure page, prefilled with this addon's address and the phone's settings (in the #fragment only). */
     public static String configurePageUrl(Context c) {
-        String pub = getPublicUrl(c);
-        String base = (pub.isEmpty() ? getLanManifestUrl(c).replace("/manifest.json", "") : pub + "/" + getKey(c));
+        String base = getLanManifestUrl(c).replace("/manifest.json", "");
         return CONFIGURE_PAGE + "#base=" + enc(base) + "&cfg=" + currentUrlSettings(c);
     }
 
@@ -396,19 +393,6 @@ public final class StremioBridge {
         }
     }
 
-    /**
-     * Where video, subtitles and posters are served from when a public address is set: "both" (a home-network entry
-     * and a public one), "lan" (home network only: the tunnel carries just the addon's lists) or "public".
-     */
-    public static String getStreamLinks(Context c) {
-        String v = cfgStr(c, "stream_links", "both");
-        return v.equals("lan") || v.equals("public") ? v : "both";
-    }
-
-    public static void setStreamLinks(Context c, String v) {
-        prefs(c).edit().putString("stream_links", v.equals("lan") || v.equals("public") ? v : "both").apply();
-    }
-
     // ---- subtitle options
     private static int intPref(Context c, String k, int d, int lo, int hi) {
         return Math.max(lo, Math.min(hi, cfgInt(c, k, d)));
@@ -483,30 +467,8 @@ public final class StremioBridge {
         getInstance().tokens.clear();
     }
 
-    /** Optional public base address (e.g. https://jellyarr.example.com) that reaches this phone's port 7070. */
-    public static String getPublicUrl(Context c) { return prefs(c).getString("public_url", ""); }
-
-    /** Saves the public address; returns false (and saves nothing) when it is not a valid http(s) address. */
-    public static boolean setPublicUrl(Context c, String url) {
-        String n = normalizePublicUrl(url);
-        if (n == null) return false;
-        prefs(c).edit().putString("public_url", n).apply();
-        return true;
-    }
-
-    /** "" for empty input, the address without trailing slashes or path-less noise, or null when invalid. */
-    static String normalizePublicUrl(String raw) {
-        String u = raw == null ? "" : raw.trim();
-        if (u.isEmpty()) return "";
-        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
-        if (!u.matches("(?i)https?://[A-Za-z0-9.\\-]+(:\\d{1,5})?(/[A-Za-z0-9._~\\-/]*)?")) return null;
-        return u;
-    }
-
-    /** The manifest URL to paste into an app: the public address when set, else the LAN one. */
+    /** The manifest URL to paste into an app on the home network. */
     public static String getManifestUrl(Context c) {
-        String pub = getPublicUrl(c);
-        if (!pub.isEmpty()) return pub + "/" + getKey(c) + "/manifest.json";
         return getLanManifestUrl(c);
     }
 
@@ -623,52 +585,6 @@ public final class StremioBridge {
         }
     }
 
-    /**
-     * Checks the public address from this phone, through Cloudflare (or whatever serves it): the bridge's /health,
-     * then the manifest. Returns a short verdict with the likely fix. Blocking: call it off the UI thread.
-     */
-    public static String testPublic(Context c) {
-        String pub = getPublicUrl(c);
-        if (pub.isEmpty()) return "No public address is set.";
-        int[] st = new int[1];
-        try {
-            byte[] b = httpBytes("GET", pub + "/health", null, null, 64 * 1024, st);
-            String body = new String(b, StandardCharsets.UTF_8).trim();
-            if (st[0] == 200 && body.equals("ok")) {
-                byte[] m = httpBytes("GET", pub + "/" + getKey(c) + "/manifest.json", null, null, 512 * 1024, st);
-                String mt = new String(m, StandardCharsets.UTF_8).trim();
-                if (st[0] == 200 && mt.startsWith("{") && mt.contains("\"resources\"")) {
-                    return "OK: the public address reaches the addon. Install the public URL in Stremio or AIOStreams.";
-                }
-                return "The address reaches the phone but the manifest answered HTTP " + st[0] + ". Make sure the public address has no extra path.";
-            }
-            if (st[0] == 502 || body.contains("Bad gateway") || body.contains("Error 502")) {
-                return "HTTP 502: the tunnel is connected but cannot reach the addon. In the Cloudflare dashboard set the public hostname's service to HTTP 127.0.0.1:" + PORT + ", and make sure the addon is on.";
-            }
-            if (st[0] == 530 || body.contains("1033") || body.contains("Argo Tunnel error")) {
-                return "HTTP " + st[0] + " (Cloudflare 1033): the tunnel is not connected. Start the tunnel here and check its token.";
-            }
-            if (st[0] == 404) return "HTTP 404: this hostname is not routed to the tunnel, or the path is wrong. Check the public hostname in the Cloudflare dashboard.";
-            if (st[0] == 403) return "HTTP 403: Cloudflare blocked the request (Access policy or WAF). Allow this hostname without login.";
-            return "Unexpected answer HTTP " + st[0] + (body.length() > 0 && body.length() < 120 ? ": " + body : "");
-        } catch (java.net.UnknownHostException e) {
-            return "The name " + publicHostName(pub) + " does not exist (DNS). Check the public hostname in Cloudflare and the address typed here.";
-        } catch (javax.net.ssl.SSLException e) {
-            String m = String.valueOf(e.getMessage());
-            if (m.contains("HANDSHAKE_FAILURE") || m.contains("handshake")) {
-                return "HTTPS refused by Cloudflare (SSL handshake failure): this hostname has no certificate. Use a name one level under your domain (for example stremio.example.com, not a.b.example.com), or wait a few minutes after creating it.";
-            }
-            return "HTTPS failed: " + m;
-        } catch (java.net.SocketTimeoutException e) {
-            return "No answer in time: the tunnel may be starting or the phone has no internet.";
-        } catch (Throwable t) {
-            return "Could not reach it: " + t.getMessage();
-        }
-    }
-
-    private static String publicHostName(String url) {
-        try { return new URL(url).getHost(); } catch (Throwable t) { return url; }
-    }
 
     /**
      * Tries a subtitle provider key ("subdl", "wyzie", "subsource", "oscom") with a search for a well-known title.
@@ -729,15 +645,10 @@ public final class StremioBridge {
         return sb.toString().trim();
     }
 
-    /** Set per request when a public address is configured: the same server reached over the home network. */
-    private static final ThreadLocal<String> LAN_SELF = new ThreadLocal<>();
-
     private String viaOf(Context c, String host) {
         String h = host == null ? "" : host.trim();
         int colon = h.lastIndexOf(':');
         if (colon > 0 && h.indexOf(']') < colon) h = h.substring(0, colon);
-        String pub = getPublicUrl(c);
-        if (!pub.isEmpty() && pub.toLowerCase(Locale.ROOT).contains("//" + h.toLowerCase(Locale.ROOT))) return "public";
         if (h.startsWith("192.168.") || h.startsWith("10.") || h.startsWith("172.") || h.startsWith("100.")
                 || h.equals("localhost") || h.startsWith("127.")) return "lan";
         return h.isEmpty() ? "?" : "other";
@@ -816,7 +727,6 @@ public final class StremioBridge {
         } catch (Throwable t) {
             Log.d(TAG, "connection: " + t.getMessage());
         } finally {
-            LAN_SELF.remove();
             REQ_CFG.remove();
         }
     }
@@ -988,17 +898,7 @@ public final class StremioBridge {
             cfgPart = "/c/" + seg;
             rest = slash < 0 ? "" : rest.substring(slash + 1);
         }
-        String pub = getPublicUrl(c);
-        String self = (pub.isEmpty() ? "http://" + publicHost(req.host) + ":" + PORT : pub) + "/" + key + cfgPart;
-        if (!pub.isEmpty()) {
-            String lanIp = NetworkUtils.getRawLanIp();
-            String lanSelf = lanIp != null && !lanIp.isEmpty() ? "http://" + lanIp + ":" + PORT + "/" + key + cfgPart : null;
-            String mode = getStreamLinks(c);
-            if (lanSelf != null) {
-                if (mode.equals("lan")) self = lanSelf;        // only the lists travel through the tunnel
-                else if (mode.equals("both")) LAN_SELF.set(lanSelf);
-            }
-        }
+        String self = "http://" + publicHost(req.host) + ":" + PORT + "/" + key + cfgPart;
 
         if (rest.equals("manifest.json")) return Resp.json(manifest(c), 0);
         if (rest.equals("configure")) {
@@ -1008,7 +908,7 @@ public final class StremioBridge {
             return Resp.redirect(CONFIGURE_PAGE + "#base=" + enc(base) + "&cfg="
                     + (cur != null ? encodeUrlSettings(cur) : currentUrlSettings(c)));
         }
-        if (rest.isEmpty()) return Resp.text(200, "Jellyarr Bridge: add " + self + "/manifest.json to AIOStreams or Stremio.");
+        if (rest.isEmpty()) return Resp.text(200, "Jellyarr Bridge: add " + self + "/manifest.json to Stremio or Nuvio.");
 
         String[] seg = rest.split("/");
         if (seg.length >= 2 && seg[0].equals("play")) return play(c, seg[1]);
@@ -2682,28 +2582,21 @@ public final class StremioBridge {
                     if ("Video".equals(t) && res.isEmpty()) res = resolutionLabel(st.optInt("Width", 0), st.optInt("Height", 0));
                 }
             }
-            String lan = LAN_SELF.get();
-            List<String> bases = new ArrayList<>();
-            if (lan != null) bases.add(lan);
-            bases.add(self);
-            for (String base : bases) {
-                boolean lanVariant = lan != null && base.equals(lan);
-                JSONArray vsubs = new JSONArray();
-                collectExternalSubs(ms, itemId, msId, base, vsubs);
-                JSONObject s = new JSONObject();
-                s.put("name", "Jellyarr\n📁 " + (res.isEmpty() ? "Local" : res) + (lan == null ? "" : lanVariant ? " · 🏠 LAN" : " · 🌐"));
-                String desc = "🏠 Jellyfin library\n📄 " + file + (size > 0 ? "\n💾 " + human(size) : "");
-                s.put("title", desc);
-                s.put("description", desc);
-                s.put("url", base + "/jf/video/" + itemId + "/" + enc(msId));
-                if (vsubs.length() > 0) s.put("subtitles", vsubs);
-                JSONObject hints = new JSONObject();
-                hints.put("bingeGroup", "jellyarr-local");
-                hints.put("filename", lanVariant ? file + " [LAN]" : file);
-                if (size > 0) hints.put("videoSize", size);
-                s.put("behaviorHints", hints);
-                out.put(s);
-            }
+            JSONArray vsubs = new JSONArray();
+            collectExternalSubs(ms, itemId, msId, self, vsubs);
+            JSONObject s = new JSONObject();
+            s.put("name", "Jellyarr\n📁 " + (res.isEmpty() ? "Local" : res));
+            String desc = "🏠 Jellyfin library\n📄 " + file + (size > 0 ? "\n💾 " + human(size) : "");
+            s.put("title", desc);
+            s.put("description", desc);
+            s.put("url", self + "/jf/video/" + itemId + "/" + enc(msId));
+            if (vsubs.length() > 0) s.put("subtitles", vsubs);
+            JSONObject hints = new JSONObject();
+            hints.put("bingeGroup", "jellyarr-local");
+            hints.put("filename", file);
+            if (size > 0) hints.put("videoSize", size);
+            s.put("behaviorHints", hints);
+            out.put(s);
         }
     }
 
@@ -2775,26 +2668,18 @@ public final class StremioBridge {
             String desc = ref.title + "\n👤 " + r.optInt("seeders", 0)
                     + (size > 0 ? "  💾 " + human(size) : "")
                     + "  ⚙️ " + r.optString("indexer", "Prowlarr");
-            // Over the home network first (no loop out to Cloudflare and back), then the public address.
-            String lan = i < LAN_TORRENTS ? LAN_SELF.get() : null;
-            List<String> bases = new ArrayList<>();
-            if (lan != null) bases.add(lan);
-            bases.add(self);
-            for (String base : bases) {
-                boolean lanVariant = lan != null && base.equals(lan);
-                JSONObject s = new JSONObject();
-                s.put("name", "Jellyarr\n🧲 " + quality + (lanVariant ? " · 🏠 LAN" : ""));
-                s.put("title", desc);
-                s.put("description", desc);
-                s.put("url", base + "/play/" + tokenId);
-                JSONObject hints = new JSONObject();
-                hints.put("bingeGroup", "jellyarr-torrent-" + quality);
-                hints.put("notWebReady", true);
-                if (size > 0) hints.put("videoSize", size);
-                hints.put("filename", lanVariant ? ref.title + " [LAN]" : ref.title);
-                s.put("behaviorHints", hints);
-                out.put(s);
-            }
+            JSONObject s = new JSONObject();
+            s.put("name", "Jellyarr\n🧲 " + quality);
+            s.put("title", desc);
+            s.put("description", desc);
+            s.put("url", self + "/play/" + tokenId);
+            JSONObject hints = new JSONObject();
+            hints.put("bingeGroup", "jellyarr-torrent-" + quality);
+            hints.put("notWebReady", true);
+            if (size > 0) hints.put("videoSize", size);
+            hints.put("filename", ref.title);
+            s.put("behaviorHints", hints);
+            out.put(s);
         }
     }
 

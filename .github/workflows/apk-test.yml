@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || vars.FISHBOWL_VERSION_CODE || '103130' }}
-      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || vars.FISHBOWL_VERSION_NAME || '3.1.3' }}
+      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || vars.FISHBOWL_VERSION_CODE || '103200' }}
+      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || vars.FISHBOWL_VERSION_NAME || '3.2.0' }}
 
     steps:
       - name: Checkout
@@ -57,8 +57,6 @@ jobs:
           readelf -d "$SO" | grep -E 'NEEDED|RPATH|RUNPATH' || true
           sha256sum "$SO"
 
-      - name: Build cloudflared (Android DNS patch)
-        uses: ./.github/actions/build-cloudflared
 
       - name: Download Termux bootstraps
         run: |

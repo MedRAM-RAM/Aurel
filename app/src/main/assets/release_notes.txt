@@ -1,7 +1,13 @@
-What's new in 3.1.3 (beta)
-- Stremio addon works like other configurable addons: a page on the Jellyarr site (jellyarr.medram.win/addon) builds the addon URL with your settings inside it (content, torrents, subtitles, languages, service keys...), then installs it in Stremio or Stremio Web. Each URL keeps its own settings; phone settings are used for anything a URL does not set.
-- New CONFIGURE ON THE WEB button (Settings > Stremio) opens that page with this addon's address and your current settings. Stremio's own Configure button opens it too.
-- TEST PUBLIC ADDRESS explains Cloudflare's SSL handshake failure: the hostname has no certificate (use a name one level under your domain, or wait a few minutes after creating it).
+What's new in 3.2.0 (stable)
+- The Cloudflare Tunnel and the public address are gone. No Cloudflare account, token, domain or DNS anymore: the Stremio addon works on your home network with nothing to set up. Copy the addon URL (or tap OPEN IN STREMIO) and add it in Stremio or Nuvio on any device on the same Wi-Fi.
+- On phones that used the tunnel, this update stops cloudflared and deletes its program, settings and saved token.
+- Every stream has one entry again (no more 🏠 LAN / 🌐 duplicates), video, subtitles and posters are served straight over the home network.
+- The settings page is now called Stremio & Nuvio and is shorter: addon URL, key, content, torrents, subtitles and activity.
+- Smaller, simpler build: cloudflared is no longer bundled.
+
+From 3.1.3:
+- Stremio addon works like other configurable addons: a page on the Jellyarr site (jellyarr.medram.win/addon) builds the addon URL with your settings inside it (content, torrents, subtitles, languages, service keys...), then installs it in Stremio. Each URL keeps its own settings; phone settings are used for anything a URL does not set.
+- New CONFIGURE ON THE WEB button (Settings > Stremio & Nuvio) opens that page with this addon's address and your current settings. Stremio's own Configure button opens it too.
 
 From 3.1.2:
 - Radarr web page: signing in no longer fails with HTTP 400 ("The value 'on' is not valid for RememberMe"). Radarr 7 wants true/false; the app now sends that for Sonarr, Radarr and Prowlarr.
@@ -11,7 +17,7 @@ From 3.1.2:
 - Arabic text: Latin words at the end of bold text no longer show a wrong Arabic letter ("English", "Amoled", user names, OpenSubtitles.com). Bold now uses the font's real bold, and letter spacing is removed from Arabic labels.
 - App update: while the update downloads the bar shows the progress with a Cancel button (Settings has Cancel download too). A check for updates during the download no longer makes the bar say "download paused".
 - Setup presets: smart filters are now separate choices (block CAM, hardcoded subs, 3D, Dolby Vision without HDR, AV1, fake upscales; prefer x265, HDR, PROPER/REPACK, multi audio), each with what it does.
-- Stremio addon: TEST PUBLIC ADDRESS checks the public address from the phone and says what to fix (tunnel not connected, wrong service URL, DNS...). TEST buttons for the SubDL, Wyzie, SubSource and OpenSubtitles.com keys. OPEN IN STREMIO offers the public address (stable after restarts) or the home one. Every addon request is listed in Recent activity with where it came from. The tunnel help now says 127.0.0.1:7070. Catalog names follow the app language.
+- Stremio addon: TEST buttons for the SubDL, Wyzie, SubSource and OpenSubtitles.com keys. Every addon request is listed in Recent activity. Catalog names follow the app language.
 
 From 3.1.1:
 - Setup presets, new size limits per resolution. FHD 1080p: movie 700 MB to 4 GB (about 1.5 GB), episode 150 MB to 1 GB (about 400 MB). HD 720p a little less, 4K more (movie 2 to 12 GB, episode 400 MB to 3 GB).
@@ -25,9 +31,8 @@ From 3.1.1:
 
 From 3.1.0:
 - SETUP PRESETS (Media tab): pick 10 popular public indexers (Cloudflare-protected ones use the built-in solver) and Radarr/Sonarr quality profiles with size limits (Saver 720p, Balanced 1080p, High 4K) plus smart filters.
-- Stremio addon (port 7070): Jellyfin and Prowlarr streams through TorrServer for AIOStreams, with catalogs, subtitles and home-network-only links.
+- Stremio addon (port 7070): Jellyfin and Prowlarr streams through TorrServer, with catalogs and subtitles.
 - Subtitles: automatic timing sync and checking of the best subtitles per language (Stremio and Nuvio), with new options in Settings.
-- Cloudflare Tunnel can run inside the app.
 
 From 3.0.2:
 - Backups now include the Jellyfin libraries (root folder), plugins and artwork. Before, only jellyfin.db was saved, so a restored Jellyfin had no libraries and looked empty. Make a NEW backup to get them.

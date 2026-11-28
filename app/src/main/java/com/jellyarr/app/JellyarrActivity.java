@@ -8205,40 +8205,6 @@ public final class JellyarrActivity extends AppCompatActivity
         cacheDeb.delete();
     }
 
-    /** cloudflared is built in CI (with the Android DNS patch) and ships inside the APK; it goes to $PREFIX/bin/cloudflared. */
-    private void installCloudflared(ManagedService svc, File prefix) throws Exception {
-        File bin = new File(prefix, "bin");
-        if (!bin.exists()) bin.mkdirs();
-        File target = new File(bin, "cloudflared");
-        File tmp = new File(getCacheDir(), "cloudflared.install");
-        try (java.io.InputStream in = getAssets().open(com.jellyarr.app.services.CloudflareTunnel.ASSET_NAME);
-             java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
-            byte[] buf = new byte[64 * 1024];
-            int n;
-            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-        } catch (java.io.FileNotFoundException e) {
-            tmp.delete();
-            throw new Exception("This build does not include the Cloudflare Tunnel. Install the APK built by CI.");
-        }
-        try (FileInputStream fis = new FileInputStream(tmp)) {
-            byte[] magic = new byte[4];
-            if (fis.read(magic) != 4 || magic[0] != 0x7f || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F') {
-                tmp.delete();
-                throw new Exception("The bundled cloudflared is not an executable");
-            }
-        }
-        if (target.exists()) target.delete();
-        if (!tmp.renameTo(target)) {
-            BackupRestoreManager.copyFile(tmp, target);
-            tmp.delete();
-        }
-        target.setExecutable(true, false);
-        try { android.system.Os.chmod(target.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-        File cfg = new File(TermuxConstants.TERMUX_HOME_DIR, ".config/cloudflared");
-        if (!cfg.exists()) cfg.mkdirs();
-        svc.reconcileInstalledState();
-    }
-
     /** TorrServer ships one static ARM64 Android binary per release; it goes to $PREFIX/bin/torrserver. */
     private static final String[] TORRSERVER_URLS = {
             "https://github.com/YouROK/TorrServer/releases/latest/download/TorrServer-android-arm64",
@@ -8337,10 +8303,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
         if ("torrserver".equalsIgnoreCase(id)) {
             installTorrServer(svc, prefix, progress);
-            return;
-        }
-        if (com.jellyarr.app.services.CloudflareTunnel.SERVICE_ID.equalsIgnoreCase(id)) {
-            installCloudflared(svc, prefix);
             return;
         }
 
@@ -9457,7 +9419,7 @@ public final class JellyarrActivity extends AppCompatActivity
         addSettingsMenuRow("Automation", "Transmission cleanup, auto-recheck, Wi-Fi only", buildAutomationSection());
         addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", buildCompanionServicesSection());
         addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
-        addSettingsMenuRow("Stremio & AIOStreams", "Jellyfin library and Prowlarr torrents as a Stremio addon", buildStremioBridgeSection());
+        addSettingsMenuRow("Stremio & Nuvio", "Jellyfin library and Prowlarr torrents as a Stremio addon", buildStremioBridgeSection());
 
         addSettingsGroupHeader("DEVICE & SECURITY");
         addSettingsMenuRow("Storage", "Jellyarr footprint and disk usage", buildStorageSection());
@@ -9600,7 +9562,7 @@ public final class JellyarrActivity extends AppCompatActivity
             if ("Permissions & Health".equals(name)) refreshPermissionsUI();
             else if ("Security & Identity".equals(name)) refreshSecurityUsersUI();
             else if ("Backup & Restore".equals(name)) updateBackupStatusUI();
-            else if ("Stremio & AIOStreams".equals(name) && bridgeRefresh != null) bridgeRefresh.run();
+            else if ("Stremio & Nuvio".equals(name) && bridgeRefresh != null) bridgeRefresh.run();
         } catch (Throwable ignored) {}
         settingsMenu.getParent();
         ((View) settingsMenu.getParent()).setVisibility(View.GONE);
@@ -10887,17 +10849,17 @@ public final class JellyarrActivity extends AppCompatActivity
         card.addView(h);
     }
 
-    /** Settings > Stremio & AIOStreams: the in-app Stremio addon (StremioBridge) and TorrServer. */
+    /** Settings > Stremio & Nuvio: the in-app Stremio addon (StremioBridge) and TorrServer. */
     private View buildStremioBridgeSection() {
         final android.content.Context ctx = this;
         LinearLayout section = new LinearLayout(this);
         section.setOrientation(LinearLayout.VERTICAL);
-        section.addView(createSettingsSectionHeader("STREMIO & AIOSTREAMS"));
+        section.addView(createSettingsSectionHeader("STREMIO & NUVIO"));
 
         LinearLayout card = createSettingsSectionCard();
         card.addView(settingsSwitchRow("Jellyarr addon",
                 "A Stremio addon served by Jellyarr on port " + com.jellyarr.app.services.StremioBridge.PORT
-                        + ": your Jellyfin movies and series, and Prowlarr torrents, for AIOStreams and Stremio on your network.",
+                        + ": your Jellyfin movies and series, and Prowlarr torrents, for Stremio and Nuvio on your home network.",
                 com.jellyarr.app.services.StremioBridge.isEnabled(this),
                 (v, checked) -> {
                     com.jellyarr.app.services.StremioBridge.setEnabled(ctx, checked);
@@ -10917,25 +10879,6 @@ public final class JellyarrActivity extends AppCompatActivity
         urlBtns.setPadding(0, dp(6), 0, 0);
         Button openStremio = UiKit.tonal(this, buttonLabel("OPEN IN STREMIO"), v -> {
             String url = com.jellyarr.app.services.StremioBridge.getManifestUrl(ctx);
-            if (url.startsWith("https://")) {
-                // Public address set: install it (works everywhere, and it never changes), or copy the home one.
-                final String pubUrl = url;
-                final String lanUrl = com.jellyarr.app.services.StremioBridge.getLanManifestUrl(ctx);
-                LinearLayout choice = UiKit.column(this);
-                choice.addView(UiKit.body(this, I18n.tr("The public address works at home and away, and stays the same after a restart. The home address only works on this network and changes when the phone gets a new IP.")));
-                showOledDialog("Install the addon", null, choice, "PUBLIC", 0, () -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(pubUrl.replaceFirst("^https://", "stremio://"))));
-                    } catch (Throwable t) {
-                        copyUrlToClipboard("Jellyarr addon URL", pubUrl);
-                        Toast.makeText(ctx, I18n.tr("Stremio is not installed here. URL copied."), Toast.LENGTH_LONG).show();
-                    }
-                }, "HOME (COPY)", () -> {
-                    copyUrlToClipboard("Jellyarr addon URL", lanUrl);
-                    Toast.makeText(ctx, I18n.tr("URL copied. In Stremio open Addons and paste it."), Toast.LENGTH_LONG).show();
-                });
-                return;
-            }
             if (!url.startsWith("https://")) {
                 // Stremio's deep link installs over HTTPS only: for a home-network address, copy it to paste in Stremio.
                 copyUrlToClipboard("Jellyarr addon URL", url);
@@ -10951,7 +10894,7 @@ public final class JellyarrActivity extends AppCompatActivity
         Button newKey = UiKit.outline(this, buttonLabel("NEW KEY"), v -> {
             com.jellyarr.app.services.StremioBridge.regenerateKey(ctx);
             if (bridgeRefresh != null) bridgeRefresh.run();
-            Toast.makeText(ctx, I18n.tr("New addon URL created. Add it again in AIOStreams or Stremio."), Toast.LENGTH_LONG).show();
+            Toast.makeText(ctx, I18n.tr("New addon URL created. Add it again in Stremio or Nuvio."), Toast.LENGTH_LONG).show();
         });
         LinearLayout.LayoutParams ob = new LinearLayout.LayoutParams(0, dp(40), 1.0f);
         ob.setMarginEnd(dp(6));
@@ -10974,142 +10917,10 @@ public final class JellyarrActivity extends AppCompatActivity
         cwHint.setPadding(0, dp(4), 0, dp(4));
         card.addView(cwHint);
 
-        // Public address: one HTTPS address (tunnel) that reaches port 7070; everything is served through it.
-        LinearLayout pubRow = UiKit.row(this);
-        pubRow.setGravity(Gravity.CENTER_VERTICAL);
-        pubRow.setPadding(0, dp(12), 0, dp(4));
-        pubRow.addView(UiKit.text(this, I18n.tr("Public address"), 12.5f, AppTheme.text(), UiKit.MEDIUM),
-                new LinearLayout.LayoutParams(-2, -2));
-        final android.widget.EditText pubInput = new android.widget.EditText(this);
-        pubInput.setText(com.jellyarr.app.services.StremioBridge.getPublicUrl(this));
-        pubInput.setHint("https://jellyarr.example.com");
-        pubInput.setTextColor(AppTheme.text());
-        pubInput.setTextSize(12.5f);
-        pubInput.setSingleLine(true);
-        pubInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        pubInput.setTextDirection(View.TEXT_DIRECTION_LTR);
-        LinearLayout.LayoutParams pubLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
-        pubLp.setMarginStart(dp(8));
-        pubRow.addView(pubInput, pubLp);
-        Button pubSave = createPixelButton("SAVE", AppTheme.withAlpha(AppTheme.accent(), 25), AppTheme.accent());
-        pubSave.setTextSize(10f);
-        pubSave.setPadding(dp(10), 0, dp(10), 0);
-        LinearLayout.LayoutParams pubBtnLp = new LinearLayout.LayoutParams(-2, dp(32));
-        pubBtnLp.setMarginStart(dp(8));
-        pubRow.addView(pubSave, pubBtnLp);
-        final Runnable pubDirty = UiStyle.bindDirty(pubSave, pubInput,
-                () -> com.jellyarr.app.services.StremioBridge.getPublicUrl(ctx));
-        pubSave.setOnClickListener(v -> {
-            if (!com.jellyarr.app.services.StremioBridge.setPublicUrl(ctx, pubInput.getText().toString())) {
-                Toast.makeText(ctx, I18n.tr("Enter a full address such as https://jellyarr.example.com"), Toast.LENGTH_LONG).show();
-                return;
-            }
-            pubInput.setText(com.jellyarr.app.services.StremioBridge.getPublicUrl(ctx));
-            pubDirty.run();
-            if (bridgeRefresh != null) bridgeRefresh.run();
-            Toast.makeText(ctx, I18n.tr("Saved. Remove and add the addon again so your apps reload it."), Toast.LENGTH_LONG).show();
-        });
-        card.addView(pubRow);
-        TextView pubHint = UiKit.caption(this, I18n.tr(
-                "Optional. An HTTPS address that reaches port " + com.jellyarr.app.services.StremioBridge.PORT
-                + " on this phone (Cloudflare Tunnel, Tailscale Funnel...). Needed when the app that uses the addon is not on your home network, for example AIOStreams hosted online. Videos, subtitles, posters and torrents are all served through this one address."));
-        pubHint.setPadding(0, 0, 0, dp(4));
-        card.addView(pubHint);
-        TextView pubWarn = UiKit.caption(this, I18n.tr("Anyone who has the addon URL can watch your library, so keep it private. NEW KEY cancels the old URL."));
-        pubWarn.setTextColor(AppTheme.danger());
-        pubWarn.setPadding(0, 0, 0, dp(4));
-        card.addView(pubWarn);
-        final TextView pubVerdict = UiKit.caption(this, "");
-        pubVerdict.setVisibility(View.GONE);
-        final Button pubTest = UiKit.outline(this, buttonLabel("TEST PUBLIC ADDRESS"), null);
-        pubTest.setOnClickListener(v -> {
-            if (com.jellyarr.app.services.StremioBridge.getPublicUrl(ctx).isEmpty()) {
-                Toast.makeText(ctx, I18n.tr("Save a public address first."), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            pubTest.setEnabled(false);
-            pubVerdict.setVisibility(View.VISIBLE);
-            pubVerdict.setTextColor(AppTheme.textMuted());
-            pubVerdict.setText(I18n.tr("Testing…"));
-            runBg(() -> {
-                final String r = com.jellyarr.app.services.StremioBridge.testPublic(ctx);
-                runOnUiThread(() -> {
-                    pubTest.setEnabled(true);
-                    pubVerdict.setText(I18n.tr(r));
-                    pubVerdict.setTextColor(r.startsWith("OK") ? AppTheme.success() : AppTheme.danger());
-                    if (bridgeRefresh != null) bridgeRefresh.run();
-                });
-            });
-        });
-        LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(-1, dp(42));
-        ptLp.topMargin = dp(6);
-        card.addView(pubTest, ptLp);
-        card.addView(pubVerdict);
-
-        // Where video, subtitles and posters come from when a public address is set.
-        final Button linksBtn = UiKit.outline(this, "", null);
-        final Runnable linksLabel = () -> {
-            String m = com.jellyarr.app.services.StremioBridge.getStreamLinks(ctx);
-            linksBtn.setText(buttonLabel(m.equals("lan") ? "STREAM LINKS: HOME NETWORK ONLY"
-                    : m.equals("public") ? "STREAM LINKS: PUBLIC ONLY" : "STREAM LINKS: BOTH"));
-        };
-        linksLabel.run();
-        linksBtn.setOnClickListener(v -> {
-            String m = com.jellyarr.app.services.StremioBridge.getStreamLinks(ctx);
-            com.jellyarr.app.services.StremioBridge.setStreamLinks(ctx, m.equals("both") ? "lan" : m.equals("lan") ? "public" : "both");
-            linksLabel.run();
-            Toast.makeText(ctx, I18n.tr("Saved."), Toast.LENGTH_SHORT).show();
-        });
-        LinearLayout.LayoutParams linksLp = new LinearLayout.LayoutParams(-1, dp(42));
-        linksLp.topMargin = dp(10);
-        card.addView(linksBtn, linksLp);
-        TextView linksHint = UiKit.caption(this, I18n.tr(
-                "Both: a home-network entry first and a public one. Home network only: video, subtitles and posters never use the tunnel, only the lists do (works at home only). Public only: everything through the public address."));
-        linksHint.setPadding(0, dp(4), 0, dp(4));
-        card.addView(linksHint);
-
-        // Cloudflare Tunnel run by the app itself (cloudflared), so the public address needs nothing else.
-        card.addView(createSettingsDivider());
-        card.addView(UiKit.text(this, I18n.tr("Cloudflare Tunnel"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView tunHint = UiKit.caption(this, I18n.tr(
-                "Jellyarr runs the tunnel itself. In the Cloudflare dashboard open Zero Trust > Networks > Tunnels, create a tunnel, add a public hostname with service HTTP and URL 127.0.0.1:7070, then paste the tunnel token (or the whole install command) below."));
-        tunHint.setPadding(0, dp(2), 0, dp(6));
-        card.addView(tunHint);
-        LinearLayout tokRow = UiKit.row(this);
-        tokRow.setGravity(Gravity.CENTER_VERTICAL);
-        final android.widget.EditText tokInput = new android.widget.EditText(this);
-        tokInput.setText(com.jellyarr.app.services.CloudflareTunnel.getToken(this));
-        tokInput.setHint("eyJ...");
-        tokInput.setTextColor(AppTheme.text());
-        tokInput.setTextSize(12.5f);
-        tokInput.setSingleLine(true);
-        tokInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        tokInput.setTextDirection(View.TEXT_DIRECTION_LTR);
-        tokRow.addView(tokInput, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        Button tokSave = createPixelButton("SAVE", AppTheme.withAlpha(AppTheme.accent(), 25), AppTheme.accent());
-        tokSave.setTextSize(10f);
-        tokSave.setPadding(dp(10), 0, dp(10), 0);
-        LinearLayout.LayoutParams tokLp = new LinearLayout.LayoutParams(-2, dp(32));
-        tokLp.setMarginStart(dp(8));
-        tokRow.addView(tokSave, tokLp);
-        final Runnable tokDirty = UiStyle.bindDirty(tokSave, tokInput,
-                () -> com.jellyarr.app.services.CloudflareTunnel.getToken(ctx));
-        tokSave.setOnClickListener(v -> {
-            if (!com.jellyarr.app.services.CloudflareTunnel.setToken(ctx, tokInput.getText().toString())) {
-                Toast.makeText(ctx, I18n.tr("This is not a Cloudflare tunnel token. Copy it from the tunnel page in the dashboard."), Toast.LENGTH_LONG).show();
-                return;
-            }
-            tokInput.setText(com.jellyarr.app.services.CloudflareTunnel.getToken(ctx));
-            tokDirty.run();
-            if (bridgeRefresh != null) bridgeRefresh.run();
-            Toast.makeText(ctx, I18n.tr("Saved."), Toast.LENGTH_SHORT).show();
-        });
-        card.addView(tokRow);
-        final TextView tunStatus = UiKit.caption(this, "");
-        tunStatus.setPadding(0, dp(6), 0, dp(6));
-        card.addView(tunStatus);
-        final Button tunBtn = UiKit.primary(this, buttonLabel("INSTALL TUNNEL"), null);
-        card.addView(tunBtn, new LinearLayout.LayoutParams(-1, dp(42)));
+        TextView keyWarn = UiKit.caption(this, I18n.tr("Anyone who has the addon URL can watch your library, so keep it private. NEW KEY cancels the old URL."));
+        keyWarn.setTextColor(AppTheme.danger());
+        keyWarn.setPadding(0, 0, 0, dp(4));
+        card.addView(keyWarn);
 
         card.addView(createSettingsDivider());
 
@@ -11309,7 +11120,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView how = UiKit.caption(this, I18n.tr(
                 "1. In Stremio open Addons, tap Add addon and paste the addon URL above (or tap OPEN IN STREMIO). Nothing else is needed.\n"
                 + "2. You get your Jellyfin library, Popular and Featured lists, torrents from Prowlarr and subtitles in the languages above.\n"
-                + "3. Using AIOStreams hosted online? Set the public address above first: its server fetches this addon itself and cannot reach a home-network address."));
+                + "3. The device that plays must be on the same Wi-Fi as this phone."));
         how.setPadding(0, dp(2), 0, dp(4));
         card.addView(how);
 
@@ -11333,10 +11144,6 @@ public final class JellyarrActivity extends AppCompatActivity
             urlBox.removeAllViews();
             String lan = com.jellyarr.app.services.StremioBridge.getLanManifestUrl(ctx);
             String local = com.jellyarr.app.services.StremioBridge.getLocalManifestUrl(ctx);
-            if (!com.jellyarr.app.services.StremioBridge.getPublicUrl(ctx).isEmpty()) {
-                String pub = com.jellyarr.app.services.StremioBridge.getManifestUrl(ctx);
-                urlBox.addView(detailCopyRow(I18n.tr("Public"), pub, true, "Jellyarr addon URL", pub));
-            }
             urlBox.addView(detailCopyRow("LAN", lan, true, "Jellyarr addon URL", lan));
             if (!lan.equals(local)) {
                 urlBox.addView(detailCopyRow(I18n.tr("This phone"), local, true, "Jellyarr addon URL", local));
@@ -11370,74 +11177,9 @@ public final class JellyarrActivity extends AppCompatActivity
             }
             String act = com.jellyarr.app.services.StremioBridge.getInstance().getActivity(12);
             actText.setText(act.isEmpty() ? I18n.tr("No activity yet.") : act);
-            refreshTunnelRow(tunStatus, tunBtn);
         };
         bridgeRefresh.run();
         return section;
-    }
-
-    /** Cloudflare Tunnel status line and its install / start / stop button (health is read off the UI thread). */
-    private void refreshTunnelRow(final TextView status, final Button btn) {
-        final android.content.Context ctx = this;
-        final MediaServiceManager mgr = MediaServiceManager.getInstance(ctx);
-        final ManagedService cf = mgr.getService(com.jellyarr.app.services.CloudflareTunnel.SERVICE_ID);
-        if (cf == null) {
-            status.setText("");
-            btn.setVisibility(View.GONE);
-            return;
-        }
-        final boolean hasToken = !com.jellyarr.app.services.CloudflareTunnel.getToken(ctx).isEmpty();
-        if (!cf.isInstalled()) {
-            btn.setVisibility(View.VISIBLE);
-            if (!com.jellyarr.app.services.CloudflareTunnel.isBundled(ctx)) {
-                status.setText(I18n.tr("This build does not include the tunnel."));
-                status.setTextColor(AppTheme.danger());
-                btn.setVisibility(View.GONE);
-                return;
-            }
-            status.setText(I18n.tr("Not installed"));
-            status.setTextColor(AppTheme.textSecondary());
-            btn.setText(buttonLabel("INSTALL TUNNEL"));
-            btn.setOnClickListener(v -> installServiceAutomatically(cf));
-            return;
-        }
-        if (!hasToken) {
-            status.setText(I18n.tr("Paste your tunnel token above."));
-            status.setTextColor(AppTheme.textSecondary());
-            btn.setVisibility(View.GONE);
-            return;
-        }
-        btn.setVisibility(View.VISIBLE);
-        if (!mgr.isServiceRunning(cf.getId())) {
-            status.setText(cf.getLastError() != null && cf.getLastError().length() > 0 && cf.getState() == com.jellyarr.app.model.ServiceState.ERROR
-                    ? I18n.tr("Stopped") + ": " + cf.getLastError() : I18n.tr("Stopped"));
-            status.setTextColor(AppTheme.textSecondary());
-            btn.setText(buttonLabel("START TUNNEL"));
-            btn.setOnClickListener(v -> {
-                mgr.recordServiceActive(cf.getId(), true);
-                mgr.startService(cf.getId(), ctx);
-                status.setText(I18n.tr("Connecting..."));
-                status.postDelayed(() -> { if (bridgeRefresh != null) bridgeRefresh.run(); }, 6000);
-                status.postDelayed(() -> { if (bridgeRefresh != null) bridgeRefresh.run(); }, 20000);
-            });
-            return;
-        }
-        btn.setText(buttonLabel("STOP TUNNEL"));
-        btn.setOnClickListener(v -> {
-            mgr.recordServiceActive(cf.getId(), false);
-            mgr.stopService(cf.getId());
-            status.postDelayed(() -> { if (bridgeRefresh != null) bridgeRefresh.run(); }, 1500);
-        });
-        status.setText(I18n.tr("Connecting..."));
-        status.setTextColor(AppTheme.textSecondary());
-        runBg(() -> {
-            final boolean ready = mgr.isServiceHealthy(cf);
-            runOnUiThread(() -> {
-                status.setText(I18n.tr(ready ? "Connected to Cloudflare" : "Connecting..."));
-                status.setTextColor(ready ? AppTheme.accent() : AppTheme.textSecondary());
-                if (!ready) status.postDelayed(() -> { if (bridgeRefresh != null && isUiAlive()) bridgeRefresh.run(); }, 6000);
-            });
-        });
     }
 
     private void refreshCompanionButtons() {

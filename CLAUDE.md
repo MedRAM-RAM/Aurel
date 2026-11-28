@@ -22,14 +22,13 @@ The owner wants every app build published as a GitHub **release**, not left as a
 ## Working here
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
-- The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission, TorrServer,
-  cloudflared) run as native processes managed by `MediaServiceManager`.
+- The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission, TorrServer) run as native processes managed by `MediaServiceManager`.
 - Stremio addon: `services/StremioBridge.java` (port 7070, secret key in every URL). Everything goes through
   that one port: Jellyfin/TorrServer streams are proxied, the Jellyfin token and API keys (SubDL) must never
   appear in a URL or a log line. Test it against fake Jellyfin/Prowlarr/TorrServer servers; real Cinemeta and
   OpenSubtitles work from the sandbox once their hosts are allowed.
-- `cloudflared` is built in CI from upstream plus `ci/cloudflared/jellyarr_android_dns.go` (Android has no
-  resolv.conf) and shipped as an APK asset.
+- No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
+  `MediaServiceManager.removeLegacyTunnel` deletes old cloudflared installs). Do not bring a public address back.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly
