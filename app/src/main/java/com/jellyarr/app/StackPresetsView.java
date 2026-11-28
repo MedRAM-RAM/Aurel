@@ -58,6 +58,7 @@ final class StackPresetsView {
     private void build() {
         for (StackPresets.Profile p : presets.profiles) if ("balanced".equals(p.id)) sel.profileIds.add(p.id);
         for (StackPresets.Indexer i : presets.indexers) if (i.recommended) sel.indexerIds.add(i.id);
+        for (StackPresets.Format f : presets.formats) if (f.defaultOn) sel.filterKeys.add(f.key);
 
         summary = UiKit.text(ctx, "", 13f, AppTheme.onAccentContainer(), UiKit.MEDIUM);
         summary.setPadding(dp(14), dp(10), dp(14), dp(10));
@@ -83,8 +84,9 @@ final class StackPresetsView {
         optionRow("Apply to Sonarr", "TV shows", sel.sonarr, on -> sel.sonarr = on);
         optionRow("Set download size limits", "The sizes in the table above, for every quality of that resolution.",
                 sel.sizeLimits, on -> sel.sizeLimits = on);
-        optionRow("Smart filters", "Blocks CAM, 3D and hardcoded subtitles; the 720p profile also prefers x265.",
-                sel.smartFilters, on -> sel.smartFilters = on);
+
+        section("SMART FILTERS", "Rules applied to every chosen profile. Block = never downloaded; +N = preferred when several releases match.");
+        for (StackPresets.Format f : presets.formats) filterRow(f);
 
         updateSummary();
     }
@@ -340,6 +342,39 @@ final class StackPresetsView {
         root.addView(line);
     }
 
+    // ---- smart filters
+
+    private void filterRow(final StackPresets.Format f) {
+        LinearLayout line = UiKit.row(ctx);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(6), 0, dp(6));
+        LinearLayout text = UiKit.column(ctx);
+        LinearLayout top = UiKit.row(ctx);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(UiKit.text(ctx, f.name, 14f, AppTheme.text(), UiKit.MEDIUM));
+        boolean block = f.score <= -1000;
+        int color = block ? AppTheme.danger() : AppTheme.success();
+        TextView badge = UiKit.text(ctx, block ? I18n.tr("Block") : "+" + f.score, 10.5f, color, UiKit.BOLD);
+        badge.setPadding(dp(7), dp(1), dp(7), dp(1));
+        badge.setBackground(UiKit.shape(ctx, AppTheme.withAlpha(color, 0x22), 0, UiKit.R_PILL));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+        blp.setMarginStart(dp(8));
+        top.addView(badge, blp);
+        text.addView(top);
+        if (f.description != null && !f.description.isEmpty()) text.addView(UiKit.caption(ctx, f.description));
+        line.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        final Switch sw = UiStyle.newSwitch(ctx);
+        sw.setChecked(sel.filterKeys.contains(f.key));
+        sw.setOnCheckedChangeListener((b, c) -> {
+            if (c) sel.filterKeys.add(f.key); else sel.filterKeys.remove(f.key);
+            updateSummary();
+        });
+        line.addView(sw);
+        line.setClickable(true);
+        line.setOnClickListener(v -> sw.setChecked(!sw.isChecked()));
+        root.addView(line);
+    }
+
     // ---- summary
 
     private void updateSummary() {
@@ -352,6 +387,7 @@ final class StackPresetsView {
         } else {
             text = I18n.tr("Selected") + ": " + profiles + " " + I18n.tr(profiles == 1 ? "profile" : "profiles")
                     + "  ·  " + idx + " " + I18n.tr(idx == 1 ? "indexer" : "indexers")
+                    + "  ·  " + sel.filterKeys.size() + " " + I18n.tr("filters")
                     + "  ·  " + apps;
         }
         summary.setText(text);

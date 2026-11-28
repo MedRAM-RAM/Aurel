@@ -558,7 +558,7 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
                 String base = u.getScheme() + "://" + u.getHost() + ":" + port;
                 String form = "username=" + java.net.URLEncoder.encode(UnifiedAccount.getUsername(this), "UTF-8")
                         + "&password=" + java.net.URLEncoder.encode(UnifiedAccount.getPassword(this), "UTF-8")
-                        + "&rememberMe=on";
+                        + "&rememberMe=true";
                 web.postUrl(base + "/login?returnUrl=" + java.net.URLEncoder.encode(path, "UTF-8"),
                         form.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 return;

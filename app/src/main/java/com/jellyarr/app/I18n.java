@@ -337,5 +337,15 @@ public final class I18n {
             guard = true;
             try { tv.setText(t); } finally { guard = false; }
         }
+        // Letter spacing (used by the uppercase section labels) pulls Arabic letters apart and breaks their joining.
+        if (tv.getLetterSpacing() != 0f && hasArabic(t != null ? t : s)) tv.setLetterSpacing(0f);
+    }
+
+    private static boolean hasArabic(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '\u0600' && ch <= '\u06FF') return true;
+        }
+        return false;
     }
 }

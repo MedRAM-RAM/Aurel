@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "namePrefix": "Jellyarr",
   "indexers": [
     {
@@ -97,13 +97,7 @@
         "HDTV-720p",
         "Bluray-720p"
       ],
-      "cutoff": "WEBDL-720p",
-      "scores": {
-        "x265": 100,
-        "block3d": -10000,
-        "blockHardSubs": -10000,
-        "blockCam": -10000
-      }
+      "cutoff": "WEBDL-720p"
     },
     {
       "id": "balanced",
@@ -115,12 +109,7 @@
         "HDTV-1080p",
         "Bluray-1080p"
       ],
-      "cutoff": "Bluray-1080p",
-      "scores": {
-        "block3d": -10000,
-        "blockHardSubs": -10000,
-        "blockCam": -10000
-      }
+      "cutoff": "Bluray-1080p"
     },
     {
       "id": "high",
@@ -134,60 +123,174 @@
         "WEBRip-1080p",
         "Bluray-1080p"
       ],
-      "cutoff": "Bluray-2160p",
-      "scores": {
-        "block3d": -10000,
-        "blockHardSubs": -10000,
-        "blockCam": -10000
-      }
+      "cutoff": "Bluray-2160p"
     }
   ],
   "customFormats": [
     {
-      "key": "x265",
-      "name": "x265 (HEVC)",
+      "key": "blockCam",
+      "name": "Block CAM and Telesync",
+      "description": "Recorded in a cinema: bad picture and sound.",
+      "score": -10000,
+      "default": true,
       "specs": [
         {
-          "name": "x265 / HEVC",
+          "name": "CAM / TS",
           "implementation": "ReleaseTitleSpecification",
-          "regex": "[xh][ ._-]?265|HEVC",
-          "required": true
-        }
-      ]
-    },
-    {
-      "key": "block3d",
-      "name": "Block 3D",
-      "specs": [
-        {
-          "name": "3D",
-          "implementation": "ReleaseTitleSpecification",
-          "regex": "\\b(3D|HSBS|H-SBS|HOU)\\b",
-          "required": true
+          "regex": "\\b(HD-?CAM|CAM-?Rip|HD-?TS|TELESYNC|TELECINE|HD-?TC|WORKPRINT)\\b",
+          "required": true,
+          "negate": false
         }
       ]
     },
     {
       "key": "blockHardSubs",
       "name": "Block hardcoded subs",
+      "description": "Subtitles burned into the picture cannot be turned off.",
+      "score": -10000,
+      "default": true,
       "specs": [
         {
           "name": "Hardcoded subs",
           "implementation": "ReleaseTitleSpecification",
           "regex": "\\b(HC|HARD-?SUBS?|HARDCODED|KORSUB)\\b",
-          "required": true
+          "required": true,
+          "negate": false
         }
       ]
     },
     {
-      "key": "blockCam",
-      "name": "Block CAM and Telesync",
+      "key": "block3d",
+      "name": "Block 3D",
+      "description": "3D releases look wrong on normal screens.",
+      "score": -10000,
+      "default": true,
       "specs": [
         {
-          "name": "CAM / TS",
+          "name": "3D",
           "implementation": "ReleaseTitleSpecification",
-          "regex": "\\b(HD-?CAM|CAM-?Rip|HD-?TS|TELESYNC|TELECINE|HD-?TC|WORKPRINT)\\b",
-          "required": true
+          "regex": "\\b(3D|HSBS|H-SBS|HOU)\\b",
+          "required": true,
+          "negate": false
+        }
+      ]
+    },
+    {
+      "key": "blockDvOnly",
+      "name": "Block Dolby Vision without HDR",
+      "description": "DV-only files show wrong colours on most TVs and phones; DV with HDR10 fallback is kept.",
+      "score": -10000,
+      "default": true,
+      "specs": [
+        {
+          "name": "Dolby Vision",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "\\b(DV|DoVi|Dolby[ ._-]?Vision)\\b",
+          "required": true,
+          "negate": false
+        },
+        {
+          "name": "No HDR fallback",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "\\b(HDR|HDR10|HDR10\\+|HDR10Plus)\\b",
+          "required": true,
+          "negate": true
+        }
+      ]
+    },
+    {
+      "key": "blockAv1",
+      "name": "Avoid AV1",
+      "description": "AV1 is small but heavy to decode on many phones and TV boxes.",
+      "score": -10000,
+      "default": false,
+      "specs": [
+        {
+          "name": "AV1",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "\\bAV1\\b",
+          "required": true,
+          "negate": false
+        }
+      ]
+    },
+    {
+      "key": "x265",
+      "name": "Prefer x265 (HEVC)",
+      "description": "About half the size of x264 at the same quality.",
+      "score": 100,
+      "default": true,
+      "specs": [
+        {
+          "name": "x265 / HEVC",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "[xh][ ._-]?265|HEVC",
+          "required": true,
+          "negate": false
+        }
+      ]
+    },
+    {
+      "key": "preferHdr",
+      "name": "Prefer HDR",
+      "description": "Picks HDR releases first (best for 4K screens).",
+      "score": 50,
+      "default": false,
+      "specs": [
+        {
+          "name": "HDR",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "\\b(HDR|HDR10|HDR10\\+|HDR10Plus|DV|DoVi)\\b",
+          "required": true,
+          "negate": false
+        }
+      ]
+    },
+    {
+      "key": "preferProper",
+      "name": "Prefer PROPER / REPACK",
+      "description": "Fixed re-releases replace broken ones.",
+      "score": 10,
+      "default": true,
+      "specs": [
+        {
+          "name": "PROPER / REPACK",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "\\b(PROPER|REPACK|RERIP)\\b",
+          "required": true,
+          "negate": false
+        }
+      ]
+    },
+    {
+      "key": "preferMulti",
+      "name": "Prefer dual / multi audio",
+      "description": "Releases with more than one audio language.",
+      "score": 20,
+      "default": false,
+      "specs": [
+        {
+          "name": "Multi audio",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "\\b(DUAL[ ._-]?AUDIO|MULTI[ ._-]?AUDIO|MULTi)\\b",
+          "required": true,
+          "negate": false
+        }
+      ]
+    },
+    {
+      "key": "blockLowRes",
+      "name": "Block fake upscales",
+      "description": "AI upscales and SDR-to-HDR conversions that only look like higher quality.",
+      "score": -10000,
+      "default": false,
+      "specs": [
+        {
+          "name": "Upscale / LQ",
+          "implementation": "ReleaseTitleSpecification",
+          "regex": "\\b(UPSCALED?|AI[ ._-]?UPSCALE|Regraded|SDR[ ._-]?to[ ._-]?HDR)\\b",
+          "required": true,
+          "negate": false
         }
       ]
     }

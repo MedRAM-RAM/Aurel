@@ -35,7 +35,14 @@ public final class UiKit {
     public static final int R_PILL = 999;
 
     public static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-    public static final Typeface BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
+    /**
+     * A real bold face. Typeface.create("sans-serif-medium", BOLD) asks for bold on a family that has none, so the
+     * text engine fakes it; with mixed Arabic and Latin text that made the last Latin letter draw as a wrong (Arabic)
+     * glyph ("English" showed as "Englis" plus an Arabic letter). Weight 700 picks the font's own bold files.
+     */
+    public static final Typeface BOLD = Build.VERSION.SDK_INT >= 28
+            ? Typeface.create(Typeface.DEFAULT, 700, false)
+            : Typeface.create("sans-serif", Typeface.BOLD);
 
     public static int dp(Context c, float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
@@ -130,7 +137,7 @@ public final class UiKit {
 
     public static TextView display(Context c, CharSequence s) {
         TextView t = text(c, s, 22f, AppTheme.text(), BOLD);
-        t.setLetterSpacing(-0.01f);
+        if (!I18n.isArabic()) t.setLetterSpacing(-0.01f);
         return t;
     }
 
@@ -155,7 +162,7 @@ public final class UiKit {
     /** Small uppercase section header. */
     public static TextView overline(Context c, CharSequence s) {
         TextView t = text(c, s, 11f, AppTheme.textMuted(), BOLD);
-        t.setLetterSpacing(0.08f);
+        if (!I18n.isArabic()) t.setLetterSpacing(0.08f); // spacing breaks the joining of Arabic letters
         t.setAllCaps(true);
         t.setPadding(0, dp(c, 4), 0, dp(c, 8));
         return t;

@@ -2998,7 +2998,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
         // 4. Link Transmission if running
         if (isPortOccupied(9091)) {
-            ensureTransmissionClient(7878, radarrKey, "radarr", log);
+            ensureTransmissionClient(7878, radarrKey, "radarr", log); repairIndexerDownloadClients(7878, radarrKey, log);
         }
 
         // 5. Link into Prowlarr if running
@@ -3062,7 +3062,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
         // 4. Link Transmission if running
         if (isPortOccupied(9091)) {
-            ensureTransmissionClient(8989, sonarrKey, "sonarr", log);
+            ensureTransmissionClient(8989, sonarrKey, "sonarr", log); repairIndexerDownloadClients(8989, sonarrKey, log);
         }
 
         // 5. Link into Prowlarr if running
@@ -3705,7 +3705,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         if (isPortOccupied(7878)) {
             String radarrKey = getServiceApiKey("radarr");
             if (radarrKey != null) {
-                ensureTransmissionClient(7878, radarrKey, "radarr", log);
+                ensureTransmissionClient(7878, radarrKey, "radarr", log); repairIndexerDownloadClients(7878, radarrKey, log);
             }
         }
 
@@ -3713,7 +3713,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         if (isPortOccupied(8989)) {
             String sonarrKey = getServiceApiKey("sonarr");
             if (sonarrKey != null) {
-                ensureTransmissionClient(8989, sonarrKey, "sonarr", log);
+                ensureTransmissionClient(8989, sonarrKey, "sonarr", log); repairIndexerDownloadClients(8989, sonarrKey, log);
             }
         }
 
@@ -4369,6 +4369,39 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                "{\"name\":\"" + dirField + "\",\"value\":\"" + dirVal + "\"}," +
                "{\"name\":\"useSsl\",\"value\":false}" + transmissionAuthFields() + "]," +
                "\"tags\":[]}";
+    }
+
+    /**
+     * Indexers in Radarr / Sonarr can name a download client by id. When the Transmission client is re-created it
+     * gets a new id and those indexers point to a client that no longer exists; Prowlarr then cannot update them
+     * ("DownloadClientId: Download Client does not exist", HTTP 400 on every indexer sync). Clear such references
+     * (0 = any client).
+     */
+    private void repairIndexerDownloadClients(int port, String apiKey, StringBuilder log) {
+        try {
+            String base = "http://127.0.0.1:" + port + getApiPrefix(port);
+            String dc = httpGet(base + "/downloadclient?apiKey=" + apiKey);
+            String ix = httpGet(base + "/indexer?apiKey=" + apiKey);
+            if (dc == null || ix == null || !dc.trim().startsWith("[") || !ix.trim().startsWith("[")) return;
+            java.util.Set<Integer> clients = new java.util.HashSet<>();
+            org.json.JSONArray dca = new org.json.JSONArray(dc);
+            for (int i = 0; i < dca.length(); i++) clients.add(dca.getJSONObject(i).optInt("id"));
+            org.json.JSONArray ixa = new org.json.JSONArray(ix);
+            int fixed = 0;
+            for (int i = 0; i < ixa.length(); i++) {
+                org.json.JSONObject o = ixa.getJSONObject(i);
+                int ref = o.optInt("downloadClientId", 0);
+                if (ref <= 0 || clients.contains(ref)) continue;
+                o.put("downloadClientId", 0);
+                if (putJson(base + "/indexer/" + o.optInt("id") + "?forceSave=true&apiKey=" + apiKey, o.toString())) fixed++;
+            }
+            if (fixed > 0 && log != null) {
+                log.append("[OK] ").append(port == 7878 ? "Radarr" : "Sonarr").append(": ").append(fixed)
+                        .append(" indexer(s) pointed to a removed download client, fixed\n");
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "repairIndexerDownloadClients(" + port + "): " + t.getMessage());
+        }
     }
 
     private void ensureTransmissionClient(int port, String apiKey, String forService, StringBuilder log) {

@@ -1,4 +1,14 @@
-What's new in 3.1.1 (beta)
+What's new in 3.1.2 (beta)
+- Radarr web page: signing in no longer fails with HTTP 400 ("The value 'on' is not valid for RememberMe"). Radarr 7 wants true/false; the app now sends that for Sonarr, Radarr and Prowlarr.
+- Account sync for Radarr: fixed HTTP 400 "AllowedHosts: Must be a comma separated list...". Radarr 7 refuses "*" there; the app still allows every host through the service's environment.
+- Account sync card in the Media tab now appears only after tapping SYNC ACCOUNTS (tap again to hide). A service whose sign-in failed gets an OPEN WEB TO SIGN IN button to do it by hand.
+- Prowlarr could not update Sonarr / Radarr indexers ("DownloadClientId: Download Client does not exist"): FULL SYNC now clears indexer links to download clients that no longer exist.
+- Arabic text: Latin words at the end of bold text no longer show a wrong Arabic letter ("English", "Amoled", user names, OpenSubtitles.com). Bold now uses the font's real bold, and letter spacing is removed from Arabic labels.
+- App update: while the update downloads the bar shows the progress with a Cancel button (Settings has Cancel download too). A check for updates during the download no longer makes the bar say "download paused".
+- Setup presets: smart filters are now separate choices (block CAM, hardcoded subs, 3D, Dolby Vision without HDR, AV1, fake upscales; prefer x265, HDR, PROPER/REPACK, multi audio), each with what it does.
+- Stremio addon: TEST PUBLIC ADDRESS checks the public address from the phone and says what to fix (tunnel not connected, wrong service URL, DNS...). TEST buttons for the SubDL, Wyzie, SubSource and OpenSubtitles.com keys. OPEN IN STREMIO offers the public address (stable after restarts) or the home one. Every addon request is listed in Recent activity with where it came from. The tunnel help now says 127.0.0.1:7070. Catalog names follow the app language.
+
+From 3.1.1:
 - Setup presets, new size limits per resolution. FHD 1080p: movie 700 MB to 4 GB (about 1.5 GB), episode 150 MB to 1 GB (about 400 MB). HD 720p a little less, 4K more (movie 2 to 12 GB, episode 400 MB to 3 GB).
 - Setup presets screen redesigned: profile cards you tap to choose, showing qualities and sizes; a size table; indexer filters by category with Select all / None; switches; a live summary of what will be applied.
 - Once presets are applied, FULL SYNC no longer applies its old built-in quality rules (no 4K, 100 MB/min cap), which used to undo the presets.

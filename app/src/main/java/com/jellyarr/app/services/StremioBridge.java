@@ -525,6 +525,116 @@ public final class StremioBridge {
         }
     }
 
+    /**
+     * One activity line per addon request (manifest, catalogs, streams, subtitles, plays) and per refused one, with
+     * where it came from (home network or the public address). The secret key is never written.
+     */
+    private void logRequest(Context c, Req req, Resp resp) {
+        try {
+            String p = req.path == null ? "" : req.path;
+            int q = p.indexOf('?');
+            if (q >= 0) p = p.substring(0, q);
+            if (c != null) p = p.replace("/" + getKey(c) + "/", "/…/");
+            boolean addonRoute = p.endsWith("manifest.json") || p.contains("/catalog/") || p.contains("/stream/")
+                    || p.contains("/subtitles/") || p.contains("/play/") || p.contains("/meta/");
+            if (!addonRoute && resp.status < 400) return;
+            if (p.length() > 90) p = p.substring(0, 90) + "…";
+            log("[" + (req.via == null || req.via.isEmpty() ? "?" : req.via) + "] " + req.method + " " + p + " → "
+                    + (resp.proxyUrl != null ? "stream" : String.valueOf(resp.status)));
+        } catch (Throwable ignored) {
+            // logging must never break a request
+        }
+    }
+
+    /**
+     * Checks the public address from this phone, through Cloudflare (or whatever serves it): the bridge's /health,
+     * then the manifest. Returns a short verdict with the likely fix. Blocking: call it off the UI thread.
+     */
+    public static String testPublic(Context c) {
+        String pub = getPublicUrl(c);
+        if (pub.isEmpty()) return "No public address is set.";
+        int[] st = new int[1];
+        try {
+            byte[] b = httpBytes("GET", pub + "/health", null, null, 64 * 1024, st);
+            String body = new String(b, StandardCharsets.UTF_8).trim();
+            if (st[0] == 200 && body.equals("ok")) {
+                byte[] m = httpBytes("GET", pub + "/" + getKey(c) + "/manifest.json", null, null, 512 * 1024, st);
+                String mt = new String(m, StandardCharsets.UTF_8).trim();
+                if (st[0] == 200 && mt.startsWith("{") && mt.contains("\"resources\"")) {
+                    return "OK: the public address reaches the addon. Install the public URL in Stremio or AIOStreams.";
+                }
+                return "The address reaches the phone but the manifest answered HTTP " + st[0] + ". Make sure the public address has no extra path.";
+            }
+            if (st[0] == 502 || body.contains("Bad gateway") || body.contains("Error 502")) {
+                return "HTTP 502: the tunnel is connected but cannot reach the addon. In the Cloudflare dashboard set the public hostname's service to HTTP 127.0.0.1:" + PORT + ", and make sure the addon is on.";
+            }
+            if (st[0] == 530 || body.contains("1033") || body.contains("Argo Tunnel error")) {
+                return "HTTP " + st[0] + " (Cloudflare 1033): the tunnel is not connected. Start the tunnel here and check its token.";
+            }
+            if (st[0] == 404) return "HTTP 404: this hostname is not routed to the tunnel, or the path is wrong. Check the public hostname in the Cloudflare dashboard.";
+            if (st[0] == 403) return "HTTP 403: Cloudflare blocked the request (Access policy or WAF). Allow this hostname without login.";
+            return "Unexpected answer HTTP " + st[0] + (body.length() > 0 && body.length() < 120 ? ": " + body : "");
+        } catch (java.net.UnknownHostException e) {
+            return "The name " + publicHostName(pub) + " does not exist (DNS). Check the public hostname in Cloudflare and the address typed here.";
+        } catch (javax.net.ssl.SSLException e) {
+            return "HTTPS failed: " + e.getMessage();
+        } catch (java.net.SocketTimeoutException e) {
+            return "No answer in time: the tunnel may be starting or the phone has no internet.";
+        } catch (Throwable t) {
+            return "Could not reach it: " + t.getMessage();
+        }
+    }
+
+    private static String publicHostName(String url) {
+        try { return new URL(url).getHost(); } catch (Throwable t) { return url; }
+    }
+
+    /**
+     * Tries a subtitle provider key ("subdl", "wyzie", "subsource", "oscom") with a search for a well-known title.
+     * The key is only sent to that provider. Blocking: call it off the UI thread.
+     */
+    public static String testProvider(String which, String key) {
+        String k = key == null ? "" : key.trim();
+        if (k.isEmpty()) return "Enter a key first.";
+        String imdb = "tt0133093";
+        int[] st = new int[1];
+        try {
+            Map<String, String> h = new HashMap<>();
+            String url;
+            switch (which) {
+                case "subdl":
+                    url = subdlApi + "?api_key=" + enc(k) + "&imdb_id=" + imdb + "&type=movie&subs_per_page=1&client=jellyarr";
+                    break;
+                case "wyzie":
+                    url = wyzieApi + "/search?id=" + imdb + "&format=srt&key=" + enc(k);
+                    break;
+                case "subsource":
+                    h.put("X-API-Key", k);
+                    url = subsourceApi + "/movies/search?searchType=imdb&imdb=" + imdb;
+                    break;
+                case "oscom":
+                    h.put("Api-Key", k);
+                    url = oscomApi + "/subtitles?imdb_id=" + imdb.substring(2) + "&type=movie";
+                    break;
+                default:
+                    return "Unknown provider.";
+            }
+            h.put("Accept", "application/json");
+            byte[] b = httpBytes("GET", url, h, null, 512 * 1024, st);
+            String body = new String(b, StandardCharsets.UTF_8).trim();
+            if (st[0] == 401 || st[0] == 403) return "Refused (HTTP " + st[0] + "): the key is not valid.";
+            if (st[0] == 429) return "The key works, but its request limit is used up for now (HTTP 429).";
+            if (st[0] != 200) return "The provider answered HTTP " + st[0] + ".";
+            if ("subdl".equals(which)) {
+                JSONObject o = new JSONObject(body);
+                if (!o.optBoolean("status", false)) return "Refused: " + o.optString("error", o.optString("message", "the key is not valid"));
+            }
+            return "OK: the key works.";
+        } catch (Throwable t) {
+            return "Could not reach the provider: " + t.getMessage();
+        }
+    }
+
     /** The newest {@code max} lines, newest first. */
     public String getActivity(int max) {
         StringBuilder sb = new StringBuilder();
@@ -615,6 +725,7 @@ public final class StremioBridge {
                     resp = Resp.text(500, "Bridge error: " + t.getMessage());
                 }
             }
+            logRequest(cc, req, resp);
             if (resp.proxyUrl != null) {
                 sock.setSoTimeout(0);
                 pipe(sock.getOutputStream(), req, resp);
@@ -911,8 +1022,8 @@ public final class StremioBridge {
         m.put("resources", resources);
 
         JSONArray catalogs = new JSONArray();
-        catalogs.put(catalogDef("movie", "jellyarr-movies", "Jellyfin Movies", null, true));
-        catalogs.put(catalogDef("series", "jellyarr-series", "Jellyfin Series", null, true));
+        catalogs.put(catalogDef("movie", "jellyarr-movies", com.jellyarr.app.I18n.tr("Jellyfin Movies"), null, true));
+        catalogs.put(catalogDef("series", "jellyarr-series", com.jellyarr.app.I18n.tr("Jellyfin Series"), null, true));
         if (isCatalogsEnabled(c)) {
             catalogs.put(catalogDef("movie", "jellyarr-popular", "Jellyarr Popular", GENRES_MOVIE, true));
             catalogs.put(catalogDef("series", "jellyarr-popular", "Jellyarr Popular", GENRES_SERIES, true));
