@@ -3094,6 +3094,8 @@ public final class StremioBridge {
             return Resp.text(503, "TorrServer is not running. Start it in Jellyarr.");
         }
 
+        tuneTorrServer();
+
         // Players open the same link several times at once (probe, play, seeks): resolve it once, the rest wait.
         synchronized (ref) {
         if (ref.resolvedHash == null) {
@@ -3190,6 +3192,52 @@ public final class StremioBridge {
         if (st == null || !st.has("total_peers") && !st.has("active_peers")) return "";
         return String.format(Locale.US, "  · peers %d/%d, seeders %d, %s/s", st.optInt("active_peers"), st.optInt("total_peers"),
                 st.optInt("connected_seeders"), human((long) st.optDouble("download_speed", 0)));
+    }
+
+    /** Smooth-playback settings for TorrServer (a phone gets the defaults of a small box: 64 MB cache, 25 peers). */
+    static final long TORR_CACHE_BYTES = 256L * 1024 * 1024;
+    static final int TORR_PRELOAD_PERCENT = 20;
+    static final int TORR_CONNECTIONS = 60;
+
+    /**
+     * {@code current} (TorrServer's settings) with a bigger cache, a short preload, full read-ahead and more peer
+     * connections. Everything else is kept (TorrServer replaces the whole settings object on a save), and a
+     * larger value the user chose themselves is never lowered.
+     */
+    static JSONObject tunedTorrSettings(JSONObject current) throws Exception {
+        JSONObject o = new JSONObject(current.toString());
+        o.put("CacheSize", Math.max(o.optLong("CacheSize", 0), TORR_CACHE_BYTES));
+        o.put("PreloadCache", TORR_PRELOAD_PERCENT);
+        o.put("ReaderReadAHead", 95);
+        o.put("ConnectionsLimit", Math.max(o.optInt("ConnectionsLimit", 0), TORR_CONNECTIONS));
+        return o;
+    }
+
+    private volatile long torrTunedAt;
+
+    /** Applies {@link #tunedTorrSettings} to the running TorrServer (at most every 10 minutes; harmless to repeat). */
+    private void tuneTorrServer() {
+        long now = System.currentTimeMillis();
+        if (now - torrTunedAt < 10 * 60_000L) return;
+        try {
+            int[] st = new int[1];
+            Map<String, String> h = new HashMap<>();
+            h.put("Content-Type", "application/json");
+            byte[] cur = httpBytes("POST", TORRSERVER + "/settings", h, "{\"action\":\"get\"}".getBytes(StandardCharsets.UTF_8), 1024 * 1024, st);
+            if (st[0] != 200) return;
+            JSONObject now0 = new JSONObject(new String(cur, StandardCharsets.UTF_8));
+            JSONObject tuned = tunedTorrSettings(now0);
+            if (tuned.toString().equals(now0.toString())) { torrTunedAt = now; return; }
+            byte[] body = new JSONObject().put("action", "set").put("sets", tuned).toString().getBytes(StandardCharsets.UTF_8);
+            httpBytes("POST", TORRSERVER + "/settings", h, body, 1024 * 1024, st);
+            if (st[0] == 200) {
+                torrTunedAt = now;
+                log(String.format(Locale.US, "TorrServer set for smooth playback: cache %d MB, preload %d%%, %d connections",
+                        tuned.optLong("CacheSize") / (1024 * 1024), tuned.optInt("PreloadCache"), tuned.optInt("ConnectionsLimit")));
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "TorrServer settings: " + t.getMessage());
+        }
     }
 
     private JSONObject torrStat(String magnet) {
