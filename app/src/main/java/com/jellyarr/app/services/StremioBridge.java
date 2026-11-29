@@ -88,6 +88,10 @@ public final class StremioBridge {
     private static final long CATALOG_TTL_MS = 10 * 60 * 1000L;
     private static final long META_TTL_MS = 6 * 60 * 60 * 1000L;
     private static final long SUBS_TTL_MS = 15 * 60 * 1000L;
+    /** After the first source has subtitles, how long the others get before the list is sent. */
+    static final long SUBS_GRACE_MS = 1800L;
+    /** How long the best candidates get to be downloaded and checked before the list is sent unchecked. */
+    static final long SUBS_CHECK_WAIT_MS = 2500L;
     private static final int PAGE = 50;
     private static final long INDEX_TTL_MS = 5 * 60 * 1000L;
     private static final int MAX_TOKENS = 3000;
@@ -550,6 +554,7 @@ public final class StremioBridge {
         String path;
         String host;
         String range;
+        String ua = "";
         String via = "";
     }
 
@@ -578,8 +583,10 @@ public final class StremioBridge {
                     || p.contains("/subtitles/") || p.contains("/play/") || p.contains("/meta/");
             if (!addonRoute && resp.status < 400) return;
             if (p.length() > 90) p = p.substring(0, 90) + "…";
+            String ua = req.ua == null ? "" : req.ua.replaceAll("[\\r\\n]", " ");
+            if (ua.length() > 28) ua = ua.substring(0, 28);
             log("[" + (req.via == null || req.via.isEmpty() ? "?" : req.via) + "] " + req.method + " " + p + " → "
-                    + (resp.proxyUrl != null ? "stream" : String.valueOf(resp.status)));
+                    + (resp.proxyUrl != null ? "stream" : String.valueOf(resp.status)) + (ua.isEmpty() ? "" : "  · " + ua));
         } catch (Throwable ignored) {
             // logging must never break a request
         }
@@ -747,6 +754,7 @@ public final class StremioBridge {
             String name = h.substring(0, c).trim();
             if (name.equalsIgnoreCase("host")) r.host = h.substring(c + 1).trim();
             else if (name.equalsIgnoreCase("range")) r.range = h.substring(c + 1).trim();
+            else if (name.equalsIgnoreCase("user-agent")) r.ua = h.substring(c + 1).trim();
         }
         return r;
     }
@@ -981,8 +989,13 @@ public final class StremioBridge {
         return s.endsWith(".json") ? s.substring(0, s.length() - 5) : s;
     }
 
-    /** Host the client used to reach us; loopback becomes the LAN address so other devices can play. */
-    private static String publicHost(String hostHeader) {
+    /**
+     * Host the client used to reach us, kept as is: an app on this phone that installed the addon through
+     * 127.0.0.1 must get 127.0.0.1 links back (some players only accept cleartext links to localhost, and a LAN
+     * address is unreachable when the phone is off Wi-Fi). Only a request without a Host header falls back to the
+     * LAN address.
+     */
+    static String publicHost(String hostHeader, String lanIp) {
         String h = hostHeader == null ? "" : hostHeader.trim();
         if (h.startsWith("[")) {
             int e = h.indexOf(']');
@@ -991,11 +1004,12 @@ public final class StremioBridge {
             int colon = h.lastIndexOf(':');
             if (colon > 0) h = h.substring(0, colon);
         }
-        if (h.isEmpty() || h.equals("localhost") || h.startsWith("127.") || h.equals("[::1]")) {
-            String lan = NetworkUtils.getRawLanIp();
-            return lan != null && !lan.isEmpty() ? lan : "127.0.0.1";
-        }
+        if (h.isEmpty()) return lanIp != null && !lanIp.isEmpty() ? lanIp : "127.0.0.1";
         return h;
+    }
+
+    private static String publicHost(String hostHeader) {
+        return publicHost(hostHeader, NetworkUtils.getRawLanIp());
     }
 
     // ------------------------------------------------------------------ manifest
@@ -1006,7 +1020,7 @@ public final class StremioBridge {
         m.put("version", "1.1.0");
         m.put("name", "Jellyarr");
         m.put("description", "Your Jellyfin library, Prowlarr torrents (via TorrServer), catalogs and subtitles in one addon.");
-        m.put("logo", "https://raw.githubusercontent.com/MedRAM-RAM/Jellyarr/main/art/jellyarr_logo_v11-1_dark.svg");
+        m.put("logo", "https://raw.githubusercontent.com/MedRAM-RAM/Jellyarr/main/art/jellyarr_logo_v11-1_dark_192.png");
         m.put("types", new JSONArray().put("movie").put("series"));
         m.put("idPrefixes", new JSONArray().put("tt").put("jellyarr:"));
 
@@ -1340,6 +1354,7 @@ public final class StremioBridge {
     // ------------------------------------------------------------------ streams
 
     private JSONObject streams(Context c, String type, String id, String self) throws Exception {
+        warmSubtitles(c, type, id);
         JSONArray out = new JSONArray();
         if (id.startsWith("jellyarr:")) {
             safeAddLocal(c, out, id.substring("jellyarr:".length()), self);
@@ -1385,6 +1400,40 @@ public final class StremioBridge {
     }
 
     private static final Pattern STREMIO_ID = Pattern.compile("^tt\\d+(:\\d+:\\d+)?$");
+
+    /** Set while a search only warms the cache: its results are discarded, so it must not register download links. */
+    private static final ThreadLocal<Boolean> WARM = new ThreadLocal<>();
+
+    /**
+     * While the player is still picking a stream, ask the key-based subtitle sources about this title. Their answers
+     * are cached by address, so when the player asks for subtitles a moment later they are already here.
+     */
+    private void warmSubtitles(Context c, String type, String id) {
+        try {
+            if (!isSubtitlesEnabled(c) || !STREMIO_ID.matcher(id).matches() || !("movie".equals(type) || "series".equals(type))) return;
+            final String[] p = id.split(":");
+            final boolean series = "series".equals(type) && p.length >= 3;
+            final int season = series ? parseInt(p[1]) : -1, episode = series ? parseInt(p[2]) : -1;
+            final List<String> wanted = new ArrayList<>();
+            for (String l : getSubtitleLangs(c).split(",")) {
+                String canon = canonLang(l);
+                if (canon != null && !wanted.contains(canon)) wanted.add(canon);
+            }
+            final String key = getSubdlKey(c), wk = getWyzieKey(c), sk = getSubsourceKey(c);
+            List<Callable<List<Sub>>> jobs = new ArrayList<>();
+            if (!key.isEmpty()) jobs.add(() -> subdlSubs(key, p[0], series, season, episode, wanted, ""));
+            if (!wk.isEmpty()) jobs.add(() -> wyzieSubs(wk, p[0], series, season, episode, wanted, ""));
+            if (!sk.isEmpty()) jobs.add(() -> subsourceSubs(sk, p[0], series, season, episode, wanted, ""));
+            for (final Callable<List<Sub>> j : jobs) {
+                fetchPool.submit(() -> {
+                    WARM.set(Boolean.TRUE);
+                    try { j.call(); } catch (Throwable ignored) { } finally { WARM.remove(); }
+                });
+            }
+        } catch (Throwable ignored) {
+            // warming is only an optimisation
+        }
+    }
     private final ExecutorService fetchPool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "Jellyarr-Bridge-Fetch");
         t.setDaemon(true);
@@ -1525,18 +1574,39 @@ public final class StremioBridge {
             n++;
             jobs.add(() -> addonSubs(base, type, id, extraRaw, 2, tag, label, self));
         }
-        List<Future<List<Sub>>> futures = new ArrayList<>();
-        for (Callable<List<Sub>> j : jobs) futures.add(fetchPool.submit(j));
+        // Sources answer at their own pace. Take them as they arrive and answer shortly after the first useful
+        // one instead of waiting for the slowest: a source still running is left to finish in the background (its
+        // answer is cached, so the next request for this title already has it).
+        final long t0 = System.currentTimeMillis();
+        final long hardEnd = t0 + getSubBudget(c) * 1000L;          // never longer than the user's time limit
+        java.util.concurrent.CompletionService<List<Sub>> cs = new java.util.concurrent.ExecutorCompletionService<>(fetchPool);
+        for (Callable<List<Sub>> j : jobs) cs.submit(j);
         List<Sub> all = new ArrayList<>();
-        long deadline = System.currentTimeMillis() + 25000;
-        for (Future<List<Sub>> f : futures) {
+        long softEnd = Long.MAX_VALUE;
+        int pending = jobs.size(), arrived = 0;
+        while (pending > 0) {
+            long wait = Math.min(hardEnd, softEnd) - System.currentTimeMillis();
+            if (wait <= 0) break;
             try {
-                all.addAll(f.get(Math.max(1, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS));
+                Future<List<Sub>> f = cs.poll(wait, TimeUnit.MILLISECONDS);
+                if (f == null) break;
+                pending--;
+                List<Sub> got = f.get();
+                if (!got.isEmpty()) {
+                    all.addAll(got);
+                    arrived++;
+                    if (softEnd == Long.MAX_VALUE) softEnd = System.currentTimeMillis() + SUBS_GRACE_MS;
+                }
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
             } catch (Throwable t) {
-                f.cancel(true);
+                pending--;
                 Log.w(TAG, "subtitle source: " + t.getClass().getSimpleName() + " " + t.getMessage());
             }
         }
+        final int stillRunning = pending;
+        final long listedAfter = System.currentTimeMillis() - t0;
 
         final String hi = getSubHi(c);
         Set<String> seen = new HashSet<>();
@@ -1589,7 +1659,7 @@ public final class StremioBridge {
         }
         List<Future<Verdict>> checks = new ArrayList<>();
         for (Sub sub : toCheck) checks.add(fetchPool.submit(() -> verify(c, x, sub, mode)));
-        long vDeadline = System.currentTimeMillis() + getSubBudget(c) * 1000L;
+        long vDeadline = Math.min(hardEnd, System.currentTimeMillis() + SUBS_CHECK_WAIT_MS);
         int done = 0;
         for (int i = 0; i < toCheck.size(); i++) {
             try {
@@ -1624,8 +1694,8 @@ public final class StremioBridge {
         for (String g : groups) {
             for (Sub sub : spread(kept, g, maxPerLang)) put(out, sub, titles, x.filename);
         }
-        log(String.format(Locale.US, "subtitles %s  %d found, %d checked in %dms%s%s", id, pool.size(), done,
-                System.currentTimeMillis() - (vDeadline - getSubBudget(c) * 1000L),
+        log(String.format(Locale.US, "subtitles %s  %d found (%d sources in %dms, %d still running), %d checked, answered in %dms%s%s", id, pool.size(),
+                arrived, listedAfter, stillRunning, done, System.currentTimeMillis() - t0,
                 x.local != null ? "  · library file recognised" : "", x.videoHash != null ? "  · hash " + x.videoHash.substring(0, 8) : ""));
         return new JSONObject().put("subtitles", out);
     }
@@ -2082,6 +2152,7 @@ public final class StremioBridge {
             });
 
     private String subLink(String self, SubRef ref) {
+        if (WARM.get() != null) return "";
         String t = randomHex(8);
         subRefs.put(t, ref);
         return self + "/sub/t/" + t + ".srt";

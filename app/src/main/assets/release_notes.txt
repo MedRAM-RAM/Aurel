@@ -1,4 +1,10 @@
-What's new in 3.2.0 (stable)
+What's new in 3.2.1 (beta)
+- Subtitles appear much sooner. The list is sent about 2 seconds after the first source answers (before: after the slowest source plus up to 12 more seconds of checking). Sources that are still searching keep going in the background, so the next request for the same title already has them. The time limit in Settings is now the longest the list can take.
+- While you pick a stream, the addon already asks SubDL, Wyzie and SubSource about that title, so the subtitles are usually ready when the player asks.
+- Stremio: addon links now keep the address the app used. Installing the addon through 127.0.0.1 gives 127.0.0.1 links for video, subtitles and posters (before they were turned into the LAN address, which some players refuse or cannot reach). The addon logo is a PNG, which Stremio shows.
+- Recent activity now shows which app made each request (Stremio, Nuvio...), to find out what Stremio asks for.
+
+From 3.2.0:
 - The Cloudflare Tunnel and the public address are gone. No Cloudflare account, token, domain or DNS anymore: the Stremio addon works on your home network with nothing to set up. Copy the addon URL (or tap OPEN IN STREMIO) and add it in Stremio or Nuvio on any device on the same Wi-Fi.
 - On phones that used the tunnel, this update stops cloudflared and deletes its program, settings and saved token.
 - Every stream has one entry again (no more 🏠 LAN / 🌐 duplicates), video, subtitles and posters are served straight over the home network.
