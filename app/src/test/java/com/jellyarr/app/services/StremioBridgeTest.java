@@ -288,4 +288,23 @@ public class StremioBridgeTest {
             pool.shutdownNow();
         }
     }
+
+    @Test
+    public void torrServerTuningKeepsEverythingElseAndNeverLowersUserValues() throws Exception {
+        JSONObject cur = new JSONObject().put("CacheSize", 67108864L).put("PreloadCache", 50).put("ConnectionsLimit", 25)
+                .put("RetrackersMode", 1).put("DisableUpload", false).put("FriendlyName", "box");
+        JSONObject t = StremioBridge.tunedTorrSettings(cur);
+        assertEquals(StremioBridge.TORR_CACHE_BYTES, t.getLong("CacheSize"));
+        assertEquals(StremioBridge.TORR_PRELOAD_PERCENT, t.getInt("PreloadCache"));
+        assertEquals(95, t.getInt("ReaderReadAHead"));
+        assertEquals(StremioBridge.TORR_CONNECTIONS, t.getInt("ConnectionsLimit"));
+        assertEquals(1, t.getInt("RetrackersMode"));
+        assertEquals("box", t.getString("FriendlyName"));
+        assertFalse(t.getBoolean("DisableUpload"));
+
+        JSONObject big = new JSONObject().put("CacheSize", 1073741824L).put("ConnectionsLimit", 200);
+        JSONObject t2 = StremioBridge.tunedTorrSettings(big);
+        assertEquals(1073741824L, t2.getLong("CacheSize"));
+        assertEquals(200, t2.getInt("ConnectionsLimit"));
+    }
 }

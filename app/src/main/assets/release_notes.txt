@@ -1,4 +1,8 @@
-What's new in 3.3.3 (beta)
+What's new in 3.3.4
+- Video that stutters: TorrServer was running with the defaults of a small box (64 MB cache, 25 peers, preload of half of it). The addon now sets it for smooth playback when a torrent is opened: 256 MB cache, a shorter preload (20%), full read-ahead and up to 60 peer connections. Anything else you changed in TorrServer is kept, and a larger cache or peer limit you set yourself is never lowered. Recent activity shows "TorrServer set for smooth playback" and, for every played torrent, the speed in Mbit/s and the number of peers: a stream whose speed is below the video's bitrate will still stutter, whatever the cache.
+- Since 3.3.0 (this release is the stable one): Jellyfin subtitles plugin managed by the app, OPEN IN NUVIO, Stremio fixes (streams carried both "title" and "description", which Stremio rejects), faster stream and subtitle lists.
+
+From 3.3.3:
 - Streams appear much sooner. Prowlarr is now asked one indexer at a time, all in parallel, and the list is sent 1.5 seconds after the first indexer has results (before: after the slowest indexer, 4 to 7 seconds for series). Indexers still searching finish in the background, so opening the title again has everything at once.
 - Subtitles are sent sooner too: 1 second after the first source answers, and at most 1.2 seconds of waiting for checks.
 - Recent activity shows "Prowlarr ... N results from X of Y indexers".
