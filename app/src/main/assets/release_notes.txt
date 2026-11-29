@@ -1,4 +1,7 @@
-What's new in 3.3.1 (beta)
+What's new in 3.3.2 (beta)
+- Stremio showed nothing (no streams, not even your library) although the addon answered. Cause: every stream carried both "title" and "description"; Stremio's core treats "title" as another name for "description" and rejects a stream that has both, so the whole list was dropped. Streams now carry "description" only. Nuvio is not affected either way.
+
+From 3.3.1:
 - Stremio Web (in a browser): the addon now answers the browser's "private network" check (Access-Control-Allow-Private-Network), which a web player sends before reaching an address on your phone.
 - Torrent streams are no longer marked "not web ready" for requests from a browser, so Stremio Web lists them instead of showing "No streams were found".
 - Recent activity now shows how long each answer took, how many items it held (streams, subtitles, catalog entries) and whether the request came from a web player.
