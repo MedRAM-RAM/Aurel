@@ -46,8 +46,8 @@ android {
         applicationId "com.jellyarr.app"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 103310
-        versionName "3.3.1"
+        versionCode 103320
+        versionName "3.3.2"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()

@@ -1417,6 +1417,15 @@ public final class StremioBridge {
 
     // ------------------------------------------------------------------ streams
 
+    /**
+     * A stream's text goes in "description" only. Stremio's core reads "title" as another name for "description"
+     * and refuses a stream that carries both, which emptied the whole list in Stremio (Nuvio accepts either).
+     */
+    static void putStreamText(JSONObject stream, String text) throws Exception {
+        stream.remove("title");
+        stream.put("description", text);
+    }
+
     private JSONObject streams(Context c, String type, String id, String self) throws Exception {
         warmSubtitles(c, type, id);
         JSONArray out = new JSONArray();
@@ -2729,8 +2738,7 @@ public final class StremioBridge {
             JSONObject s = new JSONObject();
             s.put("name", "Jellyarr\n📁 " + (res.isEmpty() ? "Local" : res));
             String desc = "🏠 Jellyfin library\n📄 " + file + (size > 0 ? "\n💾 " + human(size) : "");
-            s.put("title", desc);
-            s.put("description", desc);
+            putStreamText(s, desc);
             s.put("url", self + "/jf/video/" + itemId + "/" + enc(msId));
             if (vsubs.length() > 0) s.put("subtitles", vsubs);
             JSONObject hints = new JSONObject();
@@ -2812,8 +2820,7 @@ public final class StremioBridge {
                     + "  ⚙️ " + r.optString("indexer", "Prowlarr");
             JSONObject s = new JSONObject();
             s.put("name", "Jellyarr\n🧲 " + quality);
-            s.put("title", desc);
-            s.put("description", desc);
+            putStreamText(s, desc);
             s.put("url", self + "/play/" + tokenId);
             JSONObject hints = new JSONObject();
             hints.put("bingeGroup", "jellyarr-torrent-" + quality);

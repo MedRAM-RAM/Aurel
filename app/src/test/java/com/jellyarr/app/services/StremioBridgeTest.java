@@ -218,4 +218,13 @@ public class StremioBridgeTest {
         assertEquals("true", c.getHeaderField("Access-Control-Allow-Private-Network"));
         assertEquals("*", c.getHeaderField("Access-Control-Allow-Origin"));
     }
+
+    @Test
+    public void streamTextIsOnlyInDescription() throws Exception {
+        JSONObject stream = new JSONObject().put("name", "Jellyarr").put("title", "old");
+        StremioBridge.putStreamText(stream, "Movie.2020.1080p\n👤 12");
+        assertTrue(stream.has("description"));
+        assertFalse("Stremio's core rejects a stream with both title and description", stream.has("title"));
+        assertEquals("Jellyarr", stream.getString("name"));
+    }
 }
