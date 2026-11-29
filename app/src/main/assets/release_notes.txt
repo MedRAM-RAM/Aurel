@@ -1,4 +1,9 @@
-What's new in 3.3.0 (beta)
+What's new in 3.3.1 (beta)
+- Stremio Web (in a browser): the addon now answers the browser's "private network" check (Access-Control-Allow-Private-Network), which a web player sends before reaching an address on your phone.
+- Torrent streams are no longer marked "not web ready" for requests from a browser, so Stremio Web lists them instead of showing "No streams were found".
+- Recent activity now shows how long each answer took, how many items it held (streams, subtitles, catalog entries) and whether the request came from a web player.
+
+From 3.3.0:
 - Jellyfin's own "Search for subtitles" now has a Jellyarr source. A small Jellyfin plugin (Jellyarr Subtitles, based on the structure of subbuzz) asks this app, so Jellyfin gets the same sources and ranking as the Stremio addon (SubDL, Wyzie, SubSource, OpenSubtitles, your own subtitle addons). The app installs it into Jellyfin by itself every time Jellyfin starts and keeps it up to date; Settings > Stremio & Nuvio > Jellyfin subtitles shows its state (asks Jellyfin whether it is Active) and has INSTALL / UPDATE / REMOVE / RESTART JELLYFIN. The Jellyarr addon must be turned on. Searches from Jellyfin are answered only to apps on this phone.
 - OPEN IN NUVIO: copies the addon address and opens Nuvio on it (or just opens Nuvio, with the address ready to paste). It replaces OPEN IN STREMIO, which only copied the address.
 

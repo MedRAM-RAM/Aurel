@@ -555,6 +555,7 @@ public final class StremioBridge {
         String host;
         String range;
         String ua = "";
+        String origin = "";
         String via = "";
         boolean loopback;
     }
@@ -574,7 +575,7 @@ public final class StremioBridge {
      * One activity line per addon request (manifest, catalogs, streams, subtitles, plays) and per refused one, with
      * where it came from (home network or the public address). The secret key is never written.
      */
-    private void logRequest(Context c, Req req, Resp resp) {
+    private void logRequest(Context c, Req req, Resp resp, long ms) {
         try {
             String p = req.path == null ? "" : req.path;
             int q = p.indexOf('?');
@@ -586,8 +587,20 @@ public final class StremioBridge {
             if (p.length() > 90) p = p.substring(0, 90) + "…";
             String ua = req.ua == null ? "" : req.ua.replaceAll("[\\r\\n]", " ");
             if (ua.length() > 28) ua = ua.substring(0, 28);
+            String items = "";
+            if (resp.proxyUrl == null && resp.status == 200 && resp.body.length > 0 && resp.body.length < 2_000_000
+                    && (p.contains("/catalog/") || p.contains("/stream/") || p.contains("/subtitles/"))) {
+                try {
+                    JSONObject o = new JSONObject(new String(resp.body, StandardCharsets.UTF_8));
+                    for (String k : new String[]{"metas", "streams", "subtitles"}) {
+                        JSONArray a = o.optJSONArray(k);
+                        if (a != null) { items = "  " + a.length() + " " + k; break; }
+                    }
+                } catch (Throwable ignored) { }
+            }
             log("[" + (req.via == null || req.via.isEmpty() ? "?" : req.via) + "] " + req.method + " " + p + " → "
-                    + (resp.proxyUrl != null ? "stream" : String.valueOf(resp.status)) + (ua.isEmpty() ? "" : "  · " + ua));
+                    + (resp.proxyUrl != null ? "stream" : String.valueOf(resp.status)) + items + "  " + ms + " ms"
+                    + (req.origin.isEmpty() ? "" : "  · web") + (ua.isEmpty() ? "" : "  · " + ua));
         } catch (Throwable ignored) {
             // logging must never break a request
         }
@@ -712,8 +725,11 @@ public final class StremioBridge {
             Resp resp;
             if (req == null) return;
             Context cc = app;
+            final long handledAt = System.currentTimeMillis();
             req.loopback = sock.getInetAddress() != null && sock.getInetAddress().isLoopbackAddress();
             if (cc != null) req.via = viaOf(cc, req.host);
+            // a browser (Stremio Web) sends an Origin and a Mozilla user agent; native players do not
+            if (!req.origin.isEmpty() && req.ua.startsWith("Mozilla")) WEB_CLIENT.set(Boolean.TRUE);
             if ("OPTIONS".equals(req.method)) {
                 resp = Resp.text(204, "");
             } else if (!"GET".equals(req.method) && !"HEAD".equals(req.method)) {
@@ -726,7 +742,7 @@ public final class StremioBridge {
                     resp = Resp.text(500, "Bridge error: " + t.getMessage());
                 }
             }
-            logRequest(cc, req, resp);
+            logRequest(cc, req, resp, System.currentTimeMillis() - handledAt);
             if (resp.proxyUrl != null) {
                 sock.setSoTimeout(0);
                 pipe(sock.getOutputStream(), req, resp);
@@ -737,8 +753,12 @@ public final class StremioBridge {
             Log.d(TAG, "connection: " + t.getMessage());
         } finally {
             REQ_CFG.remove();
+            WEB_CLIENT.remove();
         }
     }
+
+    /** Set for requests from a web player: its streams must be listed as playable in a browser. */
+    private static final ThreadLocal<Boolean> WEB_CLIENT = new ThreadLocal<>();
 
     private static Req readRequest(InputStream in) throws Exception {
         String line = readLine(in);
@@ -757,6 +777,7 @@ public final class StremioBridge {
             if (name.equalsIgnoreCase("host")) r.host = h.substring(c + 1).trim();
             else if (name.equalsIgnoreCase("range")) r.range = h.substring(c + 1).trim();
             else if (name.equalsIgnoreCase("user-agent")) r.ua = h.substring(c + 1).trim();
+            else if (name.equalsIgnoreCase("origin")) r.origin = h.substring(c + 1).trim();
         }
         return r;
     }
@@ -781,6 +802,9 @@ public final class StremioBridge {
         sb.append("Access-Control-Allow-Origin: *\r\n");
         sb.append("Access-Control-Allow-Headers: *\r\n");
         sb.append("Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n");
+        // a web player (Stremio Web) reaching a phone address is a "private network" request: browsers ask first
+        sb.append("Access-Control-Allow-Private-Network: true\r\n");
+        sb.append("Access-Control-Max-Age: 600\r\n");
         sb.append("Cache-Control: ").append(r.maxAge > 0 ? "max-age=" + r.maxAge : "no-store").append("\r\n");
         if (r.location != null) sb.append("Location: ").append(r.location).append("\r\n");
         sb.append("Connection: close\r\n\r\n");
@@ -829,6 +853,7 @@ public final class StremioBridge {
             if (!ranges && (code == 200 || code == 206)) sb.append("Accept-Ranges: bytes\r\n");
             sb.append("Access-Control-Allow-Origin: *\r\n");
             sb.append("Access-Control-Allow-Headers: *\r\n");
+            sb.append("Access-Control-Allow-Private-Network: true\r\n");
             sb.append("Cache-Control: ").append(r.maxAge > 0 ? "max-age=" + r.maxAge : "no-store").append("\r\n");
             sb.append("Connection: close\r\n\r\n");
             out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
@@ -2792,7 +2817,7 @@ public final class StremioBridge {
             s.put("url", self + "/play/" + tokenId);
             JSONObject hints = new JSONObject();
             hints.put("bingeGroup", "jellyarr-torrent-" + quality);
-            hints.put("notWebReady", true);
+            if (WEB_CLIENT.get() == null) hints.put("notWebReady", true);   // a browser would otherwise skip the stream
             if (size > 0) hints.put("videoSize", size);
             hints.put("filename", ref.title);
             s.put("behaviorHints", hints);

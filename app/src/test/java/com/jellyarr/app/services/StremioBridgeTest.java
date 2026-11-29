@@ -207,4 +207,15 @@ public class StremioBridgeTest {
                 + "/jellyfin/subtitles/movie/not-an-id.json?lang=eng").openConnection();
         assertEquals(400, c.getResponseCode());
     }
+
+    @Test
+    public void preflightFromAWebPlayerIsAllowedForThePrivateNetwork() throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(base() + "/manifest.json").openConnection();
+        c.setRequestMethod("OPTIONS");
+        c.setRequestProperty("Origin", "https://web.stremio.com");
+        c.setRequestProperty("Access-Control-Request-Private-Network", "true");
+        assertEquals(204, c.getResponseCode());
+        assertEquals("true", c.getHeaderField("Access-Control-Allow-Private-Network"));
+        assertEquals("*", c.getHeaderField("Access-Control-Allow-Origin"));
+    }
 }
