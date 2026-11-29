@@ -1,0 +1,22 @@
+name: Build Jellyfin subtitles plugin
+description: >
+  Builds jellyfin-plugin/ (the Jellyarr Subtitles plugin for Jellyfin 10.11) and puts the result in the app's
+  assets so the app can install it into Jellyfin. The app builds without it; the plugin card is then hidden.
+runs:
+  using: composite
+  steps:
+    - name: Set up .NET 9
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 9.0.x
+
+    - name: Build plugin
+      shell: bash
+      run: |
+        set -euo pipefail
+        dotnet build jellyfin-plugin/JellyarrSubtitles.csproj --configuration Release -o "$RUNNER_TEMP/jellyarr-plugin"
+        DEST="$GITHUB_WORKSPACE/app/src/main/assets/jellyfin-plugin"
+        mkdir -p "$DEST"
+        cp "$RUNNER_TEMP/jellyarr-plugin/JellyarrSubtitles.dll" "$DEST/"
+        cp jellyfin-plugin/meta.json "$DEST/"
+        ls -l "$DEST"

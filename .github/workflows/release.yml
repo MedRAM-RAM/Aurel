@@ -126,6 +126,10 @@ jobs:
         run: chmod +x gradlew
 
 
+      - name: Build Jellyfin subtitles plugin
+        continue-on-error: true
+        uses: ./.github/actions/build-jellyfin-plugin
+
       - name: Download Termux Bootstraps
         run: ./gradlew downloadBootstraps
 
@@ -164,6 +168,10 @@ jobs:
       - name: Grant Execute Permission for Gradlew
         run: chmod +x gradlew
 
+
+      - name: Build Jellyfin subtitles plugin
+        continue-on-error: true
+        uses: ./.github/actions/build-jellyfin-plugin
 
       - name: Download Termux Bootstraps
         run: ./gradlew downloadBootstraps

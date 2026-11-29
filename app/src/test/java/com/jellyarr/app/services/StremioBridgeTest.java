@@ -189,4 +189,22 @@ public class StremioBridgeTest {
         // the link points at this phone, as asked
         assertTrue(subs.getJSONObject(0).getString("url").startsWith("http://127.0.0.1:7070/" + key + "/sub/t/"));
     }
+
+    @Test
+    public void jellyfinPluginRouteAnswersOneLanguageWithLinksToThisPhone() throws Exception {
+        JSONObject r = new JSONObject(get("http://127.0.0.1:" + StremioBridge.PORT
+                + "/jellyfin/subtitles/movie/tt0133093.json?lang=eng&filename=The.Matrix.1999.1080p.mkv", "127.0.0.1:7070"));
+        JSONArray subs = r.getJSONArray("subtitles");
+        assertEquals(1, subs.length());
+        JSONObject first = subs.getJSONObject(0);
+        assertEquals("eng", first.getString("lang"));
+        assertTrue(first.getString("url").startsWith("http://127.0.0.1:7070/" + key + "/sub/t/"));
+    }
+
+    @Test
+    public void jellyfinPluginRouteRejectsBadTitles() throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + StremioBridge.PORT
+                + "/jellyfin/subtitles/movie/not-an-id.json?lang=eng").openConnection();
+        assertEquals(400, c.getResponseCode());
+    }
 }

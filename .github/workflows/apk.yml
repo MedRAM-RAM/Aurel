@@ -66,6 +66,10 @@ jobs:
           sha256sum "$SO"
 
 
+      - name: Build Jellyfin subtitles plugin
+        continue-on-error: true
+        uses: ./.github/actions/build-jellyfin-plugin
+
       - name: Download Termux bootstraps
         run: |
           chmod +x gradlew
