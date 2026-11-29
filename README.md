@@ -72,7 +72,7 @@ All services listen on the phone and on your local network only.
   updated automatically.
 - **File management.** Radarr and Sonarr naming and import options in one place, *Organize* (rename every file to
   the current format) and import from a folder with Move or Copy.
-- **Stremio addon.** Built into the app (Settings › Stremio & Nuvio). Add its URL to Stremio, or to any
+- **Stremio addon.** Built into the app (Settings › Stremio & Nuvio; OPEN IN NUVIO hands the address to Nuvio). Add its URL to Stremio, or to any
   app that takes Stremio addons, and you get your Jellyfin library with direct play, Popular and Featured
   catalogs (Popular, Featured, New by year; genres, search, a 📁 badge on what you already own, plus any other
   Stremio catalog addon you add), torrents from Prowlarr streamed through TorrServer, and subtitles from Jellyfin,
@@ -89,6 +89,10 @@ All services listen on the phone and on your local network only.
   Everything (video, subtitles, posters, torrents) is served through the addon's single port, and Jellyfin's key
   never appears in a URL. It works on your home network: the device that plays must be on the same Wi-Fi as the
   phone. No tunnel, account or domain is needed.
+- **Subtitles inside Jellyfin.** A small Jellyfin plugin, *Jellyarr Subtitles* (`jellyfin-plugin/`, built in CI; its
+  structure follows [subbuzz](https://github.com/josdion/subbuzz) by josdion, GPLv3), adds a Jellyarr source to Jellyfin's own
+  *Search for subtitles*. It asks the app on the same phone, so Jellyfin gets the same sources, ranking and sync as the
+  Stremio addon. The app installs and updates it by itself and manages it from Settings › Stremio & Nuvio.
 - **Automation.** Transmission auto-cleanup and auto-recheck, automatic missing-episode search, Wi-Fi-only mode.
 - **Updates in the app.** Stable and beta channels, background download, install from the notification.
 - **Backup & restore** of every service configuration and database.

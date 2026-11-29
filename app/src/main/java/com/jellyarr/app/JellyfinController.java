@@ -821,6 +821,7 @@ public class JellyfinController {
                 dataDir.mkdirs();
             }
             BackupRestoreManager.autoRestoreJellyfinDatabaseIfNeeded(ctx != null ? ctx : appContext);
+            com.jellyarr.app.services.JellyfinSubtitlesPlugin.ensureInstalled(ctx != null ? ctx : appContext);
             JellyfinBootstrapper.ensureNativeLibrarySymlinks();
 
             File homeDir     = TermuxConstants.TERMUX_HOME_DIR;
