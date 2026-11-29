@@ -30,16 +30,6 @@ runs the full stack natively, without root, containers or a cloud account, then 
   automatically. Just copy the addon URL; nothing to configure on a router or a domain.
 - **Arabic and English**, right-to-left done properly, Material 3 themes.
 
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/01_home.jpg" width="23%" alt="Home: server status, addresses and services" />
-  <img src="docs/screenshots/04_media.jpg" width="23%" alt="Media: Radarr file handling and naming" />
-  <img src="docs/screenshots/02_prowlarr.jpg" width="23%" alt="Prowlarr indexers inside the app" />
-  <img src="docs/screenshots/03_settings.jpg" width="23%" alt="Settings, including the Stremio and Nuvio addon" />
-</p>
-<p align="center"><sub>Home · Media (file handling) · Prowlarr indexers · Settings</sub></p>
-
 ## Services
 
 | Service | Port | Role |
