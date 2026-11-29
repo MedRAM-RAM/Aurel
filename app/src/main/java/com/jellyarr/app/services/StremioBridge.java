@@ -556,6 +556,7 @@ public final class StremioBridge {
         String range;
         String ua = "";
         String via = "";
+        boolean loopback;
     }
 
     // ---- activity log: what was asked and how long it took, to find out what is slow
@@ -711,6 +712,7 @@ public final class StremioBridge {
             Resp resp;
             if (req == null) return;
             Context cc = app;
+            req.loopback = sock.getInetAddress() != null && sock.getInetAddress().isLoopbackAddress();
             if (cc != null) req.via = viaOf(cc, req.host);
             if ("OPTIONS".equals(req.method)) {
                 resp = Resp.text(204, "");
@@ -891,6 +893,8 @@ public final class StremioBridge {
         if (q >= 0) path = path.substring(0, q);
         if (path.equals("/health")) return Resp.text(200, "ok");
 
+        if (path.startsWith("/jellyfin/subtitles/")) return jellyfinSubtitles(c, req, path, q >= 0 ? req.path.substring(q + 1) : "");
+
         String key = getKey(c);
         String prefix = "/" + key + "/";
         if (!path.startsWith(prefix)) return Resp.text(404, "Not found");
@@ -935,6 +939,41 @@ public final class StremioBridge {
             case "stream": return Resp.json(streams(c, type, id, self), 0);
             case "subtitles": return Resp.json(subtitles(c, type, id, extraRaw, self), 0);
             default: return Resp.text(404, "Not found");
+        }
+    }
+
+    /** Set while Jellyfin's own subtitle search asks (through the Jellyarr plugin): the one language it wants. */
+    private static final ThreadLocal<List<String>> LANG_OVERRIDE = new ThreadLocal<>();
+    /** Set for that search too: Jellyfin's own existing subtitles are not offered back to Jellyfin. */
+    private static final ThreadLocal<Boolean> NO_LOCAL_SUBS = new ThreadLocal<>();
+
+    /**
+     * Subtitle search for the Jellyarr plugin inside Jellyfin: {@code /jellyfin/subtitles/<movie|series>/<imdb[:s:e]>.json
+     * ?lang=eng&filename=...}. Same sources, ranking and answers as the Stremio route, for one language, and the
+     * links in the answer point at this phone. Answered only to apps on this phone (the plugin runs there), so it
+     * needs no key and no key has to be copied into Jellyfin.
+     */
+    private Resp jellyfinSubtitles(Context c, Req req, String path, String query) throws Exception {
+        if (!req.loopback) return Resp.text(403, "This route is for apps on this phone.");
+        String[] seg = path.substring("/jellyfin/subtitles/".length()).split("/");
+        if (seg.length != 2) return Resp.text(404, "Not found");
+        String type = seg[0];
+        String id = dec(stripJson(seg[1]));
+        if (!(type.equals("movie") || type.equals("series")) || !STREMIO_ID.matcher(id).matches()) return Resp.text(400, "Bad title");
+        Map<String, String> q = parseExtra(query);
+        List<String> langs = new ArrayList<>();
+        String canon = canonLang(q.get("lang") == null ? null : dec(q.get("lang")));
+        if (canon != null) langs.add(canon);
+        String filename = q.get("filename") == null ? "" : dec(q.get("filename")).replace('&', ' ').replace('=', ' ');
+        String extra = filename.isEmpty() ? "" : "filename=" + enc(filename);
+        String self = "http://127.0.0.1:" + PORT + "/" + getKey(c);
+        LANG_OVERRIDE.set(langs);
+        NO_LOCAL_SUBS.set(Boolean.TRUE);
+        try {
+            return Resp.json(subtitles(c, type, id, extra, self), 0);
+        } finally {
+            LANG_OVERRIDE.remove();
+            NO_LOCAL_SUBS.remove();
         }
     }
 
@@ -1525,19 +1564,26 @@ public final class StremioBridge {
         JSONArray out = new JSONArray();
         if (!isSubtitlesEnabled(c)) return new JSONObject().put("subtitles", out);
 
-        try {
-            addLocalSubtitles(c, out, type, id, self);
-        } catch (Throwable t) {
-            Log.w(TAG, "local subtitles: " + t.getMessage());
+        if (NO_LOCAL_SUBS.get() == null) {
+            try {
+                addLocalSubtitles(c, out, type, id, self);
+            } catch (Throwable t) {
+                Log.w(TAG, "local subtitles: " + t.getMessage());
+            }
         }
         if (!STREMIO_ID.matcher(id).matches() || !("movie".equals(type) || "series".equals(type))) {
             return new JSONObject().put("subtitles", out);
         }
 
         final List<String> wanted = new ArrayList<>();
-        for (String l : getSubtitleLangs(c).split(",")) {
-            String canon = canonLang(l);
-            if (canon != null && !wanted.contains(canon)) wanted.add(canon);
+        List<String> forced = LANG_OVERRIDE.get();
+        if (forced != null) {
+            wanted.addAll(forced);
+        } else {
+            for (String l : getSubtitleLangs(c).split(",")) {
+                String canon = canonLang(l);
+                if (canon != null && !wanted.contains(canon)) wanted.add(canon);
+            }
         }
         final Map<String, String> extras = parseExtra(dec(extraRaw));
         final String[] p = id.split(":");
