@@ -1,4 +1,8 @@
-What's new in 3.2.1 (beta)
+What's new in 3.3.0 (beta)
+- Jellyfin's own "Search for subtitles" now has a Jellyarr source. A small Jellyfin plugin (Jellyarr Subtitles, based on the structure of subbuzz) asks this app, so Jellyfin gets the same sources and ranking as the Stremio addon (SubDL, Wyzie, SubSource, OpenSubtitles, your own subtitle addons). The app installs it into Jellyfin by itself every time Jellyfin starts and keeps it up to date; Settings > Stremio & Nuvio > Jellyfin subtitles shows its state (asks Jellyfin whether it is Active) and has INSTALL / UPDATE / REMOVE / RESTART JELLYFIN. The Jellyarr addon must be turned on. Searches from Jellyfin are answered only to apps on this phone.
+- OPEN IN NUVIO: copies the addon address and opens Nuvio on it (or just opens Nuvio, with the address ready to paste). It replaces OPEN IN STREMIO, which only copied the address.
+
+From 3.2.1:
 - Subtitles appear much sooner. The list is sent about 2 seconds after the first source answers (before: after the slowest source plus up to 12 more seconds of checking). Sources that are still searching keep going in the background, so the next request for the same title already has them. The time limit in Settings is now the longest the list can take.
 - While you pick a stream, the addon already asks SubDL, Wyzie and SubSource about that title, so the subtitles are usually ready when the player asks.
 - Stremio: addon links now keep the address the app used. Installing the addon through 127.0.0.1 gives 127.0.0.1 links for video, subtitles and posters (before they were turned into the LAN address, which some players refuse or cannot reach). The addon logo is a PNG, which Stremio shows.

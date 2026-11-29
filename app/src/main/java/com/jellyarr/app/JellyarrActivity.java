@@ -10877,20 +10877,7 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout urlBtns = new LinearLayout(this);
         urlBtns.setOrientation(LinearLayout.HORIZONTAL);
         urlBtns.setPadding(0, dp(6), 0, 0);
-        Button openStremio = UiKit.tonal(this, buttonLabel("OPEN IN STREMIO"), v -> {
-            String url = com.jellyarr.app.services.StremioBridge.getManifestUrl(ctx);
-            if (!url.startsWith("https://")) {
-                // Stremio's deep link installs over HTTPS only: for a home-network address, copy it to paste in Stremio.
-                copyUrlToClipboard("Jellyarr addon URL", url);
-                Toast.makeText(ctx, I18n.tr("URL copied. In Stremio open Addons and paste it."), Toast.LENGTH_LONG).show();
-                return;
-            }
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.replaceFirst("^https://", "stremio://"))));
-            } catch (Throwable t) {
-                Toast.makeText(ctx, I18n.tr("Stremio is not installed on this device."), Toast.LENGTH_SHORT).show();
-            }
-        });
+        Button openStremio = UiKit.tonal(this, buttonLabel("OPEN IN NUVIO"), v -> openAddonInNuvio());
         Button newKey = UiKit.outline(this, buttonLabel("NEW KEY"), v -> {
             com.jellyarr.app.services.StremioBridge.regenerateKey(ctx);
             if (bridgeRefresh != null) bridgeRefresh.run();
@@ -11118,13 +11105,15 @@ public final class JellyarrActivity extends AppCompatActivity
 
         card.addView(UiKit.text(this, I18n.tr("Use it in Stremio"), 13.5f, AppTheme.text(), UiKit.BOLD));
         TextView how = UiKit.caption(this, I18n.tr(
-                "1. In Stremio open Addons, tap Add addon and paste the addon URL above (or tap OPEN IN STREMIO). Nothing else is needed.\n"
+                "1. In Stremio open Addons, tap Add addon and paste the addon URL above (or tap OPEN IN NUVIO). Nothing else is needed.\n"
                 + "2. You get your Jellyfin library, Popular and Featured lists, torrents from Prowlarr and subtitles in the languages above.\n"
                 + "3. The device that plays must be on the same Wi-Fi as this phone."));
         how.setPadding(0, dp(2), 0, dp(4));
         card.addView(how);
 
         section.addView(card);
+        section.addView(createSettingsSectionHeader("JELLYFIN SUBTITLES"));
+        section.addView(buildJellyfinSubtitlesPluginCard());
 
         bridgeRefresh = () -> {
             com.jellyarr.app.services.StremioBridge b = com.jellyarr.app.services.StremioBridge.getInstance();
@@ -11177,9 +11166,172 @@ public final class JellyarrActivity extends AppCompatActivity
             }
             String act = com.jellyarr.app.services.StremioBridge.getInstance().getActivity(12);
             actText.setText(act.isEmpty() ? I18n.tr("No activity yet.") : act);
+            if (pluginRefresh != null) pluginRefresh.run();
         };
         bridgeRefresh.run();
         return section;
+    }
+
+    /**
+     * Hands the addon address to Nuvio: the URL is copied first (so it can always be pasted), then Nuvio is opened
+     * on the address (if it handles stremio:// links) or simply opened. Without Nuvio, any app that handles
+     * stremio:// links is offered, and otherwise the address stays in the clipboard.
+     */
+    private void openAddonInNuvio() {
+        final String url = com.jellyarr.app.services.StremioBridge.getManifestUrl(this);
+        copyUrlToClipboard("Jellyarr addon URL", url);
+        android.content.pm.PackageManager pm = getPackageManager();
+        Intent link = new Intent(Intent.ACTION_VIEW, Uri.parse(url.replaceFirst("^https?://", "stremio://")));
+        link.addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            // 1. an app named Nuvio that takes stremio:// links: opens straight on the addon
+            for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(link, 0)) {
+                CharSequence label = ri.loadLabel(pm);
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.toLowerCase(java.util.Locale.ROOT).contains("nuvio") || (label != null && label.toString().toLowerCase(java.util.Locale.ROOT).contains("nuvio"))) {
+                    Intent i = new Intent(link).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    Toast.makeText(this, I18n.tr("URL copied. If Nuvio does not add it by itself: Settings > Addons > Add addon > paste."), Toast.LENGTH_LONG).show();
+                    return;
+                }
+            }
+            // 2. Nuvio is installed but does not take the link: open it, the URL is in the clipboard
+            Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
+                CharSequence label = ri.loadLabel(pm);
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.toLowerCase(java.util.Locale.ROOT).contains("nuvio") || (label != null && label.toString().toLowerCase(java.util.Locale.ROOT).contains("nuvio"))) {
+                    Intent i = pm.getLaunchIntentForPackage(pkg);
+                    if (i != null) {
+                        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        Toast.makeText(this, I18n.tr("URL copied. In Nuvio: Settings > Addons > Add addon > paste."), Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                }
+            }
+            // 3. any app that handles stremio:// links
+            if (!pm.queryIntentActivities(link, 0).isEmpty()) {
+                startActivity(Intent.createChooser(link, "Jellyarr").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                Toast.makeText(this, I18n.tr("URL copied. In the app: Addons > Add addon > paste."), Toast.LENGTH_LONG).show();
+                return;
+            }
+        } catch (Throwable ignored) {
+            // fall through to the clipboard
+        }
+        Toast.makeText(this, I18n.tr("Nuvio is not installed here. URL copied: paste it in Nuvio or Stremio > Addons."), Toast.LENGTH_LONG).show();
+    }
+
+    private Runnable pluginRefresh;
+
+    /** Install, update and remove the Jellyarr Subtitles plugin of Jellyfin, and what Jellyfin says about it. */
+    private View buildJellyfinSubtitlesPluginCard() {
+        final android.content.Context ctx = this;
+        final LinearLayout card = createSettingsSectionCard();
+        card.addView(UiKit.text(this, I18n.tr("Search for subtitles inside Jellyfin"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        TextView hint = UiKit.caption(this, I18n.tr(
+                "Adds a Jellyarr source to Jellyfin's own Search for subtitles. It asks this app, so it uses the same sources and ranking as the addon. The Jellyarr addon above must be turned on."));
+        hint.setPadding(0, dp(2), 0, dp(6));
+        card.addView(hint);
+
+        final TextView status = UiKit.caption(this, "");
+        status.setPadding(0, dp(2), 0, dp(6));
+        card.addView(status);
+
+        final Button install = UiKit.primary(this, buttonLabel("INSTALL"), null);
+        card.addView(install, new LinearLayout.LayoutParams(-1, dp(42)));
+        final Button restart = UiKit.tonal(this, buttonLabel("RESTART JELLYFIN"), null);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(42));
+        rlp.topMargin = dp(6);
+        card.addView(restart, rlp);
+        final Button remove = UiKit.outline(this, buttonLabel("REMOVE"), null);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, dp(42));
+        dlp.topMargin = dp(6);
+        card.addView(remove, dlp);
+
+        card.addView(settingsSwitchRow("Install automatically",
+                "Installed and kept up to date every time Jellyfin starts.",
+                com.jellyarr.app.services.JellyfinSubtitlesPlugin.isAutoInstall(this),
+                (v, checked) -> com.jellyarr.app.services.JellyfinSubtitlesPlugin.setAutoInstall(ctx, checked)));
+
+        pluginRefresh = () -> {
+            final String bundled = com.jellyarr.app.services.JellyfinSubtitlesPlugin.bundledVersion(ctx);
+            final String have = com.jellyarr.app.services.JellyfinSubtitlesPlugin.installedVersion();
+            if (bundled == null) {
+                status.setText(I18n.tr("This build does not include the Jellyfin plugin."));
+                status.setTextColor(AppTheme.danger());
+                install.setVisibility(View.GONE);
+                restart.setVisibility(View.GONE);
+                remove.setVisibility(have == null ? View.GONE : View.VISIBLE);
+                return;
+            }
+            install.setVisibility(View.VISIBLE);
+            remove.setVisibility(have == null ? View.GONE : View.VISIBLE);
+            if (have == null) {
+                status.setText(I18n.tr("Not installed"));
+                status.setTextColor(AppTheme.textSecondary());
+                install.setText(buttonLabel("INSTALL"));
+            } else if (com.jellyarr.app.services.JellyfinSubtitlesPlugin.compare(have, bundled) != 0) {
+                status.setText(I18n.tr("Installed") + " " + have + " · " + I18n.tr("update available") + " " + bundled);
+                status.setTextColor(AppTheme.textSecondary());
+                install.setText(buttonLabel("UPDATE"));
+            } else {
+                status.setText(I18n.tr("Installed") + " " + have);
+                status.setTextColor(AppTheme.accent());
+                install.setText(buttonLabel("REINSTALL"));
+            }
+            final boolean pending = com.jellyarr.app.services.JellyfinSubtitlesPlugin.isRestartPending(ctx);
+            restart.setVisibility(have != null && pending ? View.VISIBLE : View.GONE);
+            if (have != null && pending) {
+                status.setText(status.getText() + "\n" + I18n.tr("Restart Jellyfin to load it."));
+            }
+            if (have != null && !pending) {
+                // what Jellyfin itself says (off the UI thread)
+                runBg(() -> {
+                    final String st = com.jellyarr.app.services.JellyfinSubtitlesPlugin.loadedStatus(ctx);
+                    runOnUiThread(() -> {
+                        if (!isUiAlive() || st == null) return;
+                        if (st.equals("Active")) {
+                            status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Active in Jellyfin."));
+                            status.setTextColor(AppTheme.success());
+                        } else if (st.equals("NotLoaded")) {
+                            status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Jellyfin has not loaded it. Restart Jellyfin."));
+                            status.setTextColor(AppTheme.danger());
+                            restart.setVisibility(View.VISIBLE);
+                        } else {
+                            status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Jellyfin reports:") + " " + st);
+                            status.setTextColor(AppTheme.danger());
+                        }
+                    });
+                });
+            }
+        };
+
+        install.setOnClickListener(v -> {
+            String err = com.jellyarr.app.services.JellyfinSubtitlesPlugin.install(ctx);
+            if (err != null) {
+                Toast.makeText(ctx, I18n.tr(err), Toast.LENGTH_LONG).show();
+            } else {
+                com.jellyarr.app.services.JellyfinSubtitlesPlugin.setAutoInstall(ctx, true);
+                Toast.makeText(ctx, I18n.tr("Installed. Restart Jellyfin to load it."), Toast.LENGTH_LONG).show();
+            }
+            if (pluginRefresh != null) pluginRefresh.run();
+        });
+        remove.setOnClickListener(v -> {
+            String err = com.jellyarr.app.services.JellyfinSubtitlesPlugin.remove(ctx);
+            Toast.makeText(ctx, err != null ? I18n.tr(err) : I18n.tr("Removed. Restart Jellyfin to finish."), Toast.LENGTH_LONG).show();
+            if (pluginRefresh != null) pluginRefresh.run();
+        });
+        restart.setOnClickListener(v -> {
+            try {
+                controller.restart(ctx);
+                Toast.makeText(ctx, I18n.tr("Restarting Jellyfin..."), Toast.LENGTH_SHORT).show();
+            } catch (Throwable t) {
+                Toast.makeText(ctx, I18n.tr("Could not restart Jellyfin."), Toast.LENGTH_SHORT).show();
+            }
+            card.postDelayed(() -> { if (pluginRefresh != null && isUiAlive()) pluginRefresh.run(); }, 15000);
+        });
+        pluginRefresh.run();
+        return card;
     }
 
     private void refreshCompanionButtons() {
