@@ -1,4 +1,9 @@
-What's new in 3.3.2 (beta)
+What's new in 3.3.3 (beta)
+- Streams appear much sooner. Prowlarr is now asked one indexer at a time, all in parallel, and the list is sent 1.5 seconds after the first indexer has results (before: after the slowest indexer, 4 to 7 seconds for series). Indexers still searching finish in the background, so opening the title again has everything at once.
+- Subtitles are sent sooner too: 1 second after the first source answers, and at most 1.2 seconds of waiting for checks.
+- Recent activity shows "Prowlarr ... N results from X of Y indexers".
+
+From 3.3.2:
 - Stremio showed nothing (no streams, not even your library) although the addon answered. Cause: every stream carried both "title" and "description"; Stremio's core treats "title" as another name for "description" and rejects a stream that has both, so the whole list was dropped. Streams now carry "description" only. Nuvio is not affected either way.
 
 From 3.3.1:

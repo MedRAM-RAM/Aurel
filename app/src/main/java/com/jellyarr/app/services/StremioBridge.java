@@ -89,9 +89,47 @@ public final class StremioBridge {
     private static final long META_TTL_MS = 6 * 60 * 60 * 1000L;
     private static final long SUBS_TTL_MS = 15 * 60 * 1000L;
     /** After the first source has subtitles, how long the others get before the list is sent. */
-    static final long SUBS_GRACE_MS = 1800L;
+    static final long SUBS_GRACE_MS = 1000L;
     /** How long the best candidates get to be downloaded and checked before the list is sent unchecked. */
-    static final long SUBS_CHECK_WAIT_MS = 2500L;
+    static final long SUBS_CHECK_WAIT_MS = 1200L;
+    /** After the first indexer has results, how long the others get before the stream list is sent. */
+    static final long SEARCH_GRACE_MS = 1500L;
+
+    /**
+     * Runs {@code jobs} in parallel and returns what has arrived by {@code hardEnd}, or {@code graceMs} after the
+     * first job that returned something, whichever is first. Jobs still running are left to finish (their answers
+     * are cached by whoever runs them). {@code stats}: [0] jobs that returned something, [1] jobs still running.
+     */
+    static <T> List<T> collectProgressive(List<Callable<List<T>>> jobs, ExecutorService pool, long graceMs, long hardEnd, int[] stats) {
+        java.util.concurrent.CompletionService<List<T>> cs = new java.util.concurrent.ExecutorCompletionService<>(pool);
+        for (Callable<List<T>> j : jobs) cs.submit(j);
+        List<T> all = new ArrayList<>();
+        long softEnd = Long.MAX_VALUE;
+        int pending = jobs.size(), arrived = 0;
+        while (pending > 0) {
+            long wait = Math.min(hardEnd, softEnd) - System.currentTimeMillis();
+            if (wait <= 0) break;
+            try {
+                Future<List<T>> f = cs.poll(wait, TimeUnit.MILLISECONDS);
+                if (f == null) break;
+                pending--;
+                List<T> got = f.get();
+                if (got != null && !got.isEmpty()) {
+                    all.addAll(got);
+                    arrived++;
+                    if (softEnd == Long.MAX_VALUE) softEnd = System.currentTimeMillis() + graceMs;
+                }
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (Throwable t) {
+                pending--;
+                Log.w(TAG, "source: " + t.getClass().getSimpleName() + " " + t.getMessage());
+            }
+        }
+        if (stats != null && stats.length >= 2) { stats[0] = arrived; stats[1] = pending; }
+        return all;
+    }
     private static final int PAGE = 50;
     private static final long INDEX_TTL_MS = 5 * 60 * 1000L;
     private static final int MAX_TOKENS = 3000;
@@ -1659,32 +1697,9 @@ public final class StremioBridge {
         // answer is cached, so the next request for this title already has it).
         final long t0 = System.currentTimeMillis();
         final long hardEnd = t0 + getSubBudget(c) * 1000L;          // never longer than the user's time limit
-        java.util.concurrent.CompletionService<List<Sub>> cs = new java.util.concurrent.ExecutorCompletionService<>(fetchPool);
-        for (Callable<List<Sub>> j : jobs) cs.submit(j);
-        List<Sub> all = new ArrayList<>();
-        long softEnd = Long.MAX_VALUE;
-        int pending = jobs.size(), arrived = 0;
-        while (pending > 0) {
-            long wait = Math.min(hardEnd, softEnd) - System.currentTimeMillis();
-            if (wait <= 0) break;
-            try {
-                Future<List<Sub>> f = cs.poll(wait, TimeUnit.MILLISECONDS);
-                if (f == null) break;
-                pending--;
-                List<Sub> got = f.get();
-                if (!got.isEmpty()) {
-                    all.addAll(got);
-                    arrived++;
-                    if (softEnd == Long.MAX_VALUE) softEnd = System.currentTimeMillis() + SUBS_GRACE_MS;
-                }
-            } catch (InterruptedException ie) {
-                Thread.currentThread().interrupt();
-                break;
-            } catch (Throwable t) {
-                pending--;
-                Log.w(TAG, "subtitle source: " + t.getClass().getSimpleName() + " " + t.getMessage());
-            }
-        }
+        final int[] st = new int[2];
+        List<Sub> all = collectProgressive(jobs, fetchPool, SUBS_GRACE_MS, hardEnd, st);
+        final int arrived = st[0], pending = st[1];
         final int stillRunning = pending;
         final long listedAfter = System.currentTimeMillis() - t0;
 
@@ -2766,11 +2781,11 @@ public final class StremioBridge {
         if (series) {
             final String epQ = "{ImdbId:" + imdb + "}{Season:" + season + "}{Episode:" + episode + "}";
             final String seQ = "{ImdbId:" + imdb + "}{Season:" + season + "}";
-            searches.add(fetchPool.submit(() -> prowlarrCached(fkey, "tvsearch", epQ, "5000")));
-            searches.add(fetchPool.submit(() -> prowlarrCached(fkey, "tvsearch", seQ, "5000")));
+            searches.add(fetchPool.submit(() -> prowlarrAll(fkey, "tvsearch", epQ, "5000", deadline)));
+            searches.add(fetchPool.submit(() -> prowlarrAll(fkey, "tvsearch", seQ, "5000", deadline)));
         } else {
             final String mvQ = "{ImdbId:" + imdb + "}";
-            searches.add(fetchPool.submit(() -> prowlarrCached(fkey, "movie", mvQ, "2000")));
+            searches.add(fetchPool.submit(() -> prowlarrAll(fkey, "movie", mvQ, "2000", deadline)));
         }
         List<JSONObject> results = new ArrayList<>();
         for (Future<List<JSONObject>> f : searches) results.addAll(await(f, deadline));
@@ -2780,7 +2795,7 @@ public final class StremioBridge {
             if (!name.isEmpty()) {
                 final String q = series ? name + String.format(Locale.US, " S%02dE%02d", season, episode) : name + yearOf(cm);
                 final String cats = series ? "5000" : "2000";
-                results.addAll(await(fetchPool.submit(() -> prowlarrCached(fkey, "search", q, cats)), deadline));
+                results.addAll(prowlarrAll(fkey, "search", q, cats, deadline));
             }
         }
 
@@ -2845,11 +2860,15 @@ public final class StremioBridge {
     }
 
     private List<JSONObject> prowlarrCached(String key, String type, String query, String cats) {
-        String ck = "prowlarr|" + type + "|" + query + "|" + cats;
+        return prowlarrCached(key, type, query, cats, null, false);
+    }
+
+    private List<JSONObject> prowlarrCached(String key, String type, String query, String cats, Integer indexerId, boolean quiet) {
+        String ck = "prowlarr|" + type + "|" + query + "|" + cats + (indexerId == null ? "" : "|" + indexerId);
         CachedJson hit = jsonCache.get(ck);
         if (hit != null && System.currentTimeMillis() - hit.at < PROWLARR_TTL_MS) return fromCache(hit.json);
         long t0 = System.currentTimeMillis();
-        List<JSONObject> found = prowlarrSearch(key, type, query, cats);
+        List<JSONObject> found = prowlarrSearch(key, type, query, cats, indexerId);
         JSONArray slim = new JSONArray();
         for (JSONObject r : found) {
             JSONObject o = new JSONObject();
@@ -2858,7 +2877,7 @@ public final class StremioBridge {
             }
             slim.put(o);
         }
-        log(String.format(Locale.US, "Prowlarr %s  %d results (%.1fs)", type, found.size(), (System.currentTimeMillis() - t0) / 1000.0));
+        if (!quiet) log(String.format(Locale.US, "Prowlarr %s  %d results (%.1fs)", type, found.size(), (System.currentTimeMillis() - t0) / 1000.0));
         if (slim.length() > 0) {
             try { jsonCache.put(ck, new CachedJson(System.currentTimeMillis(), new JSONObject().put("r", slim))); } catch (Throwable ignored) {}
         }
@@ -2876,11 +2895,60 @@ public final class StremioBridge {
         return out;
     }
 
-    private List<JSONObject> prowlarrSearch(String key, String type, String query, String cats) {
+
+    private volatile List<Integer> indexerIds = new ArrayList<>();
+    private volatile long indexerIdsAt;
+
+    /** Ids of Prowlarr's enabled torrent indexers (kept a minute), or an empty list when it cannot be asked. */
+    private List<Integer> prowlarrIndexerIds(String key) {
+        long now = System.currentTimeMillis();
+        if (!indexerIds.isEmpty() && now - indexerIdsAt < 60_000L) return indexerIds;
+        List<Integer> ids = new ArrayList<>();
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(PROWLARR + "/api/v1/indexer").openConnection();
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("X-Api-Key", key);
+            conn.setRequestProperty("Accept", "application/json");
+            if (conn.getResponseCode() == 200) {
+                try (InputStream in = conn.getInputStream()) {
+                    JSONArray arr = new JSONArray(new String(readAll(in, 4 * 1024 * 1024), StandardCharsets.UTF_8));
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.getJSONObject(i);
+                        if (o.optBoolean("enable", true) && "torrent".equalsIgnoreCase(o.optString("protocol", "torrent"))) ids.add(o.getInt("id"));
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Prowlarr indexers: " + t.getMessage());
+        }
+        if (!ids.isEmpty()) { indexerIds = ids; indexerIdsAt = now; }
+        return ids;
+    }
+
+    /**
+     * One search over every indexer, asked one by one in parallel: the answer is sent shortly after the first
+     * indexer has results instead of after the slowest one. Indexers still searching finish in the background and
+     * are cached, so opening the title again is complete and instant.
+     */
+    private List<JSONObject> prowlarrAll(final String key, final String type, final String query, final String cats, long hardEnd) {
+        List<Integer> ids = prowlarrIndexerIds(key);
+        if (ids.size() < 2) return await(fetchPool.submit(() -> prowlarrCached(key, type, query, cats)), hardEnd);
+        final long t0 = System.currentTimeMillis();
+        List<Callable<List<JSONObject>>> jobs = new ArrayList<>();
+        for (final int id : ids) jobs.add(() -> prowlarrCached(key, type, query, cats, id, true));
+        int[] st = new int[2];
+        List<JSONObject> out = collectProgressive(jobs, fetchPool, SEARCH_GRACE_MS, hardEnd, st);
+        log(String.format(Locale.US, "Prowlarr %s  %d results from %d of %d indexers (%.1fs)%s", type, out.size(), st[0], ids.size(),
+                (System.currentTimeMillis() - t0) / 1000.0, st[1] > 0 ? ", " + st[1] + " still searching" : ""));
+        return out;
+    }
+
+    private List<JSONObject> prowlarrSearch(String key, String type, String query, String cats, Integer indexerId) {
         List<JSONObject> list = new ArrayList<>();
         try {
             String url = PROWLARR + "/api/v1/search?type=" + type + "&query=" + enc(query)
-                    + "&categories=" + cats + "&limit=100";
+                    + "&categories=" + cats + "&limit=100" + (indexerId == null ? "" : "&indexerIds=" + indexerId);
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(45000);

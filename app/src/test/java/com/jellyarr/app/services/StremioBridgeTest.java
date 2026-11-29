@@ -24,7 +24,12 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Map;
 import java.util.Set;
 
@@ -226,5 +231,61 @@ public class StremioBridgeTest {
         assertTrue(stream.has("description"));
         assertFalse("Stremio's core rejects a stream with both title and description", stream.has("title"));
         assertEquals("Jellyarr", stream.getString("name"));
+    }
+
+    private static Callable<List<String>> job(final long delayMs, final String... items) {
+        return () -> {
+            Thread.sleep(delayMs);
+            List<String> l = new ArrayList<>();
+            for (String i : items) l.add(i);
+            return l;
+        };
+    }
+
+    @Test
+    public void progressiveCollectionAnswersShortlyAfterTheFirstUsefulSource() throws Exception {
+        ExecutorService pool = Executors.newCachedThreadPool();
+        try {
+            List<Callable<List<String>>> jobs = new ArrayList<>();
+            jobs.add(job(0));                      // answers with nothing, at once
+            jobs.add(job(200, "fast"));            // first useful answer
+            jobs.add(job(6000, "slow"));           // still searching
+            int[] st = new int[2];
+            long t0 = System.currentTimeMillis();
+            List<String> got = StremioBridge.collectProgressive(jobs, pool, 300, t0 + 10000, st);
+            long took = System.currentTimeMillis() - t0;
+            assertEquals(1, got.size());
+            assertEquals("fast", got.get(0));
+            assertEquals(1, st[0]);
+            assertEquals(1, st[1]);
+            assertTrue("took " + took + " ms", took < 2000);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    public void progressiveCollectionGivesLaterSourcesTheirGraceAndStopsAtTheHardEnd() throws Exception {
+        ExecutorService pool = Executors.newCachedThreadPool();
+        try {
+            List<Callable<List<String>>> jobs = new ArrayList<>();
+            jobs.add(job(100, "a"));
+            jobs.add(job(400, "b"));               // inside the grace
+            jobs.add(job(5000, "never"));
+            int[] st = new int[2];
+            long t0 = System.currentTimeMillis();
+            List<String> got = StremioBridge.collectProgressive(jobs, pool, 800, t0 + 3000, st);
+            assertEquals(2, got.size());
+            assertTrue((System.currentTimeMillis() - t0) < 2500);
+
+            jobs = new ArrayList<>();
+            jobs.add(job(5000, "late"));
+            t0 = System.currentTimeMillis();
+            got = StremioBridge.collectProgressive(jobs, pool, 800, t0 + 700, st);
+            assertEquals(0, got.size());
+            assertTrue((System.currentTimeMillis() - t0) < 1800);
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }
