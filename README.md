@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MedRAM-RAM/Jellyarr/releases"><img src="https://img.shields.io/github/v/release/MedRAM-RAM/Jellyarr?include_prereleases&style=flat-square&label=Release&color=00A4DC" alt="Latest release" /></a>
+  <a href="https://github.com/MedRAM-RAM/Jellyarr/releases"><img src="https://img.shields.io/github/v/release/MedRAM-RAM/Jellyarr?include_prereleases&style=flat-square&label=Release&color=3DDC84" alt="Latest release" /></a>
   <a href="https://github.com/MedRAM-RAM/Jellyarr/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/MedRAM-RAM/Jellyarr/build.yml?style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Platform-Android%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android ARM64" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3.0-F1C40F?style=flat-square" alt="GPLv3" /></a>
