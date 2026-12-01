@@ -768,6 +768,7 @@ public final class UpdateManager {
 
             long total = -1;
             int attempts = 0;
+            boolean parallelOk = true;
             final int maxAttempts = 8;
             boolean complete = false;
             while (!complete && attempts < maxAttempts) {
@@ -782,6 +783,24 @@ public final class UpdateManager {
                         Log.e(TAG, "Insufficient storage for update");
                         notifyStateChanged(State.DOWNLOAD_FAILED);
                         return false;
+                    }
+                    if (attempts > 4 && parallelOk) {
+                        // several connections keep failing: start over with a single one
+                        parallelOk = false;
+                        part.delete();
+                        ParallelDownloader.segFile(part).delete();
+                        offset = 0;
+                    }
+                    if (parallelOk && (!part.exists() || ParallelDownloader.segFile(part).exists())) {
+                        ParallelDownloader.Probe pr = ParallelDownloader.probe(url);
+                        if (pr == null) {
+                            parallelOk = false;   // the server does not do ranges: single connection below
+                        } else {
+                            total = pr.total;
+                            ParallelDownloader.download(pr.url, part, total, () -> cancelRequested, this::notifyProgress);
+                            complete = true;
+                            continue;
+                        }
                     }
                     conn = (HttpURLConnection) new URL(url).openConnection();
                     conn.setConnectTimeout(15000);
@@ -811,10 +830,10 @@ public final class UpdateManager {
                         throw new java.io.IOException("HTTP " + rc);
                     }
 
-                    in = new java.io.BufferedInputStream(conn.getInputStream(), 65536);
+                    in = new java.io.BufferedInputStream(conn.getInputStream(), 262144);
                     out = new FileOutputStream(part, append);
                     long done = append ? offset : 0;
-                    byte[] buf = new byte[65536];
+                    byte[] buf = new byte[262144];
                     int n;
                     long lastNotify = 0;
                     notifyProgress(done, total);
@@ -986,7 +1005,7 @@ public final class UpdateManager {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             InputStream is = new FileInputStream(file);
-            byte[] buffer = new byte[8192];
+            byte[] buffer = new byte[1 << 20];
             int read;
             while ((read = is.read(buffer)) > 0) {
                 digest.update(buffer, 0, read);

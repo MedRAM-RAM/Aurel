@@ -39,8 +39,6 @@ The owner wants every app build published as a GitHub **release**, not left as a
   parser), added only on the same title + year when not in the library; the rest waits for the user. Downloads are
   deleted only after import, by `TransmissionAutoCleanup` per `AutomationPrefs.getAfterImport` (one setting).
   Keep `MediaNameParserTest` green.
-- Tailscale (optional, Stremio & Nuvio settings): the addon answers on the phone's Tailscale address only when the
-  switch is on. It is a private network between the user's devices, not a public address.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly

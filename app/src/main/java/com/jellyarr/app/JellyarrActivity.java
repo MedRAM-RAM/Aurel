@@ -184,15 +184,12 @@ public final class JellyarrActivity extends AppCompatActivity
     private TextView defaultIpValueText;
     private TextView localIpValueText;
     private TextView lanIpValueText;
-    private TextView tailscaleIpValueText;
     private ImageView btnCopyDefaultIp;
     private ImageView btnCopyLocalIp;
     private ImageView btnCopyLanIp;
-    private ImageView btnCopyTailscaleIp;
     private View rowDefaultView;
     private View rowLanView;
     private View rowLocalView;
-    private View rowTailscaleView;
     private final java.util.Map<String, ImageView> serviceTileMap = new java.util.HashMap<>();
 
     // Download Center References
@@ -2754,17 +2751,17 @@ public final class JellyarrActivity extends AppCompatActivity
         clientEndpointsContainer.setOrientation(LinearLayout.VERTICAL);
         section.addView(clientEndpointsContainer);
 
-        renderClientStreamingEndpoints(cachedRawLanIp, cachedRawTailscaleIp);
+        renderClientStreamingEndpoints(cachedRawLanIp);
         return section;
     }
 
-    private void renderClientStreamingEndpoints(String rawLan, String rawTailscale) {
+    private void renderClientStreamingEndpoints(String rawLan) {
         if (clientEndpointsContainer == null) return;
         clientEndpointsContainer.removeAllViews();
 
         // Interface enumeration happens off the UI thread in refreshLanAddress(); use its cached results.
         final String defaultIp = cachedDefaultIp != null ? cachedDefaultIp : "192.0.0.2";
-        lastRenderedNetworkSignature = networkSignature(rawLan, rawTailscale);
+        lastRenderedNetworkSignature = networkSignature(rawLan);
 
         // 1. DEFAULT Endpoint (192.0.0.2:8096) - Fixed / Carrier Default
         defaultIpValueText = new TextView(this);
@@ -2809,22 +2806,7 @@ public final class JellyarrActivity extends AppCompatActivity
         setEndpointCopyState(copyLan, rowLanView, dotLan, lanOperable);
         clientEndpointsContainer.addView(rowLanView);
 
-        // 3. Conditional TAILSCALE (Only shown if actively connected to Tailscale)
-        if (rawTailscale != null && !rawTailscale.isEmpty()) {
-            clientEndpointsContainer.addView(createHairlineDivider());
-            tailscaleIpValueText = new TextView(this);
-            tailscaleIpValueText.setText(rawTailscale + ":8096");
-            ImageView copyTailscale = new ImageView(this);
-            btnCopyTailscaleIp = copyTailscale;
-            rowTailscaleView = buildEndpointRow("tailscale", "TAILSCALE", tailscaleIpValueText, copyTailscale, () -> {
-                copyUrlToClipboard("Tailscale Endpoint", "http://" + rawTailscale + ":8096");
-            });
-            View dotTailscale = rowTailscaleView.findViewWithTag("dot_tailscale");
-            setEndpointCopyState(copyTailscale, rowTailscaleView, dotTailscale, true);
-            clientEndpointsContainer.addView(rowTailscaleView);
-        }
-
-        // 4. LINKED ACCOUNT (Minimal, seamless integration)
+        // 3. LINKED ACCOUNT (Minimal, seamless integration)
         clientEndpointsContainer.addView(createHairlineDivider());
         homeLinkedAccountValueText = new TextView(this);
         homeLinkedAccountValueText.setText("Checking...");
@@ -10920,22 +10902,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
         card.addView(createSettingsDivider());
 
-        // Optional remote access: Tailscale (a private network between your own devices), never a public address.
-        card.addView(settingsSwitchRow("Remote access with Tailscale",
-                "Use the addon away from home: install Tailscale on this phone and on the device that plays, sign in with the same account on both, then add the TAILSCALE address in Stremio or Nuvio. Only your own devices can reach it.",
-                com.jellyarr.app.services.StremioBridge.isTailscaleEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.StremioBridge.setTailscaleEnabled(ctx, checked);
-                    if (bridgeRefresh != null) bridgeRefresh.run();
-                }));
-        final TextView tailscaleState = UiKit.caption(this, "");
-        tailscaleState.setPadding(0, dp(2), 0, dp(6));
-        card.addView(tailscaleState);
-        final Button tsAppBtn = UiKit.outline(this, buttonLabel("GET TAILSCALE"), null);
-        card.addView(tsAppBtn, new LinearLayout.LayoutParams(-1, dp(40)));
-
-        card.addView(createSettingsDivider());
-
         card.addView(settingsSwitchRow("Torrents from Prowlarr",
                 "Searches your Prowlarr indexers for every title and plays the result through TorrServer while it downloads. Nothing is added to Transmission.",
                 com.jellyarr.app.services.StremioBridge.isTorrentsEnabled(this),
@@ -11132,7 +11098,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView how = UiKit.caption(this, I18n.tr(
                 "1. In Stremio open Addons, tap Add addon and paste the addon URL above (or tap OPEN IN NUVIO). Nothing else is needed.\n"
                 + "2. You get your Jellyfin library, Popular and Featured lists, torrents from Prowlarr and subtitles in the languages above.\n"
-                + "3. The device that plays must be on the same Wi-Fi as this phone (or, with remote access on, connected to the same Tailscale account)."));
+                + "3. The device that plays must be on the same Wi-Fi as this phone."));
         how.setPadding(0, dp(2), 0, dp(4));
         card.addView(how);
 
@@ -11162,44 +11128,6 @@ public final class JellyarrActivity extends AppCompatActivity
             if (!lan.equals(local)) {
                 urlBox.addView(detailCopyRow(I18n.tr("This phone"), local, true, "Jellyarr addon URL", local));
             }
-
-            // Tailscale: address shown only while remote access is on and Tailscale is connected
-            boolean tsOn = com.jellyarr.app.services.StremioBridge.isTailscaleEnabled(ctx);
-            String tsUrl = com.jellyarr.app.services.StremioBridge.getTailscaleManifestUrl(ctx);
-            if (tsOn && tsUrl != null) {
-                urlBox.addView(detailCopyRow("TAILSCALE", tsUrl, true, "Jellyarr addon URL", tsUrl));
-            }
-            final Intent tsLaunch = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
-            if (!tsOn) {
-                tailscaleState.setText(I18n.tr("Off: the addon answers on the home network only."));
-                tailscaleState.setTextColor(AppTheme.textSecondary());
-            } else if (tsUrl != null) {
-                tailscaleState.setText(I18n.tr("Connected. Use the TAILSCALE address above on devices signed in to the same Tailscale account."));
-                tailscaleState.setTextColor(AppTheme.success());
-            } else if (tsLaunch != null) {
-                tailscaleState.setText(I18n.tr("Tailscale is installed but not connected. Open it and connect."));
-                tailscaleState.setTextColor(AppTheme.warning());
-            } else {
-                tailscaleState.setText(I18n.tr("Tailscale is not installed on this phone."));
-                tailscaleState.setTextColor(AppTheme.warning());
-            }
-            tsAppBtn.setVisibility(tsOn && tsUrl == null ? View.VISIBLE : View.GONE);
-            tsAppBtn.setText(buttonLabel(tsLaunch != null ? "OPEN TAILSCALE" : "GET TAILSCALE"));
-            tsAppBtn.setOnClickListener(v -> {
-                try {
-                    if (tsLaunch != null) {
-                        startActivity(tsLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    } else {
-                        try {
-                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.tailscale.ipn")));
-                        } catch (Throwable noStore) {
-                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download/android")));
-                        }
-                    }
-                } catch (Throwable t) {
-                    Toast.makeText(ctx, I18n.tr("No browser found."), Toast.LENGTH_SHORT).show();
-                }
-            });
 
             MediaServiceManager mgr = MediaServiceManager.getInstance(ctx);
             ManagedService ts = mgr.getService("torrserver");
@@ -14518,12 +14446,11 @@ public final class JellyarrActivity extends AppCompatActivity
     // -- Storage & Network Helpers ----------------------------------------------
 
     private volatile String cachedRawLanIp = null;
-    private volatile String cachedRawTailscaleIp = null;
     private volatile boolean isScanningNetwork = false;
 
-    private void updateLanAddressViews(String rawLan, String rawTailscale) {
+    private void updateLanAddressViews(String rawLan) {
         if (clientEndpointsContainer != null) {
-            renderClientStreamingEndpoints(rawLan, rawTailscale);
+            renderClientStreamingEndpoints(rawLan);
             return;
         }
         if (lanIpValueText != null) {
@@ -14544,34 +14471,22 @@ public final class JellyarrActivity extends AppCompatActivity
             localIpValueText.setTextColor(AppTheme.text());
             setEndpointCopyState(btnCopyLocalIp, rowLocalView, dotLocal, true);
         }
-        if (tailscaleIpValueText != null) {
-            View dotTailscale = (rowTailscaleView != null) ? rowTailscaleView.findViewWithTag("dot_tailscale") : null;
-            if (rawTailscale == null) {
-                tailscaleIpValueText.setText("Tailscale not active");
-                tailscaleIpValueText.setTextColor(AppTheme.textMuted());
-                setEndpointCopyState(btnCopyTailscaleIp, rowTailscaleView, dotTailscale, false);
-            } else {
-                tailscaleIpValueText.setText(rawTailscale + ":8096");
-                tailscaleIpValueText.setTextColor(AppTheme.text());
-                setEndpointCopyState(btnCopyTailscaleIp, rowTailscaleView, dotTailscale, true);
-            }
-        }
     }
 
     private volatile String cachedDefaultIp = null;
     private volatile NetworkUtils.LanEndpoint cachedActiveLan = null;
     private String lastRenderedNetworkSignature = null;
 
-    private String networkSignature(String rawLan, String rawTailscale) {
+    private String networkSignature(String rawLan) {
         NetworkUtils.LanEndpoint a = cachedActiveLan;
-        return cachedDefaultIp + "|" + rawLan + "|" + rawTailscale + "|" + (a != null ? a.label + "/" + a.ip : "-");
+        return cachedDefaultIp + "|" + rawLan + "|" + (a != null ? a.label + "/" + a.ip : "-");
     }
 
     private void refreshLanAddress() {
         // Fast path: render from the in-memory cache (skipped when nothing changed since the last render)
         if (clientEndpointsContainer == null || clientEndpointsContainer.getChildCount() == 0
-                || !networkSignature(cachedRawLanIp, cachedRawTailscaleIp).equals(lastRenderedNetworkSignature)) {
-            updateLanAddressViews(cachedRawLanIp, cachedRawTailscaleIp);
+                || !networkSignature(cachedRawLanIp).equals(lastRenderedNetworkSignature)) {
+            updateLanAddressViews(cachedRawLanIp);
         }
 
         // Background interface traversal (network callbacks fire often; one scan at a time)
@@ -14580,18 +14495,16 @@ public final class JellyarrActivity extends AppCompatActivity
             runBg(() -> {
                 try {
                     String rawLan = getRawLanIp();
-                    String rawTailscale = getRawTailscaleIp();
                     cachedDefaultIp = NetworkUtils.getDefaultIp();
                     cachedActiveLan = NetworkUtils.getActiveLanEndpoint();
                     cachedRawLanIp = rawLan;
-                    cachedRawTailscaleIp = rawTailscale;
                     runOnUiThread(() -> {
                         if (!isUiAlive()) return;
-                        if (networkSignature(rawLan, rawTailscale).equals(lastRenderedNetworkSignature)
+                        if (networkSignature(rawLan).equals(lastRenderedNetworkSignature)
                                 && clientEndpointsContainer != null && clientEndpointsContainer.getChildCount() > 0) {
                             return;   // unchanged: avoid rebuilding the rows (and re-reading the user list)
                         }
-                        updateLanAddressViews(rawLan, rawTailscale);
+                        updateLanAddressViews(rawLan);
                     });
                 } finally {
                     isScanningNetwork = false;
@@ -14606,18 +14519,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private String getLanAddress() {
         return NetworkUtils.getLanAddress();
-    }
-
-    public String getRawTailscaleIp() {
-        return NetworkUtils.getRawTailscaleIp();
-    }
-
-    private String getTailscaleAddress() {
-        return NetworkUtils.getTailscaleAddress();
-    }
-
-    private boolean isTailscaleIp(String ip) {
-        return NetworkUtils.isTailscaleIp(ip);
     }
 
     private void setupNetworkMonitor() {
