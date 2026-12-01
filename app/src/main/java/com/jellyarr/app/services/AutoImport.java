@@ -674,6 +674,57 @@ public final class AutoImport {
     // ------------------------------------------------------------------ importing
 
     private static final String RETRY = "retry-later";
+    /** Set (under {@link #LOCK}) while the organizer imports one file: "move" instead of the usual "copy". */
+    private static volatile String modeOverride;
+
+    /** Folders of torrents that are not finished yet (for the organizer's list). */
+    public static List<String> unfinishedPaths(Context ctx) {
+        return unfinishedTorrentPaths(ctx.getApplicationContext());
+    }
+
+    /**
+     * The organizer's "Radarr / Sonarr" engine for one file: the same identification, adding and checked import as
+     * the automatic pass, but with the file's own move / copy choice. Returns null when the file is in the library,
+     * otherwise why not (Radarr / Sonarr's own words).
+     */
+    public static String organizeOne(Context ctx, File file, boolean episode, boolean move) {
+        Context c = ctx.getApplicationContext();
+        synchronized (LOCK) {
+            modeOverride = move ? "move" : "copy";
+            try {
+                String svc = episode ? "sonarr" : "radarr";
+                if (episode ? !isPortOpen(8989) : !RadarrApi.isPortOpen()) {
+                    return (episode ? "Sonarr" : "Radarr") + " is not running.";
+                }
+                File dir = file.getParentFile();
+                if (dir == null) return "Cannot read the folder.";
+                JSONArray cands = episode ? SonarrApi.get(c).manualImportCandidates(dir.getAbsolutePath())
+                        : RadarrApi.get(c).manualImportCandidates(dir.getAbsolutePath());
+                JSONObject cand = null;
+                for (int i = 0; i < cands.length(); i++) {
+                    JSONObject o = cands.optJSONObject(i);
+                    if (o != null && file.getAbsolutePath().equals(o.optString("path"))) cand = o;
+                }
+                if (cand == null) return (episode ? "Sonarr" : "Radarr") + " did not list this file.";
+                MediaStorageManager sm = MediaStorageManager.getInstance(c);
+                File root = dir;
+                for (File r : new File[]{sm.getRadarrDownloadsDir(), sm.getSonarrDownloadsDir(), sm.getDownloadsDir()}) {
+                    if (file.getAbsolutePath().startsWith(r.getAbsolutePath() + "/")) { root = r; break; }
+                }
+                Map<String, JSONObject> tmp = new java.util.LinkedHashMap<>();
+                Summary sum = new Summary();
+                handle(c, svc, root, cand, file.getAbsolutePath(), file.length(), tmp, sum);
+                JSONObject waiting = tmp.get(file.getAbsolutePath());
+                if (waiting == null) return null;
+                String why = waiting.optString("reason", "");
+                return why.isEmpty() ? "Not imported." : why;
+            } catch (Throwable t) {
+                return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+            } finally {
+                modeOverride = null;
+            }
+        }
+    }
 
     /**
      * Imports the file described by {@code entry} into {@code g}: adds the movie / series first when it is not in the
@@ -722,7 +773,7 @@ public final class AutoImport {
         setStatus((sonarr ? "Sonarr" : "Radarr") + " → " + g.optString("label"));
         String arrError = null;
         try {
-            JSONObject cmd = new JSONObject().put("name", "ManualImport").put("files", new JSONArray().put(file)).put("importMode", "copy");
+            JSONObject cmd = new JSONObject().put("name", "ManualImport").put("files", new JSONArray().put(file)).put("importMode", modeOverride == null ? "copy" : modeOverride);
             JSONObject started = sonarr ? SonarrApi.get(c).startCommand(cmd) : RadarrApi.get(c).startCommand(cmd);
             arrError = waitForCommand(c, sonarr, started.optInt("id", 0));
         } catch (Throwable t) {
@@ -746,6 +797,7 @@ public final class AutoImport {
         setStatus("Copying → " + g.optString("label"));
         String copyError = copyIntoLibrary(c, sonarr, id, g, path);
         if (copyError == null && imported(c, sonarr, id, epIds, before)) {
+            if ("move".equals(modeOverride)) new File(path).delete();
             recordImported(c, path);
             removeFromQueue(c, sonarr, entry.optString("downloadId"));
             Log.i(TAG, "copied by the app: " + name + " -> " + g.optString("label"));

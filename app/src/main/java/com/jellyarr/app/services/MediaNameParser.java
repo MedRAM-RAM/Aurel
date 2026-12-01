@@ -23,6 +23,11 @@ public final class MediaNameParser {
         public final int episodeNum;  // -1 for movies
         public final int endEpisode;  // -1 unless a multi-episode file (S01E01-E02)
 
+        /** A match chosen by hand (title, year, and season / episode for a series). */
+        public static Parsed of(boolean episode, String title, int year, int season, int episodeNum) {
+            return new Parsed(episode, title == null ? "" : title.trim(), year, episode ? season : -1, episode ? episodeNum : -1, -1);
+        }
+
         Parsed(boolean episode, String title, int year, int season, int episodeNum, int endEpisode) {
             this.episode = episode;
             this.title = title;

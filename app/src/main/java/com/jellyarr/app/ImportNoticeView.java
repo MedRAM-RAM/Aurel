@@ -51,6 +51,11 @@ public final class ImportNoticeView {
         state = UiKit.caption(act, "");
         state.setPadding(0, UiKit.dp(act, 4), 0, UiKit.dp(act, 4));
         card.addView(state);
+        Button organize = UiKit.tonal(act, I18n.tr("Organize files…"), v -> new OrganizeScreen(act).show());
+        organize.setTextSize(12f);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-1, UiKit.dp(act, 40));
+        olp.bottomMargin = UiKit.dp(act, 4);
+        card.addView(organize, olp);
         list = UiKit.column(act);
         card.addView(list, new LinearLayout.LayoutParams(-1, -2));
         AutoImport.setListener(() -> act.runOnUiThread(this::refresh));

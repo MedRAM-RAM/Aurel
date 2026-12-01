@@ -39,6 +39,11 @@ The owner wants every app build published as a GitHub **release**, not left as a
   parser), added only on the same title + year when not in the library; the rest waits for the user. Downloads are
   deleted only after import, by `TransmissionAutoCleanup` per `AutomationPrefs.getAfterImport` (one setting).
   Keep `MediaNameParserTest` green.
+- Organizer (Media tab > Organize files, `OrganizeScreen`): `OrganizePlanner` decides destinations (old script's season
+  rule + library-aware), `OrganizeExecutor` moves/copies with conflict policy, `OrganizeJournal` records for undo; the
+  "Radarr / Sonarr first" engine is `AutoImport.organizeOne`. Keep `OrganizePlannerTest` / `OrganizeExecutorTest` green.
+- Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
+  `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly
