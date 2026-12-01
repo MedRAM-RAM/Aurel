@@ -166,6 +166,13 @@ public final class UnifiedAccount {
         if (force || due(c, "radarr")) applyArr(c, "radarr", 7878, "/api/v3", user, pass, cb);
         if (force || due(c, "prowlarr")) applyArr(c, "prowlarr", 9696, "/api/v1", user, pass, cb);
         if (force || due(c, "transmission")) applyTransmission(c, cb);
+        // Same automatic sync: one set of folders for Transmission, Radarr / Sonarr and Jellyfin, and the
+        // Radarr / Sonarr -> Jellyfin API-key connections. (SYNC STACK runs it itself; here only on APPLY NOW.)
+        if (force) try {
+            com.jellyarr.app.services.StackFolderSync.syncFolders(c, null);
+        } catch (Throwable t) {
+            android.util.Log.w("UnifiedAccount", "folder sync: " + t.getMessage());
+        }
     }
 
     /** Automatic passes retry "pending" services; a "failed" one is retried at most every 6 hours. */

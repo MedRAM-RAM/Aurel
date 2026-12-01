@@ -433,6 +433,14 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
                     if (appContext == null || !isServiceRunning("transmission")) return;
+                    StackFolderSync.importCompleted(appContext);
+                } catch (Throwable t) {
+                    Log.w(TAG, "[ImportCompleted] pass failed: " + t.getMessage());
+                }
+            }, 120, 120, java.util.concurrent.TimeUnit.SECONDS);
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try {
+                    if (appContext == null || !isServiceRunning("transmission")) return;
                     TransmissionHistoryTracker.run(appContext);
                 } catch (Throwable t) {
                     Log.w(TAG, "[DownloadHistory] pass failed: " + t.getMessage());
@@ -3925,6 +3933,12 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     wiredServices.add("Prowlarr");
                     wireStep(progress, "✓ Prowlarr synchronized");
                 }
+
+                // Shared folders: Transmission's download folders, the Radarr / Sonarr root folders and the Jellyfin
+                // libraries are the same folders; Radarr and Sonarr get their own Jellyfin API key and connection.
+                wireStep(progress, "… Linking folders and Jellyfin (Transmission → Radarr / Sonarr → Jellyfin)");
+                StackFolderSync.syncFolders(appContext, log);
+                wireStep(progress, "✓ Folders linked: downloads → Movies / TV → Jellyfin");
 
                 // Unified account: only services that are not signed in with it yet are touched; a service that
                 // already accepts the account is left alone (no new login, no restart).
