@@ -433,14 +433,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
                     if (appContext == null || !isServiceRunning("transmission")) return;
-                    StackFolderSync.importCompleted(appContext);
-                } catch (Throwable t) {
-                    Log.w(TAG, "[ImportCompleted] pass failed: " + t.getMessage());
-                }
-            }, 120, 120, java.util.concurrent.TimeUnit.SECONDS);
-            automationScheduler.scheduleWithFixedDelay(() -> {
-                try {
-                    if (appContext == null || !isServiceRunning("transmission")) return;
                     TransmissionHistoryTracker.run(appContext);
                 } catch (Throwable t) {
                     Log.w(TAG, "[DownloadHistory] pass failed: " + t.getMessage());
@@ -3938,7 +3930,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 // libraries are the same folders; Radarr and Sonarr get their own Jellyfin API key and connection.
                 wireStep(progress, "… Linking folders and Jellyfin (Transmission → Radarr / Sonarr → Jellyfin)");
                 StackFolderSync.syncFolders(appContext, log);
-                wireStep(progress, "✓ Folders linked: downloads → Movies / TV → Jellyfin");
+                wireStep(progress, "✓ Folders linked: Radarr / Sonarr import from Transmission into Movies / TV, read by Jellyfin");
 
                 // Unified account: only services that are not signed in with it yet are touched; a service that
                 // already accepts the account is left alone (no new login, no restart).
@@ -4315,9 +4307,11 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         boolean isRadarr = "radarr".equalsIgnoreCase(forService);
         String categoryField = isRadarr ? "movieCategory" : "tvCategory";
         String dirField = isRadarr ? "movieDirectory" : "tvDirectory";
-        String dirVal = isRadarr
-                ? MediaStorageManager.getInstance(appContext).getRadarrDownloadsDir().getAbsolutePath()
-                : MediaStorageManager.getInstance(appContext).getSonarrDownloadsDir().getAbsolutePath();
+        // Transmission's download folder + category "radarr" / "sonarr" (Transmission puts a category in a sub-folder:
+        // Downloads/radarr, Downloads/sonarr). With a category, Radarr / Sonarr also import finished torrents they did
+        // not grab when they sit in that folder; the services rename and move them into their root folders.
+        String dirVal = MediaStorageManager.getInstance(appContext).getTransmissionDownloadsDir().getAbsolutePath();
+        String categoryVal = isRadarr ? "radarr" : "sonarr";
         return "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
                "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
                "\"name\":\"Transmission\",\"implementation\":\"Transmission\"," +
@@ -4326,7 +4320,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                "{\"name\":\"host\",\"value\":\"127.0.0.1\"}," +
                "{\"name\":\"port\",\"value\":9091}," +
                "{\"name\":\"urlBase\",\"value\":\"/transmission/\"}," +
-               "{\"name\":\"" + categoryField + "\",\"value\":\"\"}," +
+               "{\"name\":\"" + categoryField + "\",\"value\":\"" + categoryVal + "\"}," +
                "{\"name\":\"" + dirField + "\",\"value\":\"" + dirVal + "\"}," +
                "{\"name\":\"useSsl\",\"value\":false}" + transmissionAuthFields() + "]," +
                "\"tags\":[]}";
