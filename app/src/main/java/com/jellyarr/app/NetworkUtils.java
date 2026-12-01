@@ -299,6 +299,44 @@ public class NetworkUtils {
     }
 
     /**
+     * The address of this phone on a Tailscale network: a 100.64.0.0/10 address on the VPN interface (tun*)
+     * that the Tailscale app opens. Unlike {@link #getRawTailscaleIp()}, a carrier's CGNAT address on the mobile
+     * interface does not count. Null when Tailscale is not connected.
+     */
+    public static String getTailscaleVpnIp() {
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            if (ifaces == null) return null;
+            while (ifaces.hasMoreElements()) {
+                NetworkInterface intf = ifaces.nextElement();
+                if (!intf.isUp() || intf.isLoopback() || !isVpnInterfaceName(intf.getName())) continue;
+                Enumeration<InetAddress> addrs = intf.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (addr instanceof Inet4Address && isTailscaleIp(addr.getHostAddress())) return addr.getHostAddress();
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** True when {@code local} (the address a client connected to) is this phone's Tailscale address. */
+    public static boolean isTailscaleVpnAddress(InetAddress local) {
+        if (!(local instanceof Inet4Address) || !isTailscaleIp(local.getHostAddress())) return false;
+        try {
+            NetworkInterface intf = NetworkInterface.getByInetAddress(local);
+            return intf == null || isVpnInterfaceName(intf.getName());
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private static boolean isVpnInterfaceName(String name) {
+        String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        return n.startsWith("tun") || n.startsWith("tailscale") || n.startsWith("utun");
+    }
+
+    /**
      * Resolves the Tailscale HTTP URL for a given port.
      */
     public static String getTailscaleAddress(int port) {

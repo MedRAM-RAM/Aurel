@@ -29,6 +29,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
   OpenSubtitles work from the sandbox once their hosts are allowed.
 - No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
   `MediaServiceManager.removeLegacyTunnel` deletes old cloudflared installs). Do not bring a public address back.
+- Finished downloads: `services/AutoImport.java` (every 10 min) forces Radarr/Sonarr to import what they left in
+  Downloads/radarr|sonarr, identifies unknown files with `services/MediaNameParser.java` (the old Fishbowl filename
+  parser) and adds the title only on the same title + year and when it is not in the library; everything else waits
+  for the user in `ImportNoticeView` (Media tab). Keep `MediaNameParserTest` green.
+- Tailscale (optional, Stremio & Nuvio settings): the addon answers on the phone's Tailscale address only when the
+  switch is on. It is a private network between the user's devices, not a public address.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly

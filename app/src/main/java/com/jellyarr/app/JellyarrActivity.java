@@ -404,6 +404,7 @@ public final class JellyarrActivity extends AppCompatActivity
     private Button masterStackToggleBtn;
     private View masterStackGap;
     private MediaToolsView mediaToolsView;
+    private ImportNoticeView importNoticeView;
     private Button companionInstallBtn;
     private Button companionUninstallBtn;
     private MediaLibrariesView mediaLibrariesView;
@@ -1476,6 +1477,7 @@ public final class JellyarrActivity extends AppCompatActivity
             refreshServicesTabUI();
             if (mediaToolsView != null) mediaToolsView.refresh(false);
             if (mediaLibrariesView != null) mediaLibrariesView.refresh(false);
+            if (importNoticeView != null) importNoticeView.refresh();
         } else if (activeTab == 2) {
             refreshLogServiceChips();
             updateLogLevelChips();
@@ -5322,6 +5324,13 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout.LayoutParams setupLp = new LinearLayout.LayoutParams(-1, -2);
         setupLp.topMargin = dp(8);
         header.addView(setupRow, setupLp);
+
+        // Downloads Radarr / Sonarr did not move into the library (hidden while nothing waits)
+        importNoticeView = new ImportNoticeView(this);
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(-1, -2);
+        inLp.topMargin = dp(12);
+        header.addView(importNoticeView.getView(), inLp);
+        importNoticeView.refresh();
 
         View accountCard = buildUnifiedAccountCard();
         accountCard.setVisibility(View.GONE);
@@ -10911,6 +10920,22 @@ public final class JellyarrActivity extends AppCompatActivity
 
         card.addView(createSettingsDivider());
 
+        // Optional remote access: Tailscale (a private network between your own devices), never a public address.
+        card.addView(settingsSwitchRow("Remote access with Tailscale",
+                "Use the addon away from home: install Tailscale on this phone and on the device that plays, sign in with the same account on both, then add the TAILSCALE address in Stremio or Nuvio. Only your own devices can reach it.",
+                com.jellyarr.app.services.StremioBridge.isTailscaleEnabled(this),
+                (v, checked) -> {
+                    com.jellyarr.app.services.StremioBridge.setTailscaleEnabled(ctx, checked);
+                    if (bridgeRefresh != null) bridgeRefresh.run();
+                }));
+        final TextView tailscaleState = UiKit.caption(this, "");
+        tailscaleState.setPadding(0, dp(2), 0, dp(6));
+        card.addView(tailscaleState);
+        final Button tsAppBtn = UiKit.outline(this, buttonLabel("GET TAILSCALE"), null);
+        card.addView(tsAppBtn, new LinearLayout.LayoutParams(-1, dp(40)));
+
+        card.addView(createSettingsDivider());
+
         card.addView(settingsSwitchRow("Torrents from Prowlarr",
                 "Searches your Prowlarr indexers for every title and plays the result through TorrServer while it downloads. Nothing is added to Transmission.",
                 com.jellyarr.app.services.StremioBridge.isTorrentsEnabled(this),
@@ -11107,7 +11132,7 @@ public final class JellyarrActivity extends AppCompatActivity
         TextView how = UiKit.caption(this, I18n.tr(
                 "1. In Stremio open Addons, tap Add addon and paste the addon URL above (or tap OPEN IN NUVIO). Nothing else is needed.\n"
                 + "2. You get your Jellyfin library, Popular and Featured lists, torrents from Prowlarr and subtitles in the languages above.\n"
-                + "3. The device that plays must be on the same Wi-Fi as this phone."));
+                + "3. The device that plays must be on the same Wi-Fi as this phone (or, with remote access on, connected to the same Tailscale account)."));
         how.setPadding(0, dp(2), 0, dp(4));
         card.addView(how);
 
@@ -11137,6 +11162,44 @@ public final class JellyarrActivity extends AppCompatActivity
             if (!lan.equals(local)) {
                 urlBox.addView(detailCopyRow(I18n.tr("This phone"), local, true, "Jellyarr addon URL", local));
             }
+
+            // Tailscale: address shown only while remote access is on and Tailscale is connected
+            boolean tsOn = com.jellyarr.app.services.StremioBridge.isTailscaleEnabled(ctx);
+            String tsUrl = com.jellyarr.app.services.StremioBridge.getTailscaleManifestUrl(ctx);
+            if (tsOn && tsUrl != null) {
+                urlBox.addView(detailCopyRow("TAILSCALE", tsUrl, true, "Jellyarr addon URL", tsUrl));
+            }
+            final Intent tsLaunch = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
+            if (!tsOn) {
+                tailscaleState.setText(I18n.tr("Off: the addon answers on the home network only."));
+                tailscaleState.setTextColor(AppTheme.textSecondary());
+            } else if (tsUrl != null) {
+                tailscaleState.setText(I18n.tr("Connected. Use the TAILSCALE address above on devices signed in to the same Tailscale account."));
+                tailscaleState.setTextColor(AppTheme.success());
+            } else if (tsLaunch != null) {
+                tailscaleState.setText(I18n.tr("Tailscale is installed but not connected. Open it and connect."));
+                tailscaleState.setTextColor(AppTheme.warning());
+            } else {
+                tailscaleState.setText(I18n.tr("Tailscale is not installed on this phone."));
+                tailscaleState.setTextColor(AppTheme.warning());
+            }
+            tsAppBtn.setVisibility(tsOn && tsUrl == null ? View.VISIBLE : View.GONE);
+            tsAppBtn.setText(buttonLabel(tsLaunch != null ? "OPEN TAILSCALE" : "GET TAILSCALE"));
+            tsAppBtn.setOnClickListener(v -> {
+                try {
+                    if (tsLaunch != null) {
+                        startActivity(tsLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } else {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.tailscale.ipn")));
+                        } catch (Throwable noStore) {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download/android")));
+                        }
+                    }
+                } catch (Throwable t) {
+                    Toast.makeText(ctx, I18n.tr("No browser found."), Toast.LENGTH_SHORT).show();
+                }
+            });
 
             MediaServiceManager mgr = MediaServiceManager.getInstance(ctx);
             ManagedService ts = mgr.getService("torrserver");
@@ -11480,6 +11543,14 @@ public final class JellyarrActivity extends AppCompatActivity
                     com.jellyarr.app.services.AutomationPrefs.setAutoRecheckEnabled(this, checked);
                     Toast.makeText(this, I18n.tr(checked ? "Auto-recheck enabled." : "Auto-recheck disabled."), Toast.LENGTH_SHORT).show();
                 }));
+
+        card.addView(createSettingsDivider());
+
+        // --- Finished downloads into the library ------------------------------------------
+        card.addView(settingsSwitchRow("Move finished downloads to the library",
+                "Every 10 minutes: Radarr and Sonarr are made to import what they left in Downloads. A file they do not recognize is identified from its name and the movie or series is added; when it is already in the library, or cannot be identified, it waits in the Media tab for you to confirm.",
+                com.jellyarr.app.services.AutoImport.isEnabled(this),
+                (v, checked) -> com.jellyarr.app.services.AutoImport.setEnabled(this, checked)));
 
         card.addView(createSettingsDivider());
 
