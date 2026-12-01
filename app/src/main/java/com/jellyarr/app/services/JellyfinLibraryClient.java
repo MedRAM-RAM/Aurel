@@ -871,6 +871,37 @@ public final class JellyfinLibraryClient {
                 + "&paths=" + q(path) + "&refreshLibrary=true", "{\"LibraryOptions\":{}}");
     }
 
+    /**
+     * Returns the Jellyfin API key named {@code appName} (Dashboard > API Keys), creating it when missing.
+     * Needs an administrator sign-in. The key is returned to the caller only; it is never logged.
+     */
+    public static String ensureApiKey(Context ctx, String appName) throws ApiException {
+        String found = findApiKey(ctx, appName);
+        if (found != null) return found;
+        request(ctx, "POST", "/Auth/Keys?app=" + q(appName), null);
+        found = findApiKey(ctx, appName);
+        if (found == null) throw new ApiException("Jellyfin did not create the API key for " + appName + ".");
+        return found;
+    }
+
+    private static String findApiKey(Context ctx, String appName) throws ApiException {
+        String r = get(ctx, "/Auth/Keys");
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(r == null || r.trim().isEmpty() ? "{}" : r);
+            org.json.JSONArray items = o.optJSONArray("Items");
+            if (items == null) return null;
+            for (int i = 0; i < items.length(); i++) {
+                org.json.JSONObject k = items.optJSONObject(i);
+                if (k == null || !appName.equalsIgnoreCase(k.optString("AppName", ""))) continue;
+                String tok = k.optString("AccessToken", "");
+                if (!tok.isEmpty()) return tok;
+            }
+            return null;
+        } catch (org.json.JSONException e) {
+            throw new ApiException("Unexpected answer from Jellyfin.");
+        }
+    }
+
     /** Starts a scan of every library. */
     public static void refreshLibraries(Context ctx) throws ApiException {
         request(ctx, "POST", "/Library/Refresh", null);
