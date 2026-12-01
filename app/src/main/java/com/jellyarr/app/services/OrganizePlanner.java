@@ -29,10 +29,17 @@ public final class OrganizePlanner {
         public final File file;
         /** Name of the folder the file is in when it is not the download root ("Show.S02.1080p"), else null. */
         public final String parentName;
+        /** What the user chose by hand; replaces what is read from the name. */
+        public final MediaNameParser.Parsed override;
 
         public Input(File file, String parentName) {
+            this(file, parentName, null);
+        }
+
+        public Input(File file, String parentName, MediaNameParser.Parsed override) {
             this.file = file;
             this.parentName = parentName;
+            this.override = override;
         }
     }
 
@@ -77,7 +84,7 @@ public final class OrganizePlanner {
         // series key -> seasons seen in this batch
         Map<String, Set<Integer>> batchSeasons = new LinkedHashMap<>();
         for (Input in : inputs) {
-            MediaNameParser.Parsed p = MediaNameParser.parse(in.file.getName(), in.parentName);
+            MediaNameParser.Parsed p = in.override != null ? in.override : MediaNameParser.parse(in.file.getName(), in.parentName);
             parsed.add(p);
             if (p.episode) {
                 batchSeasons.computeIfAbsent(MediaNameParser.normalize(p.title), k -> new HashSet<>())
