@@ -414,13 +414,13 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         try {
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
-                    if (appContext == null || !AutomationPrefs.isCleanupEnabled(appContext)) return;
-                    if (!isServiceRunning("transmission")) return;
+                    if (appContext == null) return;
+                    if (AutomationPrefs.afterImportDelayMs(AutomationPrefs.getAfterImport(appContext)) < 0) return;
                     TransmissionAutoCleanup.run(appContext, false);
                 } catch (Throwable t) {
                     Log.w(TAG, "[AutoCleanup] pass failed: " + t.getMessage());
                 }
-            }, 2, 30, java.util.concurrent.TimeUnit.MINUTES);
+            }, 2, 10, java.util.concurrent.TimeUnit.MINUTES);
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
                     if (appContext == null || !AutomationPrefs.isAutoRecheckEnabled(appContext)) return;
