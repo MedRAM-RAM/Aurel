@@ -22,9 +22,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
- * Media tab notice (under the sync buttons): downloaded files that were not moved into the library by themselves.
- * Each one can be moved into what it was identified as, matched by hand (search TMDb / TVDB), or ignored.
- * Hidden while nothing is waiting.
+ * Media tab card (under the sync buttons), always shown: CHECK looks for finished downloads that are not in the
+ * library and imports them; files that could not be imported by themselves are listed, and each one can be moved
+ * into what it was identified as, matched by hand (search TMDb / TVDB), or ignored.
  */
 public final class ImportNoticeView {
 
@@ -34,24 +34,25 @@ public final class ImportNoticeView {
     private final LinearLayout card;
     private final LinearLayout list;
     private final TextView title;
+    private final TextView state;
+    private final Button check;
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
 
     public ImportNoticeView(Activity activity) {
         act = activity;
         card = UiKit.card(act);
         LinearLayout head = UiKit.row(act);
-        title = UiKit.text(act, "", 14f, AppTheme.warning(), UiKit.BOLD);
+        title = UiKit.text(act, I18n.tr("Downloads to the library"), 14f, AppTheme.text(), UiKit.BOLD);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        Button check = UiKit.outline(act, I18n.tr("Check now"), v -> checkNow());
-        check.setTextSize(11.5f);
-        head.addView(check, new LinearLayout.LayoutParams(-2, UiKit.dp(act, 34)));
+        check = UiKit.primary(act, I18n.tr("Check"), v -> checkNow());
+        check.setTextSize(12f);
+        head.addView(check, new LinearLayout.LayoutParams(-2, UiKit.dp(act, 36)));
         card.addView(head);
-        TextView hint = UiKit.caption(act, I18n.tr("Radarr / Sonarr did not move these downloads into the library. Confirm what each one is to move it."));
-        hint.setPadding(0, UiKit.dp(act, 4), 0, UiKit.dp(act, 4));
-        card.addView(hint);
+        state = UiKit.caption(act, "");
+        state.setPadding(0, UiKit.dp(act, 4), 0, UiKit.dp(act, 4));
+        card.addView(state);
         list = UiKit.column(act);
         card.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        card.setVisibility(View.GONE);
         AutoImport.setListener(() -> act.runOnUiThread(this::refresh));
     }
 
@@ -63,12 +64,24 @@ public final class ImportNoticeView {
         if (act.isFinishing() || act.isDestroyed()) return;
         List<AutoImport.Pending> items = AutoImport.pending(act);
         list.removeAllViews();
-        if (items.isEmpty()) {
-            card.setVisibility(View.GONE);
-            return;
+        String running = AutoImport.status();
+        check.setEnabled(running.isEmpty() && !busy);
+        check.setText(I18n.tr(running.isEmpty() && !busy ? "Check" : "Checking…"));
+        if (!running.isEmpty()) {
+            state.setText(I18n.tr(running));
+            state.setTextColor(AppTheme.accent());
+        } else if (!items.isEmpty()) {
+            state.setText(I18n.tr("Not moved to the library") + " (" + items.size() + "). "
+                    + I18n.tr("Confirm what each one is to move it."));
+            state.setTextColor(AppTheme.warning());
+        } else {
+            long last = AutoImport.lastRun(act);
+            state.setText(last <= 0 ? I18n.tr("Finished downloads that Radarr / Sonarr leave in Downloads are found here. Tap CHECK.")
+                    : I18n.tr("Every finished download is in the library.") + " " + I18n.tr("Last check:") + " "
+                    + android.text.format.DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), 60_000L));
+            state.setTextColor(AppTheme.textSecondary());
         }
-        card.setVisibility(View.VISIBLE);
-        title.setText(I18n.tr("Not moved to the library") + " (" + items.size() + ")");
+        if (items.isEmpty()) return;
         int shown = 0;
         for (AutoImport.Pending p : items) {
             if (shown++ >= MAX_SHOWN) break;
@@ -218,11 +231,18 @@ public final class ImportNoticeView {
                 .show();
     }
 
+    private volatile boolean busy;
+
     private void checkNow() {
-        toast(I18n.tr("Checking downloads…"));
+        busy = true;
+        refresh();
         try {
             bg.execute(() -> {
-                AutoImport.run(act);
+                try {
+                    AutoImport.run(act);
+                } finally {
+                    busy = false;
+                }
                 act.runOnUiThread(() -> {
                     if (act.isFinishing() || act.isDestroyed()) return;
                     refresh();
@@ -240,14 +260,23 @@ public final class ImportNoticeView {
         String run();
     }
 
-    /** Runs an import off the UI thread; null result means it was queued. */
+    /** Runs an import off the UI thread (it can take minutes: the file is copied); null means it is in the library. */
     private void runAction(final Action a) {
+        busy = true;
+        toast(I18n.tr("Moving to the library…"));
+        refresh();
         try {
             bg.execute(() -> {
-                final String err = a.run();
+                String r;
+                try {
+                    r = a.run();
+                } finally {
+                    busy = false;
+                }
+                final String err = r;
                 act.runOnUiThread(() -> {
                     if (act.isFinishing() || act.isDestroyed()) return;
-                    toast(err == null ? I18n.tr("Moving to the library…") : I18n.tr(err));
+                    toast(err == null ? I18n.tr("Moved to the library.") : I18n.tr(err));
                     refresh();
                 });
             });

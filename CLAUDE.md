@@ -32,10 +32,13 @@ The owner wants every app build published as a GitHub **release**, not left as a
   OpenSubtitles work from the sandbox once their hosts are allowed.
 - No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
   `MediaServiceManager.removeLegacyTunnel` deletes old cloudflared installs). Do not bring a public address back.
-- Finished downloads: `services/AutoImport.java` (every 10 min) forces Radarr/Sonarr to import what they left in
-  Downloads/radarr|sonarr, identifies unknown files with `services/MediaNameParser.java` (the old Fishbowl filename
-  parser) and adds the title only on the same title + year and when it is not in the library; everything else waits
-  for the user in `ImportNoticeView` (Media tab). Keep `MediaNameParserTest` green.
+- Finished downloads: `services/AutoImport.java` (every 10 min and CHECK in the Media tab card `ImportNoticeView`)
+  looks at files in Downloads/radarr|sonarr that are not in an unfinished torrent and not in Radarr/Sonarr's import
+  history; imports with importMode "copy", waits for the command and checks the movie/episode got a file, else the app
+  copies it into the movie/season folder and rescans. Unknown files: `services/MediaNameParser.java` (old Fishbowl
+  parser), added only on the same title + year when not in the library; the rest waits for the user. Downloads are
+  deleted only after import, by `TransmissionAutoCleanup` per `AutomationPrefs.getAfterImport` (one setting).
+  Keep `MediaNameParserTest` green.
 - Tailscale (optional, Stremio & Nuvio settings): the addon answers on the phone's Tailscale address only when the
   switch is on. It is a private network between the user's devices, not a public address.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).

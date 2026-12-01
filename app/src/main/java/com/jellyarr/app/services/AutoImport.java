@@ -22,18 +22,20 @@ import java.util.Set;
 /**
  * Makes sure finished downloads end up in the library.
  *
- * <p>Every pass (every 10 minutes while Radarr / Sonarr run):
+ * <p>A pass (every 10 minutes while Radarr / Sonarr run, or CHECK in the Media tab):
  * <ol>
  *   <li>Radarr and Sonarr are asked to process their finished downloads (RefreshMonitoredDownloads).</li>
- *   <li>Their download folders are scanned with their own Manual Import. A video file that has been sitting there
- *       unchanged since the previous pass and that they match themselves is imported (forced).</li>
- *   <li>A file they cannot match is identified from its name ({@link MediaNameParser}): when the movie / series is
- *       found on TMDb / TVDB with the same title (and year) and is not in the library yet, it is added (no search)
- *       and the file is imported into it.</li>
- *   <li>Anything else (the title is already in the library, Radarr / Sonarr reject the file, or the name could not
- *       be identified) is kept in a list shown in the Media tab, and is moved only once the user confirms.</li>
+ *   <li>Their download folders are scanned with their own Manual Import. A file is looked at only when it is not
+ *       part of an unfinished torrent in Transmission (finished torrents, and files Transmission does not know, are)
+ *       and when Radarr / Sonarr have not imported it already (their import history).</li>
+ *   <li>A file they match is imported (copy: the download stays for seeding and is deleted later by the downloads
+ *       cleanup). A file they do not match is identified from its name ({@link MediaNameParser}): when the movie /
+ *       series has the same title (and year) and is not in the library yet, it is added (no search) and imported.</li>
+ *   <li>Every import is checked: the app waits for Radarr / Sonarr's import command and looks whether the movie /
+ *       episode now has a file. When it does not, the app copies the file into the movie / season folder itself and
+ *       asks Radarr / Sonarr to rescan it.</li>
+ *   <li>Anything else (already in the library, refused, not identified, or the copy failed) waits in the Media tab.</li>
  * </ol>
- * Files that are still downloading (in an unfinished torrent, ".part", or still growing) are never touched.
  */
 public final class AutoImport {
 
@@ -41,18 +43,17 @@ public final class AutoImport {
     private static final String PREFS = "jellyarr_auto_import";
     private static final String K_ENABLED = "enabled";
     private static final String K_PENDING = "pending";
-    private static final String K_SEEN = "seen";
     private static final String K_IGNORED = "ignored";
     private static final String K_ADDED = "added_by_us";
     private static final String K_LAST_RUN = "last_run";
     private static final String K_LAST_SUMMARY = "last_summary";
 
-    /** A file must stay the same size for this long before it is touched. */
-    static final long SETTLE_MS = 8 * 60_000L;
+    /** A file written to in the last minute (being copied in by hand) is left for the next pass. */
+    private static final long QUIET_MS = 60_000L;
+    private static final String K_IMPORTED = "imported";
+    /** Longest wait for Radarr / Sonarr to finish copying one file. */
+    private static final long COMMAND_TIMEOUT_MS = 20 * 60_000L;
     private static final long MIN_VIDEO_BYTES = 20L * 1024 * 1024;
-    /** Automatic imports of one file before it is handed to the user. */
-    private static final int MAX_TRIES = 2;
-    private static final String K_TRIES = "tries";
 
     private static final Object LOCK = new Object();
 
@@ -62,6 +63,17 @@ public final class AutoImport {
     }
 
     private static volatile Listener listener;
+    private static volatile String status = "";
+
+    /** What a running pass is doing ("Copying Dune (2021)..."), empty when idle. */
+    public static String status() {
+        return status;
+    }
+
+    private static void setStatus(String s) {
+        status = s == null ? "" : s;
+        notifyChanged();
+    }
 
     public static void setListener(Listener l) {
         listener = l;
@@ -252,13 +264,12 @@ public final class AutoImport {
             Summary sum = new Summary();
             Map<String, JSONObject> pend = pendingMap(c);
             Set<String> stillThere = new HashSet<>();
-            JSONObject seen = readObject(c, K_SEEN);
-            JSONObject nextSeen = new JSONObject();
-            List<String> busy = unfinishedTorrentPaths(c);
             MediaStorageManager sm = MediaStorageManager.getInstance(c);
             boolean radarrUp = RadarrApi.isPortOpen();
             boolean sonarrUp = isPortOpen(8989);
             try {
+                setStatus("Checking downloads…");
+                List<String> busy = unfinishedTorrentPaths(c);
                 if (radarrUp) {
                     try {
                         RadarrApi.get(c).simpleCommand("RefreshMonitoredDownloads");
@@ -273,14 +284,17 @@ public final class AutoImport {
                         // idem
                     }
                 }
+                Map<String, Long> imported = importedPaths(c);
                 if (radarrUp) {
+                    Set<String> importing = importingDownloads(c, false);
                     for (File dir : new File[]{sm.getRadarrDownloadsDir(), new File(sm.getDownloadsDir(), "torrents/radarr")}) {
-                        scanFolder(c, "radarr", dir, busy, seen, nextSeen, pend, stillThere, sum);
+                        scanFolder(c, "radarr", dir, busy, imported, importing, pend, stillThere, sum);
                     }
                 }
                 if (sonarrUp) {
+                    Set<String> importing = importingDownloads(c, true);
                     for (File dir : new File[]{sm.getSonarrDownloadsDir(), new File(sm.getDownloadsDir(), "torrents/sonarr")}) {
-                        scanFolder(c, "sonarr", dir, busy, seen, nextSeen, pend, stillThere, sum);
+                        scanFolder(c, "sonarr", dir, busy, imported, importing, pend, stillThere, sum);
                     }
                 }
             } catch (Throwable t) {
@@ -295,12 +309,87 @@ public final class AutoImport {
             }
             savePending(c, pend);
             prefs(c).edit()
-                    .putString(K_SEEN, nextSeen.toString())
                     .putLong(K_LAST_RUN, System.currentTimeMillis())
                     .putString(K_LAST_SUMMARY, sum.text(pend.size()))
                     .apply();
             if (sum.any()) Log.i(TAG, sum.text(pend.size()));
+            setStatus("");
         }
+    }
+
+    /**
+     * Files already in the library: Radarr / Sonarr's import history (the source path of each import) plus the files
+     * this class imported. Path -> time of the import (ms). Used here and by the downloads cleanup.
+     */
+    public static Map<String, Long> importedPaths(Context ctx) {
+        Context c = ctx.getApplicationContext();
+        Map<String, Long> out = new HashMap<>();
+        JSONObject own = readObject(c, K_IMPORTED);
+        for (Iterator<String> it = own.keys(); it.hasNext(); ) {
+            String k = it.next();
+            out.put(k, own.optLong(k));
+        }
+        for (int svc = 0; svc < 2; svc++) {
+            try {
+                boolean sonarr = svc == 1;
+                if (sonarr ? !isPortOpen(8989) : !RadarrApi.isPortOpen()) continue;
+                JSONArray h = sonarr ? SonarrApi.get(c).recentImports(250) : RadarrApi.get(c).recentImports(250);
+                for (int i = 0; i < h.length(); i++) {
+                    JSONObject r = h.optJSONObject(i);
+                    JSONObject d = r == null ? null : r.optJSONObject("data");
+                    String dropped = d == null ? "" : d.optString("droppedPath", "");
+                    if (dropped.isEmpty()) continue;
+                    long when = parseIso(r.optString("date"));
+                    Long prev = out.get(dropped);
+                    if (prev == null || when > prev) out.put(dropped, when);
+                }
+            } catch (Throwable t) {
+                Log.d(TAG, "history: " + t.getMessage());
+            }
+        }
+        return out;
+    }
+
+    private static void recordImported(Context c, String path) {
+        try {
+            JSONObject o = readObject(c, K_IMPORTED);
+            o.put(path, System.currentTimeMillis());
+            // forget files that are gone
+            for (Iterator<String> it = o.keys(); it.hasNext(); ) {
+                if (!new File(it.next()).exists()) it.remove();
+            }
+            prefs(c).edit().putString(K_IMPORTED, o.toString()).apply();
+        } catch (Throwable ignored) {
+            // only used to clean up later
+        }
+    }
+
+    private static long parseIso(String s) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT);
+            f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            return f.parse(s.length() > 19 ? s.substring(0, 19) : s).getTime();
+        } catch (Throwable t) {
+            return System.currentTimeMillis();
+        }
+    }
+
+    /** downloadIds that Radarr / Sonarr are importing right now (left alone this pass). */
+    private static Set<String> importingDownloads(Context c, boolean sonarr) {
+        Set<String> out = new HashSet<>();
+        try {
+            JSONObject q = sonarr ? SonarrApi.get(c).queue(1, 200) : RadarrApi.get(c).queue(1, 200);
+            JSONArray recs = q.optJSONArray("records");
+            for (int i = 0; recs != null && i < recs.length(); i++) {
+                JSONObject r = recs.optJSONObject(i);
+                if (r != null && "importing".equalsIgnoreCase(r.optString("trackedDownloadState"))) {
+                    out.add(r.optString("downloadId").toUpperCase(Locale.ROOT));
+                }
+            }
+        } catch (Throwable t) {
+            Log.d(TAG, "queue: " + t.getMessage());
+        }
+        return out;
     }
 
     private static final class Summary {
@@ -317,8 +406,8 @@ public final class AutoImport {
         }
     }
 
-    private static void scanFolder(Context c, String svc, File dir, List<String> busy, JSONObject seen, JSONObject nextSeen,
-                                   Map<String, JSONObject> pend, Set<String> stillThere, Summary sum) {
+    private static void scanFolder(Context c, String svc, File dir, List<String> busy, Map<String, Long> imported,
+                                   Set<String> importing, Map<String, JSONObject> pend, Set<String> stillThere, Summary sum) {
         if (dir == null || !dir.isDirectory()) return;
         String[] list = dir.list();
         if (list == null || list.length == 0) return;
@@ -342,19 +431,15 @@ public final class AutoImport {
             long size = f.length() > 0 ? f.length() : cand.optLong("size", 0);
             if (path.toLowerCase(Locale.ROOT).endsWith(".part") || isUnder(path, busy)) continue;
             if (size < MIN_VIDEO_BYTES || isSample(cand)) continue;
+            if (imported.containsKey(path)) continue; // already in the library; the download is kept for seeding
+            String dl = cand.optString("downloadId", "").toUpperCase(Locale.ROOT);
+            if (!dl.isEmpty() && importing.contains(dl)) continue; // Radarr / Sonarr are on it right now
             stillThere.add(path);
-            // settle: same size as last pass and seen for a while
-            JSONObject prev = seen.optJSONObject(path);
-            long first = prev != null && prev.optLong("size") == size ? prev.optLong("first", now) : now;
-            try {
-                nextSeen.put(path, new JSONObject().put("size", size).put("first", first));
-            } catch (Throwable ignoredE) {
-                // keep going
-            }
-            if (now - first < SETTLE_MS) continue;
+            if (f.lastModified() > 0 && now - f.lastModified() < QUIET_MS) continue;
             if (ignored.has(path) && ignored.optLong(path) == size) continue;
             if (pend.containsKey(path) && pend.get(path).optLong("size") == size) continue; // waiting for the user
             try {
+                setStatus((sonarr ? "Sonarr: " : "Radarr: ") + f.getName());
                 handle(c, svc, dir, cand, path, size, pend, sum);
             } catch (Throwable t) {
                 Log.w(TAG, svc + " " + f.getName() + ": " + t.getMessage());
@@ -387,7 +472,7 @@ public final class AutoImport {
                 return;
             }
             JSONObject g = sonarr ? guessFromMatchedEpisodes(matched, eps) : guessFromLibraryMovie(matched);
-            if ((rej.isEmpty() || isAddedByUs(c, svc, matched.optInt("id"))) && takeTry(c, path)) {
+            if (rej.isEmpty() || isAddedByUs(c, svc, matched.optInt("id"))) {
                 // Radarr / Sonarr know it but left it there: force the import
                 String err = importWithGuess(c, entry, g, false);
                 if (err == null) {
@@ -397,7 +482,6 @@ public final class AutoImport {
                 }
                 rej = err;
             }
-            if (rej.isEmpty()) rej = "Imported twice, but the file is still here.";
             waitFor(entry, g, "rejected", rej, pend, sum);
             return;
         }
@@ -443,10 +527,6 @@ public final class AutoImport {
             return;
         }
         if (libId > 0) g.put("id", libId);
-        if (!takeTry(c, path)) {
-            waitFor(entry, g, "rejected", "Imported twice, but the file is still here.", pend, sum);
-            return;
-        }
         boolean wasNew = libId <= 0;
         String err = importWithGuess(c, entry, g, false);
         if (err == null) {
@@ -597,8 +677,8 @@ public final class AutoImport {
 
     /**
      * Imports the file described by {@code entry} into {@code g}: adds the movie / series first when it is not in the
-     * library. Returns null when the import was queued, {@link #RETRY} when a just-added series is not ready yet,
-     * otherwise a message.
+     * library, has Radarr / Sonarr copy it, checks that it arrived and falls back to copying it itself. Returns null
+     * when the file is in the library, {@link #RETRY} when a just-added series is not ready yet, otherwise a message.
      */
     private static String importWithGuess(Context c, JSONObject entry, JSONObject g, boolean userConfirmed) throws Exception {
         boolean sonarr = "sonarr".equals(entry.optString("service"));
@@ -620,24 +700,202 @@ public final class AutoImport {
         copyKey(entry, file, "releaseGroup");
         copyKey(entry, file, "downloadId");
         if (!file.has("languages")) file.put("languages", new JSONArray());
+        JSONArray epIds = null;
         if (sonarr) {
-            JSONArray epIds = g.optJSONArray("episodeIds");
+            epIds = g.optJSONArray("episodeIds");
             if (epIds == null || epIds.length() == 0) {
                 epIds = episodeIds(c, id, g.optInt("season", -1), g.optInt("episode", -1), g.optInt("endEpisode", -1));
             }
             if (epIds == null) return userConfirmed ? "Sonarr is still loading the episodes of this series. Try again in a minute." : RETRY;
             if (epIds.length() == 0) return "Episode not found in this series.";
+            g.put("episodeIds", epIds);
             file.put("seriesId", id);
             file.put("episodeIds", epIds);
-            JSONArray files = new JSONArray().put(file);
-            SonarrApi.get(c).manualImport(files, "auto");
         } else {
             file.put("movieId", id);
-            JSONArray files = new JSONArray().put(file);
-            RadarrApi.get(c).manualImport(files, "auto");
         }
-        Log.i(TAG, "import queued: " + new File(entry.optString("path")).getName() + " -> " + g.optString("label"));
-        return null;
+        String path = entry.optString("path");
+        String name = new File(path).getName();
+        String before = fileState(c, sonarr, id, epIds);
+
+        // 1. Radarr / Sonarr copy it (the download stays for seeding; the cleanup deletes it later)
+        setStatus((sonarr ? "Sonarr" : "Radarr") + " → " + g.optString("label"));
+        String arrError = null;
+        try {
+            JSONObject cmd = new JSONObject().put("name", "ManualImport").put("files", new JSONArray().put(file)).put("importMode", "copy");
+            JSONObject started = sonarr ? SonarrApi.get(c).startCommand(cmd) : RadarrApi.get(c).startCommand(cmd);
+            arrError = waitForCommand(c, sonarr, started.optInt("id", 0));
+        } catch (Throwable t) {
+            arrError = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+        }
+        if (imported(c, sonarr, id, epIds, before)) {
+            recordImported(c, path);
+            Log.i(TAG, "imported by " + svc + ": " + name + " -> " + g.optString("label"));
+            return null;
+        }
+        Log.w(TAG, svc + " did not import " + name + (arrError != null ? ": " + arrError : ""));
+
+        String svcName = sonarr ? "Sonarr" : "Radarr";
+        boolean hadFile = sonarr ? before.matches(".*=[1-9].*") : !before.equals("-") && !before.equals("?");
+        if (hadFile) {
+            // replacing a file is left to Radarr / Sonarr: a second copy in the folder would show up twice
+            return svcName + ": " + (arrError != null ? arrError : "the file was not imported (it already has one).");
+        }
+
+        // 2. Radarr / Sonarr did not: the app copies the file into the movie / season folder and has it rescanned
+        setStatus("Copying → " + g.optString("label"));
+        String copyError = copyIntoLibrary(c, sonarr, id, g, path);
+        if (copyError == null && imported(c, sonarr, id, epIds, before)) {
+            recordImported(c, path);
+            removeFromQueue(c, sonarr, entry.optString("downloadId"));
+            Log.i(TAG, "copied by the app: " + name + " -> " + g.optString("label"));
+            return null;
+        }
+        return svcName + ": " + (arrError != null ? arrError : "the file was not imported.")
+                + (copyError != null ? " · Copy: " + copyError : " · " + svcName + " did not register the copied file.");
+    }
+
+    /** Waits for a command; null when it completed, otherwise its message. */
+    private static String waitForCommand(Context c, boolean sonarr, int cmdId) throws Exception {
+        if (cmdId <= 0) return "the import could not be started.";
+        long until = System.currentTimeMillis() + COMMAND_TIMEOUT_MS;
+        while (System.currentTimeMillis() < until) {
+            try {
+                Thread.sleep(3000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return "interrupted";
+            }
+            JSONObject st = sonarr ? SonarrApi.get(c).commandStatus(cmdId) : RadarrApi.get(c).commandStatus(cmdId);
+            String s = st.optString("status", "").toLowerCase(Locale.ROOT);
+            if (s.equals("completed")) return null;
+            if (s.equals("failed") || s.equals("aborted") || s.equals("cancelled") || s.equals("orphaned")) {
+                String msg = st.optString("exception", "");
+                if (msg.isEmpty()) msg = st.optString("message", s);
+                int nl = msg.indexOf('\n');
+                return nl > 0 ? msg.substring(0, nl) : msg;
+            }
+        }
+        return "the import took too long.";
+    }
+
+    /** A fingerprint of the files of the movie / episodes, to tell whether an import changed it. */
+    private static String fileState(Context c, boolean sonarr, int id, JSONArray epIds) {
+        try {
+            if (!sonarr) {
+                JSONObject m = RadarrApi.get(c).movie(id);
+                JSONObject mf = m.optJSONObject("movieFile");
+                return m.optBoolean("hasFile") && mf != null ? mf.optInt("id") + ":" + mf.optString("path") : "-";
+            }
+            Set<Integer> want = new HashSet<>();
+            for (int i = 0; epIds != null && i < epIds.length(); i++) want.add(epIds.optInt(i));
+            JSONArray all = SonarrApi.get(c).episodes(id);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject e = all.optJSONObject(i);
+                if (e == null || !want.contains(e.optInt("id"))) continue;
+                sb.append(e.optInt("id")).append('=').append(e.optBoolean("hasFile") ? e.optInt("episodeFileId") : 0).append(';');
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    /** True when every target now has a file and it is not the one it had before. */
+    private static boolean imported(Context c, boolean sonarr, int id, JSONArray epIds, String before) {
+        String after = fileState(c, sonarr, id, epIds);
+        if (after.equals("?") || after.equals(before)) return false;
+        if (!sonarr) return !after.equals("-");
+        return !after.contains("=0;");
+    }
+
+    /**
+     * The fallback: copies the download into Radarr / Sonarr's folder for it ("Title (Year)/Title (Year).mkv" or
+     * "Series/Season 01/Series - S01E05.mkv"), checks the size, then has Radarr / Sonarr rescan that movie / series
+     * (they register the file and rename it to their format). Returns null on success.
+     */
+    private static String copyIntoLibrary(Context c, boolean sonarr, int id, JSONObject g, String srcPath) {
+        File src = new File(srcPath);
+        if (!src.canRead()) return "cannot read " + src.getName();
+        try {
+            String ext = src.getName().contains(".") ? src.getName().substring(src.getName().lastIndexOf('.')) : ".mkv";
+            File dir;
+            String base;
+            if (!sonarr) {
+                JSONObject m = RadarrApi.get(c).movie(id);
+                String mp = m.optString("path", "");
+                if (mp.isEmpty()) return "Radarr has no folder for this movie.";
+                dir = new File(mp);
+                int y = m.optInt("year", 0);
+                base = safeName(m.optString("title", "Movie")) + (y > 0 ? " (" + y + ")" : "");
+            } else {
+                JSONObject se = SonarrApi.get(c).series(id);
+                String sp = se.optString("path", "");
+                if (sp.isEmpty()) return "Sonarr has no folder for this series.";
+                int season = Math.max(0, g.optInt("season", 1));
+                dir = new File(sp, season == 0 ? "Specials" : String.format(Locale.ROOT, "Season %02d", season));
+                int ep = g.optInt("episode", 1);
+                int endEp = g.optInt("endEpisode", -1);
+                base = safeName(se.optString("title", "Series")) + String.format(Locale.ROOT, " - S%02dE%02d", season, Math.max(ep, 0))
+                        + (endEp > ep ? String.format(Locale.ROOT, "-E%02d", endEp) : "");
+            }
+            if (!dir.isDirectory() && !dir.mkdirs()) return "cannot create " + dir.getAbsolutePath();
+            File dst = new File(dir, base + ext);
+            if (!(dst.exists() && dst.length() == src.length())) {
+                File tmp = new File(dir, "." + base + ext + ".partial");
+                copyFile(src, tmp);
+                if (tmp.length() != src.length()) {
+                    tmp.delete();
+                    return "the copy is incomplete (storage full?)";
+                }
+                if (dst.exists()) dst.delete();
+                if (!tmp.renameTo(dst)) {
+                    tmp.delete();
+                    return "cannot rename the copy";
+                }
+            }
+            JSONObject cmd = sonarr ? new JSONObject().put("name", "RescanSeries").put("seriesId", id)
+                    : new JSONObject().put("name", "RescanMovie").put("movieId", id);
+            JSONObject started = sonarr ? SonarrApi.get(c).startCommand(cmd) : RadarrApi.get(c).startCommand(cmd);
+            String err = waitForCommand(c, sonarr, started.optInt("id", 0));
+            return err == null ? null : "rescan: " + err;
+        } catch (Throwable t) {
+            return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+        }
+    }
+
+    private static void copyFile(File src, File dst) throws Exception {
+        byte[] buf = new byte[1 << 20];
+        try (java.io.InputStream in = new java.io.FileInputStream(src);
+             java.io.OutputStream out = new java.io.FileOutputStream(dst)) {
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.flush();
+        }
+    }
+
+    private static String safeName(String s) {
+        String t = s.replaceAll("[\\\\/:*?\"<>|\\x00]", " ").replaceAll("\\s+", " ").trim();
+        while (t.endsWith(".")) t = t.substring(0, t.length() - 1).trim();
+        return t.isEmpty() ? "Unknown" : t;
+    }
+
+    /** A download that was imported by hand would stay "import blocked" in the queue: removed (kept in Transmission). */
+    private static void removeFromQueue(Context c, boolean sonarr, String downloadId) {
+        if (downloadId == null || downloadId.isEmpty()) return;
+        try {
+            JSONObject q = sonarr ? SonarrApi.get(c).queue(1, 200) : RadarrApi.get(c).queue(1, 200);
+            JSONArray recs = q.optJSONArray("records");
+            for (int i = 0; recs != null && i < recs.length(); i++) {
+                JSONObject r = recs.optJSONObject(i);
+                if (r == null || !downloadId.equalsIgnoreCase(r.optString("downloadId"))) continue;
+                if (sonarr) SonarrApi.get(c).removeQueueItem(r.optInt("id"), false, false, true);
+                else RadarrApi.get(c).removeQueueItem(r.optInt("id"), false, false);
+            }
+        } catch (Throwable t) {
+            Log.d(TAG, "queue cleanup: " + t.getMessage());
+        }
     }
 
     /** Episode ids of season/ep..endEp, null when the series has no episodes loaded yet, empty when not found. */
@@ -715,24 +973,6 @@ public final class AutoImport {
     }
 
     // ------------------------------------------------------------------ helpers
-
-    /** Counts an automatic import of {@code path}; false once it was tried {@link #MAX_TRIES} times. */
-    private static boolean takeTry(Context c, String path) {
-        JSONObject o = readObject(c, K_TRIES);
-        int n = o.optInt(path, 0);
-        if (n >= MAX_TRIES) return false;
-        try {
-            o.put(path, n + 1);
-            // forget files that are gone
-            for (Iterator<String> it = o.keys(); it.hasNext(); ) {
-                if (!new File(it.next()).exists()) it.remove();
-            }
-        } catch (Throwable ignored) {
-            // keep going
-        }
-        prefs(c).edit().putString(K_TRIES, o.toString()).apply();
-        return true;
-    }
 
     private static boolean isAddedByUs(Context c, String svc, int id) {
         JSONObject o = readObject(c, K_ADDED);
