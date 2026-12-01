@@ -461,6 +461,16 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     Log.w(TAG, "[SonarrMissing] pass failed: " + t.getMessage());
                 }
             }, 4, 5, java.util.concurrent.TimeUnit.MINUTES);
+            // Finished downloads left in Downloads/radarr|sonarr: force the import, identify unknown files by name.
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try {
+                    if (appContext == null || !AutoImport.isEnabled(appContext)) return;
+                    if (!isServiceRunning("radarr") && !isServiceRunning("sonarr")) return;
+                    AutoImport.run(appContext);
+                } catch (Throwable t) {
+                    Log.w(TAG, "[AutoImport] pass failed: " + t.getMessage());
+                }
+            }, 3, 10, java.util.concurrent.TimeUnit.MINUTES);
             NetworkPolicyEnforcer.start(appContext, this);
             ExitDiagnostics.install(appContext, this);
             serviceExecutor.execute(this::removeLegacyTunnel);

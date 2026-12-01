@@ -275,6 +275,20 @@ public final class StremioBridge {
         if (on) getInstance().start(c); else getInstance().stop();
     }
 
+    /**
+     * Remote access through Tailscale (off by default): the addon answers on this phone's Tailscale address, so a
+     * device signed in to the same Tailscale account can use it from anywhere. Nothing is made public.
+     */
+    public static boolean isTailscaleEnabled(Context c) { return prefs(c).getBoolean("tailscale", false); }
+
+    public static void setTailscaleEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("tailscale", on).apply(); }
+
+    /** The manifest URL on this phone's Tailscale address, or null when Tailscale is not connected. */
+    public static String getTailscaleManifestUrl(Context c) {
+        String ip = NetworkUtils.getTailscaleVpnIp();
+        return ip == null ? null : "http://" + ip + ":" + PORT + "/" + getKey(c) + "/manifest.json";
+    }
+
     public static boolean isTorrentsEnabled(Context c) { return cfgBool(c, "torrents", true); }
 
     public static void setTorrentsEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("torrents", on).apply(); }
@@ -708,6 +722,7 @@ public final class StremioBridge {
         String h = host == null ? "" : host.trim();
         int colon = h.lastIndexOf(':');
         if (colon > 0 && h.indexOf(']') < colon) h = h.substring(0, colon);
+        if (NetworkUtils.isTailscaleIp(h)) return "tailscale";
         if (h.startsWith("192.168.") || h.startsWith("10.") || h.startsWith("172.") || h.startsWith("100.")
                 || h.equals("localhost") || h.startsWith("127.")) return "lan";
         return h.isEmpty() ? "?" : "other";
@@ -766,6 +781,13 @@ public final class StremioBridge {
             final long handledAt = System.currentTimeMillis();
             req.loopback = sock.getInetAddress() != null && sock.getInetAddress().isLoopbackAddress();
             if (cc != null) req.via = viaOf(cc, req.host);
+            if (cc != null && !isTailscaleEnabled(cc) && NetworkUtils.isTailscaleVpnAddress(sock.getLocalAddress())) {
+                // reached through Tailscale while remote access is off
+                Resp off = Resp.text(403, "Remote access with Tailscale is off in Jellyarr (Settings > Stremio & Nuvio).");
+                logRequest(cc, req, off, 0);
+                write(sock.getOutputStream(), off, "HEAD".equals(req.method));
+                return;
+            }
             // a browser (Stremio Web) sends an Origin and a Mozilla user agent; native players do not
             if (!req.origin.isEmpty() && req.ua.startsWith("Mozilla")) WEB_CLIENT.set(Boolean.TRUE);
             if ("OPTIONS".equals(req.method)) {
