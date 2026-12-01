@@ -1286,6 +1286,11 @@ public final class SonarrTabView {
                 JSONObject rf = roots.optJSONObject(i);
                 if (rf != null && !rf.optString("path", "").isEmpty()) rootNames.add(rf.optString("path", ""));
             }
+            // The Jellyarr TV folder comes first: it is the one Jellyfin reads and library auto-delete cleans.
+            String jellyarrTv = MediaStorageManager.getInstance(act).getTvDir().getAbsolutePath();
+            for (int i = 1; i < rootNames.size(); i++) {
+                if (rootNames.get(i).replaceAll("/+$", "").equals(jellyarrTv)) { rootNames.add(0, rootNames.remove(i)); break; }
+            }
             final List<String> profNames = new ArrayList<>();
             final List<Integer> profIds = new ArrayList<>();
             for (int i = 0; i < profiles.length(); i++) {

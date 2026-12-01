@@ -12,6 +12,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build. The app does not treat
   a build with the same version as new, so the update bar and the cancel-download feature misbehave otherwise.
+- **Release notes = only this release's changes.** Before publishing, replace `app/src/main/assets/release_notes.txt`
+  (shown in the app's update dialog and used as the GitHub release text) with `What's new in <version>` and only
+  what changed since the previous build. Never keep the notes of earlier versions in it.
 - **While an update is downloading, show that it is in progress** ("جاري التنزيل" / "downloading") in the update bar.
 
 ## Always publish the site too
