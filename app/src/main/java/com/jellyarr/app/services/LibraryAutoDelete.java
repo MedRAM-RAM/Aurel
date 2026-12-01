@@ -62,6 +62,12 @@ public final class LibraryAutoDelete {
             return msg;
         }
 
+        // Files were deleted through Jellyfin: let Radarr / Sonarr notice, so they unmonitor them instead of
+        // downloading them again.
+        if (!dryRun && (deletedMovies > 0 || deletedEpisodes > 0)) {
+            StackFolderSync.rescanAfterDelete(app, deletedMovies > 0, deletedEpisodes > 0);
+        }
+
         String summary;
         if (dryRun) {
             summary = String.format(Locale.US, "Would delete %d movie(s) and %d episode(s) with the current periods.",

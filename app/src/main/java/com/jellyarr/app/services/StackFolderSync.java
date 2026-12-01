@@ -1,7 +1,6 @@
 package com.jellyarr.app.services;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.util.Log;
 
 import com.jellyarr.app.MediaStorageManager;
@@ -22,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Part of the automatic account / stack sync: one set of folders shared by every service.
@@ -30,15 +28,17 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>Folders: Downloads/radarr and Downloads/sonarr (where Transmission downloads for Radarr / Sonarr),
  *       Movies and TV (the libraries).</li>
- *   <li>Radarr / Sonarr: the library folder is a root folder, and the Transmission download client points at
- *       the matching download folder (corrected when it points elsewhere, not only when it is empty).</li>
+ *   <li>Radarr / Sonarr: the library folder is a root folder, and the Transmission download client uses the
+ *       Transmission download folder with category "radarr" / "sonarr" (= Downloads/radarr, Downloads/sonarr),
+ *       corrected when it points elsewhere.</li>
  *   <li>Jellyfin: the same Movies / TV folders are libraries (added to an existing library of that type, or a new
  *       library is created).</li>
  *   <li>Jellyfin API keys "Radarr" and "Sonarr" are created and each service gets an "Emby / Jellyfin"
  *       connection with its key, so every import or rename refreshes the Jellyfin library.</li>
- *   <li>{@link #importCompleted}: a finished torrent that Radarr / Sonarr did not import themselves (added by hand
- *       in Transmission, or missed) is handed to them with DownloadedMoviesScan / DownloadedEpisodesScan, so the
- *       file lands in the Movies / TV folder that Jellyfin shows.</li>
+ *   <li>Moving is done by Radarr / Sonarr themselves, never by the app: completed download handling is on, and
+ *       they rename and move each finished download from their Transmission category folder into their root
+ *       folder (renaming on). Torrents saved by hand in Downloads/radarr or Downloads/sonarr are picked up too,
+ *       because Radarr / Sonarr import non-grabbed downloads that sit in their category.</li>
  * </ul>
  *
  * API keys travel only in headers and request bodies, never in a URL or a log line.
@@ -50,13 +50,6 @@ public final class StackFolderSync {
     private static final int RADARR = 7878;
     private static final int SONARR = 8989;
     private static final int JELLYFIN = 8096;
-    private static final int MAX_TRIES = 3;
-    /** Radarr / Sonarr check their download client about once a minute: give them the first chance. */
-    private static final long GRACE_MS = 3L * 60L * 1000L;
-    private static final long RETRY_MS = 5L * 60L * 1000L;
-
-    private static final Pattern TV_NAME = Pattern.compile(
-            "(?i)(\\bS\\d{1,2}[ ._-]?E\\d{1,3}\\b|\\bS\\d{1,2}\\b|\\bSeason[ ._-]?\\d+|\\b\\d{1,2}x\\d{2}\\b|\\bComplete[ ._-]Series\\b)");
 
     private StackFolderSync() {}
 
@@ -71,6 +64,8 @@ public final class StackFolderSync {
         File tv = sm.getTvDir();
         File dlRadarr = sm.getRadarrDownloadsDir();
         File dlSonarr = sm.getSonarrDownloadsDir();
+        // Transmission's download folder; the category becomes a sub-folder of it (Downloads/radarr, Downloads/sonarr).
+        String downloads = sm.getTransmissionDownloadsDir().getAbsolutePath();
         for (File f : new File[]{movies, tv, dlRadarr, dlSonarr}) {
             try { if (!f.exists()) f.mkdirs(); } catch (Throwable ignored) {}
         }
@@ -80,14 +75,16 @@ public final class StackFolderSync {
             String key = mgr.getServiceApiKey("radarr");
             if (key != null && !key.isEmpty()) {
                 ensureRootFolder(RADARR, key, movies.getAbsolutePath(), "Radarr", log);
-                fixClientDirectory(RADARR, key, "movieDirectory", dlRadarr.getAbsolutePath(), "Radarr", log);
+                fixClient(RADARR, key, "movie", downloads, "radarr", "Radarr", log);
+                letServiceImport(RADARR, key, "renameMovies", "Radarr", log);
             }
         }
         if (portOpen(SONARR)) {
             String key = mgr.getServiceApiKey("sonarr");
             if (key != null && !key.isEmpty()) {
                 ensureRootFolder(SONARR, key, tv.getAbsolutePath(), "Sonarr", log);
-                fixClientDirectory(SONARR, key, "tvDirectory", dlSonarr.getAbsolutePath(), "Sonarr", log);
+                fixClient(SONARR, key, "tv", downloads, "sonarr", "Sonarr", log);
+                letServiceImport(SONARR, key, "renameEpisodes", "Sonarr", log);
             }
         }
         if (portOpen(JELLYFIN)) {
@@ -130,36 +127,79 @@ public final class StackFolderSync {
         }
     }
 
-    /** Points every Transmission download client at the download folder of this service. */
-    private static void fixClientDirectory(int port, String key, String dirField, String dir, String name, StringBuilder log) {
+    /**
+     * Every Transmission download client of this service: directory = Transmission's download folder, category =
+     * "radarr" / "sonarr" (a sub-folder for Transmission), remove completed downloads after import. With a category,
+     * Radarr / Sonarr also import finished torrents they did not grab themselves when they sit in that folder.
+     */
+    private static void fixClient(int port, String key, String prefix, String dir, String category, String name, StringBuilder log) {
         try {
             JSONArray arr = new JSONArray(http("GET", port, "/api/v3/downloadclient", key, null));
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject cl = arr.optJSONObject(i);
                 if (cl == null || !"Transmission".equalsIgnoreCase(cl.optString("implementation"))) continue;
-                JSONArray fields = cl.optJSONArray("fields");
-                if (fields == null) continue;
-                boolean seen = false, change = false;
-                for (int j = 0; j < fields.length(); j++) {
-                    JSONObject f = fields.optJSONObject(j);
-                    if (f == null || !dirField.equalsIgnoreCase(f.optString("name"))) continue;
-                    seen = true;
-                    if (!norm(f.optString("value", "")).equalsIgnoreCase(norm(dir))) {
-                        f.put("value", dir);
-                        change = true;
-                    }
-                }
-                if (!seen) {
-                    fields.put(new JSONObject().put("name", dirField).put("value", dir));
+                boolean change = false;
+                if (!norm(fieldValue(cl, prefix + "Directory")).equalsIgnoreCase(norm(dir))) {
+                    setField(cl, prefix + "Directory", dir);
                     change = true;
                 }
+                change |= setField(cl, prefix + "Category", category);
+                if (!cl.optBoolean("enable", true)) { cl.put("enable", true); change = true; }
+                if (!cl.optBoolean("removeCompletedDownloads", false)) { cl.put("removeCompletedDownloads", true); change = true; }
                 if (!change) continue;
                 http("PUT", port, "/api/v3/downloadclient/" + cl.optInt("id") + "?forceSave=true", key, cl.toString());
-                append(log, "[OK] " + name + ": Transmission downloads to " + dir);
+                append(log, "[OK] " + name + ": Transmission downloads to " + dir + "/" + category);
             }
         } catch (Throwable t) {
             append(log, "[WARN] " + name + " download client folder: " + t.getMessage());
         }
+    }
+
+    /** Completed download handling and renaming on: the service itself renames and moves finished downloads. */
+    private static void letServiceImport(int port, String key, String renameField, String name, StringBuilder log) {
+        try {
+            JSONObject dc = new JSONObject(http("GET", port, "/api/v3/config/downloadclient", key, null));
+            boolean change = false;
+            if (!dc.optBoolean("enableCompletedDownloadHandling", false)) { dc.put("enableCompletedDownloadHandling", true); change = true; }
+            if (dc.has("autoRedownloadFailed") && !dc.optBoolean("autoRedownloadFailed", false)) { dc.put("autoRedownloadFailed", true); change = true; }
+            if (change) {
+                http("PUT", port, "/api/v3/config/downloadclient/" + dc.optInt("id", 1), key, dc.toString());
+                append(log, "[OK] " + name + ": completed download handling on (it imports finished downloads itself)");
+            }
+        } catch (Throwable t) {
+            append(log, "[WARN] " + name + " completed download handling: " + t.getMessage());
+        }
+        try {
+            JSONObject nc = new JSONObject(http("GET", port, "/api/v3/config/naming", key, null));
+            if (!nc.optBoolean(renameField, false)) {
+                nc.put(renameField, true);
+                http("PUT", port, "/api/v3/config/naming/" + nc.optInt("id", 1), key, nc.toString());
+                append(log, "[OK] " + name + ": renaming on import enabled");
+            }
+        } catch (Throwable t) {
+            append(log, "[WARN] " + name + " naming: " + t.getMessage());
+        }
+    }
+
+    /**
+     * Asks Radarr / Sonarr to rescan their library after files were deleted outside them (library auto-delete), so
+     * they notice the missing files and, with "unmonitor deleted", do not download them again.
+     */
+    public static void rescanAfterDelete(Context ctx, boolean movies, boolean episodes) {
+        MediaServiceManager mgr = MediaServiceManager.getInstance(ctx.getApplicationContext());
+        if (mgr == null) return;
+        try {
+            if (movies && portOpen(RADARR)) {
+                String k = mgr.getServiceApiKey("radarr");
+                if (k != null) http("POST", RADARR, "/api/v3/command", k, "{\"name\":\"RescanMovie\"}");
+            }
+        } catch (Throwable t) { Log.w(TAG, "Radarr rescan: " + t.getMessage()); }
+        try {
+            if (episodes && portOpen(SONARR)) {
+                String k = mgr.getServiceApiKey("sonarr");
+                if (k != null) http("POST", SONARR, "/api/v3/command", k, "{\"name\":\"RescanSeries\"}");
+            }
+        } catch (Throwable t) { Log.w(TAG, "Sonarr rescan: " + t.getMessage()); }
     }
 
     /** Returns true when a library was created or a folder added. */
@@ -309,144 +349,6 @@ public final class StackFolderSync {
         }
         fields.put(new JSONObject().put("name", field).put("value", value));
         return true;
-    }
-
-    // ------------------------------------------------------------------ completed downloads -> library
-
-    /**
-     * One pass over Transmission. A finished torrent that Radarr / Sonarr are not handling and have not imported is
-     * handed to the right service, which moves (or hard-links) it into Movies / TV. Each torrent is tried at most
-     * {@link #MAX_TRIES} times; a confirmed import refreshes the Jellyfin library.
-     */
-    public static synchronized void importCompleted(Context ctx) {
-        Context app = ctx.getApplicationContext();
-        if (!portOpen(9091)) return;
-        boolean radarrUp = portOpen(RADARR), sonarrUp = portOpen(SONARR);
-        if (!radarrUp && !sonarrUp) return;
-        MediaStorageManager sm = MediaStorageManager.getInstance(app);
-        MediaServiceManager mgr = MediaServiceManager.getInstance(app);
-        if (sm == null || mgr == null) return;
-        String radarrKey = radarrUp ? mgr.getServiceApiKey("radarr") : null;
-        String sonarrKey = sonarrUp ? mgr.getServiceApiKey("sonarr") : null;
-
-        JSONArray torrents;
-        try {
-            torrents = TransmissionApi.get(app).torrentGet(new String[]{
-                    "id", "name", "hashString", "downloadDir", "percentDone", "leftUntilDone", "error", "doneDate"}, null);
-        } catch (Throwable t) {
-            return;
-        }
-        SharedPreferences sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        Set<String> done = new HashSet<>(sp.getStringSet("done", new HashSet<>()));
-        Set<String> present = new HashSet<>();
-        Set<String> radarrQueue = null, sonarrQueue = null;
-        String dlRadarr = sm.getRadarrDownloadsDir().getAbsolutePath();
-        String dlSonarr = sm.getSonarrDownloadsDir().getAbsolutePath();
-        long now = System.currentTimeMillis();
-        boolean imported = false;
-        SharedPreferences.Editor ed = sp.edit();
-
-        for (int i = 0; i < torrents.length(); i++) {
-            JSONObject t = torrents.optJSONObject(i);
-            if (t == null) continue;
-            String hash = t.optString("hashString", "").toUpperCase(Locale.ROOT);
-            if (hash.isEmpty()) continue;
-            present.add(hash);
-            if (done.contains(hash)) continue;
-            if (t.optDouble("percentDone", 0) < 1.0 || t.optLong("leftUntilDone", 1) != 0) continue;
-            if (t.optInt("error", 0) == 3) continue; // local error: the data is not readable
-            long doneMs = t.optLong("doneDate", 0) * 1000L;
-            if (doneMs > 0 && now - doneMs < GRACE_MS) continue;
-
-            String dir = t.optString("downloadDir", "");
-            String name = t.optString("name", "");
-            boolean tvShow;
-            if (covers(dlSonarr, dir)) tvShow = true;
-            else if (covers(dlRadarr, dir)) tvShow = false;
-            else tvShow = TV_NAME.matcher(name).find();
-            int port = tvShow ? SONARR : RADARR;
-            String key = tvShow ? sonarrKey : radarrKey;
-            if (key == null || key.isEmpty()) continue;
-
-            // Already imported by the service itself (its own completed-download handling)?
-            if (wasImported(port, key, hash)) {
-                done.add(hash);
-                ed.remove("try_" + hash).remove("at_" + hash);
-                imported = true;
-                continue;
-            }
-            // Still tracked in the service's queue: it imports on its own.
-            if (tvShow) {
-                if (sonarrQueue == null) sonarrQueue = queueIds(SONARR, key);
-                if (sonarrQueue.contains(hash)) continue;
-            } else {
-                if (radarrQueue == null) radarrQueue = queueIds(RADARR, key);
-                if (radarrQueue.contains(hash)) continue;
-            }
-
-            int tries = sp.getInt("try_" + hash, 0);
-            if (tries >= MAX_TRIES) {
-                done.add(hash); // gave up: the service could not match it (unknown movie / series)
-                ed.remove("try_" + hash).remove("at_" + hash);
-                Log.i(TAG, "No import after " + MAX_TRIES + " tries: " + name);
-                continue;
-            }
-            if (now - sp.getLong("at_" + hash, 0) < RETRY_MS) continue;
-
-            String path = new File(dir, name).getAbsolutePath();
-            try {
-                JSONObject cmd = new JSONObject()
-                        .put("name", tvShow ? "DownloadedEpisodesScan" : "DownloadedMoviesScan")
-                        .put("path", path)
-                        .put("downloadClientId", hash)
-                        .put("importMode", "Auto");
-                http("POST", port, "/api/v3/command", key, cmd.toString());
-                Log.i(TAG, (tvShow ? "Sonarr" : "Radarr") + " asked to import: " + name);
-            } catch (Throwable e) {
-                Log.w(TAG, "import request failed for " + name + ": " + e.getMessage());
-            }
-            ed.putInt("try_" + hash, tries + 1).putLong("at_" + hash, now);
-        }
-
-        // Forget torrents that are gone from Transmission, so the set stays small.
-        done.retainAll(present);
-        ed.putStringSet("done", done).apply();
-
-        if (imported && portOpen(JELLYFIN)) {
-            try { JellyfinLibraryClient.refreshLibraries(app); } catch (Throwable ignored) {}
-        }
-    }
-
-    private static boolean wasImported(int port, String key, String hash) {
-        try {
-            String r = http("GET", port, "/api/v3/history?page=1&pageSize=20&downloadId=" + hash, key, null);
-            String t = r.trim();
-            JSONArray recs = t.startsWith("[") ? new JSONArray(t) : new JSONObject(t).optJSONArray("records");
-            if (recs == null) return false;
-            for (int i = 0; i < recs.length(); i++) {
-                JSONObject h = recs.optJSONObject(i);
-                if (h == null || !hash.equalsIgnoreCase(h.optString("downloadId", ""))) continue;
-                String ev = h.optString("eventType", "");
-                if ("downloadFolderImported".equalsIgnoreCase(ev) || "movieFileImported".equalsIgnoreCase(ev)
-                        || "episodeFileImported".equalsIgnoreCase(ev)) return true;
-            }
-        } catch (Throwable ignored) {}
-        return false;
-    }
-
-    private static Set<String> queueIds(int port, String key) {
-        Set<String> out = new HashSet<>();
-        try {
-            JSONObject q = new JSONObject(http("GET", port, "/api/v3/queue?page=1&pageSize=200", key, null));
-            JSONArray recs = q.optJSONArray("records");
-            if (recs != null) {
-                for (int i = 0; i < recs.length(); i++) {
-                    JSONObject r = recs.optJSONObject(i);
-                    if (r != null) out.add(r.optString("downloadId", "").toUpperCase(Locale.ROOT));
-                }
-            }
-        } catch (Throwable ignored) {}
-        return out;
     }
 
     // ------------------------------------------------------------------ http
