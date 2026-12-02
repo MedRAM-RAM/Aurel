@@ -1,4 +1,2 @@
-What's new in 3.5.2
-- Fixed: movie and series posters were missing in the Radarr and Sonarr tabs. When a cover is not in the local cache yet, the app now loads it from TMDb / TheTVDB instead of leaving an empty box.
-- Tidier buttons: the movie, series and torrent screens now show one or two main buttons and a "More" menu for the rest (Refresh, Rescan, Delete; Verify, Reannounce, Queue, Remove), instead of two or three rows of buttons.
-- Sonarr: the Tasks card keeps "RSS Sync" and moves Refresh All, Rescan All and Backup into "More". The duplicate "Add Series" button on the empty list is gone (the one at the top stays).
+What's new in 3.5.3
+- Stremio addon: a title that is in your Jellyfin library is now shown with Jellyfin's own details (name, poster, logo, overview, rating and episodes), so it looks the same in Stremio / Nuvio as in Jellyfin. Episodes you do not have yet are still listed so they can be streamed from Prowlarr. Titles that are not in the library keep using Cinemeta.
