@@ -1,6 +1,7 @@
 plugins {
     id "com.android.application"
     id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
 }
 
 ext {
@@ -40,14 +41,23 @@ android {
         implementation "org.apache.commons:commons-compress:1.28.0"
         implementation "org.tukaani:xz:1.12"
         implementation project(":termux-shared")
+
+        // Discover screen (Jetpack Compose). BOM 2025.08 keeps minSdk 21.
+        implementation platform("androidx.compose:compose-bom:2025.08.00")
+        implementation "androidx.compose.ui:ui"
+        implementation "androidx.compose.foundation:foundation"
+        implementation "androidx.compose.material3:material3"
+        implementation "androidx.compose.material:material-icons-core"
+        implementation "io.coil-kt:coil-compose:2.7.0"
+        implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
     }
 
     defaultConfig {
         applicationId "com.jellyarr.app"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 103530
-        versionName "3.5.3"
+        versionCode 103600
+        versionName "3.6.0"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()
@@ -182,6 +192,7 @@ android {
 
     buildFeatures {
         buildConfig true
+        compose true
     }
 }
 

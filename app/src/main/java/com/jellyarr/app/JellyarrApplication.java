@@ -31,6 +31,8 @@ public class JellyarrApplication extends TermuxApplication {
 
         try { UpdateNotifier.schedule(context); } catch (Throwable ignored) {}
         try { AppStats.start(context); } catch (Throwable ignored) {}
+        // Addons (Jellyfin plugin, ...) from the jellyarr-addons releases, at most every 12 hours.
+        try { com.jellyarr.app.services.AddonUpdater.checkInBackground(context, false, null); } catch (Throwable ignored) {}
         // After a restore every service is checked again with the restored account (statuses in the backup are stale).
         try { UnifiedAccount.afterRestoreIfNeeded(context); } catch (Throwable ignored) {}
         // Must run before the media folders are scaffolded and before any service starts.
