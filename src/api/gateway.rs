@@ -66,6 +66,16 @@ impl Gateway {
         Ok(v)
     }
 
+    async fn put(&self, path: &str, body: &Value) -> Result<Value, String> {
+        let r = super::http().put(format!("{}{}", self.base, path)).json(body).send().await.map_err(|e| e.to_string())?;
+        let code = r.status();
+        let v: Value = r.json().await.unwrap_or(Value::Null);
+        if !code.is_success() {
+            return Err(error_text(&v, code.as_u16()));
+        }
+        Ok(v)
+    }
+
     async fn post(&self, path: &str, body: &Value) -> Result<Value, String> {
         let r = super::http().post(format!("{}{}", self.base, path)).json(body).send().await.map_err(|e| e.to_string())?;
         let code = r.status();
@@ -151,6 +161,9 @@ impl Gateway {
     }
 
     /// Adds a looked-up series with the chosen episodes and searches for them.
+    ///
+    /// For picked seasons Sonarr is told to monitor nothing, and then exactly those seasons are switched on and
+    /// searched: Sonarr's add options (`monitor`) would otherwise overwrite the seasons' own flags.
     pub async fn add_series(&self, lookup: &Value, monitor: &Monitor) -> Result<(), String> {
         let (root, profile) = self.defaults("sonarr").await?;
         let mut body = lookup.clone();
@@ -169,19 +182,29 @@ impl Gateway {
             Monitor::FirstSeason => "firstSeason",
             Monitor::Seasons(_) => "none",
         };
-        if let (Monitor::Seasons(pick), Some(seasons)) = (monitor, o.get_mut("seasons").and_then(|s| s.as_array_mut())) {
-            for s in seasons.iter_mut() {
-                let n = s["seasonNumber"].as_i64().unwrap_or(-1);
-                s["monitored"] = json!(pick.contains(&n));
-            }
-        }
-        let search = !matches!(monitor, Monitor::Future);
+        let search = !matches!(monitor, Monitor::Future | Monitor::Seasons(_));
         o.insert("addOptions".into(), json!({
             "monitor": kind,
             "searchForMissingEpisodes": search,
             "searchForCutoffUnmetEpisodes": false,
         }));
-        self.post("/sonarr/series", &body).await.map(|_| ())
+        let created = self.post("/sonarr/series", &body).await?;
+        if let Monitor::Seasons(pick) = monitor {
+            let id = created["id"].as_i64().ok_or("Sonarr did not add the series.")?;
+            let mut series = created.clone();
+            if let Some(seasons) = series["seasons"].as_array_mut() {
+                for s in seasons.iter_mut() {
+                    let n = s["seasonNumber"].as_i64().unwrap_or(-1);
+                    s["monitored"] = json!(pick.contains(&n));
+                }
+            }
+            series["monitored"] = json!(true);
+            self.put(&format!("/sonarr/series/{id}"), &series).await?;
+            for n in pick {
+                self.post("/sonarr/command", &json!({"name": "SeasonSearch", "seriesId": id, "seasonNumber": n})).await?;
+            }
+        }
+        Ok(())
     }
 
     pub async fn torrents(&self) -> Result<Vec<Torrent>, String> {
