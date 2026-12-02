@@ -184,15 +184,12 @@ public final class JellyarrActivity extends AppCompatActivity
     private TextView defaultIpValueText;
     private TextView localIpValueText;
     private TextView lanIpValueText;
-    private TextView tailscaleIpValueText;
     private ImageView btnCopyDefaultIp;
     private ImageView btnCopyLocalIp;
     private ImageView btnCopyLanIp;
-    private ImageView btnCopyTailscaleIp;
     private View rowDefaultView;
     private View rowLanView;
     private View rowLocalView;
-    private View rowTailscaleView;
     private final java.util.Map<String, ImageView> serviceTileMap = new java.util.HashMap<>();
 
     // Download Center References
@@ -404,6 +401,7 @@ public final class JellyarrActivity extends AppCompatActivity
     private Button masterStackToggleBtn;
     private View masterStackGap;
     private MediaToolsView mediaToolsView;
+    private ImportNoticeView importNoticeView;
     private Button companionInstallBtn;
     private Button companionUninstallBtn;
     private MediaLibrariesView mediaLibrariesView;
@@ -1476,6 +1474,7 @@ public final class JellyarrActivity extends AppCompatActivity
             refreshServicesTabUI();
             if (mediaToolsView != null) mediaToolsView.refresh(false);
             if (mediaLibrariesView != null) mediaLibrariesView.refresh(false);
+            if (importNoticeView != null) importNoticeView.refresh();
         } else if (activeTab == 2) {
             refreshLogServiceChips();
             updateLogLevelChips();
@@ -2752,17 +2751,17 @@ public final class JellyarrActivity extends AppCompatActivity
         clientEndpointsContainer.setOrientation(LinearLayout.VERTICAL);
         section.addView(clientEndpointsContainer);
 
-        renderClientStreamingEndpoints(cachedRawLanIp, cachedRawTailscaleIp);
+        renderClientStreamingEndpoints(cachedRawLanIp);
         return section;
     }
 
-    private void renderClientStreamingEndpoints(String rawLan, String rawTailscale) {
+    private void renderClientStreamingEndpoints(String rawLan) {
         if (clientEndpointsContainer == null) return;
         clientEndpointsContainer.removeAllViews();
 
         // Interface enumeration happens off the UI thread in refreshLanAddress(); use its cached results.
         final String defaultIp = cachedDefaultIp != null ? cachedDefaultIp : "192.0.0.2";
-        lastRenderedNetworkSignature = networkSignature(rawLan, rawTailscale);
+        lastRenderedNetworkSignature = networkSignature(rawLan);
 
         // 1. DEFAULT Endpoint (192.0.0.2:8096) - Fixed / Carrier Default
         defaultIpValueText = new TextView(this);
@@ -2807,22 +2806,7 @@ public final class JellyarrActivity extends AppCompatActivity
         setEndpointCopyState(copyLan, rowLanView, dotLan, lanOperable);
         clientEndpointsContainer.addView(rowLanView);
 
-        // 3. Conditional TAILSCALE (Only shown if actively connected to Tailscale)
-        if (rawTailscale != null && !rawTailscale.isEmpty()) {
-            clientEndpointsContainer.addView(createHairlineDivider());
-            tailscaleIpValueText = new TextView(this);
-            tailscaleIpValueText.setText(rawTailscale + ":8096");
-            ImageView copyTailscale = new ImageView(this);
-            btnCopyTailscaleIp = copyTailscale;
-            rowTailscaleView = buildEndpointRow("tailscale", "TAILSCALE", tailscaleIpValueText, copyTailscale, () -> {
-                copyUrlToClipboard("Tailscale Endpoint", "http://" + rawTailscale + ":8096");
-            });
-            View dotTailscale = rowTailscaleView.findViewWithTag("dot_tailscale");
-            setEndpointCopyState(copyTailscale, rowTailscaleView, dotTailscale, true);
-            clientEndpointsContainer.addView(rowTailscaleView);
-        }
-
-        // 4. LINKED ACCOUNT (Minimal, seamless integration)
+        // 3. LINKED ACCOUNT (Minimal, seamless integration)
         clientEndpointsContainer.addView(createHairlineDivider());
         homeLinkedAccountValueText = new TextView(this);
         homeLinkedAccountValueText.setText("Checking...");
@@ -5322,6 +5306,13 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout.LayoutParams setupLp = new LinearLayout.LayoutParams(-1, -2);
         setupLp.topMargin = dp(8);
         header.addView(setupRow, setupLp);
+
+        // Downloads Radarr / Sonarr did not move into the library (hidden while nothing waits)
+        importNoticeView = new ImportNoticeView(this);
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(-1, -2);
+        inLp.topMargin = dp(12);
+        header.addView(importNoticeView.getView(), inLp);
+        importNoticeView.refresh();
 
         View accountCard = buildUnifiedAccountCard();
         accountCard.setVisibility(View.GONE);
@@ -11378,47 +11369,52 @@ public final class JellyarrActivity extends AppCompatActivity
 
         LinearLayout card = createSettingsSectionCard();
 
-        // --- Downloads cleanup: one card for everything that deletes finished downloads ------
+        // --- Finished downloads: one choice for what happens after they are in the library ------
         card.addView(UiKit.overline(this, I18n.tr("Downloads cleanup")));
-        card.addView(settingsSwitchRow("Delete finished downloads",
-                "Removes finished torrents AND their files after the time below. Radarr / Sonarr must have imported them first (or hard-link / copy), otherwise the files are lost.",
-                com.jellyarr.app.services.AutomationPrefs.isCleanupEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.AutomationPrefs.setCleanupEnabled(this, checked);
-                    Toast.makeText(this, I18n.tr(checked ? "Auto-cleanup enabled." : "Auto-cleanup disabled."), Toast.LENGTH_SHORT).show();
-                }));
-
-        // Period (hours)
-        LinearLayout periodRow = UiKit.row(this);
-        periodRow.setGravity(Gravity.CENTER_VERTICAL);
-        periodRow.setPadding(0, dp(6), 0, dp(4));
-        periodRow.addView(UiKit.text(this, I18n.tr("Delete after (hours)"), 12.5f, AppTheme.text(), UiKit.MEDIUM),
-                new LinearLayout.LayoutParams(0, -2, 1.0f));
-        final android.widget.EditText hoursInput = new android.widget.EditText(this);
-        hoursInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        hoursInput.setText(String.valueOf(com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this)));
-        hoursInput.setTextColor(AppTheme.text());
-        hoursInput.setTextSize(13f);
-        hoursInput.setGravity(Gravity.CENTER);
-        hoursInput.setSingleLine(true);
-        periodRow.addView(hoursInput, new LinearLayout.LayoutParams(dp(80), -2));
-        Button btnSaveHours = createPixelButton("SAVE", AppTheme.withAlpha(AppTheme.accent(), 25), AppTheme.accent());
-        btnSaveHours.setTextSize(10f);
-        btnSaveHours.setPadding(dp(10), 0, dp(10), 0);
-        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(-2, dp(32));
-        saveLp.setMarginStart(dp(8));
-        periodRow.addView(btnSaveHours, saveLp);
-        final Runnable hoursDirty = UiStyle.bindDirty(btnSaveHours, hoursInput,
-                () -> String.valueOf(com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this)));
-        btnSaveHours.setOnClickListener(v -> {
-            int h = com.jellyarr.app.services.AutomationPrefs.DEFAULT_CLEANUP_HOURS;
-            try { h = Integer.parseInt(hoursInput.getText().toString().trim()); } catch (Throwable ignored) {}
-            com.jellyarr.app.services.AutomationPrefs.setCleanupHours(this, h);
-            hoursInput.setText(String.valueOf(com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this)));
-            hoursDirty.run();
-            Toast.makeText(this, I18n.tr("Saved: " + com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this) + " h"), Toast.LENGTH_SHORT).show();
+        LinearLayout aiRow = UiKit.row(this);
+        aiRow.setGravity(Gravity.CENTER_VERTICAL);
+        aiRow.setPadding(0, dp(8), 0, dp(4));
+        LinearLayout aiText = UiKit.column(this);
+        aiText.addView(UiKit.text(this, I18n.tr("After a download is in the library"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        aiText.addView(UiKit.caption(this, I18n.tr("Radarr / Sonarr copy each finished download into the library and the download keeps seeding. It is deleted (torrent and files) after the time chosen here. Only downloads that are in the library are deleted.")));
+        final TextView aiValue = UiKit.caption(this, "");
+        aiText.addView(aiValue);
+        aiRow.addView(aiText, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        final Runnable showAi = () -> {
+            aiValue.setText(I18n.tr(com.jellyarr.app.services.AutomationPrefs.afterImportLabel(
+                    com.jellyarr.app.services.AutomationPrefs.getAfterImport(this))));
+            aiValue.setTextColor(AppTheme.accent());
+        };
+        showAi.run();
+        Button aiBtn = UiKit.outline(this, I18n.tr("Change"), v -> {
+            final String[] keys = {
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_NOW,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_24H,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_3D,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_7D,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_KEEP};
+            String[] labels = new String[keys.length];
+            int cur = 0;
+            String now = com.jellyarr.app.services.AutomationPrefs.getAfterImport(this);
+            for (int k = 0; k < keys.length; k++) {
+                labels[k] = I18n.tr(com.jellyarr.app.services.AutomationPrefs.afterImportLabel(keys[k]));
+                if (keys[k].equals(now)) cur = k;
+            }
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(I18n.tr("After a download is in the library"))
+                    .setSingleChoiceItems(labels, cur, (d, which) -> {
+                        com.jellyarr.app.services.AutomationPrefs.setAfterImport(this, keys[which]);
+                        showAi.run();
+                        d.dismiss();
+                    })
+                    .setNegativeButton(I18n.tr("Cancel"), null)
+                    .show();
         });
-        card.addView(periodRow);
+        aiBtn.setTextSize(12f);
+        LinearLayout.LayoutParams aiLp = new LinearLayout.LayoutParams(-2, dp(34));
+        aiLp.setMarginStart(dp(8));
+        aiRow.addView(aiBtn, aiLp);
+        card.addView(aiRow);
 
         // Last run + preview / run now
         final TextView statusText = UiKit.caption(this, "");
@@ -11428,7 +11424,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 ? I18n.tr("Last run") + ": " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,
                         I18n.isArabic() ? new java.util.Locale("ar") : java.util.Locale.getDefault()).format(new java.util.Date(lastRun))
                         + "\n" + com.jellyarr.app.services.AutomationPrefs.getCleanupLastSummary(this)
-                : "Checks every 30 minutes while Transmission is running. Not run yet.");
+                : I18n.tr("Checks every 10 minutes. Not run yet."));
         card.addView(statusText);
 
         LinearLayout btnRow = new LinearLayout(this);
@@ -11446,30 +11442,6 @@ public final class JellyarrActivity extends AppCompatActivity
         btnRow.addView(btnRunNow, b2);
         card.addView(btnRow);
 
-        // Copy kept in Downloads after import (staging retention): same feature family, same card.
-        final TextView retValue = UiKit.caption(this, "");
-        LinearLayout retRow = UiKit.row(this);
-        retRow.setGravity(Gravity.CENTER_VERTICAL);
-        retRow.setPadding(0, dp(14), 0, dp(4));
-        LinearLayout retText = UiKit.column(this);
-        retText.addView(UiKit.text(this, I18n.tr("Keep the copy in Downloads"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView retHint = UiKit.caption(this, I18n.tr("How long the copy in Downloads stays after Radarr / Sonarr imported it."));
-        retText.addView(retHint);
-        retText.addView(retValue);
-        retRow.addView(retText, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        final Runnable showRet = () -> {
-            MediaStorageManager sm = MediaStorageManager.getInstance(this);
-            retValue.setText(I18n.tr(sm.getRetentionPolicyDisplayName()));
-            retValue.setTextColor(AppTheme.accent());
-        };
-        showRet.run();
-        Button retBtn = UiKit.outline(this, I18n.tr("Change"), v -> showRetentionDialog(showRet));
-        retBtn.setTextSize(12f);
-        LinearLayout.LayoutParams retLp = new LinearLayout.LayoutParams(-2, dp(34));
-        retLp.setMarginStart(dp(8));
-        retRow.addView(retBtn, retLp);
-        card.addView(retRow);
-
         card.addView(createSettingsDivider());
 
         // --- Transmission auto-recheck on error ----------------------------------------
@@ -11480,6 +11452,14 @@ public final class JellyarrActivity extends AppCompatActivity
                     com.jellyarr.app.services.AutomationPrefs.setAutoRecheckEnabled(this, checked);
                     Toast.makeText(this, I18n.tr(checked ? "Auto-recheck enabled." : "Auto-recheck disabled."), Toast.LENGTH_SHORT).show();
                 }));
+
+        card.addView(createSettingsDivider());
+
+        // --- Finished downloads into the library ------------------------------------------
+        card.addView(settingsSwitchRow("Move finished downloads to the library",
+                "Every 10 minutes (and with CHECK in the Media tab): finished downloads that are not in the library yet are copied there by Radarr / Sonarr, or by the app when they fail. A file they do not recognize is identified from its name and the movie or series is added; when it is already in the library, or cannot be identified, it waits in the Media tab for you to confirm.",
+                com.jellyarr.app.services.AutoImport.isEnabled(this),
+                (v, checked) -> com.jellyarr.app.services.AutoImport.setEnabled(this, checked)));
 
         card.addView(createSettingsDivider());
 
@@ -11512,36 +11492,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
         section.addView(card);
         return section;
-    }
-
-    private void showRetentionDialog(final Runnable onChanged) {
-        final MediaStorageManager sm = MediaStorageManager.getInstance(this);
-        final String[] values = {
-                MediaStorageManager.RETENTION_IMMEDIATE_ON_IMPORT,
-                MediaStorageManager.RETENTION_UNTIL_TORRENT_REMOVED,
-                MediaStorageManager.RETENTION_24_HOURS,
-                MediaStorageManager.RETENTION_3_DAYS,
-                MediaStorageManager.RETENTION_7_DAYS,
-                MediaStorageManager.RETENTION_MANUAL};
-        final String[] labels = {
-                I18n.tr("Immediately after import (no duplicates)"),
-                I18n.tr("Until the torrent is removed"),
-                I18n.tr("Keep for 24 hours"),
-                I18n.tr("Keep for 3 days"),
-                I18n.tr("Keep for 7 days"),
-                I18n.tr("Manual cleanup")};
-        int checked = 0;
-        String cur = sm.getRetentionPolicy();
-        for (int i = 0; i < values.length; i++) if (values[i].equals(cur)) checked = i;
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(I18n.tr("Downloads retention"))
-                .setSingleChoiceItems(labels, checked, (d, which) -> {
-                    sm.setRetentionPolicy(values[which]);
-                    try { d.dismiss(); } catch (Throwable ignored) {}
-                    if (onChanged != null) onChanged.run();
-                })
-                .setNegativeButton(I18n.tr("Cancel"), null)
-                .show();
     }
 
     private void runCleanupAsync(final boolean dryRun, final TextView statusText) {
@@ -14496,12 +14446,11 @@ public final class JellyarrActivity extends AppCompatActivity
     // -- Storage & Network Helpers ----------------------------------------------
 
     private volatile String cachedRawLanIp = null;
-    private volatile String cachedRawTailscaleIp = null;
     private volatile boolean isScanningNetwork = false;
 
-    private void updateLanAddressViews(String rawLan, String rawTailscale) {
+    private void updateLanAddressViews(String rawLan) {
         if (clientEndpointsContainer != null) {
-            renderClientStreamingEndpoints(rawLan, rawTailscale);
+            renderClientStreamingEndpoints(rawLan);
             return;
         }
         if (lanIpValueText != null) {
@@ -14522,34 +14471,22 @@ public final class JellyarrActivity extends AppCompatActivity
             localIpValueText.setTextColor(AppTheme.text());
             setEndpointCopyState(btnCopyLocalIp, rowLocalView, dotLocal, true);
         }
-        if (tailscaleIpValueText != null) {
-            View dotTailscale = (rowTailscaleView != null) ? rowTailscaleView.findViewWithTag("dot_tailscale") : null;
-            if (rawTailscale == null) {
-                tailscaleIpValueText.setText("Tailscale not active");
-                tailscaleIpValueText.setTextColor(AppTheme.textMuted());
-                setEndpointCopyState(btnCopyTailscaleIp, rowTailscaleView, dotTailscale, false);
-            } else {
-                tailscaleIpValueText.setText(rawTailscale + ":8096");
-                tailscaleIpValueText.setTextColor(AppTheme.text());
-                setEndpointCopyState(btnCopyTailscaleIp, rowTailscaleView, dotTailscale, true);
-            }
-        }
     }
 
     private volatile String cachedDefaultIp = null;
     private volatile NetworkUtils.LanEndpoint cachedActiveLan = null;
     private String lastRenderedNetworkSignature = null;
 
-    private String networkSignature(String rawLan, String rawTailscale) {
+    private String networkSignature(String rawLan) {
         NetworkUtils.LanEndpoint a = cachedActiveLan;
-        return cachedDefaultIp + "|" + rawLan + "|" + rawTailscale + "|" + (a != null ? a.label + "/" + a.ip : "-");
+        return cachedDefaultIp + "|" + rawLan + "|" + (a != null ? a.label + "/" + a.ip : "-");
     }
 
     private void refreshLanAddress() {
         // Fast path: render from the in-memory cache (skipped when nothing changed since the last render)
         if (clientEndpointsContainer == null || clientEndpointsContainer.getChildCount() == 0
-                || !networkSignature(cachedRawLanIp, cachedRawTailscaleIp).equals(lastRenderedNetworkSignature)) {
-            updateLanAddressViews(cachedRawLanIp, cachedRawTailscaleIp);
+                || !networkSignature(cachedRawLanIp).equals(lastRenderedNetworkSignature)) {
+            updateLanAddressViews(cachedRawLanIp);
         }
 
         // Background interface traversal (network callbacks fire often; one scan at a time)
@@ -14558,18 +14495,16 @@ public final class JellyarrActivity extends AppCompatActivity
             runBg(() -> {
                 try {
                     String rawLan = getRawLanIp();
-                    String rawTailscale = getRawTailscaleIp();
                     cachedDefaultIp = NetworkUtils.getDefaultIp();
                     cachedActiveLan = NetworkUtils.getActiveLanEndpoint();
                     cachedRawLanIp = rawLan;
-                    cachedRawTailscaleIp = rawTailscale;
                     runOnUiThread(() -> {
                         if (!isUiAlive()) return;
-                        if (networkSignature(rawLan, rawTailscale).equals(lastRenderedNetworkSignature)
+                        if (networkSignature(rawLan).equals(lastRenderedNetworkSignature)
                                 && clientEndpointsContainer != null && clientEndpointsContainer.getChildCount() > 0) {
                             return;   // unchanged: avoid rebuilding the rows (and re-reading the user list)
                         }
-                        updateLanAddressViews(rawLan, rawTailscale);
+                        updateLanAddressViews(rawLan);
                     });
                 } finally {
                     isScanningNetwork = false;
@@ -14584,18 +14519,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private String getLanAddress() {
         return NetworkUtils.getLanAddress();
-    }
-
-    public String getRawTailscaleIp() {
-        return NetworkUtils.getRawTailscaleIp();
-    }
-
-    private String getTailscaleAddress() {
-        return NetworkUtils.getTailscaleAddress();
-    }
-
-    private boolean isTailscaleIp(String ip) {
-        return NetworkUtils.isTailscaleIp(ip);
     }
 
     private void setupNetworkMonitor() {

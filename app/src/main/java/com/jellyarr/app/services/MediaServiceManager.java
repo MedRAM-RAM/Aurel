@@ -414,13 +414,13 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         try {
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
-                    if (appContext == null || !AutomationPrefs.isCleanupEnabled(appContext)) return;
-                    if (!isServiceRunning("transmission")) return;
+                    if (appContext == null) return;
+                    if (AutomationPrefs.afterImportDelayMs(AutomationPrefs.getAfterImport(appContext)) < 0) return;
                     TransmissionAutoCleanup.run(appContext, false);
                 } catch (Throwable t) {
                     Log.w(TAG, "[AutoCleanup] pass failed: " + t.getMessage());
                 }
-            }, 2, 30, java.util.concurrent.TimeUnit.MINUTES);
+            }, 2, 10, java.util.concurrent.TimeUnit.MINUTES);
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
                     if (appContext == null || !AutomationPrefs.isAutoRecheckEnabled(appContext)) return;
@@ -461,6 +461,16 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     Log.w(TAG, "[SonarrMissing] pass failed: " + t.getMessage());
                 }
             }, 4, 5, java.util.concurrent.TimeUnit.MINUTES);
+            // Finished downloads left in Downloads/radarr|sonarr: force the import, identify unknown files by name.
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try {
+                    if (appContext == null || !AutoImport.isEnabled(appContext)) return;
+                    if (!isServiceRunning("radarr") && !isServiceRunning("sonarr")) return;
+                    AutoImport.run(appContext);
+                } catch (Throwable t) {
+                    Log.w(TAG, "[AutoImport] pass failed: " + t.getMessage());
+                }
+            }, 3, 10, java.util.concurrent.TimeUnit.MINUTES);
             NetworkPolicyEnforcer.start(appContext, this);
             ExitDiagnostics.install(appContext, this);
             serviceExecutor.execute(this::removeLegacyTunnel);
@@ -3926,6 +3936,12 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     wireStep(progress, "✓ Prowlarr synchronized");
                 }
 
+                // Shared folders: Transmission's download folders, the Radarr / Sonarr root folders and the Jellyfin
+                // libraries are the same folders; Radarr and Sonarr get their own Jellyfin API key and connection.
+                wireStep(progress, "… Linking folders and Jellyfin (Transmission → Radarr / Sonarr → Jellyfin)");
+                StackFolderSync.syncFolders(appContext, log);
+                wireStep(progress, "✓ Folders linked: Radarr / Sonarr import from Transmission into Movies / TV, read by Jellyfin");
+
                 // Unified account: only services that are not signed in with it yet are touched; a service that
                 // already accepts the account is left alone (no new login, no restart).
                 if (com.jellyarr.app.UnifiedAccount.isConfigured(appContext)) {
@@ -4301,9 +4317,11 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         boolean isRadarr = "radarr".equalsIgnoreCase(forService);
         String categoryField = isRadarr ? "movieCategory" : "tvCategory";
         String dirField = isRadarr ? "movieDirectory" : "tvDirectory";
-        String dirVal = isRadarr
-                ? MediaStorageManager.getInstance(appContext).getRadarrDownloadsDir().getAbsolutePath()
-                : MediaStorageManager.getInstance(appContext).getSonarrDownloadsDir().getAbsolutePath();
+        // Transmission's download folder + category "radarr" / "sonarr" (Transmission puts a category in a sub-folder:
+        // Downloads/radarr, Downloads/sonarr). With a category, Radarr / Sonarr also import finished torrents they did
+        // not grab when they sit in that folder; the services rename and move them into their root folders.
+        String dirVal = MediaStorageManager.getInstance(appContext).getTransmissionDownloadsDir().getAbsolutePath();
+        String categoryVal = isRadarr ? "radarr" : "sonarr";
         return "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
                "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
                "\"name\":\"Transmission\",\"implementation\":\"Transmission\"," +
@@ -4312,7 +4330,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                "{\"name\":\"host\",\"value\":\"127.0.0.1\"}," +
                "{\"name\":\"port\",\"value\":9091}," +
                "{\"name\":\"urlBase\",\"value\":\"/transmission/\"}," +
-               "{\"name\":\"" + categoryField + "\",\"value\":\"\"}," +
+               "{\"name\":\"" + categoryField + "\",\"value\":\"" + categoryVal + "\"}," +
                "{\"name\":\"" + dirField + "\",\"value\":\"" + dirVal + "\"}," +
                "{\"name\":\"useSsl\",\"value\":false}" + transmissionAuthFields() + "]," +
                "\"tags\":[]}";

@@ -1,71 +1,9 @@
-What's new in 3.3.4
-- Video that stutters: TorrServer was running with the defaults of a small box (64 MB cache, 25 peers, preload of half of it). The addon now sets it for smooth playback when a torrent is opened: 256 MB cache, a shorter preload (20%), full read-ahead and up to 60 peer connections. Anything else you changed in TorrServer is kept, and a larger cache or peer limit you set yourself is never lowered. Recent activity shows "TorrServer set for smooth playback" and, for every played torrent, the speed in Mbit/s and the number of peers: a stream whose speed is below the video's bitrate will still stutter, whatever the cache.
-- Since 3.3.0 (this release is the stable one): Jellyfin subtitles plugin managed by the app, OPEN IN NUVIO, Stremio fixes (streams carried both "title" and "description", which Stremio rejects), faster stream and subtitle lists.
+What's new in 3.5.1
+- Anonymous usage statistics help improve the app: how many installs are active, app and Android versions, device model, language and which services run. No titles, files, addresses or keys are ever sent.
 
-From 3.3.3:
-- Streams appear much sooner. Prowlarr is now asked one indexer at a time, all in parallel, and the list is sent 1.5 seconds after the first indexer has results (before: after the slowest indexer, 4 to 7 seconds for series). Indexers still searching finish in the background, so opening the title again has everything at once.
-- Subtitles are sent sooner too: 1 second after the first source answers, and at most 1.2 seconds of waiting for checks.
-- Recent activity shows "Prowlarr ... N results from X of Y indexers".
-
-From 3.3.2:
-- Stremio showed nothing (no streams, not even your library) although the addon answered. Cause: every stream carried both "title" and "description"; Stremio's core treats "title" as another name for "description" and rejects a stream that has both, so the whole list was dropped. Streams now carry "description" only. Nuvio is not affected either way.
-
-From 3.3.1:
-- Stremio Web (in a browser): the addon now answers the browser's "private network" check (Access-Control-Allow-Private-Network), which a web player sends before reaching an address on your phone.
-- Torrent streams are no longer marked "not web ready" for requests from a browser, so Stremio Web lists them instead of showing "No streams were found".
-- Recent activity now shows how long each answer took, how many items it held (streams, subtitles, catalog entries) and whether the request came from a web player.
-
-From 3.3.0:
-- Jellyfin's own "Search for subtitles" now has a Jellyarr source. A small Jellyfin plugin (Jellyarr Subtitles, based on the structure of subbuzz) asks this app, so Jellyfin gets the same sources and ranking as the Stremio addon (SubDL, Wyzie, SubSource, OpenSubtitles, your own subtitle addons). The app installs it into Jellyfin by itself every time Jellyfin starts and keeps it up to date; Settings > Stremio & Nuvio > Jellyfin subtitles shows its state (asks Jellyfin whether it is Active) and has INSTALL / UPDATE / REMOVE / RESTART JELLYFIN. The Jellyarr addon must be turned on. Searches from Jellyfin are answered only to apps on this phone.
-- OPEN IN NUVIO: copies the addon address and opens Nuvio on it (or just opens Nuvio, with the address ready to paste). It replaces OPEN IN STREMIO, which only copied the address.
-
-From 3.2.1:
-- Subtitles appear much sooner. The list is sent about 2 seconds after the first source answers (before: after the slowest source plus up to 12 more seconds of checking). Sources that are still searching keep going in the background, so the next request for the same title already has them. The time limit in Settings is now the longest the list can take.
-- While you pick a stream, the addon already asks SubDL, Wyzie and SubSource about that title, so the subtitles are usually ready when the player asks.
-- Stremio: addon links now keep the address the app used. Installing the addon through 127.0.0.1 gives 127.0.0.1 links for video, subtitles and posters (before they were turned into the LAN address, which some players refuse or cannot reach). The addon logo is a PNG, which Stremio shows.
-- Recent activity now shows which app made each request (Stremio, Nuvio...), to find out what Stremio asks for.
-
-From 3.2.0:
-- The Cloudflare Tunnel and the public address are gone. No Cloudflare account, token, domain or DNS anymore: the Stremio addon works on your home network with nothing to set up. Copy the addon URL (or tap OPEN IN STREMIO) and add it in Stremio or Nuvio on any device on the same Wi-Fi.
-- On phones that used the tunnel, this update stops cloudflared and deletes its program, settings and saved token.
-- Every stream has one entry again (no more 🏠 LAN / 🌐 duplicates), video, subtitles and posters are served straight over the home network.
-- The settings page is now called Stremio & Nuvio and is shorter: addon URL, key, content, torrents, subtitles and activity.
-- Smaller, simpler build: cloudflared is no longer bundled.
-
-From 3.1.3:
-- Stremio addon works like other configurable addons: a page on the Jellyarr site (jellyarr.medram.win/addon) builds the addon URL with your settings inside it (content, torrents, subtitles, languages, service keys...), then installs it in Stremio. Each URL keeps its own settings; phone settings are used for anything a URL does not set.
-- New CONFIGURE ON THE WEB button (Settings > Stremio & Nuvio) opens that page with this addon's address and your current settings. Stremio's own Configure button opens it too.
-
-From 3.1.2:
-- Radarr web page: signing in no longer fails with HTTP 400 ("The value 'on' is not valid for RememberMe"). Radarr 7 wants true/false; the app now sends that for Sonarr, Radarr and Prowlarr.
-- Account sync for Radarr: fixed HTTP 400 "AllowedHosts: Must be a comma separated list...". Radarr 7 refuses "*" there; the app still allows every host through the service's environment.
-- Account sync card in the Media tab now appears only after tapping SYNC ACCOUNTS (tap again to hide). A service whose sign-in failed gets an OPEN WEB TO SIGN IN button to do it by hand.
-- Prowlarr could not update Sonarr / Radarr indexers ("DownloadClientId: Download Client does not exist"): FULL SYNC now clears indexer links to download clients that no longer exist.
-- Arabic text: Latin words at the end of bold text no longer show a wrong Arabic letter ("English", "Amoled", user names, OpenSubtitles.com). Bold now uses the font's real bold, and letter spacing is removed from Arabic labels.
-- App update: while the update downloads the bar shows the progress with a Cancel button (Settings has Cancel download too). A check for updates during the download no longer makes the bar say "download paused".
-- Setup presets: smart filters are now separate choices (block CAM, hardcoded subs, 3D, Dolby Vision without HDR, AV1, fake upscales; prefer x265, HDR, PROPER/REPACK, multi audio), each with what it does.
-- Stremio addon: TEST buttons for the SubDL, Wyzie, SubSource and OpenSubtitles.com keys. Every addon request is listed in Recent activity. Catalog names follow the app language.
-
-From 3.1.1:
-- Setup presets, new size limits per resolution. FHD 1080p: movie 700 MB to 4 GB (about 1.5 GB), episode 150 MB to 1 GB (about 400 MB). HD 720p a little less, 4K more (movie 2 to 12 GB, episode 400 MB to 3 GB).
-- Setup presets screen redesigned: profile cards you tap to choose, showing qualities and sizes; a size table; indexer filters by category with Select all / None; switches; a live summary of what will be applied.
-- Once presets are applied, FULL SYNC no longer applies its old built-in quality rules (no 4K, 100 MB/min cap), which used to undo the presets.
-- Radarr and Sonarr: the search buttons are now Automatic search and Manual search (movie, season, episode and the Wanted lists).
-- Account sync moved to the Media tab, next to FULL SYNC and SETUP PRESETS (new SYNC ACCOUNTS button).
-- SYNC STACK is now called FULL SYNC (Arabic: المزامنة الكاملة).
-- Account sync: when a service refuses a setting it sent back itself (HTTP 400), the field is left out and the request is retried; the error now names the field.
-- Radarr / Sonarr / Prowlarr web screens: text size no longer follows a large system font (broken rows), the page stays left-to-right in Arabic, and no white flash while loading.
-
-From 3.1.0:
-- SETUP PRESETS (Media tab): pick 10 popular public indexers (Cloudflare-protected ones use the built-in solver) and Radarr/Sonarr quality profiles with size limits (Saver 720p, Balanced 1080p, High 4K) plus smart filters.
-- Stremio addon (port 7070): Jellyfin and Prowlarr streams through TorrServer, with catalogs and subtitles.
-- Subtitles: automatic timing sync and checking of the best subtitles per language (Stremio and Nuvio), with new options in Settings.
-
-From 3.0.2:
-- Backups now include the Jellyfin libraries (root folder), plugins and artwork. Before, only jellyfin.db was saved, so a restored Jellyfin had no libraries and looked empty. Make a NEW backup to get them.
-- Restore waits until every service has really stopped before writing, removes stale database journals, then restarts Jellyarr so the restored settings and account are used. After a restore every service is checked again with the account.
-- Sign-in: opening Sonarr, Radarr or Prowlarr inside the app signs in with the unified account, and the Jellyfin web screen fills in and submits its login form for you.
-- Transmission installs again: an outdated miniupnpc package pin was fixed, and the package index lookup also works when only the plain index is available.
-- Service screens from the side menu (Library, Sonarr, Radarr, Transmission, Prowlarr) show "Not installed, tap to install" or "Not running, tap to start" instead of empty settings, and open by themselves once the service is ready.
-- Settings: tapping Settings in the bottom bar inside a section scrolls to the top; tapping it again goes back to the list.
-- Backups no longer include the Sonarr / Radarr / Prowlarr log databases (tens of MB each).
+What's new in 3.5.0
+- New: Organize files (Media tab > "Organize files..."). A full screen that lists every finished video in the download folders: what it is (title, year, season and episode), its size, where it will go (the full path, shown before anything is done) and whether the same file or one with that name is already in the library. Select the files, then MOVE or COPY them. Tap a file to see the details, to CHANGE MATCH by hand (title, year, season, episode) or to IGNORE it.
+- Two ways to do it, your choice: through Radarr / Sonarr first (they import each file and stay aware of it; when they cannot, the file is moved directly), or directly, like the old shell script (a series with more than one season gets "Season 02" folders, a series with one season does not; the libraries are scanned afterwards). If a file already exists: skip, replace or keep both.
+- Progress for every file with a STOP button, and a result list (done / failed and why). HISTORY keeps every move and copy, each with UNDO (a moved file goes back and the folders that were created are removed), and UNDO LAST BATCH. An extra source folder can be added for files that come from anywhere else.
+- Updates download much faster: the APK is fetched with 4 to 8 connections at once (a single connection to GitHub was far slower than the line), and an interrupted update resumes where it stopped. Checking the file after the download is faster too.
+- Tailscale is removed from the app (the remote-access switch and the Tailscale address row). The addon works on the home network only.
