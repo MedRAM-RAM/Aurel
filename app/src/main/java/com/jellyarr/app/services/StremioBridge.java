@@ -1414,6 +1414,11 @@ public final class StremioBridge {
     private JSONObject meta(Context c, String type, String id, String self) throws Exception {
         if (id.startsWith("tt")) {
             String imdb = id.split(":")[0];
+            // A title in the Jellyfin library is described by Jellyfin (its names, posters and episodes), so it
+            // looks the same as in Jellyfin; Cinemeta is used only for titles that are not in the library.
+            JSONObject local = null;
+            try { local = jellyfinMetaForImdb(c, type, imdb, self); } catch (Throwable t) { Log.w(TAG, "Jellyfin meta failed: " + t.getMessage()); }
+            if (local != null) return new JSONObject().put("meta", local);
             JSONObject cm = cinemeta(type, imdb);
             if (cm == null) return new JSONObject().put("meta", JSONObject.NULL);
             JSONObject m = new JSONObject(cm.toString());
@@ -1451,6 +1456,69 @@ public final class StremioBridge {
             m.put("videos", videos);
         }
         return new JSONObject().put("meta", m);
+    }
+
+    /**
+     * Meta of a library title, from Jellyfin: name, posters, overview, genres, rating, runtime and, for a series,
+     * the episodes in the library (ids "tt..:season:episode", so torrent and other addon streams still match).
+     * Episodes Jellyfin does not have yet are appended from Cinemeta so they can still be streamed. Null when the
+     * title is not in the library.
+     */
+    private JSONObject jellyfinMetaForImdb(Context c, String type, String imdb, String self) throws Exception {
+        List<String> ids = imdbIndex(c).get(imdb);
+        if (ids == null || ids.isEmpty()) return null;
+        String uid = userId(c);
+        String wantType = "series".equals(type) ? "Series" : "Movie";
+        JSONObject it = null;
+        for (String itemId : ids) {
+            JSONObject x = new JSONObject(jfGet(c, "/Users/" + uid + "/Items/" + enc(itemId)));
+            if (wantType.equals(x.optString("Type"))) { it = x; break; }
+        }
+        if (it == null) return null;
+        String itemId = it.optString("Id");
+        JSONObject m = preview(it, type, self);
+        m.put("id", imdb);
+        JSONObject tags = it.optJSONObject("ImageTags");
+        if (tags != null && tags.has("Logo")) m.put("logo", jfImage(self, itemId, "Logo", 200));
+        double rating = it.optDouble("CommunityRating", 0);
+        if (rating > 0) m.put("imdbRating", String.format(Locale.US, "%.1f", rating));
+        long ticks = it.optLong("RunTimeTicks", 0);
+        if (ticks > 0) m.put("runtime", (ticks / 600000000L) + " min");
+        badge(m);
+        if (!"Series".equals(wantType)) return m;
+
+        JSONObject eps = new JSONObject(jfGet(c, "/Shows/" + enc(itemId) + "/Episodes?userId=" + uid + "&Fields=Overview,PremiereDate"));
+        JSONArray arr = eps.optJSONArray("Items");
+        JSONArray videos = new JSONArray();
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (int i = 0; arr != null && i < arr.length(); i++) {
+            JSONObject e = arr.getJSONObject(i);
+            int season = e.optInt("ParentIndexNumber", 0), episode = e.optInt("IndexNumber", 0);
+            if (episode <= 0) continue;
+            String vid = imdb + ":" + season + ":" + episode;
+            if (!have.add(vid)) continue;
+            JSONObject v = new JSONObject();
+            v.put("id", vid);
+            v.put("title", e.optString("Name"));
+            v.put("season", season);
+            v.put("episode", episode);
+            String rel = e.optString("PremiereDate", "");
+            v.put("released", rel.isEmpty() ? "1970-01-01T00:00:00.000Z" : rel);
+            v.put("thumbnail", jfImage(self, e.optString("Id"), "Primary", 300));
+            String ov = e.optString("Overview", "");
+            if (!ov.isEmpty()) v.put("overview", ov);
+            videos.put(v);
+        }
+        JSONObject cm = cinemeta(type, imdb);
+        JSONArray cv = cm == null ? null : cm.optJSONArray("videos");
+        for (int i = 0; cv != null && i < cv.length(); i++) {
+            JSONObject v = cv.optJSONObject(i);
+            if (v == null) continue;
+            String vid = imdb + ":" + v.optInt("season") + ":" + v.optInt("episode");
+            if (have.add(vid)) videos.put(new JSONObject(v.toString()).put("id", vid));
+        }
+        m.put("videos", videos);
+        return m;
     }
 
     // ------------------------------------------------------------------ streams
