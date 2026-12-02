@@ -66,6 +66,10 @@ fn cache() -> &'static Mutex<HashMap<String, (Instant, Vec<Title>)>> {
     C.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+pub fn clear_cache() {
+    cache().lock().unwrap().clear();
+}
+
 /// A Cinemeta catalog: `top`, `imdbRating` or `year`, with an optional extra like `genre=Action`.
 pub async fn catalog(kind: Kind, catalog: &str, extra: Option<&str>) -> Result<Vec<Title>, String> {
     let path = match extra {

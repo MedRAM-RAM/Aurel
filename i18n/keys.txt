@@ -1,0 +1,106 @@
+Discover
+Movies
+Series
+Downloads
+Server
+All
+Search movies and series
+Popular movies
+Popular series
+New movies
+New series
+Top rated movies
+Top rated series
+Action
+Comedy
+Animation
+Drama
+Crime
+Sci-Fi
+Horror
+Movie
+Add to library
+In your library
+Downloading
+Added. It will download automatically.
+Could not load the lists
+Check the internet connection and try again.
+Retry
+Close
+Connect a server
+Open Aurel Server on the phone that runs your services, then paste its pairing link here.
+Pairing link
+Connect
+Connected
+Not reachable
+Disconnect
+This link is not valid.
+The server did not answer. Check that it is on and on the same network.
+Connect a server to add titles.
+Nothing here yet
+Titles you add from Discover show up here.
+No downloads right now
+Which episodes?
+Whole series
+Every season, past and future.
+Latest season
+Only the most recent season.
+Future episodes
+Nothing now; new episodes as they air.
+Missing episodes
+Episodes you do not have yet.
+First season
+Start from the beginning.
+Choose seasons
+Pick the seasons to download.
+Season {n}
+Specials
+Add series
+Looking up the series…
+Paused
+Seeding
+Waiting
+Done
+left
+Refresh
+Settings
+Appearance
+Theme
+System
+Dark
+Light
+Accent color
+Cyan
+Violet
+Green
+Rose
+Amber
+Poster size
+Small
+Medium
+Large
+Language
+General
+Ask which episodes when adding a series
+Default choice
+Hide titles already in my library
+Downloads refresh
+Clear cache
+Cache cleared.
+About
+Version
+Lists come from Cinemeta. Movies and series are added through your Aurel Server.
+Back
+Adventure
+Thriller
+Romance
+Fantasy
+Family
+Mystery
+Documentary
+History
+War
+Western
+Music
+Biography
+Sport

@@ -1,0 +1,106 @@
+1|Scopri
+2|Film
+3|Serie
+4|Download
+5|Server
+6|Tutto
+7|Cerca film e serie
+8|Film popolari
+9|Serie popolari
+10|Nuovi film
+11|Nuove serie
+12|Film più votati
+13|Serie più votate
+14|Azione
+15|Commedia
+16|Animazione
+17|Drammatico
+18|Crimine
+19|Fantascienza
+20|Horror
+21|Film
+22|Aggiungi alla libreria
+23|Nella tua libreria
+24|Download in corso
+25|Aggiunto. Verrà scaricato automaticamente.
+26|Impossibile caricare le liste
+27|Controlla la connessione a internet e riprova.
+28|Riprova
+29|Chiudi
+30|Collega un server
+31|Apri Aurel Server sul telefono che esegue i tuoi servizi e incolla qui il suo link di abbinamento.
+32|Link di abbinamento
+33|Collega
+34|Collegato
+35|Non raggiungibile
+36|Scollega
+37|Questo link non è valido.
+38|Il server non ha risposto. Controlla che sia acceso e sulla stessa rete.
+39|Collega un server per aggiungere titoli.
+40|Ancora niente qui
+41|I titoli che aggiungi da Scopri compaiono qui.
+42|Nessun download al momento
+43|Quali episodi?
+44|Serie completa
+45|Tutte le stagioni, passate e future.
+46|Ultima stagione
+47|Solo la stagione più recente.
+48|Episodi futuri
+49|Niente ora; i nuovi episodi quando vanno in onda.
+50|Episodi mancanti
+51|Gli episodi che non hai ancora.
+52|Prima stagione
+53|Parti dall'inizio.
+54|Scegli le stagioni
+55|Scegli le stagioni da scaricare.
+56|Stagione {n}
+57|Speciali
+58|Aggiungi serie
+59|Ricerca della serie…
+60|In pausa
+61|In condivisione
+62|In attesa
+63|Completato
+64|rimanenti
+65|Aggiorna
+66|Impostazioni
+67|Aspetto
+68|Tema
+69|Sistema
+70|Scuro
+71|Chiaro
+72|Colore di accento
+73|Ciano
+74|Viola
+75|Verde
+76|Rosa
+77|Ambra
+78|Dimensione delle locandine
+79|Piccola
+80|Media
+81|Grande
+82|Lingua
+83|Generali
+84|Chiedi quali episodi quando aggiungi una serie
+85|Scelta predefinita
+86|Nascondi i titoli già nella mia libreria
+87|Aggiornamento dei download
+88|Svuota la cache
+89|Cache svuotata.
+90|Informazioni
+91|Versione
+92|Le liste provengono da Cinemeta. Film e serie vengono aggiunti tramite il tuo Aurel Server.
+93|Indietro
+94|Avventura
+95|Thriller
+96|Romantico
+97|Fantasy
+98|Famiglia
+99|Mistero
+100|Documentario
+101|Storia
+102|Guerra
+103|Western
+104|Musica
+105|Biografia
+106|Sport

@@ -62,6 +62,9 @@ pub fn Discover() -> Element {
     let mut submitted = use_signal(String::new);
     let mut reload = use_signal(|| 0u32);
 
+    let ctx = use_context::<Ctx>();
+    let hide = ctx.settings.read().hide_library;
+    let lib = ctx.library.read().clone();
     let rows = use_resource(move || async move {
         let _ = reload();
         let list = shelves(filter());
@@ -83,13 +86,15 @@ pub fn Discover() -> Element {
     });
 
     rsx! {
-        header { class: "top",
-            h1 { class: "title", {t("Discover")} }
-        }
+        super::TopBar { title: t("Discover") }
         form {
             class: "search",
             role: "search",
-            onsubmit: move |e| { e.prevent_default(); submitted.set(query()); },
+            onsubmit: move |e| {
+                e.prevent_default();
+                submitted.set(query());
+                let _ = document::eval("document.querySelector('.screen')?.scrollTo(0, 0);");
+            },
             Icon { i: I::Search, size: 20 }
             input {
                 r#type: "search",
@@ -123,7 +128,7 @@ pub fn Discover() -> Element {
         match &*results.read() {
             Some(Some(list)) => rsx! {
                 div { class: "grid",
-                    for tl in list.iter().cloned() {
+                    for tl in list.iter().filter(|t| !hide || !lib.contains_key(&t.imdb)).cloned() {
                         Poster { key: "{tl.kind:?}{tl.imdb}", title: tl, wide: false }
                     }
                 }
@@ -142,7 +147,7 @@ pub fn Discover() -> Element {
                     let hero: Vec<Title> = rows.iter().flat_map(|(_, v)| v.iter().take(3)).filter(|t| t.background.is_some()).take(8).cloned().collect();
                     rsx! {
                         if !hero.is_empty() { Hero { items: hero } }
-                        for (shelf , titles) in rows.iter().cloned() {
+                        for (shelf , titles) in rows.iter().cloned().map(|(s, v)| (s, if hide { v.into_iter().filter(|t| !lib.contains_key(&t.imdb)).collect::<Vec<_>>() } else { v })).filter(|(_, v)| !v.is_empty()) {
                             section { class: "shelf", key: "{shelf.title}{shelf.kind:?}",
                                 h2 { class: "shelf-title", "{shelf.title}" }
                                 div { class: "row",
@@ -173,7 +178,7 @@ fn Hero(items: Vec<Title>) -> Element {
                             class: "hero",
                             key: "{tl.imdb}",
                             onclick: move |_| { let mut s = ctx.sheet; s.set(Some(open.clone())); },
-                            img { class: "hero-img", src: tl.background.clone().unwrap_or_default(), alt: "", loading: "lazy", decoding: "async" }
+                            img { class: "hero-img", src: tl.background.clone().unwrap_or_default(), alt: "", decoding: "async" }
                             div { class: "hero-shade" }
                             div { class: "hero-text",
                                 strong { class: "hero-name", "{tl.name}" }

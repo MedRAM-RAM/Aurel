@@ -41,7 +41,7 @@ pub fn ServerScreen() -> Element {
     };
 
     rsx! {
-        header { class: "top", h1 { class: "title", {t("Server")} } }
+        super::TopBar { title: t("Server") }
         if let Some(p) = (ctx.pairing)() {
             div { class: "card",
                 div { class: "server-row",

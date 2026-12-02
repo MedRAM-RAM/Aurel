@@ -1,0 +1,106 @@
+1|Jelajah
+2|Film
+3|Serial
+4|Unduhan
+5|Server
+6|Semua
+7|Cari film dan serial
+8|Film populer
+9|Serial populer
+10|Film baru
+11|Serial baru
+12|Film dengan rating tertinggi
+13|Serial dengan rating tertinggi
+14|Aksi
+15|Komedi
+16|Animasi
+17|Drama
+18|Kriminal
+19|Fiksi ilmiah
+20|Horor
+21|Film
+22|Tambahkan ke pustaka
+23|Ada di pustaka Anda
+24|Mengunduh
+25|Ditambahkan. Akan diunduh otomatis.
+26|Daftar tidak dapat dimuat
+27|Periksa koneksi internet lalu coba lagi.
+28|Coba lagi
+29|Tutup
+30|Hubungkan server
+31|Buka Aurel Server di ponsel yang menjalankan layanan Anda, lalu tempel tautan pemasangannya di sini.
+32|Tautan pemasangan
+33|Hubungkan
+34|Terhubung
+35|Tidak dapat dijangkau
+36|Putuskan
+37|Tautan ini tidak valid.
+38|Server tidak menjawab. Pastikan server menyala dan berada di jaringan yang sama.
+39|Hubungkan server untuk menambahkan judul.
+40|Belum ada apa-apa di sini
+41|Judul yang Anda tambahkan dari Jelajah muncul di sini.
+42|Tidak ada unduhan saat ini
+43|Episode yang mana?
+44|Seluruh serial
+45|Semua musim, yang lalu dan yang akan datang.
+46|Musim terbaru
+47|Hanya musim yang paling baru.
+48|Episode mendatang
+49|Tidak ada sekarang; episode baru saat tayang.
+50|Episode yang belum ada
+51|Episode yang belum Anda miliki.
+52|Musim pertama
+53|Mulai dari awal.
+54|Pilih musim
+55|Pilih musim yang ingin diunduh.
+56|Musim {n}
+57|Spesial
+58|Tambahkan serial
+59|Mencari serial…
+60|Dijeda
+61|Seeding
+62|Menunggu
+63|Selesai
+64|tersisa
+65|Segarkan
+66|Pengaturan
+67|Tampilan
+68|Tema
+69|Sistem
+70|Gelap
+71|Terang
+72|Warna aksen
+73|Sian
+74|Ungu
+75|Hijau
+76|Mawar
+77|Ambar
+78|Ukuran poster
+79|Kecil
+80|Sedang
+81|Besar
+82|Bahasa
+83|Umum
+84|Tanyakan episode mana saat menambahkan serial
+85|Pilihan default
+86|Sembunyikan judul yang sudah ada di pustaka saya
+87|Penyegaran unduhan
+88|Hapus cache
+89|Cache dihapus.
+90|Tentang
+91|Versi
+92|Daftar berasal dari Cinemeta. Film dan serial ditambahkan melalui Aurel Server Anda.
+93|Kembali
+94|Petualangan
+95|Thriller
+96|Romantis
+97|Fantasi
+98|Keluarga
+99|Misteri
+100|Dokumenter
+101|Sejarah
+102|Perang
+103|Western
+104|Musik
+105|Biografi
+106|Olahraga

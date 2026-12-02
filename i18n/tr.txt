@@ -1,0 +1,106 @@
+1|Keşfet
+2|Filmler
+3|Diziler
+4|İndirmeler
+5|Sunucu
+6|Tümü
+7|Film ve dizi ara
+8|Popüler filmler
+9|Popüler diziler
+10|Yeni filmler
+11|Yeni diziler
+12|En yüksek puanlı filmler
+13|En yüksek puanlı diziler
+14|Aksiyon
+15|Komedi
+16|Animasyon
+17|Drama
+18|Suç
+19|Bilim kurgu
+20|Korku
+21|Film
+22|Kitaplığa ekle
+23|Kitaplığında
+24|İndiriliyor
+25|Eklendi. Otomatik olarak indirilecek.
+26|Listeler yüklenemedi
+27|İnternet bağlantını kontrol edip tekrar dene.
+28|Yeniden dene
+29|Kapat
+30|Sunucu bağla
+31|Hizmetlerini çalıştıran telefonda Aurel Server'ı aç ve eşleştirme bağlantısını buraya yapıştır.
+32|Eşleştirme bağlantısı
+33|Bağlan
+34|Bağlı
+35|Erişilemiyor
+36|Bağlantıyı kes
+37|Bu bağlantı geçerli değil.
+38|Sunucu yanıt vermedi. Açık ve aynı ağda olduğunu kontrol et.
+39|Yapım eklemek için bir sunucu bağla.
+40|Burada henüz bir şey yok
+41|Keşfet'ten eklediklerin burada görünür.
+42|Şu anda indirme yok
+43|Hangi bölümler?
+44|Tüm dizi
+45|Tüm sezonlar, geçmiş ve gelecek.
+46|Son sezon
+47|Yalnızca en son sezon.
+48|Gelecek bölümler
+49|Şimdilik hiçbiri; yeni bölümler yayınlandıkça.
+50|Eksik bölümler
+51|Henüz sahip olmadığın bölümler.
+52|İlk sezon
+53|Baştan başla.
+54|Sezon seç
+55|İndirilecek sezonları seç.
+56|{n}. sezon
+57|Özel bölümler
+58|Diziyi ekle
+59|Dizi aranıyor…
+60|Duraklatıldı
+61|Paylaşılıyor
+62|Bekliyor
+63|Tamamlandı
+64|kaldı
+65|Yenile
+66|Ayarlar
+67|Görünüm
+68|Tema
+69|Sistem
+70|Koyu
+71|Açık
+72|Vurgu rengi
+73|Camgöbeği
+74|Mor
+75|Yeşil
+76|Gül
+77|Kehribar
+78|Afiş boyutu
+79|Küçük
+80|Orta
+81|Büyük
+82|Dil
+83|Genel
+84|Dizi eklerken hangi bölümlerin istendiğini sor
+85|Varsayılan seçim
+86|Kitaplığımdaki yapımları gizle
+87|İndirme yenileme sıklığı
+88|Önbelleği temizle
+89|Önbellek temizlendi.
+90|Hakkında
+91|Sürüm
+92|Listeler Cinemeta'dan gelir. Filmler ve diziler Aurel Server'ın üzerinden eklenir.
+93|Geri
+94|Macera
+95|Gerilim
+96|Romantik
+97|Fantastik
+98|Aile
+99|Gizem
+100|Belgesel
+101|Tarih
+102|Savaş
+103|Vahşi Batı
+104|Müzik
+105|Biyografi
+106|Spor

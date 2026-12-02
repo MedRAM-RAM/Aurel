@@ -37,12 +37,17 @@ impl Pairing {
     }
 }
 
-fn dir() -> PathBuf {
+pub fn dir() -> PathBuf {
     #[cfg(target_os = "android")]
     {
         PathBuf::from("/data/data/com.aurel.app/files")
     }
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        // The browser preview has no files: reads and writes simply fail (nothing is kept).
+        PathBuf::from("/aurel-preview")
+    }
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
     {
         std::env::temp_dir().join("aurel")
     }

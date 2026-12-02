@@ -140,8 +140,11 @@ impl Gateway {
     /// Sonarr's record for a series (with its seasons), found by IMDb id, then by name.
     pub async fn lookup_series(&self, t: &Title) -> Result<Value, String> {
         let by_id = self.get(&format!("/sonarr/series/lookup?term={}", urlencoding::encode(&format!("imdb:{}", t.imdb)))).await;
-        if let Some(v) = by_id.ok().as_ref().and_then(|f| pick(f, t)) {
-            return Ok(v.clone());
+        if let Ok(f) = &by_id {
+            // Sonarr resolves "imdb:<id>" itself: the first answer is the series.
+            if let Some(v) = pick(f, t).or_else(|| f.as_array().and_then(|a| a.first())) {
+                return Ok(v.clone());
+            }
         }
         let found = self.get(&format!("/sonarr/series/lookup?term={}", urlencoding::encode(&t.name))).await?;
         pick(&found, t).cloned().ok_or_else(|| "Sonarr could not find this series.".to_string())

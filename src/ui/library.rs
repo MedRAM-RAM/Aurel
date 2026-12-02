@@ -19,8 +19,7 @@ pub fn Library(series: bool) -> Element {
     });
     let title = if series { t("Series") } else { t("Movies") };
     rsx! {
-        header { class: "top",
-            h1 { class: "title", "{title}" }
+        super::TopBar { title: title.to_string(),
             button { class: "icon-btn", "aria-label": t("Refresh"), onclick: move |_| reload += 1, Icon { i: I::Refresh } }
         }
         match &*items.read() {

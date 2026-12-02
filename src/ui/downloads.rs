@@ -16,11 +16,11 @@ pub fn Downloads() -> Element {
                 Some(g) => list.set(Some(g.torrents().await)),
                 None => list.set(Some(Err(t("Connect a server").to_string()))),
             }
-            sleep_ms(3000).await;
+            sleep_ms(ctx.settings.peek().refresh_secs.max(1) as u64 * 1000).await;
         }
     });
     rsx! {
-        header { class: "top", h1 { class: "title", {t("Downloads")} } }
+        super::TopBar { title: t("Downloads") }
         match &*list.read() {
             None => rsx! { div { class: "list", for _ in 0..4 { div { class: "dl sk" } } } },
             Some(Err(e)) => rsx! { div { class: "empty", h2 { {t("Not reachable")} } p { "{e}" } } },

@@ -3,6 +3,7 @@
 
 mod api;
 mod i18n;
+mod settings;
 mod state;
 mod ui;
 

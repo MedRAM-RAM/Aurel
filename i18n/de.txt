@@ -1,0 +1,106 @@
+1|Entdecken
+2|Filme
+3|Serien
+4|Downloads
+5|Server
+6|Alle
+7|Filme und Serien suchen
+8|Beliebte Filme
+9|Beliebte Serien
+10|Neue Filme
+11|Neue Serien
+12|Bestbewertete Filme
+13|Bestbewertete Serien
+14|Action
+15|Komödie
+16|Animation
+17|Drama
+18|Krimi
+19|Science-Fiction
+20|Horror
+21|Film
+22|Zur Bibliothek hinzufügen
+23|In deiner Bibliothek
+24|Wird geladen
+25|Hinzugefügt. Der Download startet automatisch.
+26|Listen konnten nicht geladen werden
+27|Prüfe die Internetverbindung und versuche es erneut.
+28|Erneut versuchen
+29|Schließen
+30|Server verbinden
+31|Öffne Aurel Server auf dem Telefon, auf dem deine Dienste laufen, und füge hier den Kopplungslink ein.
+32|Kopplungslink
+33|Verbinden
+34|Verbunden
+35|Nicht erreichbar
+36|Trennen
+37|Dieser Link ist ungültig.
+38|Der Server hat nicht geantwortet. Prüfe, ob er eingeschaltet und im selben Netzwerk ist.
+39|Verbinde einen Server, um Titel hinzuzufügen.
+40|Noch nichts hier
+41|Titel, die du über Entdecken hinzufügst, erscheinen hier.
+42|Gerade keine Downloads
+43|Welche Folgen?
+44|Ganze Serie
+45|Alle Staffeln, vergangene und künftige.
+46|Neueste Staffel
+47|Nur die aktuellste Staffel.
+48|Künftige Folgen
+49|Jetzt nichts; neue Folgen, sobald sie erscheinen.
+50|Fehlende Folgen
+51|Folgen, die du noch nicht hast.
+52|Erste Staffel
+53|Von vorn beginnen.
+54|Staffeln wählen
+55|Wähle die Staffeln zum Herunterladen.
+56|Staffel {n}
+57|Specials
+58|Serie hinzufügen
+59|Serie wird gesucht…
+60|Pausiert
+61|Seeding
+62|Wartet
+63|Fertig
+64|übrig
+65|Aktualisieren
+66|Einstellungen
+67|Darstellung
+68|Design
+69|System
+70|Dunkel
+71|Hell
+72|Akzentfarbe
+73|Cyan
+74|Violett
+75|Grün
+76|Rosa
+77|Bernstein
+78|Postergröße
+79|Klein
+80|Mittel
+81|Groß
+82|Sprache
+83|Allgemein
+84|Beim Hinzufügen einer Serie nach den Folgen fragen
+85|Standardauswahl
+86|Titel aus meiner Bibliothek ausblenden
+87|Download-Aktualisierung
+88|Cache leeren
+89|Cache geleert.
+90|Info
+91|Version
+92|Die Listen stammen von Cinemeta. Filme und Serien werden über deinen Aurel Server hinzugefügt.
+93|Zurück
+94|Abenteuer
+95|Thriller
+96|Romantik
+97|Fantasy
+98|Familie
+99|Mystery
+100|Dokumentation
+101|Geschichte
+102|Krieg
+103|Western
+104|Musik
+105|Biografie
+106|Sport

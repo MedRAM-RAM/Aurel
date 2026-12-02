@@ -38,7 +38,22 @@ pub fn DetailSheet(title: Title) -> Element {
                 }
             } else {
                 match g.lookup_series(&tl).await {
-                    Ok(v) => series_lookup.set(Some(v)),
+                    Ok(v) => {
+                        let (ask, default) = { let s = ctx.settings.read(); (s.ask_episodes, s.default_monitor) };
+                        if ask {
+                            series_lookup.set(Some(v));
+                        } else {
+                            let monitor = match default { 1 => Monitor::LatestSeason, 2 => Monitor::Future, 3 => Monitor::Missing, 4 => Monitor::FirstSeason, _ => Monitor::All };
+                            match g.add_series(&v, &monitor).await {
+                                Ok(()) => {
+                                    ctx.library.write().insert(tl.imdb.clone(), LibState::Wanted);
+                                    ctx.say(t("Added. It will download automatically."));
+                                    ctx.sheet.set(None);
+                                }
+                                Err(e) => ctx.say(e),
+                            }
+                        }
+                    }
                     Err(e) => ctx.say(e),
                 }
             }
@@ -96,8 +111,11 @@ pub fn DetailSheet(title: Title) -> Element {
 
 fn t_genre(g: &str) -> String {
     let s: &'static str = match g {
-        "Action" => "Action", "Comedy" => "Comedy", "Animation" => "Animation", "Drama" => "Drama",
-        "Crime" => "Crime", "Sci-Fi" => "Sci-Fi", "Horror" => "Horror",
+        "Action" => "Action", "Comedy" => "Comedy", "Animation" => "Animation", "Drama" => "Drama", "Crime" => "Crime",
+        "Sci-Fi" => "Sci-Fi", "Horror" => "Horror", "Adventure" => "Adventure", "Thriller" => "Thriller",
+        "Romance" => "Romance", "Fantasy" => "Fantasy", "Family" => "Family", "Mystery" => "Mystery",
+        "Documentary" => "Documentary", "History" => "History", "War" => "War", "Western" => "Western",
+        "Music" => "Music", "Biography" => "Biography", "Sport" => "Sport",
         _ => return g.to_string(),
     };
     t(s).to_string()
@@ -171,7 +189,7 @@ fn SeasonPicker(title: Title, lookup: Value) -> Element {
                                 let mut p = picked.write();
                                 if let Some(i) = p.iter().position(|x| *x == n) { p.remove(i); } else { p.push(n); }
                             },
-                            if n == 0 { {t("Specials")} } else { {format!("{} {}", t("Season"), n)} }
+                            if n == 0 { {t("Specials")} } else { {crate::i18n::season(n)} }
                         }
                     }
                 }

@@ -1,0 +1,106 @@
+1|Descobrir
+2|Filmes
+3|Séries
+4|Downloads
+5|Servidor
+6|Tudo
+7|Pesquisar filmes e séries
+8|Filmes populares
+9|Séries populares
+10|Filmes novos
+11|Séries novas
+12|Filmes mais bem avaliados
+13|Séries mais bem avaliadas
+14|Ação
+15|Comédia
+16|Animação
+17|Drama
+18|Crime
+19|Ficção científica
+20|Terror
+21|Filme
+22|Adicionar à biblioteca
+23|Na sua biblioteca
+24|Baixando
+25|Adicionado. O download começará automaticamente.
+26|Não foi possível carregar as listas
+27|Verifique a conexão com a internet e tente novamente.
+28|Tentar novamente
+29|Fechar
+30|Conectar um servidor
+31|Abra o Aurel Server no telefone que executa seus serviços e cole aqui o link de pareamento.
+32|Link de pareamento
+33|Conectar
+34|Conectado
+35|Inacessível
+36|Desconectar
+37|Este link não é válido.
+38|O servidor não respondeu. Verifique se está ligado e na mesma rede.
+39|Conecte um servidor para adicionar títulos.
+40|Nada aqui ainda
+41|Os títulos que você adicionar em Descobrir aparecem aqui.
+42|Nenhum download no momento
+43|Quais episódios?
+44|Série completa
+45|Todas as temporadas, passadas e futuras.
+46|Última temporada
+47|Apenas a temporada mais recente.
+48|Episódios futuros
+49|Nada agora; novos episódios quando forem ao ar.
+50|Episódios que faltam
+51|Episódios que você ainda não tem.
+52|Primeira temporada
+53|Começar do início.
+54|Escolher temporadas
+55|Escolha as temporadas para baixar.
+56|Temporada {n}
+57|Especiais
+58|Adicionar série
+59|Procurando a série…
+60|Pausado
+61|Semeando
+62|Aguardando
+63|Concluído
+64|restante
+65|Atualizar
+66|Configurações
+67|Aparência
+68|Tema
+69|Sistema
+70|Escuro
+71|Claro
+72|Cor de destaque
+73|Ciano
+74|Violeta
+75|Verde
+76|Rosa
+77|Âmbar
+78|Tamanho dos pôsteres
+79|Pequeno
+80|Médio
+81|Grande
+82|Idioma
+83|Geral
+84|Perguntar quais episódios ao adicionar uma série
+85|Escolha padrão
+86|Ocultar títulos que já estão na minha biblioteca
+87|Atualização dos downloads
+88|Limpar cache
+89|Cache limpo.
+90|Sobre
+91|Versão
+92|As listas vêm do Cinemeta. Filmes e séries são adicionados pelo seu Aurel Server.
+93|Voltar
+94|Aventura
+95|Suspense
+96|Romance
+97|Fantasia
+98|Família
+99|Mistério
+100|Documentário
+101|História
+102|Guerra
+103|Faroeste
+104|Música
+105|Biografia
+106|Esporte

@@ -1,6 +1,6 @@
 [package]
 name = "aurel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Aurel: browse, add and follow movies and series on your Aurel Server"
 license = "GPL-3.0-or-later"
