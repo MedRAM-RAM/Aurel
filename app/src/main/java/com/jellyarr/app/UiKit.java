@@ -244,6 +244,27 @@ public final class UiKit {
         return r;
     }
 
+    /**
+     * "More" overflow button: opens a small menu with the secondary actions, so a screen shows one or two real
+     * buttons instead of a pile of them. A label starting with "!" is a destructive action (shown in red).
+     */
+    public static Button more(final Context c, final String moreLabel, final String[] labels, final Runnable[] actions) {
+        final Button b = outline(c, moreLabel + " ⋯", null);
+        b.setOnClickListener(v -> {
+            android.widget.PopupMenu pm = new android.widget.PopupMenu(c, v);
+            for (int i = 0; i < labels.length; i++) {
+                boolean danger = labels[i].startsWith("!");
+                String t = danger ? labels[i].substring(1) : labels[i];
+                android.text.SpannableString ss = new android.text.SpannableString(t);
+                if (danger) ss.setSpan(new android.text.style.ForegroundColorSpan(AppTheme.danger()), 0, t.length(), 0);
+                pm.getMenu().add(0, i, i, ss);
+            }
+            pm.setOnMenuItemClickListener(it -> { actions[it.getItemId()].run(); return true; });
+            pm.show();
+        });
+        return b;
+    }
+
     /** Chip / segmented pill. */
     public static TextView chip(Context c, CharSequence label, boolean selected) {
         TextView t = text(c, label, 12.5f, 0, MEDIUM);

@@ -693,22 +693,16 @@ public final class RadarrTabView {
         Button interactive = UiKit.outline(act, tr("Manual search"), v -> {
             if (!debounce()) showReleases(id, title);
         });
-        hero.addView(UiKit.buttonRow(act, search, interactive));
-
-        final Button refreshB = UiKit.outline(act, tr("Refresh"), null);
-        refreshB.setOnClickListener(v -> action(refreshB, api -> {
-            api.refreshMovie(id);
-            return null;
-        }, tr("Refreshing metadata…"), () -> movieCache = null));
-        final Button rescan = UiKit.outline(act, tr("Rescan"), null);
-        rescan.setOnClickListener(v -> action(rescan, api -> {
-            api.rescanMovie(id);
-            return null;
-        }, tr("Rescanning the movie folder…"), () -> movieCache = null));
-        Button del = UiKit.danger(act, tr("Delete"), v -> {
-            if (!debounce()) confirmDeleteMovie(movie);
-        });
-        hero.addView(UiKit.buttonRow(act, refreshB, rescan, del));
+        final Button[] moreRef = new Button[1];
+        moreRef[0] = UiKit.more(act, tr("More"),
+                new String[] { tr("Refresh"), tr("Rescan"), "!" + tr("Delete") },
+                new Runnable[] {
+                    () -> action(moreRef[0], api -> { api.refreshMovie(id); return null; },
+                            tr("Refreshing metadata…"), () -> movieCache = null),
+                    () -> action(moreRef[0], api -> { api.rescanMovie(id); return null; },
+                            tr("Rescanning the movie folder…"), () -> movieCache = null),
+                    () -> { if (!debounce()) confirmDeleteMovie(movie); } });
+        hero.addView(UiKit.buttonRow(act, search, interactive, moreRef[0]));
         content.addView(hero);
 
         // ---- monitored
@@ -2083,20 +2077,22 @@ public final class RadarrTabView {
         return posterCache;
     }
 
-    private static String posterUrl(JSONObject movie) {
+    /** Local Radarr cover first (library items), then the TMDb URL; both are tried when the first one fails. */
+    private static String[] posterUrls(JSONObject movie) {
+        String local = "", remote = "";
         JSONArray imgs = movie.optJSONArray("images");
         for (int i = 0; imgs != null && i < imgs.length(); i++) {
             JSONObject im = imgs.optJSONObject(i);
             if (im == null || !"poster".equals(im.optString("coverType"))) continue;
-            String local = RadarrApi.str(im, "url");
-            String remote = RadarrApi.str(im, "remoteUrl");
-            // Library items have cached local covers; lookup results only have the TMDb URL.
-            if (movie.optInt("id") > 0 && local.startsWith("/")) return local;
-            if (!remote.isEmpty()) return remote;
-            if (!local.isEmpty()) return local;
+            local = RadarrApi.str(im, "url");
+            remote = RadarrApi.str(im, "remoteUrl");
+            break;
         }
-        String remotePoster = RadarrApi.str(movie, "remotePoster");
-        return remotePoster.isEmpty() ? null : remotePoster;
+        if (remote.isEmpty()) remote = RadarrApi.str(movie, "remotePoster");
+        if (remote.startsWith("http://")) remote = "https://" + remote.substring(7);
+        if (local.startsWith("http")) { if (remote.isEmpty()) remote = local; local = ""; }
+        if (movie.optInt("id") <= 0) local = "";
+        return new String[] { local, remote };
     }
 
     /** 2:3 poster, rounded 8dp, loaded off the UI thread into a bounded memory cache. */
@@ -2106,8 +2102,9 @@ public final class RadarrTabView {
         iv.setBackground(UiKit.shape(act, AppTheme.inner(), 0, 8));
         iv.setClipToOutline(true);
         iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        final String url = posterUrl(movie);
-        if (url == null) return iv;
+        final String[] urls = posterUrls(movie);
+        final String url = !urls[0].isEmpty() ? urls[0] : urls[1];
+        if (url.isEmpty()) return iv;
         final int px = dp(wDp);
         final String key = url + "@" + px;
         iv.setTag(key);
@@ -2130,6 +2127,7 @@ public final class RadarrTabView {
                 if (b == null) {
                     try {
                         b = RadarrApi.get(act).loadPoster(url, px);
+                        if (b == null && !urls[0].isEmpty() && !urls[1].isEmpty()) b = RadarrApi.get(act).loadPoster(urls[1], px);
                     } catch (Throwable ignored) {
                         b = null;
                     }

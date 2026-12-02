@@ -1,9 +1,4 @@
-What's new in 3.5.1
-- Anonymous usage statistics help improve the app: how many installs are active, app and Android versions, device model, language and which services run. No titles, files, addresses or keys are ever sent.
-
-What's new in 3.5.0
-- New: Organize files (Media tab > "Organize files..."). A full screen that lists every finished video in the download folders: what it is (title, year, season and episode), its size, where it will go (the full path, shown before anything is done) and whether the same file or one with that name is already in the library. Select the files, then MOVE or COPY them. Tap a file to see the details, to CHANGE MATCH by hand (title, year, season, episode) or to IGNORE it.
-- Two ways to do it, your choice: through Radarr / Sonarr first (they import each file and stay aware of it; when they cannot, the file is moved directly), or directly, like the old shell script (a series with more than one season gets "Season 02" folders, a series with one season does not; the libraries are scanned afterwards). If a file already exists: skip, replace or keep both.
-- Progress for every file with a STOP button, and a result list (done / failed and why). HISTORY keeps every move and copy, each with UNDO (a moved file goes back and the folders that were created are removed), and UNDO LAST BATCH. An extra source folder can be added for files that come from anywhere else.
-- Updates download much faster: the APK is fetched with 4 to 8 connections at once (a single connection to GitHub was far slower than the line), and an interrupted update resumes where it stopped. Checking the file after the download is faster too.
-- Tailscale is removed from the app (the remote-access switch and the Tailscale address row). The addon works on the home network only.
+What's new in 3.5.2
+- Fixed: movie and series posters were missing in the Radarr and Sonarr tabs. When a cover is not in the local cache yet, the app now loads it from TMDb / TheTVDB instead of leaving an empty box.
+- Tidier buttons: the movie, series and torrent screens now show one or two main buttons and a "More" menu for the rest (Refresh, Rescan, Delete; Verify, Reannounce, Queue, Remove), instead of two or three rows of buttons.
+- Sonarr: the Tasks card keeps "RSS Sync" and moves Refresh All, Rescan All and Backup into "More". The duplicate "Add Series" button on the empty list is gone (the one at the top stays).
