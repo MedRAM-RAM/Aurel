@@ -1,2 +1,4 @@
-What's new in 3.5.3
-- Stremio addon: a title that is in your Jellyfin library is now shown with Jellyfin's own details (name, poster, logo, overview, rating and episodes), so it looks the same in Stremio / Nuvio as in Jellyfin. Episodes you do not have yet are still listed so they can be streamed from Prowlarr. Titles that are not in the library keep using Cinemeta.
+What's new in 3.6.0
+- New: Discover, the new main screen. Browse popular, new and top rated movies and series and genre shelves, search titles, and add one with a single tap: Radarr or Sonarr adds it and downloads it automatically. Titles already in your library are marked.
+- The bottom bar keeps five items: Discover is in the middle, Activity moved to the menu.
+- Addons now update on their own: the Jellyfin subtitles plugin is checked against the new jellyarr-addons repository at most every 12 hours, downloaded, verified and installed when a newer version is out.

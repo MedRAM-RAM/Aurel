@@ -164,6 +164,10 @@ public final class JellyarrActivity extends AppCompatActivity
     private View cachedProwlarrView;
     private ProwlarrTabView prowlarrTabView;
     private static final int TAB_PROWLARR = 11;
+    /** Discover (movies and series to add): the main screen when the media stack is on. */
+    private static final int TAB_DISCOVER = 7;
+    private View cachedDiscoverView;
+    private com.jellyarr.app.discover.DiscoverView discoverView;
 
     // Containers
     private LinearLayout rootLayout;
@@ -559,6 +563,11 @@ public final class JellyarrActivity extends AppCompatActivity
         setupNetworkMonitor();
         registerUsbReceiver();
 
+        if (savedInstanceState == null && isMediaStackEnabled()) {
+            activeTab = TAB_DISCOVER;
+            updateBottomNavSelection();
+            renderActiveTab();
+        }
         if (savedInstanceState != null) {
             activeTab = savedInstanceState.getInt("activeTab", 0);
             updateBottomNavSelection();
@@ -1113,9 +1122,11 @@ public final class JellyarrActivity extends AppCompatActivity
         addNavTab(nav, -1, R.drawable.ic_menu, "Menu");
         addNavTab(nav, 0, R.drawable.ic_home, "Home");
         if (isMediaStackEnabled()) {
+            addNavTab(nav, TAB_DISCOVER, R.drawable.ic_discover, "Discover");
             addNavTab(nav, 1, R.drawable.ic_services, "Media");
         }
-        addNavTab(nav, 2, R.drawable.ic_activity, "Activity");
+        // Activity lives in the menu so the bar keeps five destinations.
+        if (!isMediaStackEnabled()) addNavTab(nav, 2, R.drawable.ic_activity, "Activity");
         addNavTab(nav, 3, R.drawable.ic_settings, "Settings");
     }
 
@@ -1255,6 +1266,9 @@ public final class JellyarrActivity extends AppCompatActivity
         } else if (tab == TAB_PROWLARR && prowlarrTabView == null) {
             prowlarrTabView = new ProwlarrTabView(this);
             v = cachedProwlarrView = prowlarrTabView.getView();
+        } else if (tab == TAB_DISCOVER && discoverView == null) {
+            discoverView = new com.jellyarr.app.discover.DiscoverView(this);
+            v = cachedDiscoverView = discoverView.getView();
         }
         if (v == null || contentContainer == null) return;
         v.setVisibility(View.GONE);
@@ -1457,6 +1471,11 @@ public final class JellyarrActivity extends AppCompatActivity
         if (cachedRadarrView != null) cachedRadarrView.setVisibility(activeTab == TAB_RADARR ? View.VISIBLE : View.GONE);
         if (cachedTransmissionView != null) cachedTransmissionView.setVisibility(activeTab == TAB_TRANSMISSION ? View.VISIBLE : View.GONE);
         if (cachedProwlarrView != null) cachedProwlarrView.setVisibility(activeTab == TAB_PROWLARR ? View.VISIBLE : View.GONE);
+        if (cachedDiscoverView != null) {
+            boolean show = activeTab == TAB_DISCOVER;
+            if (show && cachedDiscoverView.getVisibility() != View.VISIBLE && discoverView != null) discoverView.refresh();
+            cachedDiscoverView.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
         if (cachedPlaceholderView != null) {
             boolean ph = activeTab >= PLACEHOLDER_TAB_BASE && activeTab != TAB_RADARR && activeTab != TAB_TRANSMISSION
                     && activeTab != TAB_PROWLARR;
@@ -4599,7 +4618,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     refreshServicesTabUI();
                 });
             });
-            if (activeTab == 1) {
+            if (activeTab == 1 || activeTab == TAB_DISCOVER) {
                 activeTab = 0;
             }
         }
@@ -4720,7 +4739,7 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private boolean isDrawerTab(int tab) {
-        return tab == 5 || tab == 6 || tab >= PLACEHOLDER_TAB_BASE;
+        return tab == 5 || tab == 6 || tab >= PLACEHOLDER_TAB_BASE || (tab == 2 && isMediaStackEnabled());
     }
 
     private boolean isRtlLayout() {
@@ -4755,6 +4774,7 @@ public final class JellyarrActivity extends AppCompatActivity
         sideDrawerItems.removeAllViews();
         addDrawerItem(5, R.drawable.logo_jellyfin, "Jellyfin Library");
         if (isMediaStackEnabled()) {
+            addDrawerItem(2, R.drawable.ic_activity, "Activity");
             addDrawerItem(6, R.drawable.logo_sonarr, "Sonarr");
             View sep = new View(this);
             sep.setBackgroundColor(AppTheme.outline());
@@ -11322,6 +11342,9 @@ public final class JellyarrActivity extends AppCompatActivity
             card.postDelayed(() -> { if (pluginRefresh != null && isUiAlive()) pluginRefresh.run(); }, 15000);
         });
         pluginRefresh.run();
+        // Look for a newer plugin in the addons repository when this card is shown (at most every 12 hours).
+        com.jellyarr.app.services.AddonUpdater.checkInBackground(ctx, false,
+                () -> runOnUiThread(() -> { if (pluginRefresh != null && isUiAlive()) pluginRefresh.run(); }));
         return card;
     }
 
