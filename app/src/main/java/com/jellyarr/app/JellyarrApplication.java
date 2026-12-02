@@ -44,6 +44,7 @@ public class JellyarrApplication extends TermuxApplication {
             Log.e(TAG, "Failed to initialize unified JellyarrMedia storage directories", e);
         }
         // Stremio addon (in-process HTTP server), only when the user turned it on.
-        try { com.jellyarr.app.services.StremioBridge.getInstance().startIfEnabled(context); } catch (Throwable ignored) {}
+        // Code addons (the Stremio & Nuvio addon): loaded and started in the background.
+        new Thread(() -> { try { com.jellyarr.app.services.AddonManager.get(context).startAll(); } catch (Throwable ignored) {} }, "addons-start").start();
     }
 }

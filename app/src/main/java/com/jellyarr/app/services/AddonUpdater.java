@@ -45,7 +45,7 @@ public final class AddonUpdater {
         running = true;
         new Thread(() -> {
             try {
-                String r = check(c);
+                String r = check(c, force);
                 p.edit().putLong("last", System.currentTimeMillis()).putString("result", r == null ? "" : r).apply();
             } catch (Throwable t) {
                 Log.w(TAG, "check failed: " + t.getMessage());
@@ -57,25 +57,101 @@ public final class AddonUpdater {
     }
 
     /** One check. Returns a short note of what changed, or null when nothing did. Blocking. */
-    static String check(Context c) throws Exception {
-        JSONObject index = new JSONObject(new String(get(indexUrl, 256 * 1024), StandardCharsets.UTF_8));
+    static String check(Context c, boolean force) throws Exception {
+        String text = new String(get(indexUrl, 256 * 1024), StandardCharsets.UTF_8);
+        JSONObject index = new JSONObject(text);
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("index", text).apply();
         JSONArray addons = index.optJSONArray("addons");
+        StringBuilder notes = new StringBuilder();
         for (int i = 0; addons != null && i < addons.length(); i++) {
             JSONObject a = addons.optJSONObject(i);
-            if (a == null || !"jellyfin-subtitles".equals(a.optString("id"))) continue;
-            String version = a.optString("version");
+            if (a == null) continue;
+            String id = a.optString("id"), version = a.optString("version");
             if (!version.matches("\\d+(\\.\\d+){1,3}")) continue;
-            String have = JellyfinSubtitlesPlugin.bundledVersion(c);
-            if (have != null && JellyfinSubtitlesPlugin.compare(version, have) <= 0) return null;
-            downloadJellyfinPlugin(c, a.optString("url"), a.optString("sha256"), version);
-            Log.i(TAG, "downloaded Jellyfin plugin " + version);
-            // Jellyfin already has an older copy: bring it up to date now (it loads at the next start).
-            if (JellyfinSubtitlesPlugin.isAutoInstall(c) && JellyfinSubtitlesPlugin.installedVersion() != null) {
-                JellyfinSubtitlesPlugin.install(c);
+            try {
+                String note = null;
+                if ("jellyfin-subtitles".equals(id)) note = updateJellyfinPlugin(c, a, version, force);
+                else if (AddonManager.STREMIO.equals(id) && "dex".equals(a.optString("kind"))) note = updateDex(c, a, version, force);
+                if (note != null) notes.append(notes.length() > 0 ? ", " : "").append(note);
+            } catch (Throwable t) {
+                Log.w(TAG, id + ": " + t.getMessage());
             }
-            return "jellyfin-subtitles " + version;
         }
+        return notes.length() == 0 ? null : notes.toString();
+    }
+
+    /** A check that was asked for (Install / Update): always installs what is newer; throws when it cannot. Blocking. */
+    public static String checkNow(Context c) throws Exception {
+        String r = check(c, true);
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("last", System.currentTimeMillis()).apply();
+        return r;
+    }
+
+    /** The version the last check saw in the index for this addon, or null. */
+    public static String availableVersion(Context c, String id) {
+        try {
+            String text = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("index", null);
+            if (text == null) return null;
+            JSONArray addons = new JSONObject(text).optJSONArray("addons");
+            for (int i = 0; addons != null && i < addons.length(); i++) {
+                JSONObject a = addons.optJSONObject(i);
+                if (a != null && id.equals(a.optString("id"))) return a.optString("version", null);
+            }
+        } catch (Throwable ignored) { }
         return null;
+    }
+
+    private static String updateJellyfinPlugin(Context c, JSONObject a, String version, boolean force) throws Exception {
+        String have = JellyfinSubtitlesPlugin.bundledVersion(c);
+        if (have != null && JellyfinSubtitlesPlugin.compare(version, have) <= 0) return null;
+        downloadJellyfinPlugin(c, a.optString("url"), a.optString("sha256"), version);
+        Log.i(TAG, "downloaded Jellyfin plugin " + version);
+        // Jellyfin already has an older copy: bring it up to date now (it loads at the next start).
+        if (JellyfinSubtitlesPlugin.isAutoInstall(c) && JellyfinSubtitlesPlugin.installedVersion() != null) {
+            JellyfinSubtitlesPlugin.install(c);
+        }
+        return "jellyfin-subtitles " + version;
+    }
+
+    /** A code addon: a zip with addon.jar and meta.json. Stored verified; it runs from the next start or an explicit reload. */
+    private static String updateDex(Context c, JSONObject a, String version, boolean force) throws Exception {
+        AddonManager m = AddonManager.get(c);
+        String id = a.getString("id");
+        if (m.isRemoved(id) && !force) return null;
+        String have = m.installedVersion(id);
+        if (have != null) {
+            if (JellyfinSubtitlesPlugin.compare(version, have) <= 0) return null;
+            if (!force && !m.isAutoUpdate(id)) return null;
+        }
+        String url = a.optString("url");
+        if (!url.startsWith("https://github.com/MedRAM-RAM/jellyarr-addons/releases/download/")) throw new IllegalStateException("unexpected addon address");
+        if (a.optInt("api", 1) > com.jellyarr.addons.api.Addon.API_VERSION) throw new IllegalStateException("addon needs a newer app");
+        byte[] zip = get(url, MAX_ZIP);
+        String sha = a.optString("sha256");
+        if (sha.isEmpty() || !sha.equalsIgnoreCase(hex(MessageDigest.getInstance("SHA-256").digest(zip)))) {
+            throw new IllegalStateException("addon checksum does not match");
+        }
+        byte[] jar = null, meta = null;
+        try (ZipInputStream zin = new ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+            ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                String name = new File(e.getName()).getName(); // flat: no folders, no ".." paths
+                if (e.isDirectory() || !(name.equals("addon.jar") || name.equals("meta.json"))) continue;
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16 * 1024];
+                int n;
+                while ((n = zin.read(buf)) > 0) bos.write(buf, 0, n);
+                if (name.equals("addon.jar")) jar = bos.toByteArray(); else meta = bos.toByteArray();
+            }
+        }
+        if (jar == null || meta == null) throw new IllegalStateException("addon archive is incomplete");
+        JSONObject mj = new JSONObject(new String(meta, StandardCharsets.UTF_8));
+        if (!id.equals(mj.optString("id")) || !version.equals(mj.optString("version"))) {
+            throw new IllegalStateException("addon version does not match its index");
+        }
+        m.storeDownload(id, jar, new String(meta, StandardCharsets.UTF_8));
+        Log.i(TAG, "downloaded addon " + id + " " + version);
+        return id + " " + version;
     }
 
     private static void downloadJellyfinPlugin(Context c, String url, String sha256, String version) throws Exception {

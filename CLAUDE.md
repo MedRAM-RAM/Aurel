@@ -26,10 +26,16 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
 - The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
-- Stremio addon: `services/StremioBridge.java` (port 7070, secret key in every URL). Everything goes through
-  that one port: Jellyfin streams are proxied, the Jellyfin token and API keys (SubDL) must never
-  appear in a URL or a log line. Test it against fake Jellyfin servers; real Cinemeta and
-  OpenSubtitles work from the sandbox once their hosts are allowed.
+- Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/jellyarr-addons** and are
+  installed, updated and removed from Settings > Addons (`JellyarrActivity.buildAddonsSection`). The Stremio addon is a
+  code addon: a jar with classes.dex that `services/AddonManager` loads with a DexClassLoader and drives through
+  `com.jellyarr.addons.api.Addon` / `Host` (the same two files as in the addons repo: change both together). It draws its
+  own settings from `Addon.describe()`, so a new setting needs no app release. `services/AddonUpdater` reads the latest
+  release's `addons.json` (every 12 h), checks the SHA-256, stores it under files/addons; CI bundles the newest copy as an
+  asset (`assets/addons/stremio-bridge/`, offline fallback). The newest of download and bundled copy runs.
+- The addon (code in the addons repo: `StremioBridge`, port 7070, secret key in every URL) plays the Jellyfin library and
+  serves subtitles. The Jellyfin token and API keys (SubDL) must never appear in a URL or a log line. Its tests
+  (`StremioBridgeTest`, ...) run in the addons repo.
 - The addon plays the Jellyfin library and serves subtitles, nothing else: no torrent streaming (TorrServer and the Prowlarr
   search were removed in 3.7.0, `MediaServiceManager.removeLegacyTorrServer` cleans old installs) and no catalog lists.
   Titles not in the library are shown by their own addons; ours only adds subtitles to them.
