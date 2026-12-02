@@ -25,11 +25,17 @@ The owner wants every app build published as a GitHub **release**, not left as a
 ## Working here
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
-- The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission, TorrServer) run as native processes managed by `MediaServiceManager`.
+- The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
 - Stremio addon: `services/StremioBridge.java` (port 7070, secret key in every URL). Everything goes through
-  that one port: Jellyfin/TorrServer streams are proxied, the Jellyfin token and API keys (SubDL) must never
-  appear in a URL or a log line. Test it against fake Jellyfin/Prowlarr/TorrServer servers; real Cinemeta and
+  that one port: Jellyfin streams are proxied, the Jellyfin token and API keys (SubDL) must never
+  appear in a URL or a log line. Test it against fake Jellyfin servers; real Cinemeta and
   OpenSubtitles work from the sandbox once their hosts are allowed.
+- The addon plays the Jellyfin library and serves subtitles, nothing else: no torrent streaming (TorrServer and the Prowlarr
+  search were removed in 3.7.0, `MediaServiceManager.removeLegacyTorrServer` cleans old installs) and no catalog lists.
+  Titles not in the library are shown by their own addons; ours only adds subtitles to them.
+- Discover (`discover/`, Compose): adding a series asks which episodes (`Monitor`: whole, latest, future, missing, first,
+  or picked seasons). Picked seasons are added with Sonarr's monitor "none" and then switched on with a PUT, because
+  Sonarr's add options overwrite the seasons' flags. Choices live in `DiscoverPrefs`.
 - No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
   `MediaServiceManager.removeLegacyTunnel` deletes old cloudflared installs). Do not bring a public address back.
 - Finished downloads: `services/AutoImport.java` (every 10 min and CHECK in the Media tab card `ImportNoticeView`)
