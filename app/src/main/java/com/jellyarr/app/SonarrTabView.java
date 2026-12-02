@@ -542,11 +542,6 @@ public final class SonarrTabView {
             if (seriesCache.length() == 0) {
                 LinearLayout box = UiKit.column(act);
                 box.addView(UiKit.empty(act, I18n.tr("No series yet"), I18n.tr("Add a show and Sonarr will find its episodes.")));
-                Button add = UiKit.tonal(act, I18n.tr("Add Series"), v -> showAddDialog());
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
-                lp.gravity = Gravity.CENTER_HORIZONTAL;
-                lp.bottomMargin = dp(20);
-                box.addView(add, lp);
                 seriesRows.addView(box, new LinearLayout.LayoutParams(-1, -2));
             } else {
                 seriesRows.addView(UiKit.empty(act, I18n.tr("No matches"), I18n.tr("Try another filter or search term.")),
@@ -763,13 +758,14 @@ public final class SonarrTabView {
 
         Button search = UiKit.primary(act, I18n.tr("Automatic search"), v ->
                 runAction(v, api -> { api.searchSeries(id); return null; }, "Search started for monitored episodes.", null));
-        Button refreshBtn = UiKit.outline(act, I18n.tr("Refresh"), v ->
-                runAction(v, api -> { api.refreshSeries(id); return null; }, "Refresh queued.", null));
-        Button rescan = UiKit.outline(act, I18n.tr("Rescan"), v ->
-                runAction(v, api -> { api.rescanSeries(id); return null; }, "Disk rescan queued.", null));
-        card.addView(UiKit.buttonRow(act, search, refreshBtn, rescan));
-        Button del = UiKit.danger(act, I18n.tr("Delete Series"), v -> confirmDeleteSeries(series));
-        card.addView(UiKit.buttonRow(act, del));
+        final Button[] moreRef = new Button[1];
+        moreRef[0] = UiKit.more(act, I18n.tr("More"),
+                new String[] { I18n.tr("Refresh"), I18n.tr("Rescan"), "!" + I18n.tr("Delete Series") },
+                new Runnable[] {
+                    () -> runAction(moreRef[0], api -> { api.refreshSeries(id); return null; }, "Refresh queued.", null),
+                    () -> runAction(moreRef[0], api -> { api.rescanSeries(id); return null; }, "Disk rescan queued.", null),
+                    () -> confirmDeleteSeries(series) });
+        card.addView(UiKit.buttonRow(act, search, moreRef[0]));
         detailRoot.addView(card);
 
         // seasons, newest first
@@ -2040,14 +2036,14 @@ public final class SonarrTabView {
         c = sysCard("Tasks");
         Button rss = UiKit.outline(act, I18n.tr("RSS Sync"), v ->
                 runAction(v, api -> { api.simpleCommand("RssSync"); return null; }, "RSS sync queued.", null));
-        Button refreshAll = UiKit.outline(act, I18n.tr("Refresh All"), v ->
-                runAction(v, api -> { api.simpleCommand("RefreshSeries"); return null; }, "Refresh queued for every series.", null));
-        c.addView(UiKit.buttonRow(act, rss, refreshAll));
-        Button rescanAll = UiKit.outline(act, I18n.tr("Rescan All"), v ->
-                runAction(v, api -> { api.simpleCommand("RescanSeries"); return null; }, "Rescan queued for every series.", null));
-        Button backup = UiKit.outline(act, I18n.tr("Backup"), v ->
-                runAction(v, api -> { api.simpleCommand("Backup"); return null; }, "Backup queued.", null));
-        c.addView(UiKit.buttonRow(act, rescanAll, backup));
+        final Button[] moreRef = new Button[1];
+        moreRef[0] = UiKit.more(act, I18n.tr("More"),
+                new String[] { I18n.tr("Refresh All"), I18n.tr("Rescan All"), I18n.tr("Backup") },
+                new Runnable[] {
+                    () -> runAction(moreRef[0], api -> { api.simpleCommand("RefreshSeries"); return null; }, "Refresh queued for every series.", null),
+                    () -> runAction(moreRef[0], api -> { api.simpleCommand("RescanSeries"); return null; }, "Rescan queued for every series.", null),
+                    () -> runAction(moreRef[0], api -> { api.simpleCommand("Backup"); return null; }, "Backup queued.", null) });
+        c.addView(UiKit.buttonRow(act, rss, moreRef[0]));
 
         TextView note = UiKit.caption(act, I18n.tr("Indexers and download clients are managed by Prowlarr and the Services tab. Advanced settings are in Sonarr's own web interface."));
         note.setPadding(dp(4), 0, dp(4), 0);
@@ -2369,17 +2365,22 @@ public final class SonarrTabView {
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         iv.setBackground(UiKit.shape(act, AppTheme.inner(), 0, 8));
         iv.setClipToOutline(true);
-        String url = null;
+        String url = null, localUrl = "", remoteUrl = "";
         JSONArray imgs = series.optJSONArray("images");
         for (int i = 0; imgs != null && i < imgs.length(); i++) {
             JSONObject im = imgs.optJSONObject(i);
             if (im == null || !"poster".equals(im.optString("coverType", ""))) continue;
             String local = im.optString("url", "");
             String remote = im.optString("remoteUrl", "");
-            url = series.optInt("id") > 0 && !local.isEmpty() ? local : (!remote.isEmpty() ? remote : local);
+            if (remote.startsWith("http://")) remote = "https://" + remote.substring(7);
+            if (local.startsWith("http")) { if (remote.isEmpty()) remote = local; local = ""; }
+            localUrl = series.optInt("id") > 0 ? local : "";
+            remoteUrl = remote;
+            url = !localUrl.isEmpty() ? localUrl : remoteUrl;
             break;
         }
         if (url == null || url.isEmpty()) return iv;
+        final String fLocal = localUrl, fRemote = remoteUrl;
         final int maxPx = dp(wDp) * 3 / 2;
         final String key = (maxPx <= 400 ? "s:" : "l:") + url;
         final String u = url;
@@ -2403,6 +2404,7 @@ public final class SonarrTabView {
                 Bitmap bmp = null;
                 try {
                     bmp = SonarrApi.get(act).loadImage(u, maxPx);
+                    if (bmp == null && !fLocal.isEmpty() && !fRemote.isEmpty()) bmp = SonarrApi.get(act).loadImage(fRemote, maxPx);
                 } catch (Throwable ignored) {
                     // placeholder stays
                 }

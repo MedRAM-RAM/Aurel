@@ -1076,16 +1076,16 @@ public final class TransmissionTabView {
                     return null;
                 }, wasStopped ? "Resumed." : "Paused.");
             });
-            Button verify = UiKit.outline(act, I18n.tr("Verify"), v ->
-                    runAction(v, api -> { api.torrentVerify(ids); return null; }, "Verifying local data…"));
-            Button announce = UiKit.outline(act, I18n.tr("Reannounce"), v ->
-                    runAction(v, api -> { api.torrentReannounce(ids); return null; }, "Reannounce requested."));
-            card.addView(UiKit.buttonRow(act, toggle, verify, announce));
-
             Button move = UiKit.outline(act, I18n.tr("Move"), v -> showMoveDialog(id, last.optString("downloadDir", "")));
-            Button queue = UiKit.outline(act, I18n.tr("Queue"), v -> showQueueDialog(id));
-            Button remove = UiKit.danger(act, I18n.tr("Remove"), v -> showRemoveDialog(id, last.optString("name", "")));
-            LinearLayout r2 = UiKit.buttonRow(act, move, queue, remove);
+            final Button[] moreRef = new Button[1];
+            moreRef[0] = UiKit.more(act, I18n.tr("More"),
+                    new String[] { I18n.tr("Verify"), I18n.tr("Reannounce"), I18n.tr("Queue"), "!" + I18n.tr("Remove") },
+                    new Runnable[] {
+                        () -> runAction(moreRef[0], api -> { api.torrentVerify(ids); return null; }, "Verifying local data…"),
+                        () -> runAction(moreRef[0], api -> { api.torrentReannounce(ids); return null; }, "Reannounce requested."),
+                        () -> showQueueDialog(id),
+                        () -> showRemoveDialog(id, last.optString("name", "")) });
+            LinearLayout r2 = UiKit.buttonRow(act, toggle, move, moreRef[0]);
             card.addView(r2);
             root.addView(card);
 
