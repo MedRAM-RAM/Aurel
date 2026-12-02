@@ -63,8 +63,6 @@ public class NetworkUtils {
                     label = "Ethernet";
                 } else if (name.startsWith("ap") || name.startsWith("softap")) {
                     label = "Hotspot";
-                } else if (name.startsWith("tailscale")) {
-                    label = "Tailscale";
                 } else {
                     label = "LAN (" + name + ")";
                 }
@@ -76,10 +74,7 @@ public class NetworkUtils {
                         String ip = addr.getHostAddress();
                         if (ip == null) continue;
                         if (ip.startsWith("192.0.0.")) continue; // cellular / CLAT
-                        if (isTailscaleIp(ip)) {
-                            list.add(new LanEndpoint(name, ip, "Tailscale"));
-                        } else if (!isTun) {
-                            if (ip.startsWith("100.64.")) continue; // non-Tailscale carrier CGNAT
+                        if (!isTun && !isCgnatIp(ip)) {
                             list.add(new LanEndpoint(name, ip, label));
                         }
                     }
@@ -90,9 +85,9 @@ public class NetworkUtils {
     }
 
     /**
-     * Determines whether an IPv4 address belongs to the Tailscale CGNAT range (100.64.0.0/10).
+     * Determines whether an IPv4 address is in the carrier-grade NAT range (100.64.0.0/10): never a home-network address.
      */
-    public static boolean isTailscaleIp(String ip) {
+    public static boolean isCgnatIp(String ip) {
         if (ip == null) return false;
         if (ip.startsWith("100.")) {
             try {
@@ -154,7 +149,7 @@ public class NetworkUtils {
 
                 if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("pdp")
                         || name.startsWith("radio") || name.startsWith("dummy") || name.startsWith("tun")
-                        || name.startsWith("tailscale") || name.startsWith("sit") || name.startsWith("gre")
+                        || name.startsWith("sit") || name.startsWith("gre")
                         || name.startsWith("ifb") || name.startsWith("ip_vti")) {
                     continue;
                 }
@@ -178,7 +173,7 @@ public class NetworkUtils {
                     if (!addr.isLoopbackAddress() && addr instanceof Inet4Address) {
                         String ip = addr.getHostAddress();
                         if (ip == null) continue;
-                        if (isTailscaleIp(ip)) continue;
+                        if (isCgnatIp(ip)) continue;
                         if (ip.startsWith("192.0.0.") || ip.startsWith("100.64.")) continue;
 
                         if (name.startsWith("wlan")) {
@@ -207,7 +202,7 @@ public class NetworkUtils {
      * 3. Access Point / Hotspot (ap*, softap*)
      *
      * Filters out cellular interfaces (rmnet, ccmni, pdp, radio), virtual/tunnel interfaces
-     * (tun, tailscale, dummy, sit, gre, ifb, ip_vti), and CGNAT cellular ranges.
+     * (tun, dummy, sit, gre, ifb, ip_vti), and CGNAT cellular ranges.
      */
     public static String getRawLanIp() {
         try {
@@ -223,7 +218,7 @@ public class NetworkUtils {
                 // Exclude cellular, vpn, tunnel, and loopback virtual interfaces
                 if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("pdp")
                         || name.startsWith("radio") || name.startsWith("dummy") || name.startsWith("tun")
-                        || name.startsWith("tailscale") || name.startsWith("sit") || name.startsWith("gre")
+                        || name.startsWith("sit") || name.startsWith("gre")
                         || name.startsWith("ifb") || name.startsWith("ip_vti")) {
                     continue;
                 }
@@ -234,7 +229,7 @@ public class NetworkUtils {
                     if (!addr.isLoopbackAddress() && addr instanceof Inet4Address) {
                         String ip = addr.getHostAddress();
                         if (ip == null) continue;
-                        if (isTailscaleIp(ip)) continue;
+                        if (isCgnatIp(ip)) continue;
                         if (ip.startsWith("192.0.0.") || ip.startsWith("100.64.")) continue; // CGNAT / cellular
 
                         // Priority 1: Wi-Fi interface (wlan)
@@ -271,45 +266,5 @@ public class NetworkUtils {
      */
     public static String getLanAddress() {
         return getLanAddress(8096);
-    }
-
-    /**
-     * Resolves the active Tailscale IPv4 address if connected to a Tailnet.
-     */
-    public static String getRawTailscaleIp() {
-        try {
-            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
-            if (ifaces == null) return null;
-            while (ifaces.hasMoreElements()) {
-                NetworkInterface intf = ifaces.nextElement();
-                if (!intf.isUp() || intf.isLoopback()) continue;
-                Enumeration<InetAddress> addrs = intf.getInetAddresses();
-                while (addrs.hasMoreElements()) {
-                    InetAddress addr = addrs.nextElement();
-                    if (!addr.isLoopbackAddress() && addr instanceof Inet4Address) {
-                        String ip = addr.getHostAddress();
-                        if (isTailscaleIp(ip)) {
-                            return ip;
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    /**
-     * Resolves the Tailscale HTTP URL for a given port.
-     */
-    public static String getTailscaleAddress(int port) {
-        String ip = getRawTailscaleIp();
-        return ip != null ? "http://" + ip + ":" + port : null;
-    }
-
-    /**
-     * Resolves the Tailscale HTTP URL for Jellyfin (port 8096).
-     */
-    public static String getTailscaleAddress() {
-        return getTailscaleAddress(8096);
     }
 }

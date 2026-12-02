@@ -71,6 +71,69 @@ public final class AutomationPrefs {
                 .apply();
     }
 
+    // ---- Finished downloads after import (one setting; replaces "delete finished downloads" + "keep the copy") ----
+
+    /** Deleted as soon as Radarr / Sonarr (or the app) put it in the library. */
+    public static final String AFTER_IMPORT_NOW = "now";
+    public static final String AFTER_IMPORT_24H = "24h";
+    public static final String AFTER_IMPORT_3D = "3d";
+    public static final String AFTER_IMPORT_7D = "7d";
+    /** Never deleted by the app. */
+    public static final String AFTER_IMPORT_KEEP = "keep";
+    private static final String KEY_AFTER_IMPORT = "downloads_after_import";
+
+    /**
+     * What happens to a download (torrent + files in Downloads) once its files are in the library. The first time,
+     * it is derived from the two old settings: "manual" copy retention keeps everything, otherwise the old cleanup
+     * period (or the old retention period) is used, else "now".
+     */
+    public static String getAfterImport(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        String v = p.getString(KEY_AFTER_IMPORT, null);
+        if (v != null) return v;
+        String retention = ctx.getApplicationContext().getSharedPreferences("fishbowl_storage", Context.MODE_PRIVATE)
+                .getString("staging_retention_policy", "immediate");
+        if ("manual".equals(retention) || "torrent_removed".equals(retention)) v = AFTER_IMPORT_KEEP;
+        else if ("24h".equals(retention)) v = AFTER_IMPORT_24H;
+        else if ("3d".equals(retention)) v = AFTER_IMPORT_3D;
+        else if ("7d".equals(retention)) v = AFTER_IMPORT_7D;
+        else if (p.getBoolean(KEY_CLEANUP_ENABLED, false)) {
+            int h = getCleanupHours(ctx);
+            v = h <= 24 ? AFTER_IMPORT_24H : h <= 72 ? AFTER_IMPORT_3D : AFTER_IMPORT_7D;
+        } else v = AFTER_IMPORT_NOW;
+        setAfterImport(ctx, v);
+        return v;
+    }
+
+    public static void setAfterImport(Context ctx, String v) {
+        prefs(ctx).edit().putString(KEY_AFTER_IMPORT, v).apply();
+        // the duplicate purge of MediaStorageManager follows the same choice
+        String retention = AFTER_IMPORT_NOW.equals(v) ? "immediate" : AFTER_IMPORT_KEEP.equals(v) ? "manual" : v;
+        ctx.getApplicationContext().getSharedPreferences("fishbowl_storage", Context.MODE_PRIVATE)
+                .edit().putString("staging_retention_policy", retention).apply();
+    }
+
+    /** Milliseconds a download is kept after import, or -1 for never deleted. */
+    public static long afterImportDelayMs(String v) {
+        switch (v == null ? AFTER_IMPORT_NOW : v) {
+            case AFTER_IMPORT_KEEP: return -1;
+            case AFTER_IMPORT_24H: return 24 * 3600_000L;
+            case AFTER_IMPORT_3D: return 3 * 24 * 3600_000L;
+            case AFTER_IMPORT_7D: return 7 * 24 * 3600_000L;
+            default: return 0;
+        }
+    }
+
+    public static String afterImportLabel(String v) {
+        switch (v == null ? AFTER_IMPORT_NOW : v) {
+            case AFTER_IMPORT_KEEP: return "Keep (delete by hand)";
+            case AFTER_IMPORT_24H: return "Keep seeding 24 hours, then delete";
+            case AFTER_IMPORT_3D: return "Keep seeding 3 days, then delete";
+            case AFTER_IMPORT_7D: return "Keep seeding 7 days, then delete";
+            default: return "Delete as soon as it is in the library";
+        }
+    }
+
     // ---- Transmission auto-recheck on error (default ON) --------------------------------------
 
     public static boolean isAutoRecheckEnabled(Context ctx) {

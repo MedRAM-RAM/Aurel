@@ -2273,8 +2273,10 @@ public final class MediaStorageManager {
         try {
             StagingAnalysisReport report = scanStagingAndDuplicates();
             int cleaned = 0;
+            // only with "delete as soon as it is in the library"; longer keeps are handled by the downloads cleanup
+            boolean purge = RETENTION_IMMEDIATE_ON_IMPORT.equals(getRetentionPolicy());
             for (StagingMediaItem item : report.items) {
-                if (item.isPhysicalDuplicate && item.libraryFile != null && item.libraryFile.exists() && item.libraryFile.length() == item.sizeBytes) {
+                if (purge && item.isPhysicalDuplicate && item.libraryFile != null && item.libraryFile.exists() && item.libraryFile.length() == item.sizeBytes) {
                     if (cleanupStagingFile(item, true)) {
                         cleaned++;
                         Log.i(TAG, "[AutoPurge] Cleaned physical duplicate: " + item.stagingFile.getName() + " (" + formatBytes(item.sizeBytes) + ")");

@@ -548,6 +548,30 @@ public final class RadarrApi {
         call("PUT", "/config/naming/" + cfg.optInt("id", 1), cfg.toString(), 30000);
     }
 
+    /** POST /command and returns the queued command (its "id" is used with {@link #commandStatus}). */
+    public JSONObject startCommand(JSONObject body) throws Exception {
+        String r = call("POST", "/command", body.toString(), 30000).trim();
+        return r.startsWith("{") ? new JSONObject(r) : new JSONObject();
+    }
+
+    /** GET /command/{id}: status (queued, started, completed, failed...), message and exception. */
+    public JSONObject commandStatus(int id) throws Exception {
+        return obj("/command/" + id);
+    }
+
+    /** Recent "downloadFolderImported" history records (data.droppedPath = the file that was imported). */
+    public JSONArray recentImports(int pageSize) throws Exception {
+        String r = call("GET", "/history?page=1&pageSize=" + pageSize + "&sortKey=date&sortDirection=descending", null, 60000).trim();
+        JSONObject o = r.startsWith("{") ? new JSONObject(r) : new JSONObject();
+        JSONArray recs = o.optJSONArray("records");
+        JSONArray out = new JSONArray();
+        for (int i = 0; recs != null && i < recs.length(); i++) {
+            JSONObject h = recs.optJSONObject(i);
+            if (h != null && "downloadFolderImported".equalsIgnoreCase(h.optString("eventType"))) out.put(h);
+        }
+        return out;
+    }
+
     /** Files Radarr could import from {@code folder} (GET /manualimport). Scanning a large folder can take a while. */
     public JSONArray manualImportCandidates(String folder) throws Exception {
         String r = call("GET", "/manualimport?folder=" + enc(folder) + "&filterExistingFiles=true", null, 120000).trim();

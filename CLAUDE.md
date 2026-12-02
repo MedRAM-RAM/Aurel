@@ -12,6 +12,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build. The app does not treat
   a build with the same version as new, so the update bar and the cancel-download feature misbehave otherwise.
+- **Release notes = only this release's changes.** Before publishing, replace `app/src/main/assets/release_notes.txt`
+  (shown in the app's update dialog and used as the GitHub release text) with `What's new in <version>` and only
+  what changed since the previous build. Never keep the notes of earlier versions in it.
 - **While an update is downloading, show that it is in progress** ("جاري التنزيل" / "downloading") in the update bar.
 
 ## Always publish the site too
@@ -29,6 +32,18 @@ The owner wants every app build published as a GitHub **release**, not left as a
   OpenSubtitles work from the sandbox once their hosts are allowed.
 - No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
   `MediaServiceManager.removeLegacyTunnel` deletes old cloudflared installs). Do not bring a public address back.
+- Finished downloads: `services/AutoImport.java` (every 10 min and CHECK in the Media tab card `ImportNoticeView`)
+  looks at files in Downloads/radarr|sonarr that are not in an unfinished torrent and not in Radarr/Sonarr's import
+  history; imports with importMode "copy", waits for the command and checks the movie/episode got a file, else the app
+  copies it into the movie/season folder and rescans. Unknown files: `services/MediaNameParser.java` (old Fishbowl
+  parser), added only on the same title + year when not in the library; the rest waits for the user. Downloads are
+  deleted only after import, by `TransmissionAutoCleanup` per `AutomationPrefs.getAfterImport` (one setting).
+  Keep `MediaNameParserTest` green.
+- Organizer (Media tab > Organize files, `OrganizeScreen`): `OrganizePlanner` decides destinations (old script's season
+  rule + library-aware), `OrganizeExecutor` moves/copies with conflict policy, `OrganizeJournal` records for undo; the
+  "Radarr / Sonarr first" engine is `AutoImport.organizeOne`. Keep `OrganizePlannerTest` / `OrganizeExecutorTest` green.
+- Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
+  `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly

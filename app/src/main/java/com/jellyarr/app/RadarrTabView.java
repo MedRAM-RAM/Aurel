@@ -1080,6 +1080,11 @@ public final class RadarrTabView {
                 rootLabels[i] = rootPaths[i] + (free > 0 ? "  ·  " + trf("{0} free", fmtSize(free)) : "");
                 if (rootPaths[i].equals(sp.getString("root", ""))) rootSel = i;
             }
+            // The Jellyarr Movies folder comes first: it is the one Jellyfin reads and library auto-delete cleans.
+            String jellyarrMovies = MediaStorageManager.getInstance(act).getMoviesDir().getAbsolutePath();
+            for (int i = 0; i < rootPaths.length; i++) {
+                if (rootPaths[i].replaceAll("/+$", "").equals(jellyarrMovies)) { rootSel = i; break; }
+            }
             final String[] profNames = new String[profiles.length()];
             final int[] profIds = new int[profiles.length()];
             int profSel = 0;

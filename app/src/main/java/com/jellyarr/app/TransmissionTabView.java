@@ -1585,6 +1585,16 @@ public final class TransmissionTabView {
 
         final EditText dir = field(c, "Download folder (optional)", "", true);
         dir.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        // Folders Radarr / Sonarr watch (their Transmission category): a torrent saved there is picked up, renamed
+        // and moved into their library by Radarr / Sonarr themselves, when the movie / series is in their library.
+        final MediaStorageManager msmAdd = MediaStorageManager.getInstance(act);
+        if (msmAdd != null) {
+            final String radarrDir = msmAdd.getRadarrDownloadsDir().getAbsolutePath();
+            final String sonarrDir = msmAdd.getSonarrDownloadsDir().getAbsolutePath();
+            c.addView(UiKit.buttonRow(act,
+                    UiKit.outline(act, I18n.tr("Movie → Radarr"), v -> dir.setText(radarrDir)),
+                    UiKit.outline(act, I18n.tr("Series → Sonarr"), v -> dir.setText(sonarrDir))));
+        }
         final Switch paused = switchRow(c, "Start paused", null, false);
 
         Button paste = UiKit.outline(act, I18n.tr("Paste"), v -> {
@@ -1602,7 +1612,7 @@ public final class TransmissionTabView {
         c.addView(UiKit.buttonRow(act, paste, add));
         content.addView(c);
 
-        TextView note = UiKit.caption(act, I18n.tr("Torrents added here are not tracked by Sonarr or Radarr. Use their tabs to grab releases they should import."));
+        TextView note = UiKit.caption(act, I18n.tr("Saved in the Radarr / Sonarr folder, a finished torrent is imported by Radarr / Sonarr (renamed and moved into the library Jellyfin reads) when the movie or series is in their library. Other folders are not imported."));
         note.setPadding(dp(4), 0, dp(4), 0);
         content.addView(note);
 
