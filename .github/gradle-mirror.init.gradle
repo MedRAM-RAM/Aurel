@@ -1,0 +1,10 @@
+// Puts Google's copy of Maven Central first: Maven Central rate-limits shared CI runners (HTTP 429).
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories { maven { url mirror } }
+    settings.dependencyResolutionManagement.repositories { maven { url mirror } }
+}
+allprojects {
+    buildscript { repositories { maven { url mirror } } }
+    repositories { maven { url mirror } }
+}

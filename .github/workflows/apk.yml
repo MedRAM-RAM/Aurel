@@ -1,0 +1,89 @@
+name: Build APK (Aurel)
+
+on:
+  push:
+    branches: [ main, 'ccr-*', 'claude/**', 'feature/**' ]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'beta = pre-release, stable = full release'
+        required: false
+        default: 'beta'
+        type: choice
+        options: [beta, stable]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Release APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NDK_VERSION: 29.0.14206865
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Rust with the Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install the Dioxus CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: dioxus-cli@0.7.11
+
+      - name: Android NDK and Gradle mirror
+        run: |
+          SDKM="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;${NDK_VERSION}" > /dev/null
+          echo "NDK_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          mkdir -p ~/.gradle/init.d && cp .github/gradle-mirror.init.gradle ~/.gradle/init.d/mirror.gradle
+
+      - name: Rust tests
+        run: cargo test
+
+      - name: Build with dx
+        run: dx bundle --platform android --release --target aarch64-linux-android
+
+      - name: Version, signing and APK
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          CODE=$(( 1000 + GITHUB_RUN_NUMBER ))
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cd target/dx/aurel/release/android/app
+          python3 "$GITHUB_WORKSPACE/.github/patch-android.py" app/build.gradle.kts "$CODE" "$VERSION" "$GITHUB_WORKSPACE/keystore/aurel-untrusted.jks"
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/Aurel-v${VERSION}-arm64.apk"
+          BT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/$(ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs "$GITHUB_WORKSPACE/out/Aurel-v${VERSION}-arm64.apk" | head -2
+          cd "$GITHUB_WORKSPACE/out" && sha256sum "Aurel-v${VERSION}-arm64.apk" > "Aurel-v${VERSION}-arm64.apk.sha256"
+          ls -l
+
+      - name: Publish as a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}-${VERSION}"
+          FLAGS="--prerelease"
+          if [ "${{ inputs.channel }}" = "stable" ]; then FLAGS="--latest"; fi
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" $FLAGS \
+            --title "Aurel ${VERSION} (build ${GITHUB_RUN_NUMBER})" --notes-file RELEASE_NOTES.md

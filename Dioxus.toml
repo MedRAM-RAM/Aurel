@@ -1,0 +1,10 @@
+[application]
+name = "aurel"
+
+[bundle]
+identifier = "com.aurel.app"
+publisher = "MedRAM"
+icon = ["assets/icon.png"]
+
+[android]
+# Home network only: the server is reached over plain HTTP on the LAN.
