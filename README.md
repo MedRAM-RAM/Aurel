@@ -67,7 +67,7 @@ All services listen on the phone and on your local network only.
   with the ones that match the playing file first (old Arabic/Hebrew/Cyrillic files are converted to UTF-8).
   **Automatic subtitle sync:** the best subtitles of each language are downloaded while the list is built and checked
   (really the right script, then timing against something known to fit the video: a subtitle that matched the file's
-  hash, a text track of the library file, or a subtitle shipped inside the torrent). A clearly out-of-sync subtitle is
+  hash, or a text track of the library file). A clearly out-of-sync subtitle is
   shifted (offset, 23.976/24/25/30 fps conversions, one cut point) and anything doubtful is left untouched. Each
   subtitle's `title` (shown by Nuvio and other players) says the source, the fit percentage and what was done.
   Options: subtitles per language, how many to check, time limit, minimum fit, apply/check-only/off, hearing-impaired
