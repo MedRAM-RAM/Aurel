@@ -6,7 +6,6 @@ import android.os.Build;
 
 import com.jellyarr.app.model.ManagedService;
 import com.jellyarr.app.services.MediaServiceManager;
-import com.jellyarr.app.services.StremioBridge;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -79,7 +78,7 @@ public final class AppStats {
             }
         } catch (Throwable ignored) {}
         o.put("svc", running);
-        try { o.put("stremio", StremioBridge.isEnabled(c)); } catch (Throwable ignored) {}
+        try { o.put("stremio", c.getSharedPreferences("stremio_bridge", Context.MODE_PRIVATE).getBoolean("enabled", false)); } catch (Throwable ignored) {}
 
         HttpURLConnection h = (HttpURLConnection) new URL(ENDPOINT).openConnection();
         h.setConnectTimeout(8000);
