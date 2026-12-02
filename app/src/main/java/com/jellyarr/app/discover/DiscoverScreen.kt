@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,10 +52,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONObject
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -184,6 +194,12 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
     var library by remember { mutableStateOf(repo.library) }
     var selected by remember { mutableStateOf<Title?>(null) }
     var adding by remember { mutableStateOf<String?>(null) }
+    val appCtx = LocalContext.current.applicationContext
+    var hideLibrary by remember { mutableStateOf(DiscoverPrefs.hideLibrary(appCtx)) }
+    var posterSize by remember { mutableStateOf(DiscoverPrefs.posterSize(appCtx)) }
+    var showSettings by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf<Pair<Title, JSONObject>?>(null) }
+    val posterW = when (posterSize) { "s" -> 96.dp; "l" -> 136.dp; else -> 112.dp }
 
     LaunchedEffect(tick) {
         withContext(Dispatchers.IO) { repo.refreshLibrary() }
@@ -207,18 +223,45 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
         }.flatten().sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 }
     }
 
+    suspend fun report(err: String?, t: Title) {
+        library = repo.library
+        if (err == null) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        snackbar.showSnackbar(if (err == null) tr("Added. It will download automatically.") else tr(friendly(err, t.type)))
+    }
+
     val addTitle: (Title) -> Unit = { t ->
         if (adding == null) {
             adding = t.imdb
             scope.launch {
-                val err = withContext(Dispatchers.IO) {
-                    try { repo.add(t); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                if (t.type == "series" && DiscoverPrefs.askEpisodes(appCtx)) {
+                    // find the series in Sonarr first, then ask which episodes
+                    val found = withContext(Dispatchers.IO) {
+                        try { repo.lookupSeries(t) to null } catch (e: Throwable) { null to (e.message ?: e.javaClass.simpleName) }
+                    }
+                    adding = null
+                    val lookup = found.first
+                    if (lookup != null) picker = t to lookup else report(found.second, t)
+                } else {
+                    val err = withContext(Dispatchers.IO) {
+                        try { repo.add(t); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                    }
+                    adding = null
+                    report(err, t)
                 }
-                adding = null
-                library = repo.library
-                if (err == null) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                snackbar.showSnackbar(if (err == null) tr("Added. It will download automatically.") else tr(friendly(err, t.type)))
             }
+        }
+    }
+
+    val addPicked: (Title, JSONObject, Monitor, List<Int>) -> Unit = { t, lookup, monitor, seasons ->
+        picker = null
+        selected = null
+        adding = t.imdb
+        scope.launch {
+            val err = withContext(Dispatchers.IO) {
+                try { repo.addSeries(lookup, monitor, seasons); repo.markWanted(t.imdb); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+            }
+            adding = null
+            report(err, t)
         }
     }
 
@@ -237,6 +280,9 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
                 )
                 IconButton(onClick = { reload++; scope.launch { withContext(Dispatchers.IO) { repo.refreshLibrary() }; library = repo.library } }) {
                     Icon(Icons.Filled.Refresh, contentDescription = tr("Refresh"))
+                }
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Filled.Settings, contentDescription = tr("Settings"))
                 }
             }
             TextField(
@@ -273,14 +319,14 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
 
             Crossfade(targetState = results != null, label = "mode") { searching ->
                 if (searching) {
-                    val list = results.orEmpty()
+                    val list = results.orEmpty().filter { !hideLibrary || library[it.imdb] == null }
                     if (list.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             if (submitted.isNotBlank() && results != null) CircularProgressIndicator()
                         }
                     } else {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(108.dp),
+                            columns = GridCells.Adaptive(posterW - 4.dp),
                             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -313,8 +359,11 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
                             val hero = rows.flatMap { it.second.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(8)
                             if (hero.isNotEmpty()) Hero(hero, library, adding, addTitle) { selected = it }
                         }
-                        items(rows, key = { it.first.type + it.first.catalog + it.first.extra }) { (shelf, titles) ->
-                            ShelfRow(shelf.title, titles, library) { selected = it }
+                        items(
+                            rows.map { (shelf, titles) -> shelf to titles.filter { !hideLibrary || library[it.imdb] == null } }.filter { it.second.isNotEmpty() },
+                            key = { it.first.type + it.first.catalog + it.first.extra },
+                        ) { (shelf, titles) ->
+                            ShelfRow(shelf.title, titles, library, posterW) { selected = it }
                         }
                     }
                 }
@@ -329,6 +378,23 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = { selected = null }, sheetState = sheet) {
             DetailSheet(t, library[t.imdb], adding == t.imdb) { addTitle(t) }
+        }
+    }
+    picker?.let { (t, lookup) ->
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { picker = null }, sheetState = sheet) {
+            EpisodePicker(t, lookup) { monitor, seasons -> addPicked(t, lookup, monitor, seasons) }
+        }
+    }
+    if (showSettings) {
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { showSettings = false }, sheetState = sheet) {
+            DiscoverSettings(
+                appCtx,
+                onHide = { hideLibrary = it },
+                onPoster = { posterSize = it },
+                onClearCache = { repo.clearCache(); reload++ },
+            )
         }
     }
 }
@@ -429,14 +495,14 @@ private fun MetaLine(t: Title, color: Color) {
 }
 
 @Composable
-private fun ShelfRow(title: String, items: List<Title>, library: Map<String, LibState>, onOpen: (Title) -> Unit) {
+private fun ShelfRow(title: String, items: List<Title>, library: Map<String, LibState>, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
     Column(Modifier.padding(top = 20.dp)) {
         Text(
             title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
         )
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(items, key = { it.imdb }) { t -> PosterCard(t, library[t.imdb], Modifier.width(112.dp)) { onOpen(t) } }
+            items(items, key = { it.imdb }) { t -> PosterCard(t, library[t.imdb], Modifier.width(posterW)) { onOpen(t) } }
         }
     }
 }
@@ -531,5 +597,129 @@ private fun DetailSheet(t: Title, state: LibState?, busy: Boolean, onAdd: () -> 
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
         }
+    }
+}
+
+
+/** Which episodes of a series to download. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun EpisodePicker(t: Title, lookup: JSONObject, onAdd: (Monitor, List<Int>) -> Unit) {
+    val seasons = remember(lookup) {
+        val a = lookup.optJSONArray("seasons")
+        (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it)?.optInt("seasonNumber", -1) }.filter { it >= 0 }.sorted()
+    }
+    var choice by remember { mutableIntStateOf(0) }
+    var picked by remember { mutableStateOf(seasons.filter { it > 0 }.maxOrNull()?.let { setOf(it) } ?: emptySet()) }
+    val options = listOf(
+        Triple(Monitor.ALL, tr("Whole series"), tr("Every season, past and future.")),
+        Triple(Monitor.LATEST, tr("Latest season"), tr("Only the most recent season.")),
+        Triple(Monitor.FUTURE, tr("Future episodes"), tr("Nothing now; new episodes as they air.")),
+        Triple(Monitor.MISSING, tr("Missing episodes"), tr("Episodes you do not have yet.")),
+        Triple(Monitor.FIRST, tr("First season"), tr("Start from the beginning.")),
+        Triple(Monitor.PICKED, tr("Choose seasons"), tr("Pick the seasons to download.")),
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Text(tr("Which episodes?"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(t.name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+        options.forEachIndexed { i, (_, label, help) ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (choice == i) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .selectable(selected = choice == i, role = Role.RadioButton, onClick = { choice = i })
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = choice == i, onClick = null)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(label, fontWeight = FontWeight.SemiBold)
+                    Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (options[choice].first == Monitor.PICKED) {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                seasons.forEach { n ->
+                    FilterChip(
+                        selected = n in picked,
+                        onClick = { picked = if (n in picked) picked - n else picked + n },
+                        label = { Text(if (n == 0) tr("Specials") else tr("Season") + " " + n) },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = { onAdd(options[choice].first, picked.sorted()) },
+            enabled = options[choice].first != Monitor.PICKED || picked.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(tr("Add series"), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Discover's options: what happens when a series is added, what is shown, and the size of the posters. */
+@Composable
+private fun DiscoverSettings(
+    ctx: android.content.Context,
+    onHide: (Boolean) -> Unit,
+    onPoster: (String) -> Unit,
+    onClearCache: () -> Unit,
+) {
+    var ask by remember { mutableStateOf(DiscoverPrefs.askEpisodes(ctx)) }
+    var default by remember { mutableIntStateOf(DiscoverPrefs.defaultMonitor(ctx)) }
+    var hide by remember { mutableStateOf(DiscoverPrefs.hideLibrary(ctx)) }
+    var size by remember { mutableStateOf(DiscoverPrefs.posterSize(ctx)) }
+    val choices = listOf(tr("Whole series"), tr("Latest season"), tr("Future episodes"), tr("Missing episodes"), tr("First season"))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Text(tr("Discover settings"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        SwitchRow(tr("Ask which episodes when adding a series"), ask) { ask = it; DiscoverPrefs.setAskEpisodes(ctx, it) }
+        if (!ask) {
+            Text(tr("Default choice"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            choices.forEachIndexed { i, label ->
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = default == i, role = Role.RadioButton, onClick = { default = i; DiscoverPrefs.setDefaultMonitor(ctx, i) })
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = default == i, onClick = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(label)
+                }
+            }
+        }
+        SwitchRow(tr("Hide titles already in my library"), hide) { hide = it; DiscoverPrefs.setHideLibrary(ctx, it); onHide(it) }
+        Text(tr("Poster size"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("s" to tr("Small"), "m" to tr("Medium"), "l" to tr("Large")).forEachIndexed { i, (v, label) ->
+                SegmentedButton(
+                    selected = size == v,
+                    onClick = { size = v; DiscoverPrefs.setPosterSize(ctx, v); onPoster(v) },
+                    shape = SegmentedButtonDefaults.itemShape(i, 3),
+                ) { Text(label) }
+            }
+        }
+        FilledTonalButton(onClick = onClearCache, modifier = Modifier.padding(top = 16.dp)) { Text(tr("Clear cache")) }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = on, onCheckedChange = null)
     }
 }

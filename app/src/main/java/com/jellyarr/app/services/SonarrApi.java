@@ -327,8 +327,8 @@ public final class SonarrApi {
      * POST /series from a lookup result. monitor (MonitorTypes): all, future, missing, existing, pilot,
      * firstSeason, lastSeason, none.
      */
-    public void addSeries(JSONObject lookup, String rootFolder, int qualityProfileId, String monitor,
-                          boolean seasonFolder, String seriesType, boolean searchMissing) throws Exception {
+    public JSONObject addSeries(JSONObject lookup, String rootFolder, int qualityProfileId, String monitor,
+                                boolean seasonFolder, String seriesType, boolean searchMissing) throws Exception {
         JSONObject body = new JSONObject(lookup.toString());
         body.remove("id");
         body.put("rootFolderPath", rootFolder);
@@ -354,7 +354,8 @@ public final class SonarrApi {
         opts.put("ignoreEpisodesWithFiles", false);
         opts.put("ignoreEpisodesWithoutFiles", false);
         body.put("addOptions", opts);
-        call("POST", "/series", body.toString(), 60000);
+        String r = call("POST", "/series", body.toString(), 60000).trim();
+        return r.startsWith("{") ? new JSONObject(r) : new JSONObject();
     }
 
     // ------------------------------------------------------------------ episodes

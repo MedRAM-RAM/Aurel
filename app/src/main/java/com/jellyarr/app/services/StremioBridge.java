@@ -44,16 +44,14 @@ import java.util.regex.Pattern;
 
 /**
  * Jellyarr Bridge: a Stremio addon served from inside the app, so Stremio, Nuvio and other
- * Stremio-addon players on the home network can use the local stack as one source.
+ * Stremio-addon players on the home network can play the Jellyfin library and get subtitles.
  *
  * <ul>
  *   <li><b>Catalogs / meta</b>: the Jellyfin movie and TV libraries. Items with an IMDb id are listed
  *       under that id, so the player shows the local file next to every other source of the title.</li>
  *   <li><b>Streams, local</b>: direct-play URLs from Jellyfin, with Jellyfin's external subtitles.</li>
- *   <li><b>Streams, torrents</b>: Prowlarr search results played through TorrServer. Each result is a
- *       {@code /play/<token>} URL here; opening it hands the torrent to TorrServer, picks the right file
- *       (the episode inside a season pack, or the largest video) and redirects the player to
- *       TorrServer's HTTP stream. Prowlarr links and API keys never leave the phone.</li>
+ *   <li><b>Subtitles</b>: SubDL, Wyzie, SubSource and OpenSubtitles for what the player is playing (from Jellyfin or
+ *       any other addon), checked and synced against the file, and the same for Jellyfin's own subtitle search.</li>
  * </ul>
  *
  * Every route sits under a random key ({@code /<key>/manifest.json}), because the bridge listens on
@@ -63,11 +61,8 @@ public final class StremioBridge {
 
     private static final String TAG = "StremioBridge";
     public static final int PORT = 7070;
-    public static final int TORRSERVER_PORT = 8090;
     private static final String PREFS = "stremio_bridge";
     private static final String JF = "http://127.0.0.1:8096";
-    private static final String PROWLARR = "http://127.0.0.1:9696";
-    private static final String TORRSERVER = "http://127.0.0.1:" + TORRSERVER_PORT;
     private static final String CINEMETA = "https://v3-cinemeta.strem.io";
     private static final String OPENSUBS = "https://opensubtitles-v3.strem.io";
     // Package-private and not final so tests can point them at a local server.
@@ -76,16 +71,7 @@ public final class StremioBridge {
     static String wyzieApi = "https://sub.wyzie.io";
     static String subsourceApi = "https://api.subsource.net/api/v1";
     static String oscomApi = "https://api.opensubtitles.com/api/v1";
-    /** How long /stream waits for Prowlarr; slower searches keep running and fill the cache for the next request. */
-    static long prowlarrBudgetMs = 12000;
-    private static final long PROWLARR_TTL_MS = 15 * 60 * 1000L;
-    private static final String[] GENRES_MOVIE = {"Action", "Adventure", "Animation", "Biography", "Comedy", "Crime",
-            "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Sport",
-            "Thriller", "War", "Western"};
-    private static final String[] GENRES_SERIES = {"Action", "Adventure", "Animation", "Biography", "Comedy", "Crime",
-            "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Sport",
-            "Thriller", "War", "Western", "Reality-TV", "Talk-Show", "Game-Show"};
-    private static final long CATALOG_TTL_MS = 10 * 60 * 1000L;
+    private static final int MAX_ADDONS = 5;
     private static final long META_TTL_MS = 6 * 60 * 60 * 1000L;
     private static final long SUBS_TTL_MS = 15 * 60 * 1000L;
     /** After the first source has subtitles, how long the others get before the list is sent. */
@@ -132,7 +118,6 @@ public final class StremioBridge {
     }
     private static final int PAGE = 50;
     private static final long INDEX_TTL_MS = 5 * 60 * 1000L;
-    private static final int MAX_TOKENS = 3000;
 
     private static final StremioBridge INSTANCE = new StremioBridge();
 
@@ -148,15 +133,6 @@ public final class StremioBridge {
     private volatile long indexBuiltAt;
     private volatile Map<String, List<String>> imdbToItems = Collections.emptyMap();
 
-    /** Play tokens: random id -> torrent candidate. Bounded LRU. */
-    private final Map<String, TorrentRef> tokens = Collections.synchronizedMap(
-            new LinkedHashMap<String, TorrentRef>(256, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, TorrentRef> e) {
-                    return size() > MAX_TOKENS;
-                }
-            });
-
     private static final class CachedJson {
         final long at;
         final JSONObject json;
@@ -170,19 +146,6 @@ public final class StremioBridge {
                     return size() > 300;
                 }
             });
-
-    private static final class TorrentRef {
-        String magnet;
-        String infoHash;
-        String downloadUrl;
-        String title;
-        int season = -1;
-        int episode = -1;
-        List<String[]> subFiles = new ArrayList<>(); // {file index, path} of .srt files shipped in the torrent
-        String resolvedHash; // after first play
-        int resolvedIndex = -1;
-        String resolvedName;
-    }
 
     private StremioBridge() {}
 
@@ -219,9 +182,9 @@ public final class StremioBridge {
     }
 
     /** Setting names a configured URL may carry (the same names the phone stores). */
-    static final String[] URL_SETTINGS = {"torrents", "catalogs", "subtitles", "sub_langs", "subdl_key", "wyzie_key",
-            "subsource_key", "oscom_key", "sub_addons", "cat_addons", "sub_sync", "sub_hi", "sub_titles",
-            "sub_osv3", "sub_verify_oscom", "max_torrents", "sub_max", "sub_verify", "sub_budget", "sub_min_acc"};
+    static final String[] URL_SETTINGS = {"subtitles", "sub_langs", "subdl_key", "wyzie_key",
+            "subsource_key", "oscom_key", "sub_addons", "sub_sync", "sub_hi", "sub_titles",
+            "sub_osv3", "sub_verify_oscom", "sub_max", "sub_verify", "sub_budget", "sub_min_acc"};
 
     /** base64url (no padding) JSON of {@code settings}, keeping only the names in {@link #URL_SETTINGS}. */
     public static String encodeUrlSettings(JSONObject settings) {
@@ -274,14 +237,6 @@ public final class StremioBridge {
         prefs(c).edit().putBoolean("enabled", on).apply();
         if (on) getInstance().start(c); else getInstance().stop();
     }
-
-    public static boolean isTorrentsEnabled(Context c) { return cfgBool(c, "torrents", true); }
-
-    public static void setTorrentsEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("torrents", on).apply(); }
-
-    public static boolean isCatalogsEnabled(Context c) { return cfgBool(c, "catalogs", true); }
-
-    public static void setCatalogsEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("catalogs", on).apply(); }
 
     public static boolean isSubtitlesEnabled(Context c) { return cfgBool(c, "subtitles", true); }
 
@@ -344,19 +299,6 @@ public final class StremioBridge {
         return true;
     }
 
-    /** Other Stremio catalog addons whose lists are added to this one, one address per line. */
-    public static String getCatAddons(Context c) { return cfgStr(c, "cat_addons", ""); }
-
-    public static boolean setCatAddons(Context c, String text) {
-        String n = normalizeAddonList(text);
-        if (n == null) return false;
-        prefs(c).edit().putString("cat_addons", n).apply();
-        return true;
-    }
-
-    private static final int MAX_ADDONS = 5;
-
-    /** Lines to manifest URLs (stremio:// becomes https://, a missing /manifest.json is added); null when a line is invalid. */
     static String normalizeAddonList(String text) {
         List<String> out = new ArrayList<>();
         for (String line : (text == null ? "" : text).split("[\\r\\n]+")) {
@@ -488,12 +430,6 @@ public final class StremioBridge {
     public static boolean isVerifyOscom(Context c) { return cfgBool(c, "sub_verify_oscom", false); }
     public static void setVerifyOscom(Context c, boolean on) { prefs(c).edit().putBoolean("sub_verify_oscom", on).apply(); }
 
-    public static int getMaxTorrents(Context c) { return cfgInt(c, "max_torrents", 15); }
-
-    public static void setMaxTorrents(Context c, int n) {
-        prefs(c).edit().putInt("max_torrents", Math.max(1, Math.min(50, n))).apply();
-    }
-
     public static synchronized String getKey(Context c) {
         SharedPreferences sp = prefs(c);
         String k = sp.getString("key", null);
@@ -506,7 +442,6 @@ public final class StremioBridge {
 
     public static void regenerateKey(Context c) {
         prefs(c).edit().putString("key", randomHex(12)).apply();
-        getInstance().tokens.clear();
     }
 
     /** The manifest URL to paste into an app on the home network. */
@@ -853,7 +788,7 @@ public final class StremioBridge {
 
     private static final String[] PASS_HEADERS = {"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"};
 
-    /** Streams an upstream response (Jellyfin, TorrServer) to the client, passing Range through for seeking. */
+    /** Streams an upstream response (Jellyfin) to the client, passing Range through for seeking. */
     private void pipe(OutputStream out, Req req, Resp r) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(r.proxyUrl).openConnection();
         final long t0 = System.currentTimeMillis();
@@ -910,20 +845,11 @@ public final class StremioBridge {
             }
         } finally {
             conn.disconnect();
-            String kind = r.proxyUrl.contains("/Videos/") && r.proxyUrl.contains("/stream") ? "video" : r.proxyUrl.contains(":" + TORRSERVER_PORT + "/") ? "torrent" : null;
-            if (kind != null && (sent > 256 * 1024 || ttfb > 3000)) {
+            if (r.proxyUrl.contains("/Videos/") && r.proxyUrl.contains("/stream") && (sent > 256 * 1024 || ttfb > 3000)) {
                 long ms = Math.max(1, System.currentTimeMillis() - t0);
                 String rate = sent > 256 * 1024 ? String.format(Locale.US, " %.1f Mbit/s", sent * 8.0 / 1000.0 / ms) : "";
-                log(String.format(Locale.US, "%s via=%s  first byte %s  %s sent in %.1fs%s%s", kind, req.via,
+                log(String.format(Locale.US, "video via=%s  first byte %s  %s sent in %.1fs%s%s", req.via,
                         ttfb < 0 ? "-" : ttfb + "ms", human(sent), ms / 1000.0, rate, closedEarly ? "  (player closed)" : ""));
-                Matcher hm = Pattern.compile("link=([0-9a-fA-F]{40})").matcher(r.proxyUrl);
-                if (kind.equals("torrent") && hm.find()) {
-                    final String hash = hm.group(1);
-                    fetchPool.execute(() -> {
-                        String line = peerLine(torrStat(hash));
-                        if (!line.isEmpty()) log("torrent swarm now" + line);
-                    });
-                }
             }
         }
     }
@@ -986,7 +912,6 @@ public final class StremioBridge {
         if (rest.isEmpty()) return Resp.text(200, "Jellyarr Bridge: add " + self + "/manifest.json to Stremio or Nuvio.");
 
         String[] seg = rest.split("/");
-        if (seg.length >= 2 && seg[0].equals("play")) return play(c, seg[1]);
         if (seg.length >= 2 && seg[0].equals("jf")) return jf(c, seg, q >= 0 ? req.path.substring(q + 1) : "");
         if (seg.length == 3 && seg[0].equals("sub") && seg[1].equals("t")) return subFile(c, seg[2]);
         if (seg.length < 3) return Resp.text(404, "Not found");
@@ -1121,7 +1046,7 @@ public final class StremioBridge {
         m.put("id", "app.jellyarr.bridge");
         m.put("version", "1.1.0");
         m.put("name", "Jellyarr");
-        m.put("description", "Your Jellyfin library, Prowlarr torrents (via TorrServer), catalogs and subtitles in one addon.");
+        m.put("description", "Your Jellyfin library and subtitles in one addon.");
         m.put("logo", "https://raw.githubusercontent.com/MedRAM-RAM/Jellyarr/main/art/jellyarr_logo_v11-1_dark_192.png");
         m.put("types", new JSONArray().put("movie").put("series"));
         m.put("idPrefixes", new JSONArray().put("tt").put("jellyarr:"));
@@ -1140,71 +1065,9 @@ public final class StremioBridge {
         JSONArray catalogs = new JSONArray();
         catalogs.put(catalogDef("movie", "jellyarr-movies", com.jellyarr.app.I18n.tr("Jellyfin Movies"), null, true));
         catalogs.put(catalogDef("series", "jellyarr-series", com.jellyarr.app.I18n.tr("Jellyfin Series"), null, true));
-        if (isCatalogsEnabled(c)) {
-            catalogs.put(catalogDef("movie", "jellyarr-popular", "Jellyarr Popular", GENRES_MOVIE, true));
-            catalogs.put(catalogDef("series", "jellyarr-popular", "Jellyarr Popular", GENRES_SERIES, true));
-            catalogs.put(catalogDef("movie", "jellyarr-featured", "Jellyarr Featured", GENRES_MOVIE, false));
-            catalogs.put(catalogDef("series", "jellyarr-featured", "Jellyarr Featured", GENRES_SERIES, false));
-            int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
-            String[] years = new String[12];
-            for (int i = 0; i < years.length; i++) years[i] = String.valueOf(year - i);
-            catalogs.put(catalogDef("movie", "jellyarr-new", "Jellyarr New", years, false, true));
-            catalogs.put(catalogDef("series", "jellyarr-new", "Jellyarr New", years, false, true));
-            addExternalCatalogs(c, catalogs);
-        }
         m.put("catalogs", catalogs);
         m.put("behaviorHints", new JSONObject().put("configurable", true).put("configurationRequired", false));
         return m;
-    }
-
-    /** Lists of the user's other catalog addons, as extra catalogs here (ids "x<n>-<their id>"). */
-    private void addExternalCatalogs(Context c, JSONArray catalogs) {
-        List<String> bases = addonBases(getCatAddons(c));
-        List<Future<JSONObject>> fs = new ArrayList<>();
-        for (String b : bases) fs.add(fetchPool.submit(() -> fetchJson(b + "/manifest.json", 8000, META_TTL_MS)));
-        for (int n = 0; n < fs.size(); n++) {
-            try {
-                JSONObject em = fs.get(n).get(10, TimeUnit.SECONDS);
-                JSONArray cs = em == null ? null : em.optJSONArray("catalogs");
-                if (cs == null) continue;
-                String addonName = em.optString("name", "");
-                for (int i = 0; i < cs.length(); i++) {
-                    JSONObject cat = cs.optJSONObject(i);
-                    if (cat == null) continue;
-                    String type = cat.optString("type");
-                    if (!type.equals("movie") && !type.equals("series")) continue;
-                    JSONArray extra = new JSONArray();
-                    boolean usable = true;
-                    JSONArray ex = cat.optJSONArray("extra");
-                    if (ex != null) {
-                        for (int k = 0; k < ex.length(); k++) {
-                            JSONObject e = ex.optJSONObject(k);
-                            if (e == null) continue;
-                            String en = e.optString("name");
-                            boolean allowed = en.equals("genre") || en.equals("search") || en.equals("skip");
-                            if (!allowed) { if (e.optBoolean("isRequired")) usable = false; continue; }
-                            extra.put(e);
-                        }
-                    } else {
-                        JSONArray supported = cat.optJSONArray("extraSupported");
-                        if (supported != null) {
-                            for (int k = 0; k < supported.length(); k++) {
-                                String en = supported.optString(k);
-                                if (en.equals("genre") || en.equals("search") || en.equals("skip")) extra.put(new JSONObject().put("name", en));
-                            }
-                        }
-                        JSONArray required = cat.optJSONArray("extraRequired");
-                        if (required != null && required.length() > 0) usable = false;
-                    }
-                    if (!usable) continue;
-                    String nm = cat.optString("name", cat.optString("id"));
-                    if (!addonName.isEmpty() && !nm.toLowerCase(Locale.ROOT).contains(addonName.toLowerCase(Locale.ROOT))) nm = nm + " · " + addonName;
-                    catalogs.put(new JSONObject().put("type", type).put("id", "x" + n + "-" + cat.optString("id")).put("name", nm).put("extra", extra));
-                }
-            } catch (Throwable t) {
-                Log.w(TAG, "catalog addon " + n + ": " + t.getMessage());
-            }
-        }
     }
 
     private static JSONObject catalogDef(String type, String id, String name, String[] genres, boolean search) throws Exception {
@@ -1302,18 +1165,6 @@ public final class StremioBridge {
 
     private JSONObject catalog(Context c, String type, String id, String extra, String extraRaw, String self) throws Exception {
         JSONArray metas = new JSONArray();
-        if ("jellyarr-popular".equals(id) || "jellyarr-featured".equals(id) || "jellyarr-new".equals(id)) {
-            if (!isCatalogsEnabled(c) || !("movie".equals(type) || "series".equals(type))) return new JSONObject().put("metas", metas);
-            String upstream = "jellyarr-popular".equals(id) ? "top" : "jellyarr-featured".equals(id) ? "imdbRating" : "year";
-            return proxyCatalog(c, CINEMETA, type, upstream, extraRaw);
-        }
-        Matcher ext = EXTERNAL_CATALOG.matcher(id);
-        if (ext.matches() && isCatalogsEnabled(c) && ("movie".equals(type) || "series".equals(type))) {
-            List<String> bases = addonBases(getCatAddons(c));
-            int n = parseInt(ext.group(1));
-            if (n >= 0 && n < bases.size()) return proxyCatalog(c, bases.get(n), type, encPath(ext.group(2)), extraRaw);
-            return new JSONObject().put("metas", metas);
-        }
         String jfType;
         if ("jellyarr-movies".equals(id) && "movie".equals(type)) jfType = "Movie";
         else if ("jellyarr-series".equals(id) && "series".equals(type)) jfType = "Series";
@@ -1383,34 +1234,6 @@ public final class StremioBridge {
         meta.put("description", d.isEmpty() ? LOCAL_BADGE : LOCAL_BADGE + "\n\n" + d);
     }
 
-    /** Cinemeta's Popular / Featured catalogs (genre, search and paging pass through), flagged when already local. */
-    private static final Pattern EXTERNAL_CATALOG = Pattern.compile("^x(\\d)-(.+)$");
-
-    private JSONObject proxyCatalog(Context c, String base, String type, String upstream, String extraRaw) throws Exception {
-        String url = base + "/catalog/" + type + "/" + upstream + (extraRaw.isEmpty() ? "" : "/" + extraRaw) + ".json";
-        JSONObject d = fetchJson(url, 15000, CATALOG_TTL_MS);
-        JSONArray out = new JSONArray();
-        JSONArray metas = d == null ? null : d.optJSONArray("metas");
-        if (metas != null) {
-            for (int i = 0; i < metas.length(); i++) {
-                JSONObject src = metas.optJSONObject(i);
-                if (src == null) continue;
-                String imdb = src.optString("id", src.optString("imdb_id", ""));
-                if (!imdb.startsWith("tt")) continue;
-                JSONObject m = new JSONObject();
-                m.put("id", imdb);
-                m.put("type", type);
-                m.put("name", src.optString("name"));
-                for (String k : new String[]{"poster", "background", "logo", "description", "releaseInfo", "imdbRating", "genres", "runtime"}) {
-                    if (src.has(k)) m.put(k, src.get(k));
-                }
-                if (isLocal(c, imdb)) badge(m);
-                out.put(m);
-            }
-        }
-        return new JSONObject().put("metas", out);
-    }
-
     private JSONObject meta(Context c, String type, String id, String self) throws Exception {
         if (id.startsWith("tt")) {
             String imdb = id.split(":")[0];
@@ -1460,7 +1283,7 @@ public final class StremioBridge {
 
     /**
      * Meta of a library title, from Jellyfin: name, posters, overview, genres, rating, runtime and, for a series,
-     * the episodes in the library (ids "tt..:season:episode", so torrent and other addon streams still match).
+     * the episodes in the library (ids "tt..:season:episode", so other addons' streams and the subtitles still match).
      * Episodes Jellyfin does not have yet are appended from Cinemeta so they can still be streamed. Null when the
      * title is not in the library.
      */
@@ -1562,19 +1385,8 @@ public final class StremioBridge {
             Log.w(TAG, "local streams: " + t.getMessage());
         }
 
-        final int local = out.length();
-        final long t1 = System.currentTimeMillis();
+        log(String.format(Locale.US, "streams %s  local %d (%dms)", id, out.length(), System.currentTimeMillis() - t0));
 
-        // Torrents through Prowlarr + TorrServer
-        if (isTorrentsEnabled(c)) {
-            try {
-                addTorrents(c, out, type, imdb, season, episode, self);
-            } catch (Throwable t) {
-                Log.w(TAG, "torrent streams: " + t.getMessage());
-            }
-        }
-        log(String.format(Locale.US, "streams %s  local %d (%dms)  torrents %d (%dms)", id, local, t1 - t0,
-                out.length() - local, System.currentTimeMillis() - t1));
         return new JSONObject().put("streams", out);
     }
 
@@ -2032,7 +1844,7 @@ public final class StremioBridge {
 
     /**
      * Something that is known to fit the video, in order of trust: a subtitle that matched the file's hash, a text
-     * track of the library file itself, a subtitle shipped inside the torrent. Null when there is none.
+     * track of the library file itself. Null when there is none.
      */
     private RefInfo resolveRef(Context c, SyncCtx x) {
         synchronized (x) {
@@ -2044,7 +1856,6 @@ public final class StremioBridge {
                     r = refInfo(fetchRaw(c, hr), "OpenSubtitles hash match", 0);
                 }
                 if (r == null && x.local != null) r = refFromLibrary(c, x.local);
-                if (r == null) r = refFromTorrent(c, x);
             } catch (Throwable t) {
                 Log.w(TAG, "reference: " + t.getMessage());
             }
@@ -2079,34 +1890,6 @@ public final class StremioBridge {
                 if (ri != null) return ri;
             } catch (Throwable t) {
                 Log.w(TAG, "library track: " + t.getMessage());
-            }
-        }
-        return null;
-    }
-
-    private RefInfo refFromTorrent(Context c, SyncCtx x) {
-        if (x.filename == null) return null;
-        TorrentRef best = null;
-        int bestPct = 79;
-        List<TorrentRef> all;
-        synchronized (tokens) { all = new ArrayList<>(tokens.values()); }
-        for (TorrentRef t : all) {
-            if (t.resolvedHash == null || t.subFiles.isEmpty()) continue;
-            int pct = releasePct(t.title, x.filename);
-            if (pct > bestPct) { bestPct = pct; best = t; }
-        }
-        if (best == null) return null;
-        for (int i = 0; i < best.subFiles.size() && i < 3; i++) {
-            String[] f = best.subFiles.get(i);
-            SubRef r = new SubRef();
-            r.kind = "tor";
-            r.id = "/stream/" + encPath(f[1].substring(f[1].lastIndexOf('/') + 1)) + "?link=" + best.resolvedHash + "&index=" + f[0] + "&play";
-            r.lang = "und";
-            try {
-                RefInfo ri = refInfo(fetchSubtitleText(c, r), "subtitle inside the torrent", 0);
-                if (ri != null) return ri;
-            } catch (Throwable t) {
-                Log.w(TAG, "torrent subtitle: " + t.getMessage());
             }
         }
         return null;
@@ -2596,11 +2379,6 @@ public final class StremioBridge {
                 if (st[0] != 200) throw new Exception("Jellyfin HTTP " + st[0]);
                 return decodeSubtitle(b, ref.lang);
             }
-            case "tor": { // a subtitle file shipped inside the torrent
-                byte[] b = httpBytes("GET", TORRSERVER + ref.id, null, null, 3 * 1024 * 1024, st);
-                if (st[0] != 200) throw new Exception("TorrServer HTTP " + st[0]);
-                return decodeSubtitle(b, ref.lang);
-            }
             default:
                 return null;
         }
@@ -2833,211 +2611,6 @@ public final class StremioBridge {
         }
     }
 
-    private void addTorrents(Context c, JSONArray out, String type, String imdb, int season, int episode,
-                             String self) throws Exception {
-        MediaServiceManager mgr = MediaServiceManager.getInstance(c);
-        if (mgr == null || !mgr.isServiceRunning("prowlarr")) return;
-        String key = mgr.getServiceApiKey("prowlarr");
-        if (key == null || key.isEmpty()) return;
-        boolean series = "series".equals(type) && season >= 0;
-
-        // The searches run in parallel and are cached. Within the budget we return what has arrived; the slower
-        // ones keep running and fill the cache, so the next request for this title is instant and complete.
-        final long deadline = System.currentTimeMillis() + prowlarrBudgetMs;
-        final String fkey = key;
-        List<Future<List<JSONObject>>> searches = new ArrayList<>();
-        if (series) {
-            final String epQ = "{ImdbId:" + imdb + "}{Season:" + season + "}{Episode:" + episode + "}";
-            final String seQ = "{ImdbId:" + imdb + "}{Season:" + season + "}";
-            searches.add(fetchPool.submit(() -> prowlarrAll(fkey, "tvsearch", epQ, "5000", deadline)));
-            searches.add(fetchPool.submit(() -> prowlarrAll(fkey, "tvsearch", seQ, "5000", deadline)));
-        } else {
-            final String mvQ = "{ImdbId:" + imdb + "}";
-            searches.add(fetchPool.submit(() -> prowlarrAll(fkey, "movie", mvQ, "2000", deadline)));
-        }
-        List<JSONObject> results = new ArrayList<>();
-        for (Future<List<JSONObject>> f : searches) results.addAll(await(f, deadline));
-        if (results.isEmpty() && deadline - System.currentTimeMillis() > 2000) {
-            JSONObject cm = cinemeta(series ? "series" : "movie", imdb);
-            String name = cm == null ? "" : cm.optString("name", "");
-            if (!name.isEmpty()) {
-                final String q = series ? name + String.format(Locale.US, " S%02dE%02d", season, episode) : name + yearOf(cm);
-                final String cats = series ? "5000" : "2000";
-                results.addAll(prowlarrAll(fkey, "search", q, cats, deadline));
-            }
-        }
-
-        // Torrents only, matching episode, deduplicated, best seeded first
-        List<JSONObject> kept = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (JSONObject r : results) {
-            if (!"torrent".equalsIgnoreCase(r.optString("protocol", "torrent"))) continue;
-            String title = r.optString("title", "");
-            if (series && !episodeMatches(title, season, episode)) continue;
-            String dedup = r.optString("infoHash", "").toLowerCase(Locale.ROOT);
-            if (dedup.isEmpty()) dedup = title.toLowerCase(Locale.ROOT) + "|" + r.optLong("size");
-            if (!seen.add(dedup)) continue;
-            kept.add(r);
-        }
-        Collections.sort(kept, (a, b) -> Integer.compare(b.optInt("seeders", 0), a.optInt("seeders", 0)));
-
-        int max = getMaxTorrents(c);
-        for (int i = 0; i < kept.size() && i < max; i++) {
-            JSONObject r = kept.get(i);
-            if (r.optInt("seeders", 0) <= 0 && i > 0) continue;
-            TorrentRef ref = new TorrentRef();
-            ref.title = r.optString("title", "");
-            ref.infoHash = r.optString("infoHash", "");
-            ref.magnet = r.optString("magnetUrl", "");
-            ref.downloadUrl = r.optString("downloadUrl", "");
-            ref.season = series ? season : -1;
-            ref.episode = series ? episode : -1;
-            if (ref.infoHash.isEmpty() && ref.magnet.isEmpty() && ref.downloadUrl.isEmpty()) continue;
-            String tokenId = randomHex(10);
-            tokens.put(tokenId, ref);
-
-            String quality = qualityOf(ref.title);
-            long size = r.optLong("size", 0);
-            String desc = ref.title + "\n👤 " + r.optInt("seeders", 0)
-                    + (size > 0 ? "  💾 " + human(size) : "")
-                    + "  ⚙️ " + r.optString("indexer", "Prowlarr");
-            JSONObject s = new JSONObject();
-            s.put("name", "Jellyarr\n🧲 " + quality);
-            putStreamText(s, desc);
-            s.put("url", self + "/play/" + tokenId);
-            JSONObject hints = new JSONObject();
-            hints.put("bingeGroup", "jellyarr-torrent-" + quality);
-            if (WEB_CLIENT.get() == null) hints.put("notWebReady", true);   // a browser would otherwise skip the stream
-            if (size > 0) hints.put("videoSize", size);
-            hints.put("filename", ref.title);
-            s.put("behaviorHints", hints);
-            out.put(s);
-        }
-    }
-
-    /** A finished search's result, or empty when it is still running at the deadline (it carries on in the background). */
-    private static List<JSONObject> await(Future<List<JSONObject>> f, long deadline) {
-        try {
-            return f.get(Math.max(1, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
-        } catch (java.util.concurrent.TimeoutException e) {
-            Log.w(TAG, "Prowlarr is still searching; answering without it");
-            return new ArrayList<>();
-        } catch (Throwable t) {
-            return new ArrayList<>();
-        }
-    }
-
-    private List<JSONObject> prowlarrCached(String key, String type, String query, String cats) {
-        return prowlarrCached(key, type, query, cats, null, false);
-    }
-
-    private List<JSONObject> prowlarrCached(String key, String type, String query, String cats, Integer indexerId, boolean quiet) {
-        String ck = "prowlarr|" + type + "|" + query + "|" + cats + (indexerId == null ? "" : "|" + indexerId);
-        CachedJson hit = jsonCache.get(ck);
-        if (hit != null && System.currentTimeMillis() - hit.at < PROWLARR_TTL_MS) return fromCache(hit.json);
-        long t0 = System.currentTimeMillis();
-        List<JSONObject> found = prowlarrSearch(key, type, query, cats, indexerId);
-        JSONArray slim = new JSONArray();
-        for (JSONObject r : found) {
-            JSONObject o = new JSONObject();
-            for (String k : new String[]{"protocol", "title", "size", "seeders", "indexer", "infoHash", "magnetUrl", "downloadUrl"}) {
-                if (r.has(k)) try { o.put(k, r.get(k)); } catch (Throwable ignored) {}
-            }
-            slim.put(o);
-        }
-        if (!quiet) log(String.format(Locale.US, "Prowlarr %s  %d results (%.1fs)", type, found.size(), (System.currentTimeMillis() - t0) / 1000.0));
-        if (slim.length() > 0) {
-            try { jsonCache.put(ck, new CachedJson(System.currentTimeMillis(), new JSONObject().put("r", slim))); } catch (Throwable ignored) {}
-        }
-        try {
-            return fromCache(new JSONObject().put("r", slim));
-        } catch (Throwable t) {
-            return found;
-        }
-    }
-
-    private static List<JSONObject> fromCache(JSONObject o) {
-        List<JSONObject> out = new ArrayList<>();
-        JSONArray a = o.optJSONArray("r");
-        if (a != null) for (int i = 0; i < a.length(); i++) { JSONObject x = a.optJSONObject(i); if (x != null) out.add(x); }
-        return out;
-    }
-
-
-    private volatile List<Integer> indexerIds = new ArrayList<>();
-    private volatile long indexerIdsAt;
-
-    /** Ids of Prowlarr's enabled torrent indexers (kept a minute), or an empty list when it cannot be asked. */
-    private List<Integer> prowlarrIndexerIds(String key) {
-        long now = System.currentTimeMillis();
-        if (!indexerIds.isEmpty() && now - indexerIdsAt < 60_000L) return indexerIds;
-        List<Integer> ids = new ArrayList<>();
-        try {
-            HttpURLConnection conn = (HttpURLConnection) new URL(PROWLARR + "/api/v1/indexer").openConnection();
-            conn.setConnectTimeout(3000);
-            conn.setReadTimeout(8000);
-            conn.setRequestProperty("X-Api-Key", key);
-            conn.setRequestProperty("Accept", "application/json");
-            if (conn.getResponseCode() == 200) {
-                try (InputStream in = conn.getInputStream()) {
-                    JSONArray arr = new JSONArray(new String(readAll(in, 4 * 1024 * 1024), StandardCharsets.UTF_8));
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject o = arr.getJSONObject(i);
-                        if (o.optBoolean("enable", true) && "torrent".equalsIgnoreCase(o.optString("protocol", "torrent"))) ids.add(o.getInt("id"));
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "Prowlarr indexers: " + t.getMessage());
-        }
-        if (!ids.isEmpty()) { indexerIds = ids; indexerIdsAt = now; }
-        return ids;
-    }
-
-    /**
-     * One search over every indexer, asked one by one in parallel: the answer is sent shortly after the first
-     * indexer has results instead of after the slowest one. Indexers still searching finish in the background and
-     * are cached, so opening the title again is complete and instant.
-     */
-    private List<JSONObject> prowlarrAll(final String key, final String type, final String query, final String cats, long hardEnd) {
-        List<Integer> ids = prowlarrIndexerIds(key);
-        if (ids.size() < 2) return await(fetchPool.submit(() -> prowlarrCached(key, type, query, cats)), hardEnd);
-        final long t0 = System.currentTimeMillis();
-        List<Callable<List<JSONObject>>> jobs = new ArrayList<>();
-        for (final int id : ids) jobs.add(() -> prowlarrCached(key, type, query, cats, id, true));
-        int[] st = new int[2];
-        List<JSONObject> out = collectProgressive(jobs, fetchPool, SEARCH_GRACE_MS, hardEnd, st);
-        log(String.format(Locale.US, "Prowlarr %s  %d results from %d of %d indexers (%.1fs)%s", type, out.size(), st[0], ids.size(),
-                (System.currentTimeMillis() - t0) / 1000.0, st[1] > 0 ? ", " + st[1] + " still searching" : ""));
-        return out;
-    }
-
-    private List<JSONObject> prowlarrSearch(String key, String type, String query, String cats, Integer indexerId) {
-        List<JSONObject> list = new ArrayList<>();
-        try {
-            String url = PROWLARR + "/api/v1/search?type=" + type + "&query=" + enc(query)
-                    + "&categories=" + cats + "&limit=100" + (indexerId == null ? "" : "&indexerIds=" + indexerId);
-            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(45000);
-            conn.setRequestProperty("X-Api-Key", key);
-            conn.setRequestProperty("Accept", "application/json");
-            int code = conn.getResponseCode();
-            if (code != 200) {
-                Log.w(TAG, "Prowlarr search HTTP " + code + " for " + query);
-                return list;
-            }
-            String body;
-            try (InputStream in = conn.getInputStream()) {
-                body = new String(readAll(in, 16 * 1024 * 1024), StandardCharsets.UTF_8);
-            }
-            JSONArray arr = new JSONArray(body);
-            for (int i = 0; i < arr.length(); i++) list.add(arr.getJSONObject(i));
-        } catch (Throwable t) {
-            Log.w(TAG, "Prowlarr search failed: " + t.getMessage());
-        }
-        return list;
-    }
 
     private JSONObject cinemeta(String type, String imdb) {
         JSONObject d = fetchJson(CINEMETA + "/meta/" + type + "/" + imdb + ".json", 12000, META_TTL_MS);
@@ -3079,37 +2652,11 @@ public final class StremioBridge {
         }
     }
 
-    private static String yearOf(JSONObject meta) {
-        String y = meta.optString("year", meta.optString("releaseInfo", ""));
-        Matcher m = Pattern.compile("(19|20)\\d{2}").matcher(y);
-        return m.find() ? " " + m.group() : "";
-    }
-
     // ------------------------------------------------------------------ release parsing
 
     private static final Pattern SE = Pattern.compile("(?i)\\bS(\\d{1,2})[ ._-]?E(\\d{1,3})(?:[ ._-]?E?(\\d{1,3}))?\\b");
     private static final Pattern XE = Pattern.compile("(?i)\\b(\\d{1,2})x(\\d{2,3})\\b");
     private static final Pattern SEASON_ONLY = Pattern.compile("(?i)\\b(?:S(\\d{1,2})(?!\\d|[ ._-]?E\\d)|Season[ ._-]?(\\d{1,2}))\\b");
-
-    /** True when the release is that episode, a range containing it, or a pack of its season. */
-    static boolean episodeMatches(String title, int season, int episode) {
-        Matcher m = SE.matcher(title);
-        if (m.find()) {
-            int s = parseInt(m.group(1));
-            int e1 = parseInt(m.group(2));
-            int e2 = m.group(3) != null ? parseInt(m.group(3)) : e1;
-            return s == season && episode >= e1 && episode <= Math.max(e1, e2);
-        }
-        Matcher x = XE.matcher(title);
-        if (x.find()) return parseInt(x.group(1)) == season && parseInt(x.group(2)) == episode;
-        Matcher so = SEASON_ONLY.matcher(title);
-        if (so.find()) {
-            int s = parseInt(so.group(1) != null ? so.group(1) : so.group(2));
-            return s == season;
-        }
-        // Complete series packs and odd names: keep, the file is picked at play time.
-        return true;
-    }
 
     static boolean fileMatchesEpisode(String path, int season, int episode) {
         String name = path.substring(path.lastIndexOf('/') + 1);
@@ -3129,300 +2676,12 @@ public final class StremioBridge {
         return seasonOk && ep.find();
     }
 
-    private static String abbreviate(String s) {
-        return s == null ? "" : s.length() > 48 ? s.substring(0, 45) + "..." : s;
-    }
-
-    private static String qualityOf(String title) {
-        String t = title.toLowerCase(Locale.ROOT);
-        if (t.contains("2160p") || t.contains("4k") || t.contains("uhd")) return "4K";
-        if (t.contains("1080p")) return "1080p";
-        if (t.contains("720p")) return "720p";
-        if (t.contains("576p") || t.contains("480p") || t.contains("dvdrip")) return "SD";
-        return "Torrent";
-    }
-
     private static String resolutionLabel(int w, int h) {
         if (w >= 3200 || h >= 2000) return "4K";
         if (w >= 1800 || h >= 1000) return "1080p";
         if (w >= 1200 || h >= 700) return "720p";
         if (h > 0) return h + "p";
         return "";
-    }
-
-    // ------------------------------------------------------------------ play (TorrServer)
-
-    private static final Pattern VIDEO_EXT = Pattern.compile("(?i)\\.(mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|webm|mpg|mpeg|flv)$");
-
-    private Resp play(Context c, String tokenId) throws Exception {
-        TorrentRef ref = tokens.get(tokenId);
-        if (ref == null) return Resp.text(404, "This link expired. Open the title again to refresh the list.");
-        MediaServiceManager mgr = MediaServiceManager.getInstance(c);
-        if (mgr == null || !mgr.isServiceRunning("torrserver")) {
-            return Resp.text(503, "TorrServer is not running. Start it in Jellyarr.");
-        }
-
-        tuneTorrServer();
-
-        // Players open the same link several times at once (probe, play, seeks): resolve it once, the rest wait.
-        synchronized (ref) {
-        if (ref.resolvedHash == null) {
-            final long tr = System.currentTimeMillis();
-            String link = resolveLink(ref);
-            if (link == null) return Resp.text(502, "Could not get the torrent from Prowlarr.");
-            JSONObject status = torrStat(link);
-            if (status == null) return Resp.text(502, "TorrServer could not load this torrent (no peers?).");
-            String hash = status.optString("hash", "");
-            JSONArray files = status.optJSONArray("file_stats");
-            if (hash.isEmpty() || files == null || files.length() == 0) {
-                return Resp.text(502, "TorrServer returned no files for this torrent.");
-            }
-            int bestId = -1;
-            long bestLen = -1;
-            String bestPath = null;
-            int epId = -1;
-            long epLen = -1;
-            String epPath = null;
-            for (int i = 0; i < files.length(); i++) {
-                JSONObject f = files.getJSONObject(i);
-                String path = f.optString("path", "");
-                long len = f.optLong("length", 0);
-                if (path.toLowerCase(Locale.ROOT).endsWith(".srt") && len > 15000 && len < 3L * 1024 * 1024) {
-                    ref.subFiles.add(new String[]{String.valueOf(f.optInt("id")), path});
-                    continue;
-                }
-                if (!VIDEO_EXT.matcher(path).find()) continue;
-                if (path.toLowerCase(Locale.ROOT).contains("sample") && len < 300L * 1024 * 1024) continue;
-                if (len > bestLen) { bestLen = len; bestId = f.optInt("id"); bestPath = path; }
-                if (ref.season >= 0 && fileMatchesEpisode(path, ref.season, ref.episode) && len > epLen) {
-                    epLen = len; epId = f.optInt("id"); epPath = path;
-                }
-            }
-            if (ref.season >= 0 && epId >= 0) { bestId = epId; bestPath = epPath; }
-            if (bestId < 0) return Resp.text(502, "No video file in this torrent.");
-            log(String.format(Locale.US, "torrent opened in TorrServer: %s  (%.1fs to get the file list)%s", abbreviate(ref.title),
-                    (System.currentTimeMillis() - tr) / 1000.0, peerLine(status)));
-            ref.resolvedHash = hash;
-            ref.resolvedIndex = bestId;
-            ref.resolvedName = bestPath.substring(bestPath.lastIndexOf('/') + 1);
-        }
-        }
-        String to = TORRSERVER + "/stream/" + encPath(ref.resolvedName)
-                + "?link=" + ref.resolvedHash + "&index=" + ref.resolvedIndex + "&play";
-        return Resp.proxy(to, null, 0);
-    }
-
-    /** A magnet for the release: Prowlarr's infohash, its magnet, or the .torrent it serves. */
-    private String resolveLink(TorrentRef ref) {
-        if (ref.magnet != null && ref.magnet.startsWith("magnet:")) return ref.magnet;
-        if (ref.infoHash != null && ref.infoHash.matches("(?i)[0-9a-f]{40}")) {
-            return "magnet:?xt=urn:btih:" + ref.infoHash.toLowerCase(Locale.ROOT) + "&dn=" + enc(ref.title);
-        }
-        for (String u : new String[]{ref.magnet, ref.downloadUrl}) {
-            if (u == null || u.isEmpty()) continue;
-            if (u.startsWith("magnet:")) return u;
-            try {
-                String m = fetchTorrentAsMagnet(u, 0);
-                if (m != null) return m;
-            } catch (Throwable t) {
-                Log.w(TAG, "torrent fetch: " + t.getMessage());
-            }
-        }
-        return null;
-    }
-
-    private String fetchTorrentAsMagnet(String url, int depth) throws Exception {
-        if (depth > 5) return null;
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setInstanceFollowRedirects(false);
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(30000);
-        int code = conn.getResponseCode();
-        if (code >= 300 && code < 400) {
-            String loc = conn.getHeaderField("Location");
-            conn.disconnect();
-            if (loc == null) return null;
-            if (loc.startsWith("magnet:")) return loc;
-            return fetchTorrentAsMagnet(new URL(new URL(url), loc).toString(), depth + 1);
-        }
-        if (code != 200) { conn.disconnect(); return null; }
-        byte[] data;
-        try (InputStream in = conn.getInputStream()) {
-            data = readAll(in, 20 * 1024 * 1024);
-        } finally {
-            conn.disconnect();
-        }
-        return torrentToMagnet(data);
-    }
-
-    /** " · peers 3/20, seeders 2, 310 KB/s" from a TorrServer status; empty when it has no such fields. */
-    private static String peerLine(JSONObject st) {
-        if (st == null || !st.has("total_peers") && !st.has("active_peers")) return "";
-        return String.format(Locale.US, "  · peers %d/%d, seeders %d, %s/s", st.optInt("active_peers"), st.optInt("total_peers"),
-                st.optInt("connected_seeders"), human((long) st.optDouble("download_speed", 0)));
-    }
-
-    /** Smooth-playback settings for TorrServer (a phone gets the defaults of a small box: 64 MB cache, 25 peers). */
-    static final long TORR_CACHE_BYTES = 256L * 1024 * 1024;
-    static final int TORR_PRELOAD_PERCENT = 20;
-    static final int TORR_CONNECTIONS = 60;
-
-    /**
-     * {@code current} (TorrServer's settings) with a bigger cache, a short preload, full read-ahead and more peer
-     * connections. Everything else is kept (TorrServer replaces the whole settings object on a save), and a
-     * larger value the user chose themselves is never lowered.
-     */
-    static JSONObject tunedTorrSettings(JSONObject current) throws Exception {
-        JSONObject o = new JSONObject(current.toString());
-        o.put("CacheSize", Math.max(o.optLong("CacheSize", 0), TORR_CACHE_BYTES));
-        o.put("PreloadCache", TORR_PRELOAD_PERCENT);
-        o.put("ReaderReadAHead", 95);
-        o.put("ConnectionsLimit", Math.max(o.optInt("ConnectionsLimit", 0), TORR_CONNECTIONS));
-        return o;
-    }
-
-    private volatile long torrTunedAt;
-
-    /** Applies {@link #tunedTorrSettings} to the running TorrServer (at most every 10 minutes; harmless to repeat). */
-    private void tuneTorrServer() {
-        long now = System.currentTimeMillis();
-        if (now - torrTunedAt < 10 * 60_000L) return;
-        try {
-            int[] st = new int[1];
-            Map<String, String> h = new HashMap<>();
-            h.put("Content-Type", "application/json");
-            byte[] cur = httpBytes("POST", TORRSERVER + "/settings", h, "{\"action\":\"get\"}".getBytes(StandardCharsets.UTF_8), 1024 * 1024, st);
-            if (st[0] != 200) return;
-            JSONObject now0 = new JSONObject(new String(cur, StandardCharsets.UTF_8));
-            JSONObject tuned = tunedTorrSettings(now0);
-            if (tuned.toString().equals(now0.toString())) { torrTunedAt = now; return; }
-            byte[] body = new JSONObject().put("action", "set").put("sets", tuned).toString().getBytes(StandardCharsets.UTF_8);
-            httpBytes("POST", TORRSERVER + "/settings", h, body, 1024 * 1024, st);
-            if (st[0] == 200) {
-                torrTunedAt = now;
-                log(String.format(Locale.US, "TorrServer set for smooth playback: cache %d MB, preload %d%%, %d connections",
-                        tuned.optLong("CacheSize") / (1024 * 1024), tuned.optInt("PreloadCache"), tuned.optInt("ConnectionsLimit")));
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "TorrServer settings: " + t.getMessage());
-        }
-    }
-
-    private JSONObject torrStat(String magnet) {
-        try {
-            String url = TORRSERVER + "/stream/fname?link=" + enc(magnet) + "&stat";
-            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(90000);
-            int code = conn.getResponseCode();
-            if (code != 200) {
-                Log.w(TAG, "TorrServer stat HTTP " + code);
-                return null;
-            }
-            try (InputStream in = conn.getInputStream()) {
-                return new JSONObject(new String(readAll(in, 8 * 1024 * 1024), StandardCharsets.UTF_8));
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "TorrServer stat failed: " + t.getMessage());
-            return null;
-        }
-    }
-
-    // ------------------------------------------------------------------ bencode (.torrent -> magnet)
-
-    /** Info hash and trackers of a .torrent file, as a magnet link. Null when it does not parse. */
-    static String torrentToMagnet(byte[] t) {
-        try {
-            if (t.length == 0 || t[0] != 'd') return null;
-            int[] pos = {1};
-            int infoStart = -1, infoEnd = -1;
-            String name = null;
-            List<String> trackers = new ArrayList<>();
-            while (pos[0] < t.length && t[pos[0]] != 'e') {
-                String key = new String(readBytes(t, pos), StandardCharsets.UTF_8);
-                int start = pos[0];
-                if ("info".equals(key)) {
-                    infoStart = start;
-                    skip(t, pos);
-                    infoEnd = pos[0];
-                    name = findName(t, infoStart);
-                } else if ("announce".equals(key) && t[start] >= '0' && t[start] <= '9') {
-                    trackers.add(new String(readBytes(t, pos), StandardCharsets.UTF_8));
-                } else if ("announce-list".equals(key) && t[start] == 'l') {
-                    pos[0]++;
-                    while (t[pos[0]] != 'e') {
-                        if (t[pos[0]] == 'l') {
-                            pos[0]++;
-                            while (t[pos[0]] != 'e') {
-                                if (t[pos[0]] >= '0' && t[pos[0]] <= '9') {
-                                    String tr = new String(readBytes(t, pos), StandardCharsets.UTF_8);
-                                    if (!trackers.contains(tr)) trackers.add(tr);
-                                } else skip(t, pos);
-                            }
-                            pos[0]++;
-                        } else skip(t, pos);
-                    }
-                    pos[0]++;
-                } else {
-                    skip(t, pos);
-                }
-            }
-            if (infoStart < 0) return null;
-            MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
-            sha1.update(t, infoStart, infoEnd - infoStart);
-            StringBuilder hex = new StringBuilder();
-            for (byte b : sha1.digest()) hex.append(String.format(Locale.US, "%02x", b));
-            StringBuilder m = new StringBuilder("magnet:?xt=urn:btih:").append(hex);
-            if (name != null) m.append("&dn=").append(enc(name));
-            int n = 0;
-            for (String tr : trackers) {
-                if (n++ >= 30) break;
-                m.append("&tr=").append(enc(tr));
-            }
-            return m.toString();
-        } catch (Throwable e) {
-            return null;
-        }
-    }
-
-    private static String findName(byte[] t, int dictStart) {
-        try {
-            int[] pos = {dictStart + 1};
-            while (t[pos[0]] != 'e') {
-                String key = new String(readBytes(t, pos), StandardCharsets.UTF_8);
-                if ("name".equals(key) && t[pos[0]] >= '0' && t[pos[0]] <= '9') {
-                    return new String(readBytes(t, pos), StandardCharsets.UTF_8);
-                }
-                skip(t, pos);
-            }
-        } catch (Throwable ignored) {}
-        return null;
-    }
-
-    private static byte[] readBytes(byte[] t, int[] pos) {
-        int colon = pos[0];
-        while (t[colon] != ':') colon++;
-        int len = Integer.parseInt(new String(t, pos[0], colon - pos[0], StandardCharsets.US_ASCII));
-        byte[] out = new byte[len];
-        System.arraycopy(t, colon + 1, out, 0, len);
-        pos[0] = colon + 1 + len;
-        return out;
-    }
-
-    private static void skip(byte[] t, int[] pos) {
-        byte b = t[pos[0]];
-        if (b == 'i') {
-            while (t[pos[0]] != 'e') pos[0]++;
-            pos[0]++;
-        } else if (b == 'l' || b == 'd') {
-            pos[0]++;
-            while (t[pos[0]] != 'e') skip(t, pos);
-            pos[0]++;
-        } else if (b >= '0' && b <= '9') {
-            readBytes(t, pos);
-        } else {
-            throw new IllegalArgumentException("bad bencode at " + pos[0]);
-        }
     }
 
     // ------------------------------------------------------------------ helpers
@@ -3444,10 +2703,6 @@ public final class StremioBridge {
         } catch (Exception e) {
             return "";
         }
-    }
-
-    private static String encPath(String s) {
-        return enc(s).replace("%2F", "/");
     }
 
     private static String dec(String s) {

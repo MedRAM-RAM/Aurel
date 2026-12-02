@@ -132,7 +132,6 @@ public class StremioBridgeTest {
         StremioBridge.setOsV3(ctx, false);
         StremioBridge.setSubVerify(ctx, "0");
         StremioBridge.setSubtitleLangs(ctx, "eng");
-        StremioBridge.setTorrentsEnabled(ctx, false);
         key = StremioBridge.getKey(ctx);
         StremioBridge.getInstance().start(ctx);
     }
@@ -172,6 +171,24 @@ public class StremioBridgeTest {
             assertTrue(cat.has("type") && cat.has("id") && cat.has("name"));
         }
         assertFalse("an SVG logo is not shown by Stremio", m.optString("logo").endsWith(".svg"));
+    }
+
+    @Test
+    public void manifestOffersOnlyTheJellyfinLibraryAndSubtitles() throws Exception {
+        JSONObject m = new JSONObject(get(base() + "/manifest.json", "127.0.0.1:7070"));
+        JSONArray cats = m.getJSONArray("catalogs");
+        assertEquals(2, cats.length());
+        for (int i = 0; i < cats.length(); i++) {
+            assertTrue(cats.getJSONObject(i).getString("id").startsWith("jellyarr-"));
+        }
+        assertFalse("no torrent text in the description", m.getString("description").toLowerCase().contains("torrent"));
+        // no torrent playback route any more
+        try {
+            get(base() + "/play/abc", "127.0.0.1:7070");
+            org.junit.Assert.fail("/play must not exist");
+        } catch (java.io.IOException expected) {
+            // 404
+        }
     }
 
     @Test
@@ -289,22 +306,4 @@ public class StremioBridgeTest {
         }
     }
 
-    @Test
-    public void torrServerTuningKeepsEverythingElseAndNeverLowersUserValues() throws Exception {
-        JSONObject cur = new JSONObject().put("CacheSize", 67108864L).put("PreloadCache", 50).put("ConnectionsLimit", 25)
-                .put("RetrackersMode", 1).put("DisableUpload", false).put("FriendlyName", "box");
-        JSONObject t = StremioBridge.tunedTorrSettings(cur);
-        assertEquals(StremioBridge.TORR_CACHE_BYTES, t.getLong("CacheSize"));
-        assertEquals(StremioBridge.TORR_PRELOAD_PERCENT, t.getInt("PreloadCache"));
-        assertEquals(95, t.getInt("ReaderReadAHead"));
-        assertEquals(StremioBridge.TORR_CONNECTIONS, t.getInt("ConnectionsLimit"));
-        assertEquals(1, t.getInt("RetrackersMode"));
-        assertEquals("box", t.getString("FriendlyName"));
-        assertFalse(t.getBoolean("DisableUpload"));
-
-        JSONObject big = new JSONObject().put("CacheSize", 1073741824L).put("ConnectionsLimit", 200);
-        JSONObject t2 = StremioBridge.tunedTorrSettings(big);
-        assertEquals(1073741824L, t2.getLong("CacheSize"));
-        assertEquals(200, t2.getInt("ConnectionsLimit"));
-    }
 }
