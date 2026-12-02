@@ -28,7 +28,7 @@ import java.util.UUID;
 public final class AppStats {
 
     /** Base URL of the stats worker (see /stats-worker). */
-    private static final String ENDPOINT = "https://stats.jellyarr.medram.win/p";
+    private static final String ENDPOINT = "https://jellyarr-stats.medram.win/p";
     private static final String PREFS = "app_stats";
     private static final long INTERVAL_MS = 5 * 60 * 1000L;
     private static volatile boolean started;
