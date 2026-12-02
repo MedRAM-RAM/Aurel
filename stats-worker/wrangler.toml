@@ -8,5 +8,5 @@ binding = "DB"
 database_name = "jellyarr-stats"
 database_id = "REPLACE_WITH_DATABASE_ID"
 
-# Custom domain (optional): stats.jellyarr.medram.win
-# routes = [{ pattern = "stats.jellyarr.medram.win", custom_domain = true }]
+# Custom domain (optional): jellyarr-stats.medram.win
+# routes = [{ pattern = "jellyarr-stats.medram.win", custom_domain = true }]

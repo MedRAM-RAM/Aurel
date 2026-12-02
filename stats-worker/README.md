@@ -10,7 +10,7 @@ npx wrangler d1 execute jellyarr-stats --remote --file=schema.sql
 npx wrangler secret put ADMIN_KEY            # choose a long random key
 npx wrangler deploy
 ```
-Then add the custom domain `stats.jellyarr.medram.win` (Workers → jellyarr-stats → Settings → Domains), or change
+Then add the custom domain `jellyarr-stats.medram.win` (Workers → jellyarr-stats → Settings → Domains), or change
 `ENDPOINT` in `AppStats.java` to the `*.workers.dev` address.
 
-Dashboard: `https://stats.jellyarr.medram.win/dashboard?key=<ADMIN_KEY>` (JSON at `/stats?key=...`).
+Dashboard: `https://jellyarr-stats.medram.win/dashboard?key=<ADMIN_KEY>` (JSON at `/stats?key=...`).
