@@ -54,5 +54,5 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly
   better match, otherwise the file is returned unchanged. The reference is never guessed: only the library file,
-  a hash-matched subtitle or a subtitle inside the torrent. Keep `SyncTest`-style synthetic tests (known offset,
+  or a hash-matched subtitle. Keep `SyncTest`-style synthetic tests (known offset,
   fps ratio, cuts, unrelated and partial files) green when changing it.
