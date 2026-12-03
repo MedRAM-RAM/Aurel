@@ -605,7 +605,8 @@ abstract class ServiceScreen<A : Any>(
     /** Small "back" chip that starts detail pages. */
     protected fun backChip(label: String = "Back"): View {
         val back = UiKit.chip(act, "‹  " + F.tr(label), false)
-        back.setOnClickListener { onBack() }
+        // through the activity, so a page opened from Discover goes back to Discover
+        back.setOnClickListener { act.onBackPressed() }
         back.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(12) }
         return back
     }

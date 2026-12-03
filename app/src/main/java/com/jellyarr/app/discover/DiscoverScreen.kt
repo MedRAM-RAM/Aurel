@@ -1,0 +1,818 @@
+package com.jellyarr.app.discover
+
+import android.app.Activity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONObject
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.jellyarr.app.AppTheme
+import com.jellyarr.app.I18n
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+
+private fun tr(s: String): String = I18n.tr(s)
+
+/** The Discover screen, hosted in the main activity as a plain View. */
+class DiscoverView(private val act: Activity) {
+    private val repo = DiscoverRepository(act.applicationContext)
+    private var tick by mutableIntStateOf(0)
+
+    /** Opens the Radarr movie / Sonarr series page (the same page as for titles added earlier). */
+    private val openPage: (Boolean, Int) -> Unit = { movie, id ->
+        (act as? com.jellyarr.app.JellyarrActivity)?.openFromDiscover(movie, id)
+    }
+
+    val view: ComposeView = ComposeView(act).apply {
+        setContent { DiscoverTheme { DiscoverScreen(repo, tick, openPage) } }
+    }
+
+    /** Called when the tab is shown again: re-reads the library state. */
+    fun refresh() { tick++ }
+}
+
+@Composable
+private fun DiscoverTheme(content: @Composable () -> Unit) {
+    val dark = AppTheme.isDark()
+    val c = { v: Int -> Color(v) }
+    val scheme = if (dark) darkColorScheme(
+        primary = c(AppTheme.accent()), onPrimary = c(AppTheme.onAccent()),
+        primaryContainer = c(AppTheme.accentContainer()), onPrimaryContainer = c(AppTheme.onAccentContainer()),
+        secondaryContainer = c(AppTheme.accentContainer()), onSecondaryContainer = c(AppTheme.onAccentContainer()),
+        background = c(AppTheme.bg()), surface = c(AppTheme.bg()), onBackground = c(AppTheme.text()), onSurface = c(AppTheme.text()),
+        surfaceVariant = c(AppTheme.card()), surfaceContainer = c(AppTheme.card()), surfaceContainerHigh = c(AppTheme.inner()),
+        surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
+        outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
+    ) else lightColorScheme(
+        primary = c(AppTheme.accent()), onPrimary = c(AppTheme.onAccent()),
+        primaryContainer = c(AppTheme.accentContainer()), onPrimaryContainer = c(AppTheme.onAccentContainer()),
+        secondaryContainer = c(AppTheme.accentContainer()), onSecondaryContainer = c(AppTheme.onAccentContainer()),
+        background = c(AppTheme.bg()), surface = c(AppTheme.bg()), onBackground = c(AppTheme.text()), onSurface = c(AppTheme.text()),
+        surfaceVariant = c(AppTheme.card()), surfaceContainer = c(AppTheme.card()), surfaceContainerHigh = c(AppTheme.inner()),
+        surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
+        outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
+    )
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
+@Immutable
+private class Shelf(val title: String, val type: String, val catalog: String, val extra: String? = null) {
+    val key: String get() = "$type/$catalog/${extra ?: ""}"
+}
+
+private fun shelves(filter: Int): List<Shelf> {
+    val year = Calendar.getInstance().get(Calendar.YEAR).toString()
+    val movies = listOf(
+        Shelf(tr("Popular movies"), "movie", "top"),
+        Shelf(tr("New movies"), "movie", "year", "genre=$year"),
+        Shelf(tr("Top rated movies"), "movie", "imdbRating"),
+        Shelf(tr("Action"), "movie", "top", "genre=Action"),
+        Shelf(tr("Comedy"), "movie", "top", "genre=Comedy"),
+        Shelf(tr("Animation"), "movie", "top", "genre=Animation"),
+        Shelf(tr("Sci-Fi"), "movie", "top", "genre=Sci-Fi"),
+        Shelf(tr("Horror"), "movie", "top", "genre=Horror"),
+    )
+    val series = listOf(
+        Shelf(tr("Popular series"), "series", "top"),
+        Shelf(tr("New series"), "series", "year", "genre=$year"),
+        Shelf(tr("Top rated series"), "series", "imdbRating"),
+        Shelf(tr("Drama"), "series", "top", "genre=Drama"),
+        Shelf(tr("Crime"), "series", "top", "genre=Crime"),
+        Shelf(tr("Animation"), "series", "top", "genre=Animation"),
+    )
+    return when (filter) {
+        1 -> movies
+        2 -> series
+        else -> listOf(movies[0], series[0], movies[1], series[1], movies[2], series[2], movies[3], series[3], movies[5], series[5])
+    }
+}
+
+/** True when the system asks for less motion (animations off): the hero then does not turn by itself. */
+private fun reducedMotion(ctx: android.content.Context): Boolean = try {
+    android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+} catch (_: Throwable) { false }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boolean, Int) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
+    var filter by remember { mutableIntStateOf(0) } // 0 all, 1 movies, 2 series
+    var query by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf("") }
+    // Lists by shelf key: absent = not loaded yet (skeleton), empty = nothing came back (row hidden).
+    val data = remember { mutableStateMapOf<String, List<Title>>() }
+    var results by remember { mutableStateOf<List<Title>?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    var library by remember { mutableStateOf(repo.library) }
+    var selected by remember { mutableStateOf<Title?>(null) }
+    var adding by remember { mutableStateOf<String?>(null) }
+    val appCtx = LocalContext.current.applicationContext
+    var hideLibrary by remember { mutableStateOf(DiscoverPrefs.hideLibrary(appCtx)) }
+    var posterSize by remember { mutableStateOf(DiscoverPrefs.posterSize(appCtx)) }
+    var showSettings by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf<Pair<Title, JSONObject>?>(null) }
+    val posterW = when (posterSize) { "s" -> 96.dp; "l" -> 136.dp; else -> 112.dp }
+    val shelfList = remember(filter) { shelves(filter) }
+
+    LaunchedEffect(tick) {
+        withContext(Dispatchers.IO) { repo.refreshLibrary() }
+        library = repo.library
+    }
+    LaunchedEffect(filter, reload) {
+        // 1) the saved copies, at once (no network): the screen is full the moment it opens
+        val saved = withContext(Dispatchers.IO) { shelfList.associate { it.key to repo.cached(it.type, it.catalog, it.extra) } }
+        saved.forEach { (k, v) -> if (v != null && data[k] == null) data[k] = v }
+        // 2) fresh lists, top rows first and three at a time, each shown as soon as it arrives
+        val gate = Semaphore(3)
+        shelfList.forEach { s ->
+            if (repo.isFresh(s.type, s.catalog, s.extra) && data[s.key] != null) return@forEach
+            launch {
+                gate.withPermit {
+                    val list = withContext(Dispatchers.IO) { repo.catalog(s.type, s.catalog, s.extra) }
+                    if (list.isNotEmpty() || data[s.key] == null) data[s.key] = list
+                }
+            }
+        }
+    }
+    LaunchedEffect(submitted, filter) {
+        if (submitted.isBlank()) { results = null; return@LaunchedEffect }
+        results = emptyList()
+        val types = when (filter) { 1 -> listOf("movie"); 2 -> listOf("series"); else -> listOf("movie", "series") }
+        val found = ArrayList<Title>()
+        types.map { t -> launch { val r = withContext(Dispatchers.IO) { repo.search(t, submitted) }; found += r } }.forEach { it.join() }
+        results = found.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 }
+    }
+
+    /** After an add: open the title's page in Radarr / Sonarr, or say what went wrong. */
+    suspend fun done(err: String?, t: Title, id: Int) {
+        library = repo.library
+        if (err == null) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            selected = null
+            if (id > 0) {
+                android.widget.Toast.makeText(appCtx, tr("Added. It will download automatically."), android.widget.Toast.LENGTH_SHORT).show()
+                openPage(t.type == "movie", id)
+                return
+            }
+        }
+        snackbar.showSnackbar(if (err == null) tr("Added. It will download automatically.") else tr(friendly(err, t.type)))
+    }
+
+    val addTitle: (Title) -> Unit = { t ->
+        if (adding == null) {
+            adding = t.imdb
+            scope.launch {
+                if (t.type == "series" && DiscoverPrefs.askEpisodes(appCtx)) {
+                    // find the series in Sonarr first, then ask which episodes
+                    val found = withContext(Dispatchers.IO) {
+                        try { repo.lookupSeries(t) to null } catch (e: Throwable) { null to (e.message ?: e.javaClass.simpleName) }
+                    }
+                    adding = null
+                    val lookup = found.first
+                    if (lookup != null) picker = t to lookup else done(found.second, t, 0)
+                } else {
+                    var id = 0
+                    val err = withContext(Dispatchers.IO) {
+                        try { id = repo.add(t); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                    }
+                    adding = null
+                    done(err, t, id)
+                }
+            }
+        }
+    }
+
+    val addPicked: (Title, JSONObject, Monitor, List<Int>) -> Unit = { t, lookup, monitor, seasons ->
+        picker = null
+        adding = t.imdb
+        scope.launch {
+            var id = 0
+            val err = withContext(Dispatchers.IO) {
+                try { id = repo.addSeries(lookup, monitor, seasons); repo.markWanted(t.imdb, id); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+            }
+            adding = null
+            done(err, t, id)
+        }
+    }
+
+    /** A title already added: open its page; otherwise add it. */
+    val primaryAction: (Title) -> Unit = { t ->
+        val id = library.id(t.imdb)
+        if (library[t.imdb] != null && id > 0) { selected = null; openPage(t.type == "movie", id) } else if (library[t.imdb] == null) addTitle(t)
+    }
+
+    val focus = LocalFocusManager.current
+    Box(Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            // ---- header: title, search, type filter
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    tr("Discover"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { reload++; scope.launch { withContext(Dispatchers.IO) { repo.refreshLibrary() }; library = repo.library } }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = tr("Refresh"))
+                }
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Filled.Settings, contentDescription = tr("Settings"))
+                }
+            }
+            TextField(
+                value = query,
+                onValueChange = { query = it; if (it.isEmpty()) submitted = "" },
+                placeholder = { Text(tr("Search movies and series")) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = ""; submitted = ""; focus.clearFocus() }) {
+                        Icon(Icons.Filled.Clear, contentDescription = tr("Clear"))
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submitted = query; focus.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                listOf(tr("All"), tr("Movies"), tr("Series")).forEachIndexed { i, label ->
+                    SegmentedButton(
+                        selected = filter == i,
+                        onClick = { filter = i },
+                        shape = SegmentedButtonDefaults.itemShape(i, 3),
+                    ) { Text(label, maxLines = 1) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            val searching = results != null
+            if (searching) {
+                val list = remember(results, library, hideLibrary) { results.orEmpty().filter { !hideLibrary || library[it.imdb] == null } }
+                if (list.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (submitted.isNotBlank()) CircularProgressIndicator()
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(posterW - 4.dp),
+                        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(list, key = { it.type + it.imdb }) { t ->
+                            PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { selected = t }
+                        }
+                    }
+                }
+            } else {
+                val allFailed = shelfList.all { data[it.key]?.isEmpty() == true }
+                if (allFailed) {
+                    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(tr("Could not load the lists"), style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(4.dp))
+                            Text(tr("Check the internet connection and try again."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(16.dp))
+                            FilledTonalButton(onClick = { shelfList.forEach { data.remove(it.key) }; reload++ }) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(tr("Retry"))
+                            }
+                        }
+                    }
+                } else {
+                    val first = data[shelfList[0].key]
+                    val second = data[shelfList.getOrNull(1)?.key ?: ""]
+                    val hero = remember(first, second) {
+                        listOfNotNull(first, second).flatMap { it.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(5)
+                    }
+                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+                        item(key = "hero", contentType = "hero") {
+                            if (hero.isNotEmpty()) Hero(hero, library, adding, primaryAction) { selected = it }
+                            else if (first == null) HeroSkeleton()
+                        }
+                        items(shelfList, key = { it.key }, contentType = { "shelf" }) { shelf ->
+                            val titles = data[shelf.key]
+                            if (titles == null) {
+                                ShelfSkeleton(shelf.title, posterW)
+                            } else {
+                                val shown = remember(titles, library, hideLibrary) { titles.filter { !hideLibrary || library[it.imdb] == null } }
+                                if (shown.isNotEmpty()) ShelfRow(shelf.title, shown, library, posterW) { selected = it }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+
+    selected?.let { t ->
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { selected = null }, sheetState = sheet) {
+            DetailSheet(t, library[t.imdb], library.id(t.imdb) > 0, adding == t.imdb) { primaryAction(t) }
+        }
+    }
+    picker?.let { (t, lookup) ->
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { picker = null }, sheetState = sheet) {
+            EpisodePicker(t, lookup) { monitor, seasons -> addPicked(t, lookup, monitor, seasons) }
+        }
+    }
+    if (showSettings) {
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { showSettings = false }, sheetState = sheet) {
+            DiscoverSettings(
+                appCtx,
+                onHide = { hideLibrary = it },
+                onPoster = { posterSize = it },
+                onClearCache = { repo.clearCache(); data.clear(); reload++ },
+            )
+        }
+    }
+}
+
+private fun friendly(err: String, type: String): String {
+    val e = err.lowercase()
+    return when {
+        "connect" in e || "refused" in e || "not running" in e || "offline" in e ->
+            if (type == "movie") "Radarr is not running. Start it from the Services tab." else "Sonarr is not running. Start it from the Services tab."
+        "already" in e || "exists" in e -> "It is already in your library."
+        else -> err
+    }
+}
+
+/** An image request that fades in, so posters do not pop. */
+@Composable
+private fun rememberImage(url: String?): ImageRequest? {
+    val ctx = LocalContext.current
+    return remember(url) { url?.let { ImageRequest.Builder(ctx).data(it).crossfade(180).build() } }
+}
+
+@Composable
+private fun Hero(items: List<Title>, library: Library, adding: String?, onAction: (Title) -> Unit, onOpen: (Title) -> Unit) {
+    val pager = rememberPagerState { items.size }
+    val ctx = LocalContext.current
+    LaunchedEffect(pager, items.size) {
+        if (reducedMotion(ctx)) return@LaunchedEffect
+        while (true) {
+            delay(7000)
+            if (!pager.isScrollInProgress && items.size > 1) pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+        }
+    }
+    Column {
+        HorizontalPager(
+            state = pager,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            pageSpacing = 12.dp,
+            key = { items[it].imdb },
+            modifier = Modifier.padding(top = 8.dp),
+        ) { page ->
+            val t = items[page]
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClickLabel = tr("Details")) { onOpen(t) },
+            ) {
+                // the small backdrop (~25 KB) shows at once; the full one fades in over it when it arrives
+                AsyncImage(model = rememberImage(t.backgroundSmall), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(model = rememberImage(t.background), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f)),
+                    ),
+                )
+                Row(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(4.dp))
+                        MetaLine(t, Color.White.copy(alpha = 0.85f))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    AddButton(library[t.imdb], adding == t.imdb) { onAction(t) }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
+            repeat(items.size) { i ->
+                val on = pager.currentPage == i
+                Box(
+                    Modifier.padding(horizontal = 3.dp).size(width = if (on) 18.dp else 6.dp, height = 6.dp).clip(CircleShape)
+                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroSkeleton() {
+    Box(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}
+
+/** Placeholder row while a list loads: same size as the real one, so nothing jumps when it arrives. */
+@Composable
+private fun ShelfSkeleton(title: String, posterW: androidx.compose.ui.unit.Dp) {
+    Column(Modifier.padding(top = 20.dp)) {
+        Text(
+            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(4) {
+                Column(Modifier.width(posterW)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                    Box(Modifier.padding(top = 8.dp).fillMaxWidth(0.7f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                }
+            }
+        }
+    }
+}
+
+/** Round icon button: add (auto-download), adding, or the library state (tap opens the title's page). */
+@Composable
+private fun AddButton(state: LibState?, busy: Boolean, onClick: () -> Unit) {
+    when {
+        busy -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Color.White)
+        }
+        state == LibState.AVAILABLE -> FilledIconButton(
+            onClick = onClick, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(AppTheme.success()), contentColor = Color.White),
+        ) { Icon(Icons.Filled.CheckCircle, contentDescription = tr("In your library")) }
+        state == LibState.WANTED -> FilledIconButton(
+            onClick = onClick, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+        ) { Icon(Icons.Filled.Check, contentDescription = tr("Added, downloading")) }
+        else -> FilledIconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = tr("Add to library"))
+        }
+    }
+}
+
+@Composable
+private fun MetaLine(t: Title, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val parts = listOfNotNull(t.year.ifEmpty { null }, if (t.type == "movie") tr("Movie") else tr("Series"))
+        Text(parts.joinToString(" · "), color = color, fontSize = 13.sp)
+        if (t.rating.isNotEmpty()) {
+            Text("  ·  ", color = color, fontSize = 13.sp)
+            Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFF5C518), modifier = Modifier.size(14.dp))
+            Text(" " + t.rating, color = color, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun ShelfRow(title: String, items: List<Title>, library: Library, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
+    Column(Modifier.padding(top = 20.dp)) {
+        Text(
+            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(items, key = { it.imdb }, contentType = { "poster" }) { t -> PosterCard(t, library[t.imdb], Modifier.width(posterW)) { onOpen(t) } }
+        }
+    }
+}
+
+@Composable
+private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).semantics { contentDescription = t.name }.clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            AsyncImage(model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (state != null) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).clip(CircleShape)
+                        .background(if (state == LibState.AVAILABLE) Color(AppTheme.success()) else MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (state == LibState.AVAILABLE) Icons.Filled.CheckCircle else Icons.Filled.Check,
+                        contentDescription = if (state == LibState.AVAILABLE) tr("In your library") else tr("Added, downloading"),
+                        tint = Color.White, modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            t.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp, bottom = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Boolean, onAction: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            AsyncImage(model = rememberImage(t.backgroundSmall ?: t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = rememberImage(t.background ?: t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.surfaceContainerLow)))
+        }
+        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
+            AsyncImage(
+                model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.width(92.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                MetaLine(t, MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (t.genres.isNotEmpty()) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(t.genres) { g ->
+                    Text(
+                        tr(g), style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+        if (t.description.isNotEmpty()) {
+            Text(
+                t.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp).clickable { expanded = !expanded },
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        if (state != null) {
+            // already added: its state, and a button to its full page (seasons, episodes, files)
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (state == LibState.AVAILABLE) Icons.Filled.CheckCircle else Icons.Filled.Check, contentDescription = null,
+                    tint = if (state == LibState.AVAILABLE) Color(AppTheme.success()) else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (state == LibState.AVAILABLE) tr("In your library") else tr("Added, downloading"),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Button(
+            onClick = onAction, enabled = !busy && (state == null || canOpen),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 52.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            else Icon(if (state == null) Icons.Filled.Add else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (state == null) tr("Add") else tr("Details"), fontWeight = FontWeight.SemiBold)
+        }
+        if (state == null) {
+            Text(
+                if (t.type == "movie") tr("Radarr adds it and downloads the best release automatically.")
+                else tr("Sonarr adds it and downloads the episodes you pick."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+
+/** Which episodes of a series to download. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun EpisodePicker(t: Title, lookup: JSONObject, onAdd: (Monitor, List<Int>) -> Unit) {
+    val seasons = remember(lookup) {
+        val a = lookup.optJSONArray("seasons")
+        (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it)?.optInt("seasonNumber", -1) }.filter { it >= 0 }.sorted()
+    }
+    var choice by remember { mutableIntStateOf(0) }
+    var picked by remember { mutableStateOf(seasons.filter { it > 0 }.maxOrNull()?.let { setOf(it) } ?: emptySet()) }
+    val options = listOf(
+        Triple(Monitor.ALL, tr("Whole series"), tr("Every season, past and future.")),
+        Triple(Monitor.LATEST, tr("Latest season"), tr("Only the most recent season.")),
+        Triple(Monitor.FUTURE, tr("Future episodes"), tr("Nothing now; new episodes as they air.")),
+        Triple(Monitor.MISSING, tr("Missing episodes"), tr("Episodes you do not have yet.")),
+        Triple(Monitor.FIRST, tr("First season"), tr("Start from the beginning.")),
+        Triple(Monitor.PICKED, tr("Choose seasons"), tr("Pick the seasons to download.")),
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Text(tr("Which episodes?"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(t.name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+        options.forEachIndexed { i, (_, label, help) ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (choice == i) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .selectable(selected = choice == i, role = Role.RadioButton, onClick = { choice = i })
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = choice == i, onClick = null)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(label, fontWeight = FontWeight.SemiBold)
+                    Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (options[choice].first == Monitor.PICKED) {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                seasons.forEach { n ->
+                    FilterChip(
+                        selected = n in picked,
+                        onClick = { picked = if (n in picked) picked - n else picked + n },
+                        label = { Text(if (n == 0) tr("Specials") else tr("Season") + " " + n) },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = { onAdd(options[choice].first, picked.sorted()) },
+            enabled = options[choice].first != Monitor.PICKED || picked.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(tr("Add series"), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Discover's options: what happens when a series is added, what is shown, and the size of the posters. */
+@Composable
+private fun DiscoverSettings(
+    ctx: android.content.Context,
+    onHide: (Boolean) -> Unit,
+    onPoster: (String) -> Unit,
+    onClearCache: () -> Unit,
+) {
+    var ask by remember { mutableStateOf(DiscoverPrefs.askEpisodes(ctx)) }
+    var default by remember { mutableIntStateOf(DiscoverPrefs.defaultMonitor(ctx)) }
+    var hide by remember { mutableStateOf(DiscoverPrefs.hideLibrary(ctx)) }
+    var size by remember { mutableStateOf(DiscoverPrefs.posterSize(ctx)) }
+    val choices = listOf(tr("Whole series"), tr("Latest season"), tr("Future episodes"), tr("Missing episodes"), tr("First season"))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Text(tr("Discover settings"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        SwitchRow(tr("Ask which episodes when adding a series"), ask) { ask = it; DiscoverPrefs.setAskEpisodes(ctx, it) }
+        if (!ask) {
+            Text(tr("Default choice"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            choices.forEachIndexed { i, label ->
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = default == i, role = Role.RadioButton, onClick = { default = i; DiscoverPrefs.setDefaultMonitor(ctx, i) })
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = default == i, onClick = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(label)
+                }
+            }
+        }
+        SwitchRow(tr("Hide titles already in my library"), hide) { hide = it; DiscoverPrefs.setHideLibrary(ctx, it); onHide(it) }
+        Text(tr("Poster size"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("s" to tr("Small"), "m" to tr("Medium"), "l" to tr("Large")).forEachIndexed { i, (v, label) ->
+                SegmentedButton(
+                    selected = size == v,
+                    onClick = { size = v; DiscoverPrefs.setPosterSize(ctx, v); onPoster(v) },
+                    shape = SegmentedButtonDefaults.itemShape(i, 3),
+                ) { Text(label) }
+            }
+        }
+        FilledTonalButton(onClick = onClearCache, modifier = Modifier.padding(top = 16.dp)) { Text(tr("Clear cache")) }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = on, onCheckedChange = null)
+    }
+}

@@ -1132,6 +1132,17 @@ class TransmissionTabView(activity: Activity) :
         c.addView(links, LinearLayout.LayoutParams(-1, -2))
 
         val dir = field(c, "Download folder (optional)", "", true, PATH_INPUT)
+        // Folders Radarr / Sonarr watch (their Transmission category): a torrent saved there is picked up, renamed
+        // and moved into their library by Radarr / Sonarr themselves, when the movie / series is in their library.
+        try {
+            val msm = MediaStorageManager.getInstance(act)
+            val radarrDir = msm.radarrDownloadsDir.absolutePath
+            val sonarrDir = msm.sonarrDownloadsDir.absolutePath
+            c.addView(UiKit.buttonRow(act,
+                UiKit.outline(act, F.tr("Movie → Radarr")) { dir.setText(radarrDir) },
+                UiKit.outline(act, F.tr("Series → Sonarr")) { dir.setText(sonarrDir) }))
+        } catch (ignored: Throwable) {
+        }
         val paused = switchRow(c, "Start paused", null, false)
 
         val paste = UiKit.outline(act, F.tr("Paste")) {
@@ -1150,7 +1161,7 @@ class TransmissionTabView(activity: Activity) :
         content.addView(c)
 
         content.addView(UiKit.caption(act,
-            F.tr("Torrents added here are not tracked by Sonarr or Radarr. Use their tabs to grab releases they should import.")).apply {
+            F.tr("Saved in the Radarr / Sonarr folder, a finished torrent is imported by Radarr / Sonarr (renamed and moved into the library Jellyfin reads) when the movie or series is in their library. Other folders are not imported.")).apply {
             setPadding(dp(4), 0, dp(4), 0)
         })
 

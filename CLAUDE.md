@@ -12,6 +12,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build. The app does not treat
   a build with the same version as new, so the update bar and the cancel-download feature misbehave otherwise.
+- **Release notes = only this release's changes.** Before publishing, replace `app/src/main/assets/release_notes.txt`
+  (shown in the app's update dialog and used as the GitHub release text) with `What's new in <version>` and only
+  what changed since the previous build. Never keep the notes of earlier versions in it.
 - **While an update is downloading, show that it is in progress** ("جاري التنزيل" / "downloading") in the update bar.
 
 ## Always publish the site too
@@ -22,16 +25,46 @@ The owner wants every app build published as a GitHub **release**, not left as a
 ## Working here
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
-- The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission, TorrServer) run as native processes managed by `MediaServiceManager`.
-- Stremio addon: `services/StremioBridge.java` (port 7070, secret key in every URL). Everything goes through
-  that one port: Jellyfin/TorrServer streams are proxied, the Jellyfin token and API keys (SubDL) must never
-  appear in a URL or a log line. Test it against fake Jellyfin/Prowlarr/TorrServer servers; real Cinemeta and
-  OpenSubtitles work from the sandbox once their hosts are allowed.
+- The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
+- Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/jellyarr-addons** and are
+  installed, updated and removed from Settings > Addons (`JellyarrActivity.buildAddonsSection`). The Stremio addon is a
+  code addon: a jar with classes.dex that `services/AddonManager` loads with a DexClassLoader and drives through
+  `com.jellyarr.addons.api.Addon` / `Host` (the same two files as in the addons repo: change both together). It draws its
+  own settings from `Addon.describe()`, so a new setting needs no app release. `services/AddonUpdater` reads the latest
+  release's `addons.json` (every 12 h), checks the SHA-256, stores it under files/addons; CI bundles the newest copy as an
+  asset (`assets/addons/stremio-bridge/`, offline fallback). The newest of download and bundled copy runs.
+- The addon (code in the addons repo: `StremioBridge`, port 7070, secret key in every URL) plays the Jellyfin library and
+  serves subtitles. The Jellyfin token and API keys (SubDL) must never appear in a URL or a log line. Its tests
+  (`StremioBridgeTest`, ...) run in the addons repo.
+- The addon plays the Jellyfin library and serves subtitles, nothing else: no torrent streaming (TorrServer and the Prowlarr
+  search were removed in 3.7.0, `MediaServiceManager.removeLegacyTorrServer` cleans old installs) and no catalog lists.
+  Titles not in the library are shown by their own addons; ours only adds subtitles to them.
+- Discover (`discover/`, Compose): adding a series asks which episodes (`Monitor`: whole, latest, future, missing, first,
+  or picked seasons). Picked seasons are added with Sonarr's monitor "none" and then switched on with a PUT, because
+  Sonarr's add options overwrite the seasons' flags. Choices live in `DiscoverPrefs`.
 - No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
   `MediaServiceManager.removeLegacyTunnel` deletes old cloudflared installs). Do not bring a public address back.
+- Finished downloads: `services/AutoImport.java` (every 10 min and CHECK in the Media tab card `ImportNoticeView`)
+  looks at files in Downloads/radarr|sonarr that are not in an unfinished torrent and not in Radarr/Sonarr's import
+  history; imports with importMode "copy", waits for the command and checks the movie/episode got a file, else the app
+  copies it into the movie/season folder and rescans. Unknown files: `services/MediaNameParser.java` (old Fishbowl
+  parser), added only on the same title + year when not in the library; the rest waits for the user. Downloads are
+  deleted only after import, by `TransmissionAutoCleanup` per `AutomationPrefs.getAfterImport` (one setting).
+  Keep `MediaNameParserTest` green.
+- Organizer (Media tab > Organize files, `OrganizeScreen`): `OrganizePlanner` decides destinations (old script's season
+  rule + library-aware), `OrganizeExecutor` moves/copies with conflict policy, `OrganizeJournal` records for undo; the
+  "Radarr / Sonarr first" engine is `AutoImport.organizeOne`. Keep `OrganizePlannerTest` / `OrganizeExecutorTest` green.
+- Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
+  `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
+- Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,
+  the Prowlarr / Radarr / Sonarr / Transmission instances that were running are restarted first, then indexers and download
+  clients are tested (`/health` flags them, `testall` clears what works) every 30 s for ~20 min, restarting a service that
+  stays broken (3 bad rounds). The same check runs every 10 min while online (20 min restart cooldown). Jellyfin is never
+  restarted for lack of internet; it is restarted only if it answers on 127.0.0.1 but not on the phone's LAN address.
+  Icon buttons (`UiKit.icon*`) draw their icon as an image span inside the button text.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly
   better match, otherwise the file is returned unchanged. The reference is never guessed: only the library file,
-  a hash-matched subtitle or a subtitle inside the torrent. Keep `SyncTest`-style synthetic tests (known offset,
+  or a hash-matched subtitle. Keep `SyncTest`-style synthetic tests (known offset,
   fps ratio, cuts, unrelated and partial files) green when changing it.

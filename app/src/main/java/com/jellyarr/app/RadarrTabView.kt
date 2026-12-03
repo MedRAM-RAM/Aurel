@@ -155,6 +155,19 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
         refresh()
     }
 
+    /**
+     * Shows a movie page without loading it yet: the host switches to this tab next, and its refresh loads the page
+     * (used by Discover after adding a movie).
+     */
+    fun showMovie(id: Int) {
+        if (id <= 0) return
+        section = S_MOVIES
+        page = 1
+        movies = null
+        detailId = id
+        scroll.scrollTo(0, 0)
+    }
+
     override fun openItem(id: Int) {
         section = S_MOVIES
         openMovie(id)
@@ -558,7 +571,10 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
                 val free = rf.optLong("freeSpace")
                 rf.optString("path") + if (free > 0) "  ·  " + F.tf("{0} free", F.size(free)) else ""
             }
-            val selRoot = intArrayOf(rootPaths.indexOf(sp.getString("root", "")).coerceAtLeast(0))
+            // Remembered folder, else the Jellyarr Movies folder: the one Jellyfin reads and library auto-delete cleans.
+            var rootIdx = rootPaths.indexOf(sp.getString("root", ""))
+            if (rootIdx < 0) rootIdx = jellyarrRootIndex(rootPaths, true)
+            val selRoot = intArrayOf(rootIdx.coerceAtLeast(0))
             val profIds = profiles.map { it.optInt("id") }
             val selProf = intArrayOf(profIds.indexOf(sp.getInt("profile", -1)).coerceAtLeast(0))
             val selAvail = intArrayOf(AVAIL_VALUES.indexOf(sp.getString("availability", "released")).let { if (it < 0) 2 else it })

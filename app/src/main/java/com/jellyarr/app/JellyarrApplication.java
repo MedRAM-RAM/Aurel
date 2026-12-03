@@ -30,6 +30,9 @@ public class JellyarrApplication extends TermuxApplication {
         Log.i(TAG, "Initializing Jellyarr standalone media server application");
 
         try { UpdateNotifier.schedule(context); } catch (Throwable ignored) {}
+        try { AppStats.start(context); } catch (Throwable ignored) {}
+        // Addons (Jellyfin plugin, ...) from the jellyarr-addons releases, at most every 12 hours.
+        try { com.jellyarr.app.services.AddonUpdater.checkInBackground(context, false, null); } catch (Throwable ignored) {}
         // After a restore every service is checked again with the restored account (statuses in the backup are stale).
         try { UnifiedAccount.afterRestoreIfNeeded(context); } catch (Throwable ignored) {}
         // Must run before the media folders are scaffolded and before any service starts.
@@ -41,7 +44,8 @@ public class JellyarrApplication extends TermuxApplication {
             Log.e(TAG, "Failed to initialize unified JellyarrMedia storage directories", e);
         }
         // Stremio addon (in-process HTTP server), only when the user turned it on.
-        try { com.jellyarr.app.services.StremioBridge.getInstance().startIfEnabled(context); } catch (Throwable ignored) {}
+        // Code addons (the Stremio & Nuvio addon): loaded and started in the background.
+        new Thread(() -> { try { com.jellyarr.app.services.AddonManager.get(context).startAll(); } catch (Throwable ignored) {} }, "addons-start").start();
     }
 
     @Override

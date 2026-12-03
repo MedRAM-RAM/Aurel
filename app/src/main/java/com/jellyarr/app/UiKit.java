@@ -203,7 +203,11 @@ public final class UiKit {
     }
 
     public static Button button(Context c, CharSequence label, int fill, int fg, int stroke, View.OnClickListener l) {
-        Button b = new Button(c);
+        return style(new Button(c), label, fill, fg, stroke, l);
+    }
+
+    private static Button style(Button b, CharSequence label, int fill, int fg, int stroke, View.OnClickListener l) {
+        Context c = b.getContext();
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(13f);
@@ -230,6 +234,142 @@ public final class UiKit {
         return b;
     }
 
+    /**
+     * Icon button: the icon alone (the label is the accessible name and the long-press tooltip), or the icon beside a
+     * short label when {@code showLabel}. Fill / text colours as for {@link #button}. {@code mirror} flips the icon in
+     * right-to-left layouts (arrows).
+     */
+    public static IconButton icon(final Context c, int iconRes, final CharSequence label, boolean showLabel,
+                                  int fill, final int fg, int stroke, boolean mirror, View.OnClickListener l) {
+        IconButton b = new IconButton(c, fg, mirror);
+        style(b, "", fill, fg, stroke, l);
+        b.set(iconRes, showLabel ? label : "");
+        if (!showLabel) {
+            b.setPadding(0, 0, 0, 0);
+            b.setMinWidth(dp(c, 48));
+            b.setMinimumWidth(dp(c, 48));
+        }
+        b.setLabel(label);
+        return b;
+    }
+
+    /**
+     * A button whose icon is part of its text (an image span), so the system draws it with the label, centred, in
+     * either layout direction. The label is also its accessible name and tooltip.
+     */
+    public static final class IconButton extends Button {
+        private final int fg;
+        private final boolean mirror;
+
+        IconButton(Context c, int fg, boolean mirror) {
+            super(c);
+            this.fg = fg;
+            this.mirror = mirror;
+        }
+
+        /** Icon (before the text) and text; an empty text gives an icon-only button. */
+        public void set(int iconRes, CharSequence text) {
+            final Context c = getContext();
+            final Drawable d = c.getResources().getDrawable(iconRes, null).mutate();
+            d.setTint(fg);
+            final int size = dp(c, 20);
+            d.setBounds(0, 0, size, size);
+            if (mirror) {
+                d.setAutoMirrored(true);
+                d.setLayoutDirection(getResources().getConfiguration().getLayoutDirection());
+            }
+            boolean hasText = text != null && text.length() > 0;
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("\uFFFC");
+            if (hasText) sb.append("  ").append(text);
+            sb.setSpan(new CenteredIconSpan(d), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            setText(sb);
+        }
+
+        public void setLabel(final CharSequence label) {
+            setContentDescription(label);
+            if (Build.VERSION.SDK_INT >= 26) setTooltipText(label);
+            else setOnLongClickListener(v -> {
+                android.widget.Toast.makeText(getContext(), label, android.widget.Toast.LENGTH_SHORT).show();
+                return true;
+            });
+        }
+    }
+
+    /** An inline icon centred on its text line. */
+    private static final class CenteredIconSpan extends android.text.style.DynamicDrawableSpan {
+        private final Drawable d;
+
+        CenteredIconSpan(Drawable d) { this.d = d; }
+
+        @Override public Drawable getDrawable() { return d; }
+
+        @Override public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end,
+                                     android.graphics.Paint.FontMetricsInt fm) {
+            return d.getBounds().width();
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end, float x,
+                                   int top, int y, int bottom, android.graphics.Paint paint) {
+            canvas.save();
+            canvas.translate(x, top + (bottom - top - d.getBounds().height()) / 2f);
+            d.draw(canvas);
+            canvas.restore();
+        }
+    }
+
+    /** Icon-only outlined button (secondary actions). */
+    public static IconButton iconOutline(Context c, int iconRes, CharSequence label, View.OnClickListener l) {
+        return icon(c, iconRes, label, false, AppTheme.card(), AppTheme.text(), AppTheme.outlineStrong(), false, l);
+    }
+
+    /** Icon-only tonal button. */
+    public static IconButton iconTonal(Context c, int iconRes, CharSequence label, View.OnClickListener l) {
+        return icon(c, iconRes, label, false, AppTheme.accentContainer(), AppTheme.onAccentContainer(), 0, false, l);
+    }
+
+    /** Filled primary button with an icon and a short label. */
+    public static IconButton iconPrimary(Context c, int iconRes, CharSequence label, View.OnClickListener l) {
+        return icon(c, iconRes, label, true, AppTheme.accent(), AppTheme.onAccent(), 0, false, l);
+    }
+
+    /**
+     * Action row: the main button takes the free width, the icon buttons after it are square (48 dp, the Android
+     * touch-target minimum).
+     */
+    public static LinearLayout actionRow(Context c, View main, View... icons) {
+        LinearLayout r = row(c);
+        if (main != null) r.addView(main, new LinearLayout.LayoutParams(0, dp(c, 48), 1f));
+        for (int i = 0; i < icons.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48));
+            if (main != null || i > 0) lp.setMarginStart(dp(c, 8));
+            r.addView(icons[i], lp);
+        }
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = dp(c, 12);
+        r.setLayoutParams(rlp);
+        return r;
+    }
+
+    /** "More" as an icon (⋮): the same menu as {@link #more}. */
+    public static Button moreIcon(final Context c, final String moreLabel, final String[] labels, final Runnable[] actions) {
+        final Button b = iconOutline(c, com.termux.R.drawable.ic_more_vert, moreLabel, null);
+        b.setOnClickListener(v -> showMenu(c, v, labels, actions));
+        return b;
+    }
+
+    private static void showMenu(Context c, View v, String[] labels, Runnable[] actions) {
+        android.widget.PopupMenu pm = new android.widget.PopupMenu(c, v);
+        for (int i = 0; i < labels.length; i++) {
+            boolean danger = labels[i].startsWith("!");
+            String t = danger ? labels[i].substring(1) : labels[i];
+            android.text.SpannableString ss = new android.text.SpannableString(t);
+            if (danger) ss.setSpan(new android.text.style.ForegroundColorSpan(AppTheme.danger()), 0, t.length(), 0);
+            pm.getMenu().add(0, i, i, ss);
+        }
+        pm.setOnMenuItemClickListener(it -> { actions[it.getItemId()].run(); return true; });
+        pm.show();
+    }
+
     /** Equal-width button row; pass buttons in reading order. */
     public static LinearLayout buttonRow(Context c, View... buttons) {
         LinearLayout r = row(c);
@@ -242,6 +382,16 @@ public final class UiKit {
         rlp.topMargin = dp(c, 10);
         r.setLayoutParams(rlp);
         return r;
+    }
+
+    /**
+     * "More" overflow button: opens a small menu with the secondary actions, so a screen shows one or two real
+     * buttons instead of a pile of them. A label starting with "!" is a destructive action (shown in red).
+     */
+    public static Button more(final Context c, final String moreLabel, final String[] labels, final Runnable[] actions) {
+        final Button b = outline(c, moreLabel + " ⋯", null);
+        b.setOnClickListener(v -> showMenu(c, v, labels, actions));
+        return b;
     }
 
     /** Chip / segmented pill. */

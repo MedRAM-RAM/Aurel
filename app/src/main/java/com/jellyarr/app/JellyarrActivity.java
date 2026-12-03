@@ -164,6 +164,10 @@ public final class JellyarrActivity extends AppCompatActivity
     private View cachedProwlarrView;
     private ProwlarrTabView prowlarrTabView;
     private static final int TAB_PROWLARR = 11;
+    /** Discover (movies and series to add): the main screen when the media stack is on. */
+    private static final int TAB_DISCOVER = 7;
+    private View cachedDiscoverView;
+    private com.jellyarr.app.discover.DiscoverView discoverView;
 
     // Containers
     private LinearLayout rootLayout;
@@ -184,15 +188,12 @@ public final class JellyarrActivity extends AppCompatActivity
     private TextView defaultIpValueText;
     private TextView localIpValueText;
     private TextView lanIpValueText;
-    private TextView tailscaleIpValueText;
     private ImageView btnCopyDefaultIp;
     private ImageView btnCopyLocalIp;
     private ImageView btnCopyLanIp;
-    private ImageView btnCopyTailscaleIp;
     private View rowDefaultView;
     private View rowLanView;
     private View rowLocalView;
-    private View rowTailscaleView;
     private final java.util.Map<String, ImageView> serviceTileMap = new java.util.HashMap<>();
 
     // Download Center References
@@ -404,6 +405,7 @@ public final class JellyarrActivity extends AppCompatActivity
     private Button masterStackToggleBtn;
     private View masterStackGap;
     private MediaToolsView mediaToolsView;
+    private ImportNoticeView importNoticeView;
     private Button companionInstallBtn;
     private Button companionUninstallBtn;
     private MediaLibrariesView mediaLibrariesView;
@@ -561,6 +563,11 @@ public final class JellyarrActivity extends AppCompatActivity
         setupNetworkMonitor();
         registerUsbReceiver();
 
+        if (savedInstanceState == null && isMediaStackEnabled()) {
+            activeTab = TAB_DISCOVER;
+            updateBottomNavSelection();
+            renderActiveTab();
+        }
         if (savedInstanceState != null) {
             activeTab = savedInstanceState.getInt("activeTab", 0);
             updateBottomNavSelection();
@@ -808,6 +815,16 @@ public final class JellyarrActivity extends AppCompatActivity
     public void onBackPressed() {
         if (sideDrawerOpen) {
             closeSideDrawer();
+            return;
+        }
+        // A Radarr / Sonarr page opened from Discover: Back closes it and returns to Discover.
+        if (returnToDiscover && (activeTab == 6 || activeTab == TAB_RADARR)) {
+            returnToDiscover = false;
+            if (activeTab == 6 && sonarrTabView != null) sonarrTabView.onBack();
+            if (activeTab == TAB_RADARR && radarrTabView != null) radarrTabView.onBack();
+            activeTab = TAB_DISCOVER;
+            updateBottomNavSelection();
+            renderActiveTab();
             return;
         }
         if (activeTab == 5 && libraryTabView != null && libraryTabView.onBack()) {
@@ -1115,9 +1132,11 @@ public final class JellyarrActivity extends AppCompatActivity
         addNavTab(nav, -1, R.drawable.ic_menu, "Menu");
         addNavTab(nav, 0, R.drawable.ic_home, "Home");
         if (isMediaStackEnabled()) {
+            addNavTab(nav, TAB_DISCOVER, R.drawable.ic_discover, "Discover");
             addNavTab(nav, 1, R.drawable.ic_services, "Media");
         }
-        addNavTab(nav, 2, R.drawable.ic_activity, "Activity");
+        // Activity lives in the menu so the bar keeps five destinations.
+        if (!isMediaStackEnabled()) addNavTab(nav, 2, R.drawable.ic_activity, "Activity");
         addNavTab(nav, 3, R.drawable.ic_settings, "Settings");
     }
 
@@ -1145,6 +1164,7 @@ public final class JellyarrActivity extends AppCompatActivity
             }
             if (activeTab != tabIndex) {
                 final long t0 = SystemClock.elapsedRealtime();
+                returnToDiscover = false;
                 activeTab = tabIndex;
                 updateBottomNavSelection();
                 renderActiveTab();
@@ -1236,6 +1256,25 @@ public final class JellyarrActivity extends AppCompatActivity
         }
     }
 
+    /** True while a Radarr / Sonarr page opened from Discover is shown: Back then returns to Discover. */
+    private boolean returnToDiscover;
+
+    /**
+     * Opens the page of a title just added from Discover (or already in the library): the Radarr movie or the
+     * Sonarr series page, with its seasons and episodes, the same page as for titles added earlier.
+     */
+    public void openFromDiscover(boolean movie, int id) {
+        if (id <= 0) return;
+        int tab = movie ? TAB_RADARR : 6;
+        ensureServiceTab(tab);
+        if (movie && radarrTabView != null) radarrTabView.showMovie(id);
+        if (!movie && sonarrTabView != null) sonarrTabView.showSeries(id);
+        returnToDiscover = true;
+        activeTab = tab;
+        updateBottomNavSelection();
+        renderActiveTab();
+    }
+
     // -- Tab View Router (Cached & Zero-Recreation) ---------------------------
 
     /** Builds a service screen the first time it is needed and adds it under the setup overlay. */
@@ -1257,6 +1296,9 @@ public final class JellyarrActivity extends AppCompatActivity
         } else if (tab == TAB_PROWLARR && prowlarrTabView == null) {
             prowlarrTabView = new ProwlarrTabView(this);
             v = cachedProwlarrView = prowlarrTabView.getView();
+        } else if (tab == TAB_DISCOVER && discoverView == null) {
+            discoverView = new com.jellyarr.app.discover.DiscoverView(this);
+            v = cachedDiscoverView = discoverView.getView();
         }
         if (v == null || contentContainer == null) return;
         v.setVisibility(View.GONE);
@@ -1459,6 +1501,11 @@ public final class JellyarrActivity extends AppCompatActivity
         if (cachedRadarrView != null) cachedRadarrView.setVisibility(activeTab == TAB_RADARR ? View.VISIBLE : View.GONE);
         if (cachedTransmissionView != null) cachedTransmissionView.setVisibility(activeTab == TAB_TRANSMISSION ? View.VISIBLE : View.GONE);
         if (cachedProwlarrView != null) cachedProwlarrView.setVisibility(activeTab == TAB_PROWLARR ? View.VISIBLE : View.GONE);
+        if (cachedDiscoverView != null) {
+            boolean show = activeTab == TAB_DISCOVER;
+            if (show && cachedDiscoverView.getVisibility() != View.VISIBLE && discoverView != null) discoverView.refresh();
+            cachedDiscoverView.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
         if (cachedPlaceholderView != null) {
             boolean ph = activeTab >= PLACEHOLDER_TAB_BASE && activeTab != TAB_RADARR && activeTab != TAB_TRANSMISSION
                     && activeTab != TAB_PROWLARR;
@@ -1476,6 +1523,7 @@ public final class JellyarrActivity extends AppCompatActivity
             refreshServicesTabUI();
             if (mediaToolsView != null) mediaToolsView.refresh(false);
             if (mediaLibrariesView != null) mediaLibrariesView.refresh(false);
+            if (importNoticeView != null) importNoticeView.refresh();
         } else if (activeTab == 2) {
             refreshLogServiceChips();
             updateLogLevelChips();
@@ -2752,17 +2800,17 @@ public final class JellyarrActivity extends AppCompatActivity
         clientEndpointsContainer.setOrientation(LinearLayout.VERTICAL);
         section.addView(clientEndpointsContainer);
 
-        renderClientStreamingEndpoints(cachedRawLanIp, cachedRawTailscaleIp);
+        renderClientStreamingEndpoints(cachedRawLanIp);
         return section;
     }
 
-    private void renderClientStreamingEndpoints(String rawLan, String rawTailscale) {
+    private void renderClientStreamingEndpoints(String rawLan) {
         if (clientEndpointsContainer == null) return;
         clientEndpointsContainer.removeAllViews();
 
         // Interface enumeration happens off the UI thread in refreshLanAddress(); use its cached results.
         final String defaultIp = cachedDefaultIp != null ? cachedDefaultIp : "192.0.0.2";
-        lastRenderedNetworkSignature = networkSignature(rawLan, rawTailscale);
+        lastRenderedNetworkSignature = networkSignature(rawLan);
 
         // 1. DEFAULT Endpoint (192.0.0.2:8096) - Fixed / Carrier Default
         defaultIpValueText = new TextView(this);
@@ -2807,22 +2855,7 @@ public final class JellyarrActivity extends AppCompatActivity
         setEndpointCopyState(copyLan, rowLanView, dotLan, lanOperable);
         clientEndpointsContainer.addView(rowLanView);
 
-        // 3. Conditional TAILSCALE (Only shown if actively connected to Tailscale)
-        if (rawTailscale != null && !rawTailscale.isEmpty()) {
-            clientEndpointsContainer.addView(createHairlineDivider());
-            tailscaleIpValueText = new TextView(this);
-            tailscaleIpValueText.setText(rawTailscale + ":8096");
-            ImageView copyTailscale = new ImageView(this);
-            btnCopyTailscaleIp = copyTailscale;
-            rowTailscaleView = buildEndpointRow("tailscale", "TAILSCALE", tailscaleIpValueText, copyTailscale, () -> {
-                copyUrlToClipboard("Tailscale Endpoint", "http://" + rawTailscale + ":8096");
-            });
-            View dotTailscale = rowTailscaleView.findViewWithTag("dot_tailscale");
-            setEndpointCopyState(copyTailscale, rowTailscaleView, dotTailscale, true);
-            clientEndpointsContainer.addView(rowTailscaleView);
-        }
-
-        // 4. LINKED ACCOUNT (Minimal, seamless integration)
+        // 3. LINKED ACCOUNT (Minimal, seamless integration)
         clientEndpointsContainer.addView(createHairlineDivider());
         homeLinkedAccountValueText = new TextView(this);
         homeLinkedAccountValueText.setText("Checking...");
@@ -4615,7 +4648,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     refreshServicesTabUI();
                 });
             });
-            if (activeTab == 1) {
+            if (activeTab == 1 || activeTab == TAB_DISCOVER) {
                 activeTab = 0;
             }
         }
@@ -4736,7 +4769,7 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private boolean isDrawerTab(int tab) {
-        return tab == 5 || tab == 6 || tab >= PLACEHOLDER_TAB_BASE;
+        return tab == 5 || tab == 6 || tab >= PLACEHOLDER_TAB_BASE || (tab == 2 && isMediaStackEnabled());
     }
 
     private boolean isRtlLayout() {
@@ -4771,6 +4804,7 @@ public final class JellyarrActivity extends AppCompatActivity
         sideDrawerItems.removeAllViews();
         addDrawerItem(5, R.drawable.logo_jellyfin, "Jellyfin Library");
         if (isMediaStackEnabled()) {
+            addDrawerItem(2, R.drawable.ic_activity, "Activity");
             addDrawerItem(6, R.drawable.logo_sonarr, "Sonarr");
             View sep = new View(this);
             sep.setBackgroundColor(AppTheme.outline());
@@ -4800,6 +4834,7 @@ public final class JellyarrActivity extends AppCompatActivity
         item.setOnClickListener(v -> {
             closeSideDrawer();
             if (activeTab != tabIndex) {
+                returnToDiscover = false;
                 activeTab = tabIndex;
                 updateBottomNavSelection();
                 renderActiveTab();
@@ -5322,6 +5357,13 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout.LayoutParams setupLp = new LinearLayout.LayoutParams(-1, -2);
         setupLp.topMargin = dp(8);
         header.addView(setupRow, setupLp);
+
+        // Downloads Radarr / Sonarr did not move into the library (hidden while nothing waits)
+        importNoticeView = new ImportNoticeView(this);
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(-1, -2);
+        inLp.topMargin = dp(12);
+        header.addView(importNoticeView.getView(), inLp);
+        importNoticeView.refresh();
 
         View accountCard = buildUnifiedAccountCard();
         accountCard.setVisibility(View.GONE);
@@ -8205,66 +8247,6 @@ public final class JellyarrActivity extends AppCompatActivity
         cacheDeb.delete();
     }
 
-    /** TorrServer ships one static ARM64 Android binary per release; it goes to $PREFIX/bin/torrserver. */
-    private static final String[] TORRSERVER_URLS = {
-            "https://github.com/YouROK/TorrServer/releases/latest/download/TorrServer-android-arm64",
-            "https://github.com/YouROK/TorrServer/releases/download/MatriX.152/TorrServer-android-arm64"
-    };
-
-    private void installTorrServer(ManagedService svc, File prefix, OledProgressDialog progress) throws Exception {
-        File bin = new File(prefix, "bin");
-        if (!bin.exists()) bin.mkdirs();
-        File target = new File(bin, "torrserver");
-        File tmp = new File(getCacheDir(), "torrserver.download");
-        final String step = "Downloading TorrServer...";
-        DownloadProgressCallback cb = new DownloadProgressCallback() {
-            @Override
-            public void onProgress(long current, long total, double speedKbps) {
-                if (progress != null) runOnUiThread(() -> progress.updateDownloadProgress(step, current, total, speedKbps));
-            }
-            @Override
-            public boolean isCancelled() {
-                return progress != null && progress.isCancelled();
-            }
-        };
-        Exception last = null;
-        boolean ok = false;
-        for (String url : TORRSERVER_URLS) {
-            if (progress != null && progress.isCancelled()) throw new InterruptedException("Installation cancelled");
-            try {
-                if (tmp.exists()) tmp.delete();
-                downloadWithRedirects(url, tmp, cb);
-                if (tmp.length() > 5L * 1024 * 1024) { ok = true; break; }
-                last = new Exception("Downloaded file is too small (" + tmp.length() + " bytes)");
-            } catch (Exception e) {
-                if (progress != null && progress.isCancelled()) throw e;
-                last = e;
-                Log.w(TAG, "TorrServer download failed from " + url + ": " + e.getMessage());
-            }
-        }
-        if (!ok) {
-            if (tmp.exists()) tmp.delete();
-            throw last != null ? last : new Exception("TorrServer download failed");
-        }
-        // ELF check: refuse an HTML error page saved as the binary
-        try (FileInputStream fis = new FileInputStream(tmp)) {
-            byte[] magic = new byte[4];
-            if (fis.read(magic) != 4 || magic[0] != 0x7f || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F') {
-                tmp.delete();
-                throw new Exception("Downloaded TorrServer is not an ARM64 executable");
-            }
-        }
-        if (target.exists()) target.delete();
-        if (!tmp.renameTo(target)) {
-            BackupRestoreManager.copyFile(tmp, target);
-            tmp.delete();
-        }
-        target.setExecutable(true, false);
-        try { android.system.Os.chmod(target.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-        File cfg = new File(TermuxConstants.TERMUX_HOME_DIR, ".config/torrserver");
-        if (!cfg.exists()) cfg.mkdirs();
-        svc.reconcileInstalledState();
-    }
 
     private void performServiceInstallSync(ManagedService svc, OledProgressDialog progress) throws Exception {
         if (progress != null && progress.isCancelled()) {
@@ -8298,11 +8280,6 @@ public final class JellyarrActivity extends AppCompatActivity
             MediaServiceManager.getInstance(this).ensureServiceConfigSanitized("transmission");
             MediaServiceManager.getInstance(this).autoWireStack(null);
             svc.reconcileInstalledState();
-            return;
-        }
-
-        if ("torrserver".equalsIgnoreCase(id)) {
-            installTorrServer(svc, prefix, progress);
             return;
         }
 
@@ -9419,7 +9396,7 @@ public final class JellyarrActivity extends AppCompatActivity
         addSettingsMenuRow("Automation", "Transmission cleanup, auto-recheck, Wi-Fi only", buildAutomationSection());
         addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", buildCompanionServicesSection());
         addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
-        addSettingsMenuRow("Stremio & Nuvio", "Jellyfin library and Prowlarr torrents as a Stremio addon", buildStremioBridgeSection());
+        addSettingsMenuRow("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", buildAddonsSection());
 
         addSettingsGroupHeader("DEVICE & SECURITY");
         addSettingsMenuRow("Storage", "Jellyarr footprint and disk usage", buildStorageSection());
@@ -9562,7 +9539,7 @@ public final class JellyarrActivity extends AppCompatActivity
             if ("Permissions & Health".equals(name)) refreshPermissionsUI();
             else if ("Security & Identity".equals(name)) refreshSecurityUsersUI();
             else if ("Backup & Restore".equals(name)) updateBackupStatusUI();
-            else if ("Stremio & Nuvio".equals(name) && bridgeRefresh != null) bridgeRefresh.run();
+            else if ("Addons".equals(name) && addonsRefresh != null) addonsRefresh.run();
         } catch (Throwable ignored) {}
         settingsMenu.getParent();
         ((View) settingsMenu.getParent()).setVisibility(View.GONE);
@@ -10757,8 +10734,6 @@ public final class JellyarrActivity extends AppCompatActivity
         return section;
     }
 
-    private Runnable bridgeRefresh;
-
     /** A titled text field with SAVE (optionally multi-line or masked); {@code saver} returns false for invalid input. */
     private void addBridgeTextSetting(LinearLayout card, String title, String hint,
                                       final java.util.function.Supplier<String> getter,
@@ -10849,327 +10824,262 @@ public final class JellyarrActivity extends AppCompatActivity
         card.addView(h);
     }
 
-    /** Settings > Stremio & Nuvio: the in-app Stremio addon (StremioBridge) and TorrServer. */
-    private View buildStremioBridgeSection() {
+    private Runnable addonsRefresh;
+    /** Text of the addon's activity box while it is open (kept across refreshes). */
+    private String addonActivityText;
+
+    /**
+     * Settings > Addons: every addon in one place. A code addon (Stremio & Nuvio) is installed, updated and removed
+     * here and draws its own settings from what it describes ({@code Addon.describe()}); the Jellyfin plugin keeps its card.
+     */
+    private View buildAddonsSection() {
         final android.content.Context ctx = this;
         LinearLayout section = new LinearLayout(this);
         section.setOrientation(LinearLayout.VERTICAL);
         section.addView(createSettingsSectionHeader("STREMIO & NUVIO"));
-
-        LinearLayout card = createSettingsSectionCard();
-        card.addView(settingsSwitchRow("Jellyarr addon",
-                "A Stremio addon served by Jellyarr on port " + com.jellyarr.app.services.StremioBridge.PORT
-                        + ": your Jellyfin movies and series, and Prowlarr torrents, for Stremio and Nuvio on your home network.",
-                com.jellyarr.app.services.StremioBridge.isEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.StremioBridge.setEnabled(ctx, checked);
-                    if (bridgeRefresh != null) bridgeRefresh.run();
-                }));
-
-        final TextView status = UiKit.caption(this, "");
-        status.setPadding(0, dp(2), 0, dp(6));
-        card.addView(status);
-
-        card.addView(UiKit.overline(this, I18n.tr("Addon URL")));
-        final LinearLayout urlBox = UiKit.column(this);
-        card.addView(urlBox);
-
-        LinearLayout urlBtns = new LinearLayout(this);
-        urlBtns.setOrientation(LinearLayout.HORIZONTAL);
-        urlBtns.setPadding(0, dp(6), 0, 0);
-        Button openStremio = UiKit.tonal(this, buttonLabel("OPEN IN NUVIO"), v -> openAddonInNuvio());
-        Button newKey = UiKit.outline(this, buttonLabel("NEW KEY"), v -> {
-            com.jellyarr.app.services.StremioBridge.regenerateKey(ctx);
-            if (bridgeRefresh != null) bridgeRefresh.run();
-            Toast.makeText(ctx, I18n.tr("New addon URL created. Add it again in Stremio or Nuvio."), Toast.LENGTH_LONG).show();
-        });
-        LinearLayout.LayoutParams ob = new LinearLayout.LayoutParams(0, dp(40), 1.0f);
-        ob.setMarginEnd(dp(6));
-        urlBtns.addView(openStremio, ob);
-        urlBtns.addView(newKey, new LinearLayout.LayoutParams(0, dp(40), 1.0f));
-        card.addView(urlBtns);
-        // Like other Stremio addons: a web page builds the addon URL, with the chosen settings inside the URL.
-        Button configureWeb = UiKit.primary(this, buttonLabel("CONFIGURE ON THE WEB"), v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse(com.jellyarr.app.services.StremioBridge.configurePageUrl(ctx))));
-            } catch (Throwable t) {
-                Toast.makeText(ctx, I18n.tr("No browser found."), Toast.LENGTH_SHORT).show();
-            }
-        });
-        LinearLayout.LayoutParams cwLp = new LinearLayout.LayoutParams(-1, dp(42));
-        cwLp.topMargin = dp(6);
-        card.addView(configureWeb, cwLp);
-        TextView cwHint = UiKit.caption(this, I18n.tr("Opens the Jellyarr site with this addon's address and your current settings. Change them there and install: the settings travel inside the addon URL, so each URL keeps its own."));
-        cwHint.setPadding(0, dp(4), 0, dp(4));
-        card.addView(cwHint);
-
-        TextView keyWarn = UiKit.caption(this, I18n.tr("Anyone who has the addon URL can watch your library, so keep it private. NEW KEY cancels the old URL."));
-        keyWarn.setTextColor(AppTheme.danger());
-        keyWarn.setPadding(0, 0, 0, dp(4));
-        card.addView(keyWarn);
-
-        card.addView(createSettingsDivider());
-
-        card.addView(settingsSwitchRow("Torrents from Prowlarr",
-                "Searches your Prowlarr indexers for every title and plays the result through TorrServer while it downloads. Nothing is added to Transmission.",
-                com.jellyarr.app.services.StremioBridge.isTorrentsEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.StremioBridge.setTorrentsEnabled(ctx, checked);
-                    if (bridgeRefresh != null) bridgeRefresh.run();
-                }));
-        final TextView deps = UiKit.caption(this, "");
-        deps.setPadding(0, dp(2), 0, dp(6));
-        card.addView(deps);
-        final Button tsBtn = UiKit.primary(this, buttonLabel("INSTALL TORRSERVER"), null);
-        card.addView(tsBtn, new LinearLayout.LayoutParams(-1, dp(42)));
-
-        card.addView(createSettingsDivider());
-
-        card.addView(settingsSwitchRow("Catalogs",
-                "Popular, Featured and New (by year) lists with posters, ratings and descriptions (from Cinemeta), with genres and search. Needs internet.",
-                com.jellyarr.app.services.StremioBridge.isCatalogsEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.StremioBridge.setCatalogsEnabled(ctx, checked);
-                    Toast.makeText(ctx, I18n.tr("Saved. Remove and add the addon again so your apps reload it."), Toast.LENGTH_LONG).show();
-                }));
-        addBridgeTextSetting(card, "Extra catalog addons",
-                "One addon address per line (up to 5). Their lists are added here, so you browse everything from this one addon. Only titles with an IMDb id are kept.",
-                () -> com.jellyarr.app.services.StremioBridge.getCatAddons(ctx),
-                text -> com.jellyarr.app.services.StremioBridge.setCatAddons(ctx, text),
-                true, false, "Saved. Remove and add the addon again so your apps reload it.");
-        card.addView(settingsSwitchRow("Subtitles",
-                "Jellyfin's own subtitle files plus SubDL, OpenSubtitles and other addons in the languages below.",
-                com.jellyarr.app.services.StremioBridge.isSubtitlesEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.StremioBridge.setSubtitlesEnabled(ctx, checked);
-                    Toast.makeText(ctx, I18n.tr("Saved. Remove and add the addon again so your apps reload it."), Toast.LENGTH_LONG).show();
-                }));
-        LinearLayout langRow = UiKit.row(this);
-        langRow.setGravity(Gravity.CENTER_VERTICAL);
-        langRow.setPadding(0, dp(6), 0, dp(4));
-        langRow.addView(UiKit.text(this, I18n.tr("Subtitle languages"), 12.5f, AppTheme.text(), UiKit.MEDIUM),
-                new LinearLayout.LayoutParams(0, -2, 1.0f));
-        final android.widget.EditText langInput = new android.widget.EditText(this);
-        langInput.setText(com.jellyarr.app.services.StremioBridge.getSubtitleLangs(this));
-        langInput.setTextColor(AppTheme.text());
-        langInput.setTextSize(13f);
-        langInput.setGravity(Gravity.CENTER);
-        langInput.setSingleLine(true);
-        langInput.setHint("ara,eng");
-        langInput.setTextDirection(View.TEXT_DIRECTION_LTR);
-        langRow.addView(langInput, new LinearLayout.LayoutParams(dp(120), -2));
-        Button langSave = createPixelButton("SAVE", AppTheme.withAlpha(AppTheme.accent(), 25), AppTheme.accent());
-        langSave.setTextSize(10f);
-        langSave.setPadding(dp(10), 0, dp(10), 0);
-        LinearLayout.LayoutParams langLp = new LinearLayout.LayoutParams(-2, dp(32));
-        langLp.setMarginStart(dp(8));
-        langRow.addView(langSave, langLp);
-        final Runnable langDirty = UiStyle.bindDirty(langSave, langInput,
-                () -> com.jellyarr.app.services.StremioBridge.getSubtitleLangs(ctx));
-        langSave.setOnClickListener(v -> {
-            com.jellyarr.app.services.StremioBridge.setSubtitleLangs(ctx, langInput.getText().toString());
-            langInput.setText(com.jellyarr.app.services.StremioBridge.getSubtitleLangs(ctx));
-            langDirty.run();
-            Toast.makeText(ctx, I18n.tr("Saved."), Toast.LENGTH_SHORT).show();
-        });
-        card.addView(langRow);
-        TextView langHint = UiKit.caption(this, I18n.tr("Three-letter codes, in order: ara = Arabic, eng = English, fre = French. Leave empty for every language."));
-        langHint.setPadding(0, 0, 0, dp(4));
-        card.addView(langHint);
-        addBridgeTextSetting(card, "SubDL API key",
-                "Free key from subdl.com (Account > API). Jellyarr searches SubDL itself from this phone, so the key stays between you and SubDL.",
-                () -> com.jellyarr.app.services.StremioBridge.getSubdlKey(ctx),
-                text -> com.jellyarr.app.services.StremioBridge.setSubdlKey(ctx, text),
-                false, true, "Saved.",
-                typed -> com.jellyarr.app.services.StremioBridge.testProvider("subdl", typed));
-        addBridgeTextSetting(card, "Wyzie API key",
-                "Key from sub.wyzie.io. Wyzie gathers subtitles from several sources and serves them as UTF-8.",
-                () -> com.jellyarr.app.services.StremioBridge.getWyzieKey(ctx),
-                text -> com.jellyarr.app.services.StremioBridge.setWyzieKey(ctx, text),
-                false, true, "Saved.",
-                typed -> com.jellyarr.app.services.StremioBridge.testProvider("wyzie", typed));
-        addBridgeTextSetting(card, "SubSource API key",
-                "Free key from subsource.net (your profile page).",
-                () -> com.jellyarr.app.services.StremioBridge.getSubsourceKey(ctx),
-                text -> com.jellyarr.app.services.StremioBridge.setSubsourceKey(ctx, text),
-                false, true, "Saved.",
-                typed -> com.jellyarr.app.services.StremioBridge.testProvider("subsource", typed));
-        addBridgeTextSetting(card, "OpenSubtitles.com API key",
-                "Key from opensubtitles.com. Each file counts against the key's daily download limit, so a file is downloaded once and kept.",
-                () -> com.jellyarr.app.services.StremioBridge.getOscomKey(ctx),
-                text -> com.jellyarr.app.services.StremioBridge.setOscomKey(ctx, text),
-                false, true, "Saved.",
-                typed -> com.jellyarr.app.services.StremioBridge.testProvider("oscom", typed));
-        addBridgeTextSetting(card, "Extra subtitle addons",
-                "One addon address per line (up to 5), for example SubSource, SubHero or OpenSubtitles V3+. Their results are merged and sorted with the others.",
-                () -> com.jellyarr.app.services.StremioBridge.getSubAddons(ctx),
-                text -> com.jellyarr.app.services.StremioBridge.setSubAddons(ctx, text),
-                true, false, "Saved.");
-
-        // ---- subtitle options: how many, how they are checked and synced, what their titles say
-        TextView optHead = UiKit.text(this, I18n.tr("Subtitle options"), 13.5f, AppTheme.text(), UiKit.BOLD);
-        optHead.setPadding(0, dp(14), 0, dp(2));
-        card.addView(optHead);
-        card.addView(UiKit.caption(this, I18n.tr("Each subtitle's title (shown by Nuvio and some players) says where it comes from, how well it fits the video and whether it was synced.")));
-        addBridgeTextSetting(card, "Subtitles per language",
-                "How many subtitles to offer for each language (1 to 40). Providers take turns, so one source cannot fill the list.",
-                () -> String.valueOf(com.jellyarr.app.services.StremioBridge.getSubMax(ctx)),
-                text -> com.jellyarr.app.services.StremioBridge.setSubMax(ctx, text),
-                false, false, "Saved.");
-        addBridgeTextSetting(card, "Check the best N per language",
-                "These are downloaded while the list is built and checked: the script must match the language and the timing is compared with the video (0 to 12; 0 turns checking off).",
-                () -> String.valueOf(com.jellyarr.app.services.StremioBridge.getSubVerify(ctx)),
-                text -> com.jellyarr.app.services.StremioBridge.setSubVerify(ctx, text),
-                false, false, "Saved.");
-        addBridgeTextSetting(card, "Checking time limit (seconds)",
-                "How long the list may wait for those checks (3 to 40). Slower ones are listed unchecked and finish in the background.",
-                () -> String.valueOf(com.jellyarr.app.services.StremioBridge.getSubBudget(ctx)),
-                text -> com.jellyarr.app.services.StremioBridge.setSubBudget(ctx, text),
-                false, false, "Saved.");
-        addBridgeTextSetting(card, "Hide checked subtitles below (%)",
-                "Subtitles that were checked and fit the video less than this are hidden (0 to 90; 0 hides nothing).",
-                () -> String.valueOf(com.jellyarr.app.services.StremioBridge.getSubMinAcc(ctx)),
-                text -> com.jellyarr.app.services.StremioBridge.setSubMinAcc(ctx, text),
-                false, false, "Saved.");
-
-        final Button syncBtn = UiKit.outline(this, "", null);
-        final Runnable syncLabel = () -> {
-            String m = com.jellyarr.app.services.StremioBridge.getSubSync(ctx);
-            syncBtn.setText(buttonLabel(m.equals("check") ? "AUTO SYNC: CHECK ONLY" : m.equals("off") ? "AUTO SYNC: OFF" : "AUTO SYNC: APPLY"));
-        };
-        syncLabel.run();
-        syncBtn.setOnClickListener(v -> {
-            String m = com.jellyarr.app.services.StremioBridge.getSubSync(ctx);
-            com.jellyarr.app.services.StremioBridge.setSubSync(ctx, m.equals("auto") ? "check" : m.equals("check") ? "off" : "auto");
-            syncLabel.run();
-        });
-        LinearLayout.LayoutParams syncLp = new LinearLayout.LayoutParams(-1, dp(42));
-        syncLp.topMargin = dp(10);
-        card.addView(syncBtn, syncLp);
-        TextView syncHint = UiKit.caption(this, I18n.tr("Apply: a subtitle that is clearly out of sync is shifted to fit (only when it can be compared with something known to fit the video: the library file, an exact file match or a subtitle inside the torrent). Check only: reported in the title but not changed. Off: never touched."));
-        syncHint.setPadding(0, dp(4), 0, dp(4));
-        card.addView(syncHint);
-
-        final Button hiBtn = UiKit.outline(this, "", null);
-        final Runnable hiLabel = () -> {
-            String m = com.jellyarr.app.services.StremioBridge.getSubHi(ctx);
-            hiBtn.setText(buttonLabel(m.equals("exclude") ? "HEARING-IMPAIRED: HIDE" : m.equals("prefer") ? "HEARING-IMPAIRED: PREFER" : "HEARING-IMPAIRED: ALLOW"));
-        };
-        hiLabel.run();
-        hiBtn.setOnClickListener(v -> {
-            String m = com.jellyarr.app.services.StremioBridge.getSubHi(ctx);
-            com.jellyarr.app.services.StremioBridge.setSubHi(ctx, m.equals("any") ? "exclude" : m.equals("exclude") ? "prefer" : "any");
-            hiLabel.run();
-        });
-        LinearLayout.LayoutParams hiLp = new LinearLayout.LayoutParams(-1, dp(42));
-        hiLp.topMargin = dp(8);
-        card.addView(hiBtn, hiLp);
-
-        card.addView(settingsSwitchRow("Details in the subtitle title",
-                "Source, fit percentage and sync status in each subtitle's title. Turn off if your player shows titles badly.",
-                com.jellyarr.app.services.StremioBridge.isSubTitles(this),
-                (v, checked) -> com.jellyarr.app.services.StremioBridge.setSubTitles(ctx, checked)));
-        card.addView(settingsSwitchRow("OpenSubtitles V3 (free, no key)",
-                "The Stremio OpenSubtitles addon as one more source.",
-                com.jellyarr.app.services.StremioBridge.isOsV3(this),
-                (v, checked) -> com.jellyarr.app.services.StremioBridge.setOsV3(ctx, checked)));
-        card.addView(settingsSwitchRow("Check OpenSubtitles.com results",
-                "Checking downloads each file, which counts against the key's daily limit. Off: they are listed unchecked and downloaded when picked (exact file matches are always checked).",
-                com.jellyarr.app.services.StremioBridge.isVerifyOscom(this),
-                (v, checked) -> com.jellyarr.app.services.StremioBridge.setVerifyOscom(ctx, checked)));
-
-        card.addView(createSettingsDivider());
-
-        card.addView(UiKit.text(this, I18n.tr("Recent activity"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView actHint = UiKit.caption(this, I18n.tr("How long each step took (Jellyfin, Prowlarr, TorrServer) and the speed of the video. If something is slow, this shows where."));
-        actHint.setPadding(0, dp(2), 0, dp(6));
-        card.addView(actHint);
-        final TextView actText = UiKit.mono(this, "");
-        actText.setTextSize(10.5f);
-        actText.setTextDirection(View.TEXT_DIRECTION_LTR);
-        card.addView(actText);
-        LinearLayout actBtns = new LinearLayout(this);
-        actBtns.setOrientation(LinearLayout.HORIZONTAL);
-        actBtns.setPadding(0, dp(6), 0, 0);
-        Button actRefresh = UiKit.outline(this, buttonLabel("REFRESH"), v -> { if (bridgeRefresh != null) bridgeRefresh.run(); });
-        Button actCopy = UiKit.tonal(this, buttonLabel("COPY"), v ->
-                copyUrlToClipboard("Jellyarr activity", com.jellyarr.app.services.StremioBridge.getInstance().getActivity(60)));
-        LinearLayout.LayoutParams ab = new LinearLayout.LayoutParams(0, dp(38), 1.0f);
-        ab.setMarginEnd(dp(6));
-        actBtns.addView(actRefresh, ab);
-        actBtns.addView(actCopy, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
-        card.addView(actBtns);
-
-        card.addView(createSettingsDivider());
-
-        card.addView(UiKit.text(this, I18n.tr("Use it in Stremio"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView how = UiKit.caption(this, I18n.tr(
-                "1. In Stremio open Addons, tap Add addon and paste the addon URL above (or tap OPEN IN NUVIO). Nothing else is needed.\n"
-                + "2. You get your Jellyfin library, Popular and Featured lists, torrents from Prowlarr and subtitles in the languages above.\n"
-                + "3. The device that plays must be on the same Wi-Fi as this phone."));
-        how.setPadding(0, dp(2), 0, dp(4));
-        card.addView(how);
-
+        final LinearLayout card = createSettingsSectionCard();
         section.addView(card);
         section.addView(createSettingsSectionHeader("JELLYFIN SUBTITLES"));
         section.addView(buildJellyfinSubtitlesPluginCard());
-
-        bridgeRefresh = () -> {
-            com.jellyarr.app.services.StremioBridge b = com.jellyarr.app.services.StremioBridge.getInstance();
-            boolean on = com.jellyarr.app.services.StremioBridge.isEnabled(ctx);
-            if (on && !b.isRunning()) b.start(ctx);
-            if (!on) {
-                status.setText(I18n.tr("Off"));
-                status.setTextColor(AppTheme.textSecondary());
-            } else if (b.isRunning()) {
-                status.setText(I18n.tr("Running on port " + com.jellyarr.app.services.StremioBridge.PORT));
-                status.setTextColor(AppTheme.accent());
-            } else {
-                String err = b.getLastError();
-                status.setText(I18n.tr("Could not start") + (err != null ? ": " + err : ""));
-                status.setTextColor(AppTheme.danger());
-            }
-            urlBox.removeAllViews();
-            String lan = com.jellyarr.app.services.StremioBridge.getLanManifestUrl(ctx);
-            String local = com.jellyarr.app.services.StremioBridge.getLocalManifestUrl(ctx);
-            urlBox.addView(detailCopyRow("LAN", lan, true, "Jellyarr addon URL", lan));
-            if (!lan.equals(local)) {
-                urlBox.addView(detailCopyRow(I18n.tr("This phone"), local, true, "Jellyarr addon URL", local));
-            }
-
-            MediaServiceManager mgr = MediaServiceManager.getInstance(ctx);
-            ManagedService ts = mgr.getService("torrserver");
-            ManagedService pr = mgr.getService("prowlarr");
-            String prState = pr == null || !pr.isInstalled() ? I18n.tr("not installed")
-                    : mgr.isServiceRunning("prowlarr") ? I18n.tr("running") : I18n.tr("stopped");
-            String tsState = ts == null || !ts.isInstalled() ? I18n.tr("not installed")
-                    : mgr.isServiceRunning("torrserver") ? I18n.tr("running") : I18n.tr("stopped");
-            deps.setText("Prowlarr: " + prState + "  ·  TorrServer: " + tsState);
-            if (ts == null) {
-                tsBtn.setVisibility(View.GONE);
-            } else if (!ts.isInstalled()) {
-                tsBtn.setVisibility(View.VISIBLE);
-                tsBtn.setText(buttonLabel("INSTALL TORRSERVER"));
-                tsBtn.setOnClickListener(v -> installServiceAutomatically(ts));
-            } else if (!mgr.isServiceRunning("torrserver")) {
-                tsBtn.setVisibility(View.VISIBLE);
-                tsBtn.setText(buttonLabel("START TORRSERVER"));
-                tsBtn.setOnClickListener(v -> {
-                    mgr.recordServiceActive("torrserver", true);
-                    mgr.startService("torrserver", ctx);
-                    Toast.makeText(ctx, I18n.tr("Starting TorrServer..."), Toast.LENGTH_SHORT).show();
-                    status.postDelayed(() -> { if (bridgeRefresh != null) bridgeRefresh.run(); }, 4000);
-                });
-            } else {
-                tsBtn.setVisibility(View.GONE);
-            }
-            String act = com.jellyarr.app.services.StremioBridge.getInstance().getActivity(12);
-            actText.setText(act.isEmpty() ? I18n.tr("No activity yet.") : act);
-            if (pluginRefresh != null) pluginRefresh.run();
-        };
-        bridgeRefresh.run();
+        TextView how = UiKit.caption(this, I18n.tr("Addons come from the jellyarr-addons repository: they are checked for updates every 12 hours, verified and installed by the app itself."));
+        how.setPadding(dp(4), dp(8), dp(4), 0);
+        section.addView(how);
+        addonsRefresh = () -> renderStremioAddonCard(card);
+        addonsRefresh.run();
         return section;
+    }
+
+    private void renderStremioAddonCard(final LinearLayout card) {
+        final android.content.Context ctx = this;
+        final com.jellyarr.app.services.AddonManager am = com.jellyarr.app.services.AddonManager.get(this);
+        final String id = com.jellyarr.app.services.AddonManager.STREMIO;
+        card.removeAllViews();
+        String have = am.installedVersion(id);
+        String avail = com.jellyarr.app.services.AddonUpdater.availableVersion(this, id);
+        boolean update = have != null && avail != null && com.jellyarr.app.services.JellyfinSubtitlesPlugin.compare(avail, have) > 0;
+        com.jellyarr.addons.api.Addon addon = am.addon(id);
+
+        TextView title = UiKit.text(this, "Stremio & Nuvio", 15f, AppTheme.text(), UiKit.BOLD);
+        card.addView(title);
+        TextView ver = UiKit.caption(this, have == null
+                ? I18n.tr("Not installed")
+                : I18n.tr("Installed") + " " + have + (update ? " · " + I18n.tr("update available") + " " + avail : ""));
+        ver.setPadding(0, dp(2), 0, dp(6));
+        ver.setTextColor(update ? AppTheme.warning() : AppTheme.textSecondary());
+        card.addView(ver);
+
+        // install / update / remove
+        LinearLayout btns = UiKit.row(this);
+        final Button main = UiKit.primary(this, buttonLabel(have == null ? "INSTALL" : update ? "UPDATE" : "CHECK FOR UPDATE"), null);
+        main.setOnClickListener(v -> {
+            main.setEnabled(false);
+            main.setText(buttonLabel("WORKING..."));
+            runBg(() -> {
+                String err = null;
+                try {
+                    am.clearRemoved(id);
+                    com.jellyarr.app.services.AddonUpdater.checkNow(ctx);
+                    err = am.reload(id);
+                } catch (Throwable t) {
+                    err = String.valueOf(t.getMessage());
+                }
+                final String e = err;
+                runOnUiThread(() -> {
+                    if (e != null) Toast.makeText(ctx, e, Toast.LENGTH_LONG).show();
+                    if (addonsRefresh != null && isUiAlive()) addonsRefresh.run();
+                });
+            });
+        });
+        btns.addView(main, new LinearLayout.LayoutParams(0, dp(42), 1.0f));
+        if (have != null) {
+            Button remove = UiKit.outline(this, buttonLabel("REMOVE"), v -> {
+                am.remove(id);
+                Toast.makeText(ctx, I18n.tr("Removed. Install it again from here any time."), Toast.LENGTH_SHORT).show();
+                if (addonsRefresh != null) addonsRefresh.run();
+            });
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, dp(42), 1.0f);
+            rl.setMarginStart(dp(8));
+            btns.addView(remove, rl);
+        }
+        card.addView(btns);
+        card.addView(settingsSwitchRow("Update automatically",
+                "Newer versions are downloaded and verified in the background and used the next time the app starts.",
+                am.isAutoUpdate(id), (v, checked) -> am.setAutoUpdate(id, checked)));
+
+        if (have != null && addon == null) {
+            String le = am.lastError(id);
+            TextView err = UiKit.caption(this, le != null ? I18n.tr("Could not load the addon:") + " " + le : I18n.tr("The addon is not running yet."));
+            err.setTextColor(AppTheme.danger());
+            card.addView(err);
+            return;
+        }
+        if (addon == null) return;
+
+        try {
+            org.json.JSONObject d = new org.json.JSONObject(addon.describe());
+            card.addView(createSettingsDivider());
+            TextView desc = UiKit.caption(this, d.optString("description"));
+            desc.setPadding(0, 0, 0, dp(4));
+            card.addView(desc);
+            TextView st = UiKit.caption(this, d.optString("status"));
+            st.setTextColor(d.optBoolean("running") ? AppTheme.accent() : AppTheme.textSecondary());
+            card.addView(st);
+
+            org.json.JSONArray links = d.optJSONArray("links");
+            if (links != null && links.length() > 0) {
+                card.addView(UiKit.overline(this, I18n.tr("Addon URL")));
+                for (int i = 0; i < links.length(); i++) {
+                    org.json.JSONObject l = links.getJSONObject(i);
+                    card.addView(detailCopyRow(l.optString("label"), l.optString("url"), true, "Jellyarr addon URL", l.optString("url")));
+                }
+            }
+            String warn = d.optString("warning");
+            if (!warn.isEmpty()) {
+                TextView w = UiKit.caption(this, warn);
+                w.setTextColor(AppTheme.danger());
+                w.setPadding(0, dp(4), 0, dp(4));
+                card.addView(w);
+            }
+            org.json.JSONArray actions = d.optJSONArray("actions");
+            for (int i = 0; actions != null && i < actions.length(); i++) {
+                final org.json.JSONObject a = actions.getJSONObject(i);
+                String aid = a.optString("id");
+                if (aid.equals("activity")) continue; // shown below as its own box
+                Button b = a.optBoolean("danger") ? UiKit.outline(this, a.optString("label"), null)
+                        : a.optBoolean("primary") ? UiKit.primary(this, a.optString("label"), null)
+                        : UiKit.tonal(this, a.optString("label"), null);
+                b.setOnClickListener(v -> runAddonAction(addon, a));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(40));
+                lp.topMargin = dp(6);
+                card.addView(b, lp);
+            }
+
+            org.json.JSONArray groups = d.optJSONArray("groups");
+            for (int g = 0; groups != null && g < groups.length(); g++) {
+                org.json.JSONObject grp = groups.getJSONObject(g);
+                card.addView(createSettingsDivider());
+                card.addView(UiKit.text(this, grp.optString("title"), 13.5f, AppTheme.text(), UiKit.BOLD));
+                org.json.JSONArray fields = grp.optJSONArray("fields");
+                for (int f = 0; fields != null && f < fields.length(); f++) addAddonField(card, addon, fields.getJSONObject(f));
+            }
+
+            if (actions != null) for (int i = 0; i < actions.length(); i++) {
+                if (!"activity".equals(actions.getJSONObject(i).optString("id"))) continue;
+                card.addView(createSettingsDivider());
+                card.addView(UiKit.text(this, I18n.tr("Recent activity"), 13.5f, AppTheme.text(), UiKit.BOLD));
+                TextView hint = UiKit.caption(this, I18n.tr("How long each step took (Jellyfin, subtitles) and the speed of the video. If something is slow, this shows where."));
+                hint.setPadding(0, dp(2), 0, dp(6));
+                card.addView(hint);
+                final TextView act = UiKit.mono(this, addonActivityText != null ? addonActivityText : "");
+                act.setTextSize(10.5f);
+                act.setTextDirection(View.TEXT_DIRECTION_LTR);
+                card.addView(act);
+                LinearLayout ab = UiKit.row(this);
+                Button show = UiKit.outline(this, buttonLabel("REFRESH"), v -> {
+                    try {
+                        addonActivityText = new org.json.JSONObject(addon.call("activity", "")).optString("text");
+                        act.setText(addonActivityText);
+                    } catch (Throwable ignored) { }
+                });
+                Button copy = UiKit.tonal(this, buttonLabel("COPY"), v -> copyUrlToClipboard("Jellyarr activity", act.getText().toString()));
+                LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, dp(38), 1.0f);
+                l1.setMarginEnd(dp(6));
+                ab.addView(show, l1);
+                ab.addView(copy, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
+                LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
+                alp.topMargin = dp(6);
+                card.addView(ab, alp);
+            }
+        } catch (Throwable t) {
+            TextView e = UiKit.caption(this, String.valueOf(t.getMessage()));
+            e.setTextColor(AppTheme.danger());
+            card.addView(e);
+        }
+        if (pluginRefresh != null) pluginRefresh.run();
+    }
+
+    /** One setting of a code addon, drawn from its description. */
+    private void addAddonField(final LinearLayout card, final com.jellyarr.addons.api.Addon addon, final org.json.JSONObject f) {
+        final android.content.Context ctx = this;
+        final String key = f.optString("key"), type = f.optString("type"), label = f.optString("label"), hint = f.optString("hint");
+        switch (type) {
+            case "bool":
+                card.addView(settingsSwitchRow(label, hint, "true".equals(addon.getSetting(key)), (v, checked) -> {
+                    String err = addon.setSetting(key, String.valueOf(checked));
+                    if (err != null) Toast.makeText(ctx, err, Toast.LENGTH_LONG).show();
+                    if (key.equals("enabled") && addonsRefresh != null) addonsRefresh.run();
+                }));
+                break;
+            case "choice": {
+                final org.json.JSONArray opts = f.optJSONArray("options");
+                TextView t = UiKit.text(this, label, 12.5f, AppTheme.text(), UiKit.MEDIUM);
+                t.setPadding(0, dp(12), 0, dp(2));
+                card.addView(t);
+                if (!hint.isEmpty()) {
+                    TextView h = UiKit.caption(this, hint);
+                    h.setPadding(0, 0, 0, dp(4));
+                    card.addView(h);
+                }
+                final Button cycle = UiKit.outline(this, "", null);
+                final Runnable show = () -> {
+                    String cur = addon.getSetting(key);
+                    for (int i = 0; opts != null && i < opts.length(); i++) {
+                        org.json.JSONArray o = opts.optJSONArray(i);
+                        if (o != null && o.optString(0).equals(cur)) cycle.setText(o.optString(1));
+                    }
+                };
+                cycle.setOnClickListener(v -> {
+                    String cur = addon.getSetting(key);
+                    int at = 0;
+                    for (int i = 0; opts != null && i < opts.length(); i++) if (opts.optJSONArray(i).optString(0).equals(cur)) at = i;
+                    String next = opts.optJSONArray((at + 1) % opts.length()).optString(0);
+                    String err = addon.setSetting(key, next);
+                    if (err != null) Toast.makeText(ctx, err, Toast.LENGTH_LONG).show();
+                    show.run();
+                });
+                show.run();
+                card.addView(cycle, new LinearLayout.LayoutParams(-1, dp(40)));
+                break;
+            }
+            default: {
+                final String testId = f.optString("test");
+                addBridgeTextSetting(card, label, hint,
+                        () -> addon.getSetting(key),
+                        text -> addon.setSetting(key, text) == null,
+                        "area".equals(type), "secret".equals(type), "Saved.",
+                        testId.isEmpty() ? null : typed -> {
+                            try { return new org.json.JSONObject(addon.call("test:" + testId, typed)).optString("text"); }
+                            catch (Throwable t) { return String.valueOf(t.getMessage()); }
+                        });
+            }
+        }
+    }
+
+    private void runAddonAction(final com.jellyarr.addons.api.Addon addon, final org.json.JSONObject a) {
+        final android.content.Context ctx = this;
+        final Runnable go = () -> {
+            try {
+                org.json.JSONObject r = new org.json.JSONObject(addon.call(a.optString("id"), ""));
+                String text = r.optString("text");
+                switch (a.optString("id")) {
+                    case "nuvio_url": openAddonInNuvio(text); break;
+                    case "configure_url":
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(text))); }
+                        catch (Throwable t) { Toast.makeText(ctx, I18n.tr("No browser found."), Toast.LENGTH_SHORT).show(); }
+                        break;
+                    default:
+                        Toast.makeText(ctx, text, Toast.LENGTH_LONG).show();
+                        if (addonsRefresh != null) addonsRefresh.run();
+                }
+            } catch (Throwable t) {
+                Toast.makeText(ctx, String.valueOf(t.getMessage()), Toast.LENGTH_LONG).show();
+            }
+        };
+        String confirm = a.optString("confirm");
+        if (confirm.isEmpty()) { go.run(); return; }
+        new android.app.AlertDialog.Builder(this).setMessage(confirm)
+                .setPositiveButton(a.optString("label"), (d, w) -> go.run())
+                .setNegativeButton(I18n.tr("Cancel"), null).show();
     }
 
     /**
@@ -11177,8 +11087,7 @@ public final class JellyarrActivity extends AppCompatActivity
      * on the address (if it handles stremio:// links) or simply opened. Without Nuvio, any app that handles
      * stremio:// links is offered, and otherwise the address stays in the clipboard.
      */
-    private void openAddonInNuvio() {
-        final String url = com.jellyarr.app.services.StremioBridge.getManifestUrl(this);
+    private void openAddonInNuvio(final String url) {
         copyUrlToClipboard("Jellyarr addon URL", url);
         android.content.pm.PackageManager pm = getPackageManager();
         Intent link = new Intent(Intent.ACTION_VIEW, Uri.parse(url.replaceFirst("^https?://", "stremio://")));
@@ -11229,7 +11138,7 @@ public final class JellyarrActivity extends AppCompatActivity
         final LinearLayout card = createSettingsSectionCard();
         card.addView(UiKit.text(this, I18n.tr("Search for subtitles inside Jellyfin"), 13.5f, AppTheme.text(), UiKit.BOLD));
         TextView hint = UiKit.caption(this, I18n.tr(
-                "Adds a Jellyarr source to Jellyfin's own Search for subtitles. It asks this app, so it uses the same sources and ranking as the addon. The Jellyarr addon above must be turned on."));
+                "Adds a Jellyarr source to Jellyfin's own Search for subtitles. It asks this app, so it uses the same sources and ranking as the Stremio & Nuvio addon, which must be turned on."));
         hint.setPadding(0, dp(2), 0, dp(6));
         card.addView(hint);
 
@@ -11331,6 +11240,9 @@ public final class JellyarrActivity extends AppCompatActivity
             card.postDelayed(() -> { if (pluginRefresh != null && isUiAlive()) pluginRefresh.run(); }, 15000);
         });
         pluginRefresh.run();
+        // Look for a newer plugin in the addons repository when this card is shown (at most every 12 hours).
+        com.jellyarr.app.services.AddonUpdater.checkInBackground(ctx, false,
+                () -> runOnUiThread(() -> { if (pluginRefresh != null && isUiAlive()) pluginRefresh.run(); }));
         return card;
     }
 
@@ -11378,47 +11290,52 @@ public final class JellyarrActivity extends AppCompatActivity
 
         LinearLayout card = createSettingsSectionCard();
 
-        // --- Downloads cleanup: one card for everything that deletes finished downloads ------
+        // --- Finished downloads: one choice for what happens after they are in the library ------
         card.addView(UiKit.overline(this, I18n.tr("Downloads cleanup")));
-        card.addView(settingsSwitchRow("Delete finished downloads",
-                "Removes finished torrents AND their files after the time below. Radarr / Sonarr must have imported them first (or hard-link / copy), otherwise the files are lost.",
-                com.jellyarr.app.services.AutomationPrefs.isCleanupEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.AutomationPrefs.setCleanupEnabled(this, checked);
-                    Toast.makeText(this, I18n.tr(checked ? "Auto-cleanup enabled." : "Auto-cleanup disabled."), Toast.LENGTH_SHORT).show();
-                }));
-
-        // Period (hours)
-        LinearLayout periodRow = UiKit.row(this);
-        periodRow.setGravity(Gravity.CENTER_VERTICAL);
-        periodRow.setPadding(0, dp(6), 0, dp(4));
-        periodRow.addView(UiKit.text(this, I18n.tr("Delete after (hours)"), 12.5f, AppTheme.text(), UiKit.MEDIUM),
-                new LinearLayout.LayoutParams(0, -2, 1.0f));
-        final android.widget.EditText hoursInput = new android.widget.EditText(this);
-        hoursInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        hoursInput.setText(String.valueOf(com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this)));
-        hoursInput.setTextColor(AppTheme.text());
-        hoursInput.setTextSize(13f);
-        hoursInput.setGravity(Gravity.CENTER);
-        hoursInput.setSingleLine(true);
-        periodRow.addView(hoursInput, new LinearLayout.LayoutParams(dp(80), -2));
-        Button btnSaveHours = createPixelButton("SAVE", AppTheme.withAlpha(AppTheme.accent(), 25), AppTheme.accent());
-        btnSaveHours.setTextSize(10f);
-        btnSaveHours.setPadding(dp(10), 0, dp(10), 0);
-        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(-2, dp(32));
-        saveLp.setMarginStart(dp(8));
-        periodRow.addView(btnSaveHours, saveLp);
-        final Runnable hoursDirty = UiStyle.bindDirty(btnSaveHours, hoursInput,
-                () -> String.valueOf(com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this)));
-        btnSaveHours.setOnClickListener(v -> {
-            int h = com.jellyarr.app.services.AutomationPrefs.DEFAULT_CLEANUP_HOURS;
-            try { h = Integer.parseInt(hoursInput.getText().toString().trim()); } catch (Throwable ignored) {}
-            com.jellyarr.app.services.AutomationPrefs.setCleanupHours(this, h);
-            hoursInput.setText(String.valueOf(com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this)));
-            hoursDirty.run();
-            Toast.makeText(this, I18n.tr("Saved: " + com.jellyarr.app.services.AutomationPrefs.getCleanupHours(this) + " h"), Toast.LENGTH_SHORT).show();
+        LinearLayout aiRow = UiKit.row(this);
+        aiRow.setGravity(Gravity.CENTER_VERTICAL);
+        aiRow.setPadding(0, dp(8), 0, dp(4));
+        LinearLayout aiText = UiKit.column(this);
+        aiText.addView(UiKit.text(this, I18n.tr("After a download is in the library"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        aiText.addView(UiKit.caption(this, I18n.tr("Radarr / Sonarr copy each finished download into the library and the download keeps seeding. It is deleted (torrent and files) after the time chosen here. Only downloads that are in the library are deleted.")));
+        final TextView aiValue = UiKit.caption(this, "");
+        aiText.addView(aiValue);
+        aiRow.addView(aiText, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        final Runnable showAi = () -> {
+            aiValue.setText(I18n.tr(com.jellyarr.app.services.AutomationPrefs.afterImportLabel(
+                    com.jellyarr.app.services.AutomationPrefs.getAfterImport(this))));
+            aiValue.setTextColor(AppTheme.accent());
+        };
+        showAi.run();
+        Button aiBtn = UiKit.outline(this, I18n.tr("Change"), v -> {
+            final String[] keys = {
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_NOW,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_24H,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_3D,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_7D,
+                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_KEEP};
+            String[] labels = new String[keys.length];
+            int cur = 0;
+            String now = com.jellyarr.app.services.AutomationPrefs.getAfterImport(this);
+            for (int k = 0; k < keys.length; k++) {
+                labels[k] = I18n.tr(com.jellyarr.app.services.AutomationPrefs.afterImportLabel(keys[k]));
+                if (keys[k].equals(now)) cur = k;
+            }
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(I18n.tr("After a download is in the library"))
+                    .setSingleChoiceItems(labels, cur, (d, which) -> {
+                        com.jellyarr.app.services.AutomationPrefs.setAfterImport(this, keys[which]);
+                        showAi.run();
+                        d.dismiss();
+                    })
+                    .setNegativeButton(I18n.tr("Cancel"), null)
+                    .show();
         });
-        card.addView(periodRow);
+        aiBtn.setTextSize(12f);
+        LinearLayout.LayoutParams aiLp = new LinearLayout.LayoutParams(-2, dp(34));
+        aiLp.setMarginStart(dp(8));
+        aiRow.addView(aiBtn, aiLp);
+        card.addView(aiRow);
 
         // Last run + preview / run now
         final TextView statusText = UiKit.caption(this, "");
@@ -11428,7 +11345,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 ? I18n.tr("Last run") + ": " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,
                         I18n.isArabic() ? new java.util.Locale("ar") : java.util.Locale.getDefault()).format(new java.util.Date(lastRun))
                         + "\n" + com.jellyarr.app.services.AutomationPrefs.getCleanupLastSummary(this)
-                : "Checks every 30 minutes while Transmission is running. Not run yet.");
+                : I18n.tr("Checks every 10 minutes. Not run yet."));
         card.addView(statusText);
 
         LinearLayout btnRow = new LinearLayout(this);
@@ -11446,30 +11363,6 @@ public final class JellyarrActivity extends AppCompatActivity
         btnRow.addView(btnRunNow, b2);
         card.addView(btnRow);
 
-        // Copy kept in Downloads after import (staging retention): same feature family, same card.
-        final TextView retValue = UiKit.caption(this, "");
-        LinearLayout retRow = UiKit.row(this);
-        retRow.setGravity(Gravity.CENTER_VERTICAL);
-        retRow.setPadding(0, dp(14), 0, dp(4));
-        LinearLayout retText = UiKit.column(this);
-        retText.addView(UiKit.text(this, I18n.tr("Keep the copy in Downloads"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView retHint = UiKit.caption(this, I18n.tr("How long the copy in Downloads stays after Radarr / Sonarr imported it."));
-        retText.addView(retHint);
-        retText.addView(retValue);
-        retRow.addView(retText, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        final Runnable showRet = () -> {
-            MediaStorageManager sm = MediaStorageManager.getInstance(this);
-            retValue.setText(I18n.tr(sm.getRetentionPolicyDisplayName()));
-            retValue.setTextColor(AppTheme.accent());
-        };
-        showRet.run();
-        Button retBtn = UiKit.outline(this, I18n.tr("Change"), v -> showRetentionDialog(showRet));
-        retBtn.setTextSize(12f);
-        LinearLayout.LayoutParams retLp = new LinearLayout.LayoutParams(-2, dp(34));
-        retLp.setMarginStart(dp(8));
-        retRow.addView(retBtn, retLp);
-        card.addView(retRow);
-
         card.addView(createSettingsDivider());
 
         // --- Transmission auto-recheck on error ----------------------------------------
@@ -11480,6 +11373,14 @@ public final class JellyarrActivity extends AppCompatActivity
                     com.jellyarr.app.services.AutomationPrefs.setAutoRecheckEnabled(this, checked);
                     Toast.makeText(this, I18n.tr(checked ? "Auto-recheck enabled." : "Auto-recheck disabled."), Toast.LENGTH_SHORT).show();
                 }));
+
+        card.addView(createSettingsDivider());
+
+        // --- Finished downloads into the library ------------------------------------------
+        card.addView(settingsSwitchRow("Move finished downloads to the library",
+                "Every 10 minutes (and with CHECK in the Media tab): finished downloads that are not in the library yet are copied there by Radarr / Sonarr, or by the app when they fail. A file they do not recognize is identified from its name and the movie or series is added; when it is already in the library, or cannot be identified, it waits in the Media tab for you to confirm.",
+                com.jellyarr.app.services.AutoImport.isEnabled(this),
+                (v, checked) -> com.jellyarr.app.services.AutoImport.setEnabled(this, checked)));
 
         card.addView(createSettingsDivider());
 
@@ -11512,36 +11413,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
         section.addView(card);
         return section;
-    }
-
-    private void showRetentionDialog(final Runnable onChanged) {
-        final MediaStorageManager sm = MediaStorageManager.getInstance(this);
-        final String[] values = {
-                MediaStorageManager.RETENTION_IMMEDIATE_ON_IMPORT,
-                MediaStorageManager.RETENTION_UNTIL_TORRENT_REMOVED,
-                MediaStorageManager.RETENTION_24_HOURS,
-                MediaStorageManager.RETENTION_3_DAYS,
-                MediaStorageManager.RETENTION_7_DAYS,
-                MediaStorageManager.RETENTION_MANUAL};
-        final String[] labels = {
-                I18n.tr("Immediately after import (no duplicates)"),
-                I18n.tr("Until the torrent is removed"),
-                I18n.tr("Keep for 24 hours"),
-                I18n.tr("Keep for 3 days"),
-                I18n.tr("Keep for 7 days"),
-                I18n.tr("Manual cleanup")};
-        int checked = 0;
-        String cur = sm.getRetentionPolicy();
-        for (int i = 0; i < values.length; i++) if (values[i].equals(cur)) checked = i;
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(I18n.tr("Downloads retention"))
-                .setSingleChoiceItems(labels, checked, (d, which) -> {
-                    sm.setRetentionPolicy(values[which]);
-                    try { d.dismiss(); } catch (Throwable ignored) {}
-                    if (onChanged != null) onChanged.run();
-                })
-                .setNegativeButton(I18n.tr("Cancel"), null)
-                .show();
     }
 
     private void runCleanupAsync(final boolean dryRun, final TextView statusText) {
@@ -14496,12 +14367,11 @@ public final class JellyarrActivity extends AppCompatActivity
     // -- Storage & Network Helpers ----------------------------------------------
 
     private volatile String cachedRawLanIp = null;
-    private volatile String cachedRawTailscaleIp = null;
     private volatile boolean isScanningNetwork = false;
 
-    private void updateLanAddressViews(String rawLan, String rawTailscale) {
+    private void updateLanAddressViews(String rawLan) {
         if (clientEndpointsContainer != null) {
-            renderClientStreamingEndpoints(rawLan, rawTailscale);
+            renderClientStreamingEndpoints(rawLan);
             return;
         }
         if (lanIpValueText != null) {
@@ -14522,34 +14392,22 @@ public final class JellyarrActivity extends AppCompatActivity
             localIpValueText.setTextColor(AppTheme.text());
             setEndpointCopyState(btnCopyLocalIp, rowLocalView, dotLocal, true);
         }
-        if (tailscaleIpValueText != null) {
-            View dotTailscale = (rowTailscaleView != null) ? rowTailscaleView.findViewWithTag("dot_tailscale") : null;
-            if (rawTailscale == null) {
-                tailscaleIpValueText.setText("Tailscale not active");
-                tailscaleIpValueText.setTextColor(AppTheme.textMuted());
-                setEndpointCopyState(btnCopyTailscaleIp, rowTailscaleView, dotTailscale, false);
-            } else {
-                tailscaleIpValueText.setText(rawTailscale + ":8096");
-                tailscaleIpValueText.setTextColor(AppTheme.text());
-                setEndpointCopyState(btnCopyTailscaleIp, rowTailscaleView, dotTailscale, true);
-            }
-        }
     }
 
     private volatile String cachedDefaultIp = null;
     private volatile NetworkUtils.LanEndpoint cachedActiveLan = null;
     private String lastRenderedNetworkSignature = null;
 
-    private String networkSignature(String rawLan, String rawTailscale) {
+    private String networkSignature(String rawLan) {
         NetworkUtils.LanEndpoint a = cachedActiveLan;
-        return cachedDefaultIp + "|" + rawLan + "|" + rawTailscale + "|" + (a != null ? a.label + "/" + a.ip : "-");
+        return cachedDefaultIp + "|" + rawLan + "|" + (a != null ? a.label + "/" + a.ip : "-");
     }
 
     private void refreshLanAddress() {
         // Fast path: render from the in-memory cache (skipped when nothing changed since the last render)
         if (clientEndpointsContainer == null || clientEndpointsContainer.getChildCount() == 0
-                || !networkSignature(cachedRawLanIp, cachedRawTailscaleIp).equals(lastRenderedNetworkSignature)) {
-            updateLanAddressViews(cachedRawLanIp, cachedRawTailscaleIp);
+                || !networkSignature(cachedRawLanIp).equals(lastRenderedNetworkSignature)) {
+            updateLanAddressViews(cachedRawLanIp);
         }
 
         // Background interface traversal (network callbacks fire often; one scan at a time)
@@ -14558,18 +14416,16 @@ public final class JellyarrActivity extends AppCompatActivity
             runBg(() -> {
                 try {
                     String rawLan = getRawLanIp();
-                    String rawTailscale = getRawTailscaleIp();
                     cachedDefaultIp = NetworkUtils.getDefaultIp();
                     cachedActiveLan = NetworkUtils.getActiveLanEndpoint();
                     cachedRawLanIp = rawLan;
-                    cachedRawTailscaleIp = rawTailscale;
                     runOnUiThread(() -> {
                         if (!isUiAlive()) return;
-                        if (networkSignature(rawLan, rawTailscale).equals(lastRenderedNetworkSignature)
+                        if (networkSignature(rawLan).equals(lastRenderedNetworkSignature)
                                 && clientEndpointsContainer != null && clientEndpointsContainer.getChildCount() > 0) {
                             return;   // unchanged: avoid rebuilding the rows (and re-reading the user list)
                         }
-                        updateLanAddressViews(rawLan, rawTailscale);
+                        updateLanAddressViews(rawLan);
                     });
                 } finally {
                     isScanningNetwork = false;
@@ -14584,18 +14440,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private String getLanAddress() {
         return NetworkUtils.getLanAddress();
-    }
-
-    public String getRawTailscaleIp() {
-        return NetworkUtils.getRawTailscaleIp();
-    }
-
-    private String getTailscaleAddress() {
-        return NetworkUtils.getTailscaleAddress();
-    }
-
-    private boolean isTailscaleIp(String ip) {
-        return NetworkUtils.isTailscaleIp(ip);
     }
 
     private void setupNetworkMonitor() {

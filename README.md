@@ -26,8 +26,7 @@ runs the full stack natively, without root, containers or a cloud account, then 
 - **Run it all from the app.** Native screens for Radarr, Sonarr, Prowlarr and Transmission, file naming and
   organizing, storage across drives, backups and automation. No web dashboards to juggle.
 - **Watch anywhere at home.** Jellyfin for every device, plus a built-in Stremio addon for Stremio and Nuvio:
-  your library, catalogs, torrents streamed while they download, and subtitles that are checked and synced
-  automatically. Just copy the addon URL; nothing to configure on a router or a domain.
+  your library with direct play, and subtitles that are checked and synced automatically. Just copy the addon URL; nothing to configure on a router or a domain.
 - **Arabic and English**, right-to-left done properly, Material 3 themes.
 
 ## Services
@@ -39,7 +38,6 @@ runs the full stack natively, without root, containers or a cloud account, then 
 | **Radarr** | `7878` | Movies: monitoring, search, import and renaming |
 | **Prowlarr** | `9696` | Indexer manager, synced to Sonarr and Radarr |
 | **Transmission** | `9091` | BitTorrent download client |
-| **TorrServer** *(optional)* | `8090` | Streams torrents over HTTP while they download |
 | **Jellyarr addon** *(optional)* | `7070` | Stremio addon for Stremio and Nuvio on your home network (built into the app) |
 
 All services listen on the phone and on your local network only.
@@ -63,15 +61,13 @@ All services listen on the phone and on your local network only.
 - **File management.** Radarr and Sonarr naming and import options in one place, *Organize* (rename every file to
   the current format) and import from a folder with Move or Copy.
 - **Stremio addon.** Built into the app (Settings › Stremio & Nuvio; OPEN IN NUVIO hands the address to Nuvio). Add its URL to Stremio, or to any
-  app that takes Stremio addons, and you get your Jellyfin library with direct play, Popular and Featured
-  catalogs (Popular, Featured, New by year; genres, search, a 📁 badge on what you already own, plus any other
-  Stremio catalog addon you add), torrents from Prowlarr streamed through TorrServer, and subtitles from Jellyfin,
+  app that takes Stremio addons, and you get your Jellyfin library with direct play and subtitles from Jellyfin,
   SubDL, Wyzie, SubSource, OpenSubtitles.com (your own keys), OpenSubtitles V3 and any other Stremio subtitle addon
   (shown in turn so no source fills the list), in the languages you pick,
   with the ones that match the playing file first (old Arabic/Hebrew/Cyrillic files are converted to UTF-8).
   **Automatic subtitle sync:** the best subtitles of each language are downloaded while the list is built and checked
   (really the right script, then timing against something known to fit the video: a subtitle that matched the file's
-  hash, a text track of the library file, or a subtitle shipped inside the torrent). A clearly out-of-sync subtitle is
+  hash, or a text track of the library file). A clearly out-of-sync subtitle is
   shifted (offset, 23.976/24/25/30 fps conversions, one cut point) and anything doubtful is left untouched. Each
   subtitle's `title` (shown by Nuvio and other players) says the source, the fit percentage and what was done.
   Options: subtitles per language, how many to check, time limit, minimum fit, apply/check-only/off, hearing-impaired

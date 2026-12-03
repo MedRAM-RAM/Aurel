@@ -167,6 +167,21 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
         refresh()
     }
 
+    /**
+     * Shows a series page without loading it yet: the host switches to this tab next, and its refresh loads the page
+     * (used by Discover after adding a series).
+     */
+    fun showSeries(id: Int) {
+        if (id <= 0) return
+        section = S_SERIES
+        page = 1
+        series = null
+        detailId = id
+        detailShown = false
+        expandedSeasons.clear()
+        scroll.scrollTo(0, 0)
+    }
+
     override fun openItem(id: Int) {
         section = S_SERIES
         openSeries(id)
@@ -669,7 +684,10 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
             }
             val sp = prefs()
             val profIds = profiles.map { it.optInt("id") }
-            val selRoot = intArrayOf(roots.indexOf(sp.getString("root", "")).coerceAtLeast(0))
+            // Remembered folder, else the Jellyarr TV folder: the one Jellyfin reads and library auto-delete cleans.
+            var rootIdx = roots.indexOf(sp.getString("root", ""))
+            if (rootIdx < 0) rootIdx = jellyarrRootIndex(roots, false)
+            val selRoot = intArrayOf(rootIdx.coerceAtLeast(0))
             val selProf = intArrayOf(profIds.indexOf(sp.getInt("profile", -1)).coerceAtLeast(0))
             val selMon = intArrayOf(MONITOR_VALUES.indexOf(sp.getString("monitor", "all")).coerceAtLeast(0))
             val selType = intArrayOf(TYPE_VALUES.indexOf(lookup.optString("seriesType", "standard")).coerceAtLeast(0))
@@ -687,14 +705,23 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
                 val sf = folders.isChecked
                 val type = TYPE_VALUES[selType[0]]
                 val sm = search.isChecked
-                action(add, "Series added.", {
+                if (add?.isEnabled == false) return@buttons
+                setBusy(add, true)
+                async({ api -> api.addSeries(lookup, root, prof, mon, sf, type, sm) }, { t ->
+                    setBusy(add, false)
+                    toast(errorText(t))
+                }, slow = true) { created ->
                     prefs().edit().putString("root", root).putInt("profile", prof).putString("monitor", mon)
                         .putBoolean("seasonFolders", sf).apply()
                     s.dismiss()
                     parent.dismiss()
                     series = null
-                    go(S_SERIES)
-                }, slow = true) { api -> api.addSeries(lookup, root, prof, mon, sf, type, sm) }
+                    toast("Series added.")
+                    // straight to the new series' page: seasons, episodes and actions
+                    val nid = created?.optInt("id") ?: 0
+                    section = S_SERIES
+                    if (nid > 0) openSeries(nid) else go(S_SERIES)
+                }
             }
         }
     }
