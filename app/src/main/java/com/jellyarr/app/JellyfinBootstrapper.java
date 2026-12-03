@@ -253,6 +253,8 @@ public class JellyfinBootstrapper {
                     + "  <PublicHttpsPort>8920</PublicHttpsPort>\n"
                     + "  <AutoRunWebApp>false</AutoRunWebApp>\n"
                     + "  <EnableRemoteAccess>true</EnableRemoteAccess>\n"
+                    // no router port mapping: it needs the internet and is of no use on a home network
+                    + "  <EnableUPnP>false</EnableUPnP>\n"
                     + "  <LocalNetworkAddresses />\n"
                     + "  <LocalNetworkSubnets />\n"
                     + "  <KnownProxies />\n"

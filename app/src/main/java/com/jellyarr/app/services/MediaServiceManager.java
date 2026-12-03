@@ -472,6 +472,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 }
             }, 3, 10, java.util.concurrent.TimeUnit.MINUTES);
             NetworkPolicyEnforcer.start(appContext, this);
+            NetworkRecovery.start(appContext, this);
             ExitDiagnostics.install(appContext, this);
             serviceExecutor.execute(this::removeLegacyTunnel);
             serviceExecutor.execute(this::removeLegacyTorrServer);

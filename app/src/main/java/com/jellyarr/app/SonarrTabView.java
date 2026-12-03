@@ -900,8 +900,7 @@ public final class SonarrTabView {
                 AppTheme.accentContainer(), AppTheme.onAccentContainer(), 0, false, null);
         final Runnable syncToggle = () -> {
             boolean open = expandedSeasons.contains(seasonNo);
-            toggle.setIcon(open ? com.termux.R.drawable.ic_expand_less : com.termux.R.drawable.ic_list);
-            toggle.setText(I18n.tr(open ? "Hide" : "Episodes"));
+            toggle.set(open ? com.termux.R.drawable.ic_expand_less : com.termux.R.drawable.ic_list, I18n.tr(open ? "Hide" : "Episodes"));
             toggle.setLabel(I18n.tr(open ? "Hide" : "Episodes"));
         };
         syncToggle.run();

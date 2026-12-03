@@ -1,5 +1,4 @@
-What's new in 3.9.0
-- Discover opens instantly: the lists are kept on the phone and shown at once, then refreshed in the background. Each row loads on its own (top rows first) with placeholders instead of one long spinner, lists are trimmed to what is shown, and the big banner loads a light image first (about 25 KB instead of 800 KB).
-- After adding a movie or a series from Discover (and choosing which episodes), its full page opens: seasons, episodes, files and actions, the same page as for titles added earlier. Back returns to Discover. Titles already added open that page from Discover too.
-- Adding a series from the Sonarr tab also opens its page right away.
-- Sonarr and Radarr pages: icon buttons instead of long labels (search, manual search, episodes, more, back, add, refresh); long-press shows the name.
+What's new in 3.9.1
+- Fixed: the icon buttons on the Sonarr and Radarr pages showed empty squares. The icons are drawn again (search, manual search, episodes, more, back, add, refresh).
+- After an internet outage, Prowlarr, Radarr, Sonarr and Transmission are restarted when the internet returns, then their indexers and download clients are tested again and again until they work; a service that stays broken is restarted again. The same check runs every 10 minutes.
+- Jellyfin keeps working without internet: it is never stopped or restarted for lack of internet, and if it was started before Wi-Fi was up it is restarted once so it listens on the network. UPnP is off.
