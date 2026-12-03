@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.gradle/**)",
+      "Read(**/build/**)",
+      "Read(./.idea/**)",
+      "Read(./.cxx/**)",
+      "Read(./captures/**)",
+      "Read(**/*.apk)",
+      "Read(**/*.aab)",
+      "Read(**/*.ap_)",
+      "Read(**/*.dex)",
+      "Read(**/*.class)",
+      "Read(**/*.jar)",
+      "Read(**/*.keystore)",
+      "Read(**/*.jks)",
+      "Read(./local.properties)",
+      "Read(**/local.properties)",
+      "Read(**/*.ttf)",
+      "Read(**/*.otf)"
+    ]
+  }
+}
