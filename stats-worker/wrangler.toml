@@ -1,0 +1,12 @@
+name = "jellyarr-stats"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+# Run once:  npx wrangler d1 create jellyarr-stats   -> paste the database_id below
+[[d1_databases]]
+binding = "DB"
+database_name = "jellyarr-stats"
+database_id = "REPLACE_WITH_DATABASE_ID"
+
+# Custom domain (optional): jellyarr-stats.medram.win
+# routes = [{ pattern = "jellyarr-stats.medram.win", custom_domain = true }]

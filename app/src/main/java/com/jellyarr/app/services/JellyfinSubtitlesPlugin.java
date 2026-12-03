@@ -58,8 +58,39 @@ public final class JellyfinSubtitlesPlugin {
         return bundledVersion(c) != null;
     }
 
-    /** Version of the plugin inside the app, or null when this build does not include it. */
+    /**
+     * Version the app can install: the newer of the copy inside the app and the one downloaded from the
+     * jellyarr-addons releases ({@link AddonUpdater}); null when there is neither.
+     */
     public static String bundledVersion(Context c) {
+        String a = assetVersion(c), d = downloadedVersion(c);
+        if (a == null) return d;
+        if (d == null) return a;
+        return compare(d, a) > 0 ? d : a;
+    }
+
+    /** Folder holding the plugin downloaded from the addons repository (DLL + meta.json). */
+    static File downloadedDir(Context c) {
+        return new File(c.getApplicationContext().getFilesDir(), "addons/jellyfin-subtitles");
+    }
+
+    static String downloadedVersion(Context c) {
+        try {
+            File dir = downloadedDir(c);
+            File meta = new File(dir, META);
+            if (!meta.isFile() || !new File(dir, DLL).isFile()) return null;
+            String v;
+            try (InputStream in = new java.io.FileInputStream(meta)) {
+                v = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)).optString("version", "");
+            }
+            return v.matches("\\d+(\\.\\d+){1,3}") ? v : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Version of the plugin inside the app, or null when this build does not include it. */
+    static String assetVersion(Context c) {
         try {
             String meta = readAsset(c, ASSET_DIR + "/" + META);
             c.getAssets().open(ASSET_DIR + "/" + DLL).close();
@@ -112,8 +143,13 @@ public final class JellyfinSubtitlesPlugin {
             File tmp = new File(plugins, "." + NAME + "_" + version + ".tmp");
             deleteTree(tmp);
             if (!tmp.mkdirs()) return "Could not write to Jellyfin's plugins folder.";
-            copyAsset(c, ASSET_DIR + "/" + DLL, new File(tmp, DLL));
-            copyAsset(c, ASSET_DIR + "/" + META, new File(tmp, META));
+            if (version.equals(downloadedVersion(c))) {
+                copyFile(new File(downloadedDir(c), DLL), new File(tmp, DLL));
+                copyFile(new File(downloadedDir(c), META), new File(tmp, META));
+            } else {
+                copyAsset(c, ASSET_DIR + "/" + DLL, new File(tmp, DLL));
+                copyAsset(c, ASSET_DIR + "/" + META, new File(tmp, META));
+            }
             removeVersions(null);                       // every installed version, including this one
             if (!tmp.renameTo(target)) {
                 deleteTree(tmp);
@@ -199,7 +235,7 @@ public final class JellyfinSubtitlesPlugin {
         }
     }
 
-    private static byte[] readAll(InputStream in) throws Exception {
+    static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[16 * 1024];
         int n;
@@ -215,7 +251,15 @@ public final class JellyfinSubtitlesPlugin {
         }
     }
 
-    private static void deleteTree(File f) {
+    private static void copyFile(File from, File to) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(from); FileOutputStream out = new FileOutputStream(to)) {
+            byte[] buf = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+    }
+
+    static void deleteTree(File f) {
         if (f == null || !f.exists()) return;
         File[] kids = f.isDirectory() ? f.listFiles() : null;
         if (kids != null) for (File k : kids) deleteTree(k);

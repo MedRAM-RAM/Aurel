@@ -6,16 +6,16 @@ import org.junit.Test;
 public class PasswordResetAndNetworkTest {
 
     @Test
-    public void testTailscaleIpDetection() {
-        Assert.assertTrue(NetworkUtils.isTailscaleIp("100.64.0.1"));
-        Assert.assertTrue(NetworkUtils.isTailscaleIp("100.127.255.254"));
-        Assert.assertTrue(NetworkUtils.isTailscaleIp("100.85.12.34"));
-        Assert.assertFalse(NetworkUtils.isTailscaleIp("100.63.255.255"));
-        Assert.assertFalse(NetworkUtils.isTailscaleIp("100.128.0.1"));
-        Assert.assertFalse(NetworkUtils.isTailscaleIp("192.168.1.1"));
-        Assert.assertFalse(NetworkUtils.isTailscaleIp("10.0.0.1"));
-        Assert.assertFalse(NetworkUtils.isTailscaleIp(null));
-        Assert.assertFalse(NetworkUtils.isTailscaleIp(""));
+    public void testCgnatIpDetection() {
+        Assert.assertTrue(NetworkUtils.isCgnatIp("100.64.0.1"));
+        Assert.assertTrue(NetworkUtils.isCgnatIp("100.127.255.254"));
+        Assert.assertTrue(NetworkUtils.isCgnatIp("100.85.12.34"));
+        Assert.assertFalse(NetworkUtils.isCgnatIp("100.63.255.255"));
+        Assert.assertFalse(NetworkUtils.isCgnatIp("100.128.0.1"));
+        Assert.assertFalse(NetworkUtils.isCgnatIp("192.168.1.1"));
+        Assert.assertFalse(NetworkUtils.isCgnatIp("10.0.0.1"));
+        Assert.assertFalse(NetworkUtils.isCgnatIp(null));
+        Assert.assertFalse(NetworkUtils.isCgnatIp(""));
     }
 
     @Test

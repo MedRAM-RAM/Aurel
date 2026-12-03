@@ -50,19 +50,34 @@ abstract class ArrScreen<A : Any>(
             return rej != null && rej.length() > 0
         }
 
-        fun posterUrl(o: JSONObject): String? {
+        /**
+         * Poster addresses: the service's cached local cover (library items only) and the remote one (TMDb / TVDB).
+         * The first non-empty one is loaded; the other is tried when it fails.
+         */
+        fun posterUrls(o: JSONObject): Pair<String, String> {
+            var local = ""
+            var remote = ""
             val imgs = o.optJSONArray("images")
             for (i in 0 until (imgs?.length() ?: 0)) {
                 val im = imgs!!.optJSONObject(i) ?: continue
                 if (im.optString("coverType") != "poster") continue
-                val local = str(im, "url")
-                val remote = str(im, "remoteUrl")
-                // Library items have cached local covers; lookup results only have the remote URL.
-                if (o.optInt("id") > 0 && local.isNotEmpty()) return local
-                if (remote.isNotEmpty()) return remote
-                if (local.isNotEmpty()) return local
+                local = str(im, "url")
+                remote = str(im, "remoteUrl")
+                break
             }
-            return str(o, "remotePoster").ifEmpty { null }
+            if (remote.isEmpty()) remote = str(o, "remotePoster")
+            if (remote.startsWith("http://")) remote = "https://" + remote.substring(7)
+            if (local.startsWith("http")) {
+                if (remote.isEmpty()) remote = local
+                local = ""
+            }
+            if (o.optInt("id") <= 0) local = ""
+            return Pair(local, remote)
+        }
+
+        fun posterUrl(o: JSONObject): String? {
+            val (local, remote) = posterUrls(o)
+            return local.ifEmpty { remote }.ifEmpty { null }
         }
 
         fun objects(arr: JSONArray?): List<JSONObject> =
@@ -136,8 +151,25 @@ abstract class ArrScreen<A : Any>(
         return box
     }
 
-    protected fun poster(o: JSONObject?, wDp: Int) =
-        poster(o?.let { posterUrl(it) }?.let { "$serviceId:$it" }, wDp) { px -> loadImage(api(), posterUrl(o!!)!!, px) }
+    protected fun poster(o: JSONObject?, wDp: Int): android.widget.ImageView {
+        val (local, remote) = if (o == null) Pair("", "") else posterUrls(o)
+        val first = local.ifEmpty { remote }
+        return poster(first.ifEmpty { null }?.let { "$serviceId:$it" }, wDp) { px ->
+            val api = api()
+            var b = try { loadImage(api, first, px) } catch (t: Throwable) { null }
+            if (b == null && local.isNotEmpty() && remote.isNotEmpty()) b = loadImage(api, remote, px)
+            b
+        }
+    }
+
+    /** Index of the app's own media folder (the one Jellyfin reads) in [paths], or -1. */
+    protected fun jellyarrRootIndex(paths: List<String>, movies: Boolean): Int = try {
+        val msm = com.jellyarr.app.MediaStorageManager.getInstance(act)
+        val dir = (if (movies) msm.moviesDir else msm.tvDir).absolutePath.trimEnd('/')
+        paths.indexOfFirst { it.trimEnd('/') == dir }
+    } catch (t: Throwable) {
+        -1
+    }
 
     // ================================================================== queue (live, rows updated in place)
 

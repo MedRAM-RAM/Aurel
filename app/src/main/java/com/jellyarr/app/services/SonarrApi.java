@@ -327,8 +327,8 @@ public final class SonarrApi {
      * POST /series from a lookup result. monitor (MonitorTypes): all, future, missing, existing, pilot,
      * firstSeason, lastSeason, none.
      */
-    public void addSeries(JSONObject lookup, String rootFolder, int qualityProfileId, String monitor,
-                          boolean seasonFolder, String seriesType, boolean searchMissing) throws Exception {
+    public JSONObject addSeries(JSONObject lookup, String rootFolder, int qualityProfileId, String monitor,
+                                boolean seasonFolder, String seriesType, boolean searchMissing) throws Exception {
         JSONObject body = new JSONObject(lookup.toString());
         body.remove("id");
         body.put("rootFolderPath", rootFolder);
@@ -354,7 +354,8 @@ public final class SonarrApi {
         opts.put("ignoreEpisodesWithFiles", false);
         opts.put("ignoreEpisodesWithoutFiles", false);
         body.put("addOptions", opts);
-        call("POST", "/series", body.toString(), 60000);
+        String r = call("POST", "/series", body.toString(), 60000).trim();
+        return r.startsWith("{") ? new JSONObject(r) : new JSONObject();
     }
 
     // ------------------------------------------------------------------ episodes
@@ -496,6 +497,30 @@ public final class SonarrApi {
 
     public void saveNamingConfig(JSONObject cfg) throws Exception {
         call("PUT", "/config/naming/" + cfg.optInt("id", 1), cfg.toString(), 30000);
+    }
+
+    /** POST /command and returns the queued command (its "id" is used with {@link #commandStatus}). */
+    public JSONObject startCommand(JSONObject body) throws Exception {
+        String r = call("POST", "/command", body.toString(), 30000).trim();
+        return r.startsWith("{") ? new JSONObject(r) : new JSONObject();
+    }
+
+    /** GET /command/{id}: status (queued, started, completed, failed...), message and exception. */
+    public JSONObject commandStatus(int id) throws Exception {
+        return obj("/command/" + id);
+    }
+
+    /** Recent "downloadFolderImported" history records (data.droppedPath = the file that was imported). */
+    public JSONArray recentImports(int pageSize) throws Exception {
+        String r = call("GET", "/history?page=1&pageSize=" + pageSize + "&sortKey=date&sortDirection=descending", null, 60000).trim();
+        JSONObject o = r.startsWith("{") ? new JSONObject(r) : new JSONObject();
+        JSONArray recs = o.optJSONArray("records");
+        JSONArray out = new JSONArray();
+        for (int i = 0; recs != null && i < recs.length(); i++) {
+            JSONObject h = recs.optJSONObject(i);
+            if (h != null && "downloadFolderImported".equalsIgnoreCase(h.optString("eventType"))) out.put(h);
+        }
+        return out;
     }
 
     /** Files Sonarr could import from {@code folder} (GET /manualimport). Scanning a large folder can take a while. */

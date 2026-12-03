@@ -258,7 +258,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         Log.i(TAG, "[LMKRecovery] Scheduling staggered background cold-start for persisted services: " + active);
         serviceExecutor.execute(() -> {
             try {
-                String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr", "torrserver"};
+                String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr"};
                 for (String sid : startOrder) {
                     if (!active.contains(sid)) continue;
                     try {
@@ -414,13 +414,13 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         try {
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
-                    if (appContext == null || !AutomationPrefs.isCleanupEnabled(appContext)) return;
-                    if (!isServiceRunning("transmission")) return;
+                    if (appContext == null) return;
+                    if (AutomationPrefs.afterImportDelayMs(AutomationPrefs.getAfterImport(appContext)) < 0) return;
                     TransmissionAutoCleanup.run(appContext, false);
                 } catch (Throwable t) {
                     Log.w(TAG, "[AutoCleanup] pass failed: " + t.getMessage());
                 }
-            }, 2, 30, java.util.concurrent.TimeUnit.MINUTES);
+            }, 2, 10, java.util.concurrent.TimeUnit.MINUTES);
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try {
                     if (appContext == null || !AutomationPrefs.isAutoRecheckEnabled(appContext)) return;
@@ -461,9 +461,21 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     Log.w(TAG, "[SonarrMissing] pass failed: " + t.getMessage());
                 }
             }, 4, 5, java.util.concurrent.TimeUnit.MINUTES);
+            // Finished downloads left in Downloads/radarr|sonarr: force the import, identify unknown files by name.
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try {
+                    if (appContext == null || !AutoImport.isEnabled(appContext)) return;
+                    if (!isServiceRunning("radarr") && !isServiceRunning("sonarr")) return;
+                    AutoImport.run(appContext);
+                } catch (Throwable t) {
+                    Log.w(TAG, "[AutoImport] pass failed: " + t.getMessage());
+                }
+            }, 3, 10, java.util.concurrent.TimeUnit.MINUTES);
             NetworkPolicyEnforcer.start(appContext, this);
+            NetworkRecovery.start(appContext, this);
             ExitDiagnostics.install(appContext, this);
             serviceExecutor.execute(this::removeLegacyTunnel);
+            serviceExecutor.execute(this::removeLegacyTorrServer);
         } catch (Throwable t) {
             Log.w(TAG, "Failed to start automation watchers: " + t.getMessage());
         }
@@ -599,27 +611,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         );
         services.put(transmission.getId(), new ManagedService(transmission));
 
-        // 6. Torrent streaming: TorrServer (plays Prowlarr torrents for the Jellyarr Stremio bridge)
-        ServiceManifest torrserver = new ServiceManifest(
-                "torrserver",
-                "TorrServer",
-                "Streaming",
-                "latest",
-                "Streams torrents over HTTP while they download, for Stremio and Nuvio through the Jellyarr addon.",
-                StremioBridge.TORRSERVER_PORT,
-                "/echo",
-                "/",
-                new File(prefix, "bin").getAbsolutePath(),
-                new File(prefix, "bin/torrserver").getAbsolutePath(),
-                new File(home, ".config/torrserver").getAbsolutePath(),
-                new File(home, ".config/torrserver").getAbsolutePath(),
-                new File(home, ".config/torrserver").getAbsolutePath(),
-                "Native ARM64 (Go)",
-                false,
-                60,
-                24
-        );
-        services.put(torrserver.getId(), new ManagedService(torrserver));
     }
 
     private byte[] readAssetQuietly(String assetPath) {
@@ -1025,20 +1016,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                             targetDllOrBin.getAbsolutePath(),
                             "--port=" + port,
                             "--host=127.0.0.1"
-                    );
-                } else if ("torrserver".equalsIgnoreCase(id)) {
-                    // Native torrent streaming server (TorrServer, Go)
-                    if (targetDllOrBin.exists()) {
-                        targetDllOrBin.setExecutable(true, false);
-                        try {
-                            android.system.Os.chmod(targetDllOrBin.getAbsolutePath(), 0755);
-                        } catch (Throwable ignored) {}
-                    }
-                    pb = new ProcessBuilder(
-                            targetDllOrBin.getAbsolutePath(),
-                            "-p", String.valueOf(port),
-                            "-d", configDir.getAbsolutePath(),
-                            "-l", new File(logDir, "torrserver.log").getAbsolutePath()
                     );
                 } else if ("transmission".equalsIgnoreCase(id)) {
                     // Native BitTorrent daemon (Transmission)
@@ -1963,8 +1940,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 killProcessByPattern("prowlarr");
             } else if ("transmission".equalsIgnoreCase(serviceId)) {
                 killProcessByPattern("transmission-daemon");
-            } else if ("torrserver".equalsIgnoreCase(serviceId)) {
-                killProcessByPattern("torrserver");
             }
         }
 
@@ -2728,7 +2703,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
     public void startAllServices() {
         serviceExecutor.execute(() -> {
             ensureForegroundServiceActive();
-            String[] startOrder = {"jellyfin", "transmission", "prowlarr", "radarr", "sonarr", "torrserver"};
+            String[] startOrder = {"jellyfin", "transmission", "prowlarr", "radarr", "sonarr"};
             for (String id : startOrder) {
                 ManagedService svc = services.get(id);
                 if (svc != null && svc.isEnabled() && !svc.isBlocked() && svc.isInstalled() && !svc.isRunning()) {
@@ -2773,7 +2748,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
     public void startCompanionServices() {
         serviceExecutor.execute(() -> {
             ensureForegroundServiceActive();
-            String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr", "torrserver"};
+            String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr"};
             for (String id : startOrder) {
                 ManagedService svc = services.get(id);
                 if (svc != null && svc.isEnabled() && !svc.isBlocked() && svc.isInstalled() && !svc.isRunning()) {
@@ -2793,7 +2768,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
      * Strictly does NOT stop Jellyfin core server.
      */
     public void stopCompanionServices() {
-        for (String cid : new String[]{"transmission", "prowlarr", "radarr", "sonarr", "torrserver"}) {
+        for (String cid : new String[]{"transmission", "prowlarr", "radarr", "sonarr"}) {
             recordServiceActive(cid, false);
         }
         serviceExecutor.execute(() -> {
@@ -2832,7 +2807,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             }
 
             // 2. Selectively restore only companion services present in targetIds
-            String[] companionOrder = {"transmission", "prowlarr", "radarr", "sonarr", "torrserver"};
+            String[] companionOrder = {"transmission", "prowlarr", "radarr", "sonarr"};
             for (String id : companionOrder) {
                 if (!targetIds.contains(id)) continue;
                 ManagedService svc = services.get(id);
@@ -3926,6 +3901,12 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     wireStep(progress, "✓ Prowlarr synchronized");
                 }
 
+                // Shared folders: Transmission's download folders, the Radarr / Sonarr root folders and the Jellyfin
+                // libraries are the same folders; Radarr and Sonarr get their own Jellyfin API key and connection.
+                wireStep(progress, "… Linking folders and Jellyfin (Transmission → Radarr / Sonarr → Jellyfin)");
+                StackFolderSync.syncFolders(appContext, log);
+                wireStep(progress, "✓ Folders linked: Radarr / Sonarr import from Transmission into Movies / TV, read by Jellyfin");
+
                 // Unified account: only services that are not signed in with it yet are touched; a service that
                 // already accepts the account is left alone (no new login, no restart).
                 if (com.jellyarr.app.UnifiedAccount.isConfigured(appContext)) {
@@ -4301,9 +4282,11 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         boolean isRadarr = "radarr".equalsIgnoreCase(forService);
         String categoryField = isRadarr ? "movieCategory" : "tvCategory";
         String dirField = isRadarr ? "movieDirectory" : "tvDirectory";
-        String dirVal = isRadarr
-                ? MediaStorageManager.getInstance(appContext).getRadarrDownloadsDir().getAbsolutePath()
-                : MediaStorageManager.getInstance(appContext).getSonarrDownloadsDir().getAbsolutePath();
+        // Transmission's download folder + category "radarr" / "sonarr" (Transmission puts a category in a sub-folder:
+        // Downloads/radarr, Downloads/sonarr). With a category, Radarr / Sonarr also import finished torrents they did
+        // not grab when they sit in that folder; the services rename and move them into their root folders.
+        String dirVal = MediaStorageManager.getInstance(appContext).getTransmissionDownloadsDir().getAbsolutePath();
+        String categoryVal = isRadarr ? "radarr" : "sonarr";
         return "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
                "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
                "\"name\":\"Transmission\",\"implementation\":\"Transmission\"," +
@@ -4312,7 +4295,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                "{\"name\":\"host\",\"value\":\"127.0.0.1\"}," +
                "{\"name\":\"port\",\"value\":9091}," +
                "{\"name\":\"urlBase\",\"value\":\"/transmission/\"}," +
-               "{\"name\":\"" + categoryField + "\",\"value\":\"\"}," +
+               "{\"name\":\"" + categoryField + "\",\"value\":\"" + categoryVal + "\"}," +
                "{\"name\":\"" + dirField + "\",\"value\":\"" + dirVal + "\"}," +
                "{\"name\":\"useSsl\",\"value\":false}" + transmissionAuthFields() + "]," +
                "\"tags\":[]}";
@@ -4620,6 +4603,28 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             done.edit().putBoolean("tunnel_removed", true).apply();
         } catch (Throwable t) {
             Log.w(TAG, "tunnel cleanup: " + t.getMessage());
+        }
+    }
+
+    /**
+     * Torrents are no longer watched directly (the Stremio addon plays the Jellyfin library and gives subtitles),
+     * so TorrServer is gone. On phones that had it: stop it, delete its binary, config and cache, forget its settings.
+     */
+    private void removeLegacyTorrServer() {
+        try {
+            android.content.SharedPreferences done = appContext.getSharedPreferences("jellyarr_migrations", Context.MODE_PRIVATE);
+            if (done.getBoolean("torrserver_removed", false)) return;
+            recordServiceActive("torrserver", false);
+            File bin = new File(TermuxConstants.TERMUX_PREFIX_DIR, "bin/torrserver");
+            File cfg = new File(TermuxConstants.TERMUX_HOME_DIR, ".config/torrserver");
+            if (bin.exists() || cfg.exists()) killProcessByPattern("torrserver");
+            if (bin.exists() && !bin.delete()) Log.w(TAG, "could not delete " + bin);
+            deleteTree(cfg);
+            appContext.getSharedPreferences("stremio_bridge", Context.MODE_PRIVATE).edit()
+                    .remove("torrents").remove("max_torrents").remove("catalogs").remove("cat_addons").apply();
+            done.edit().putBoolean("torrserver_removed", true).apply();
+        } catch (Throwable t) {
+            Log.w(TAG, "torrserver cleanup: " + t.getMessage());
         }
     }
 
