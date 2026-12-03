@@ -43,12 +43,11 @@ public final class UpdateManager {
     private static final String REPO_OWNER = "MedRAM-RAM";
     private static final String REPO_NAME = "Jellyarr";
     private static final String LATEST_RELEASE_URL = "https://api.github.com/repos/" + REPO_OWNER + "/" + REPO_NAME + "/releases/latest";
-    private static final String ALL_RELEASES_URL = "https://api.github.com/repos/" + REPO_OWNER + "/" + REPO_NAME + "/releases?per_page=10";
     private static final String PREFS_NAME = "fishbowl_updates";
     private static final String KEY_LAST_CHECK = "last_check_timestamp";
     private static final String KEY_LATEST_VER_CODE = "latest_version_code";
     private static final String KEY_LATEST_VER_NAME = "latest_version_name";
-    private static final String KEY_UPDATE_CHANNEL = "update_channel";
+    private static final String KEY_UPDATES_STOPPED = "updates_stopped";
     private static final String KEY_APK_URL = "latest_apk_url";
     private static final String KEY_SHA_URL = "latest_sha_url";
     private static final String KEY_READY_CODE = "ready_code";
@@ -57,8 +56,8 @@ public final class UpdateManager {
     private static final String KEY_BANNER_CLOSED_CODE = "banner_closed_code";
     private static final String KEY_AUTO_DOWNLOAD = "auto_download";
     private static final String KEY_AUTO_WIFI_ONLY = "auto_download_wifi_only";
+    /** Updates always come from the stable releases; there is no other channel. */
     public static final String CHANNEL_STABLE = "stable";
-    public static final String CHANNEL_BETA = "beta";
     private static final long CACHE_DURATION_MS = 24 * 60 * 60 * 1000L; // 24 hours
 
     public enum State {
@@ -356,23 +355,25 @@ public final class UpdateManager {
         }
     }
 
-    public String getUpdateChannel() {
-        return prefs.getString(KEY_UPDATE_CHANNEL, CHANNEL_BETA);
-    }
+    /**
+     * The one switch that turns over-the-air updates off (checks, notifications, downloads, the update bar).
+     * Off by default, on every install; the update itself is mandatory otherwise.
+     */
+    public boolean isUpdatesStopped() { return prefs.getBoolean(KEY_UPDATES_STOPPED, false); }
 
-    public String getUpdateChannel(Context context) {
-        String defaultChannel = (context != null && getCurrentVersionName(context).toLowerCase(Locale.ROOT).contains("beta"))
-                ? CHANNEL_BETA : CHANNEL_STABLE;
-        return prefs.getString(KEY_UPDATE_CHANNEL, defaultChannel);
-    }
-
-    public void setUpdateChannel(String channel) {
-        if (channel != null) {
-            prefs.edit().putString(KEY_UPDATE_CHANNEL, channel).apply();
+    public void setUpdatesStopped(boolean stopped) {
+        prefs.edit().putBoolean(KEY_UPDATES_STOPPED, stopped).apply();
+        if (stopped) {
+            // forget what was pending so the bar and prompts go away
+            prefs.edit().remove(KEY_BANNER_CODE).remove(KEY_BANNER_CLOSED_CODE).apply();
         }
     }
 
     public void checkForUpdates(Context context, boolean forceCheck) {
+        if (isUpdatesStopped()) {
+            notifyStateChanged(State.IDLE);
+            return;
+        }
         long lastCheck = prefs.getLong(KEY_LAST_CHECK, 0);
         long now = System.currentTimeMillis();
 
@@ -390,10 +391,8 @@ public final class UpdateManager {
         executor.execute(() -> {
             HttpURLConnection conn = null;
             try {
-                String channel = getUpdateChannel(context);
-                String fetchUrl = CHANNEL_BETA.equalsIgnoreCase(channel) ? ALL_RELEASES_URL : LATEST_RELEASE_URL;
-
-                URL url = new URL(fetchUrl);
+                // "latest" is the newest published (non pre-release) release: the stable one
+                URL url = new URL(LATEST_RELEASE_URL);
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(10000);
@@ -419,10 +418,7 @@ public final class UpdateManager {
                         JSONArray releases = new JSONArray(rawJson);
                         for (int i = 0; i < releases.length(); i++) {
                             JSONObject rel = releases.getJSONObject(i);
-                            boolean isPrerelease = rel.optBoolean("prerelease", false);
-                            if (CHANNEL_STABLE.equalsIgnoreCase(channel) && isPrerelease) {
-                                continue;
-                            }
+                            if (rel.optBoolean("prerelease", false) || rel.optBoolean("draft", false)) continue;
                             int code = extractVersionCode(rel);
                             if (code > highestVerCode) {
                                 highestVerCode = code;

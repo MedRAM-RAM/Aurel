@@ -1,9 +1,4 @@
-What's new in 4.0.0
-- The service screens (Library, Sonarr, Radarr, Prowlarr, Transmission) were rebuilt in Kotlin on one shared design: the same header with a refresh button and one main action, the same section chips, cards, dialogs and loading, empty and error states on every tab.
-- A service that is not running shows a Start button on its tab; the screen loads by itself as soon as the service is up.
-- Lighter: one poster cache for the whole app (it shrinks when Android needs memory) and shared background threads that stop when idle, instead of separate caches and threads in every tab. Live lists (Radarr and Sonarr queues, Transmission torrents) update rows in place, so they no longer flicker or jump to the top, and refresh only while the tab is on screen.
-- Searching a list waits for you to stop typing instead of redrawing on every key.
-- Library: Scan button, All / Not watched / Watched filters, delete moved into each row's menu (long-press or ⋮).
-- Radarr and Sonarr: sort (title, recently added, year or next airing, size), counts on the filters, the next episode on series, remembered options when adding, and themed pickers instead of system dialogs.
-- Prowlarr: failing indexers listed first with a count, and a sort for search results (seeders, newest, size).
-- Transmission: long-press a torrent for quick actions (pause/resume, start now, verify, reannounce, remove), the sort order is remembered, a magnet link in the clipboard is filled in for you in Add, and seeding can stop after a set idle time.
+What's new in 4.1.0
+- Updates now always come from the stable releases. The Stable / Beta choice and the separate notification switches are gone: every new stable version gives a notification and a notice in the app, and the update bar can no longer be closed (you can still cancel a running download).
+- One new switch, "Stop over-the-air updates" (Settings > Software Updates), turns off update checks, notifications, downloads and the update bar. It is off by default.
+- Discover and all service screens are Kotlin (Discover was already built with Jetpack Compose).
