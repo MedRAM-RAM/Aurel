@@ -323,11 +323,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private Button btnToggleAutoScroll;
     private TextView logsStatusSubtitle;
 
-    // Updates Channel UI References
-    private TextView updateChannelBadge;
-    private Button btnChannelStable;
-    private Button btnChannelBeta;
-
     // Backup & Restore References
     private ActivityResultLauncher<Intent> restoreFilePickerLauncher;
     private TextView backupStatusTv;
@@ -11797,73 +11792,7 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
 
-        // Row 1: Update Channel
-        LinearLayout channelRow = new LinearLayout(this);
-        channelRow.setOrientation(LinearLayout.HORIZONTAL);
-        channelRow.setGravity(Gravity.CENTER_VERTICAL);
-        channelRow.setPadding(0, dp(2), 0, dp(6));
-
-        LinearLayout chTextCol = new LinearLayout(this);
-        chTextCol.setOrientation(LinearLayout.VERTICAL);
-        TextView chTitle = new TextView(this);
-        chTitle.setText("Update Channel");
-        chTitle.setTextSize(13.5f);
-        chTitle.setTypeface(UiKit.BOLD);
-        chTitle.setTextColor(AppTheme.text());
-        chTextCol.addView(chTitle);
-
-        updateChannelBadge = new TextView(this);
-        updateChannelBadge.setTextSize(11f);
-        updateChannelBadge.setTextColor(AppTheme.textMuted());
-        updateChannelBadge.setPadding(0, dp(2), 0, 0);
-        chTextCol.addView(updateChannelBadge);
-        channelRow.addView(chTextCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        // Modern Segmented Pill Container
-        LinearLayout pillContainer = new LinearLayout(this);
-        pillContainer.setOrientation(LinearLayout.HORIZONTAL);
-        pillContainer.setGravity(Gravity.CENTER_VERTICAL);
-        pillContainer.setBackground(createBorderedRoundedDrawable(AppTheme.inner(), AppTheme.outline(), dp(1), dp(8)));
-        pillContainer.setPadding(dp(2), dp(2), dp(2), dp(2));
-
-        btnChannelStable = new Button(this);
-        btnChannelStable.setText("STABLE");
-        btnChannelStable.setTextSize(10f);
-        btnChannelStable.setTypeface(UiKit.BOLD);
-        btnChannelStable.setPadding(dp(12), 0, dp(12), 0);
-        btnChannelStable.setGravity(Gravity.CENTER);
-        btnChannelStable.setMinHeight(0);
-        btnChannelStable.setMinimumHeight(0);
-        btnChannelStable.setOnClickListener(v -> {
-            UpdateManager.getInstance(this).setUpdateChannel(UpdateManager.CHANNEL_STABLE);
-            updateChannelSelectionUI();
-            UpdateManager.getInstance(this).checkForUpdates(this, true);
-        });
-        pillContainer.addView(btnChannelStable, new LinearLayout.LayoutParams(-2, dp(28)));
-
-        btnChannelBeta = new Button(this);
-        btnChannelBeta.setText("BETA");
-        btnChannelBeta.setTextSize(10f);
-        btnChannelBeta.setTypeface(UiKit.BOLD);
-        btnChannelBeta.setPadding(dp(12), 0, dp(12), 0);
-        btnChannelBeta.setGravity(Gravity.CENTER);
-        btnChannelBeta.setMinHeight(0);
-        btnChannelBeta.setMinimumHeight(0);
-        btnChannelBeta.setOnClickListener(v -> {
-            UpdateManager.getInstance(this).setUpdateChannel(UpdateManager.CHANNEL_BETA);
-            updateChannelSelectionUI();
-            UpdateManager.getInstance(this).checkForUpdates(this, true);
-        });
-        pillContainer.addView(btnChannelBeta, new LinearLayout.LayoutParams(-2, dp(28)));
-
-        channelRow.addView(pillContainer, new LinearLayout.LayoutParams(-2, dp(32)));
-
-        content.addView(channelRow);
-        updateChannelSelectionUI();
-
-        content.addView(createSettingsDivider());
-
-        // Row 2: Software Updates Check
+        // Software version and the check button
         LinearLayout updateRow = new LinearLayout(this);
         updateRow.setOrientation(LinearLayout.HORIZONTAL);
         updateRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -11900,10 +11829,8 @@ public final class JellyarrActivity extends AppCompatActivity
 
         content.addView(createSettingsDivider());
 
-        // ---- Update notifications (separate Stable / Beta) ----
-        content.addView(buildUpdateNotifyBlock(UpdateManager.CHANNEL_STABLE, "STABLE RELEASES", "Official full releases"));
-        content.addView(createSettingsDivider());
-        content.addView(buildUpdateNotifyBlock(UpdateManager.CHANNEL_BETA, "BETA RELEASES", "Pre-release / preview builds"));
+        // ---- Stable updates are mandatory: the only switch is the one that stops them ----
+        content.addView(buildUpdateStatusBlock());
         content.addView(createSettingsDivider());
 
         TextView intervalTitle = new TextView(this);
@@ -11943,7 +11870,7 @@ public final class JellyarrActivity extends AppCompatActivity
         content.addView(createSettingsDivider());
         final UpdateManager umSettings = UpdateManager.getInstance(this);
         content.addView(updateToggleRow("Download updates automatically",
-                "Downloads new versions in the background (of the selected channel) and keeps the file until you install it. Interrupted downloads resume automatically.",
+                "Downloads new stable versions in the background and keeps the file until you install it. Interrupted downloads resume automatically.",
                 umSettings.isAutoDownloadEnabled(), checked -> {
                     umSettings.setAutoDownloadEnabled(checked);
                     UpdateNotifier.schedule(this);
@@ -11980,10 +11907,9 @@ public final class JellyarrActivity extends AppCompatActivity
             content.addView(createSettingsDivider());
         }
 
-        boolean isBeta = UpdateManager.CHANNEL_BETA.equals(UpdateManager.getInstance(this).getUpdateChannel());
         return buildCollapsibleCard(
                 "Software Updates",
-                "Channel: " + (isBeta ? "Beta" : "Stable") + " • OTA updates",
+                "Stable releases • OTA updates",
                 content,
                 true
         );
@@ -14759,46 +14685,52 @@ public final class JellyarrActivity extends AppCompatActivity
 
     // -- Update notifications -----------------------------------------------------
 
-    private View buildUpdateNotifyBlock(final String ch, String heading, String desc) {
+    /** Latest stable version and the "stop updates" switch (the only way to opt out). */
+    private View buildUpdateStatusBlock() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
 
         TextView h = new TextView(this);
-        h.setText(heading);
+        h.setText("STABLE RELEASES");
         h.setTextSize(10.5f);
         h.setTypeface(UiKit.BOLD);
-        h.setTextColor(UpdateManager.CHANNEL_STABLE.equals(ch) ? getAccentColor() : AppTheme.warning());
+        h.setTextColor(getAccentColor());
         h.setLetterSpacing(0.06f);
         box.addView(h);
         TextView d = new TextView(this);
-        d.setText(desc);
+        d.setText("Jellyarr updates itself from the official stable releases. You get a notification and a notice in the app for every new version.");
         d.setTextSize(11f);
         d.setTextColor(AppTheme.textMuted());
         d.setPadding(0, dp(2), 0, dp(4));
         box.addView(d);
 
-        box.addView(updateToggleRow("Notification outside the app", "System notification when a new version is found (checked in the background).",
-                UpdateNotifier.systemNotify(this, ch), checked -> {
-                    UpdateNotifier.setSystemNotify(this, ch, checked);
-                    if (checked && Build.VERSION.SDK_INT >= 33
-                            && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
-                    }
-                }));
-        box.addView(updateToggleRow("Notice inside the app", "Pop-up with what's new when you open Jellyarr.",
-                UpdateNotifier.inAppNotify(this, ch), checked -> UpdateNotifier.setInAppNotify(this, ch, checked)));
+        updateLatestStatusView = new TextView(this);
+        updateLatestStatusView.setTextSize(11f);
+        updateLatestStatusView.setTextColor(AppTheme.textSecondary());
+        updateLatestStatusView.setPadding(0, dp(4), 0, dp(6));
+        updateLatestStatusView.setText("Latest: not checked yet");
+        box.addView(updateLatestStatusView);
 
-        final TextView status = new TextView(this);
-        status.setTextSize(11f);
-        status.setTextColor(AppTheme.textSecondary());
-        status.setPadding(0, dp(4), 0, dp(2));
-        status.setText("Latest: not checked yet");
-        box.addView(status);
-        updateNotifyStatusViews.put(ch, status);
+        final UpdateManager um = UpdateManager.getInstance(this);
+        box.addView(updateToggleRow("Stop over-the-air updates",
+                "Turns off update checks, notifications, downloads and the update bar. Off by default; turn it back off to receive updates again.",
+                um.isUpdatesStopped(), checked -> {
+                    um.setUpdatesStopped(checked);
+                    UpdateNotifier.schedule(this);
+                    if (!checked) {
+                        if (Build.VERSION.SDK_INT >= 33
+                                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
+                        }
+                        um.checkForUpdates(this, true);
+                    }
+                    refreshUpdateUI();
+                    refreshUpdateBanner();
+                }));
         return box;
     }
 
-    private final java.util.HashMap<String, TextView> updateNotifyStatusViews = new java.util.HashMap<>();
+    private TextView updateLatestStatusView;
 
     private interface BoolSink { void set(boolean v); }
 
@@ -14873,23 +14805,25 @@ public final class JellyarrActivity extends AppCompatActivity
         } catch (Throwable ignored) {}
     }
 
-    /** Background lookup on app start; shows the in-app notice for enabled channels. */
+    /** Background lookup on app start; shows the in-app notice for a newer stable version. */
     private void runStartupUpdateCheck() {
         if (updateStartupCheckDone) return;
+        if (UpdateManager.getInstance(this).isUpdatesStopped()) return;
         updateStartupCheckDone = true;
         new Thread(() -> {
             try {
                 final UpdateNotifier.Result r = UpdateNotifier.fetchLatest();
                 final int cur = UpdateManager.getInstance(this).getCurrentVersionCode(this);
                 runOnUiThread(() -> {
-                    for (String ch : new String[]{UpdateManager.CHANNEL_STABLE, UpdateManager.CHANNEL_BETA}) {
-                        TextView st = updateNotifyStatusViews.get(ch);
-                        UpdateNotifier.Latest l = r.get(ch);
-                        if (st != null) st.setText(l.found() ? "Latest: v" + l.name + (l.code > cur ? "  (newer than installed)" : "  (up to date)") : "Latest: none published");
+                    UpdateNotifier.Latest latest = r.stable;
+                    if (updateLatestStatusView != null) {
+                        updateLatestStatusView.setText(latest.found()
+                                ? "Latest: v" + latest.name + (latest.code > cur ? "  (newer than installed)" : "  (up to date)")
+                                : "Latest: none published");
                     }
                     final UpdateManager um = UpdateManager.getInstance(this);
                     if (um.isAutoDownloadEnabled() && um.isNetworkAllowedForAuto(this)) {
-                        final UpdateNotifier.Latest sel = r.get(um.getUpdateChannel(this));
+                        final UpdateNotifier.Latest sel = r.stable;
                         if (sel.found() && sel.code > cur && !sel.apkUrl.isEmpty() && !um.isReadyToInstall(sel.code)) {
                             new Thread(() -> um.downloadBlocking(this, sel.code, sel.name, sel.apkUrl, sel.shaUrl), "fishbowl-auto-dl").start();
                         }
@@ -14898,33 +14832,24 @@ public final class JellyarrActivity extends AppCompatActivity
                     // "Update available" popup: only when automatic download is off (otherwise the bar shows the
                     // download); a finished download is handled by the install prompt.
                     if (um.isAutoDownloadEnabled()) return;
-                    for (String ch : new String[]{UpdateManager.CHANNEL_STABLE, UpdateManager.CHANNEL_BETA}) {
-                        UpdateNotifier.Latest l = r.get(ch);
-                        if (l.found() && l.code > cur && !um.isReadyToInstall(l.code) && UpdateNotifier.inAppNotify(this, ch)
-                                && UpdateNotifier.dismissedCode(this, ch) < l.code) {
-                            showUpdateNotice(ch, l);
-                            break;
-                        }
-                    }
+                    UpdateNotifier.Latest l = r.stable;
+                    if (l.found() && l.code > cur && !um.isReadyToInstall(l.code)) showUpdateNotice(l);
                 });
             } catch (Throwable ignored) {}
         }, "fishbowl-update-startup").start();
     }
 
-    private void showUpdateNotice(final String ch, final UpdateNotifier.Latest l) {
-        String label = UpdateManager.CHANNEL_STABLE.equals(ch) ? "Stable" : "Beta";
-        showOledDialog("Update available (" + label + ")", "Jellyarr v" + l.name,
+    private void showUpdateNotice(final UpdateNotifier.Latest l) {
+        showOledDialog("Update available", "Jellyarr v" + l.name,
                 notesView(l.notes.isEmpty() ? "No release notes." : l.notes),
                 UpdateManager.getInstance(this).isReadyToInstall(l.code) ? I18n.tr("Install Update") : I18n.tr("Download Update"),
-                getAccentColor(), () -> beginInAppUpdate(ch, l.code),
-                "LATER", () -> UpdateNotifier.setDismissed(this, ch, l.code));
+                getAccentColor(), () -> beginInAppUpdate(l.code),
+                null, null);
     }
 
-    /** Switch to the chosen channel, then download, verify and open the installer from inside the app. */
-    private void beginInAppUpdate(String ch, int code) {
+    /** Download, verify and open the installer from inside the app. */
+    private void beginInAppUpdate(int code) {
         UpdateManager m = UpdateManager.getInstance(this);
-        m.setUpdateChannel(ch);
-        updateChannelSelectionUI();
         openSettingsSectionByName("Software Updates");
         if (m.isReadyToInstall(code)) {
             m.restoreSavedState(this);
@@ -14938,14 +14863,13 @@ public final class JellyarrActivity extends AppCompatActivity
     private void handleUpdateIntent(Intent intent) {
         if (intent == null || !intent.getBooleanExtra(UpdateNotifier.EXTRA_OPEN_UPDATE, false)) return;
         intent.removeExtra(UpdateNotifier.EXTRA_OPEN_UPDATE);
-        final String ch = intent.getStringExtra(UpdateNotifier.EXTRA_CHANNEL);
+        if (UpdateManager.getInstance(this).isUpdatesStopped()) return;
         new Thread(() -> {
             try {
                 final UpdateNotifier.Result r = UpdateNotifier.fetchLatest();
-                final String useCh = ch == null ? UpdateManager.CHANNEL_BETA : ch;
-                final UpdateNotifier.Latest l = r.get(useCh);
+                final UpdateNotifier.Latest l = r.stable;
                 int cur = UpdateManager.getInstance(this).getCurrentVersionCode(this);
-                runOnUiThread(() -> { if (l.found() && l.code > cur && !isFinishing()) showUpdateNotice(useCh, l); });
+                runOnUiThread(() -> { if (l.found() && l.code > cur && !isFinishing()) showUpdateNotice(l); });
             } catch (Throwable ignored) {}
         }, "fishbowl-update-intent").start();
     }
@@ -15005,21 +14929,6 @@ public final class JellyarrActivity extends AppCompatActivity
         infoLp.setMarginStart(dp(8));
         row.addView(info, infoLp);
 
-        TextView close = new TextView(this);
-        close.setText("✕");
-        close.setTextSize(16f);
-        close.setGravity(Gravity.CENTER);
-        close.setTextColor(AppTheme.textSecondary());
-        close.setContentDescription(I18n.tr("Close"));
-        close.setOnClickListener(v -> {
-            UpdateManager.getInstance(this).closeBanner();
-            updateBannerBar.setVisibility(View.GONE);
-            applyTopInsets();
-            // With the bar gone, a finished download asks for the install right away.
-            installPromptHandled = false;
-            maybeShowInstallReadyPrompt();
-        });
-        row.addView(close, new LinearLayout.LayoutParams(dp(40), dp(34)));
         updateBannerBar.addView(row);
 
         updateBannerProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -15031,7 +14940,8 @@ public final class JellyarrActivity extends AppCompatActivity
 
     /**
      * The update bar is pinned by the download (see UpdateManager.pinBanner) and survives leaving and re-opening the
-     * app; only its close button removes it. It shows the download percent, then an install button.
+     * app; it cannot be closed (stable updates are mandatory) and goes away only when updates are stopped or the
+     * version is installed. It shows the download percent, then an install button.
      */
     private void refreshUpdateBanner() {
         refreshUpdateBannerInner();
@@ -15042,7 +14952,7 @@ public final class JellyarrActivity extends AppCompatActivity
         if (updateBannerBar == null) return;
         UpdateManager mgr = UpdateManager.getInstance(this);
         int pinned = mgr.getBannerCode();
-        if (pinned <= 0 || pinned <= mgr.getCurrentVersionCode(this)) {
+        if (mgr.isUpdatesStopped() || pinned <= 0 || pinned <= mgr.getCurrentVersionCode(this)) {
             updateBannerLastPct = -1;
             updateBannerBar.setVisibility(View.GONE);
             return;
@@ -15093,9 +15003,8 @@ public final class JellyarrActivity extends AppCompatActivity
         String ver = mgr.getLatestVersionName();
         String notes = mgr.getLatestReleaseNotes();
         if (notes == null || notes.trim().isEmpty()) notes = "No release notes.";
-        String label = UpdateManager.CHANNEL_BETA.equals(mgr.getUpdateChannel()) ? "Beta" : "Stable";
         final boolean ready = mgr.isReadyToInstall(code);
-        showOledDialog("Update available (" + label + ")", "Jellyarr v" + (ver == null ? "" : ver),
+        showOledDialog("Update available", "Jellyarr v" + (ver == null ? "" : ver),
                 notesView(notes), ready ? I18n.tr("Install Update") : null, getAccentColor(),
                 ready ? () -> mgr.installUpdate(this) : null, "CLOSE", null);
     }
@@ -15116,7 +15025,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 notesView(mgr.getLatestReleaseNotes() == null || mgr.getLatestReleaseNotes().trim().isEmpty()
                         ? "No release notes." : mgr.getLatestReleaseNotes()),
                 I18n.tr("Install Update"), getAccentColor(), () -> mgr.installUpdate(this),
-                "LATER", null);
+                null, null);
     }
 
     private final UpdateManager.UpdateListener updateListener = new UpdateManager.UpdateListener() {
@@ -15145,31 +15054,6 @@ public final class JellyarrActivity extends AppCompatActivity
         }
     };
 
-    private void updateChannelSelectionUI() {
-        if (btnChannelStable == null || btnChannelBeta == null) return;
-        String channel = UpdateManager.getInstance(this).getUpdateChannel();
-        boolean isBeta = UpdateManager.CHANNEL_BETA.equals(channel);
-
-        if (!isBeta) {
-            btnChannelStable.setBackground(createRoundedDrawable(getAccentColor(), dp(6)));
-            btnChannelStable.setTextColor(AppTheme.onAccent());
-            btnChannelBeta.setBackground(null);
-            btnChannelBeta.setTextColor(AppTheme.textMuted());
-        } else {
-            btnChannelBeta.setBackground(createRoundedDrawable(AppTheme.warning(), dp(6)));
-            btnChannelBeta.setTextColor(AppTheme.contrastOn(AppTheme.warning()));
-            btnChannelStable.setBackground(null);
-            btnChannelStable.setTextColor(AppTheme.textMuted());
-        }
-
-        if (updateChannelBadge != null) {
-            updateChannelBadge.setText(isBeta ? "Beta preview and bleeding-edge builds" : "Official stable releases (Recommended)");
-            updateChannelBadge.setTextColor(AppTheme.textMuted());
-            updateChannelBadge.setBackground(null);
-            updateChannelBadge.setPadding(0, dp(2), 0, 0);
-        }
-    }
-
     private void refreshUpdateUI() {
         if (updateStatusText == null || updateActionBtn == null) return;
         UpdateManager manager = UpdateManager.getInstance(this);
@@ -15177,8 +15061,7 @@ public final class JellyarrActivity extends AppCompatActivity
 
         int currentCode = manager.getCurrentVersionCode(this);
         String currentName = manager.getCurrentVersionName(this);
-        String channel = manager.getUpdateChannel();
-        String channelLabel = UpdateManager.CHANNEL_BETA.equals(channel) ? "Beta Channel" : "Stable Channel";
+        String channelLabel = "Stable Channel";
 
         StringBuilder sb = new StringBuilder();
         sb.append("- Installed Build: v").append(currentName).append(" (Build ").append(currentCode).append(")\n");
@@ -15190,9 +15073,15 @@ public final class JellyarrActivity extends AppCompatActivity
         sb.append("\n");
         String verInfo = sb.toString();
 
-        updateChannelSelectionUI();
         if (updateForceDownloadBtn != null) {
             updateForceDownloadBtn.setVisibility(View.GONE);
+        }
+
+        if (manager.isUpdatesStopped()) {
+            updateStatusText.setText(verInfo + "Status: Over-the-air updates are stopped. Turn off \"Stop over-the-air updates\" to receive them again.");
+            updateActionBtn.setVisibility(View.GONE);
+            if (updateForceDownloadBtn != null) updateForceDownloadBtn.setVisibility(View.GONE);
+            return;
         }
 
         switch (state) {
@@ -15292,8 +15181,7 @@ public final class JellyarrActivity extends AppCompatActivity
         UpdateManager manager = UpdateManager.getInstance(this);
         String currentName = manager.getCurrentVersionName(this);
         int currentCode = manager.getCurrentVersionCode(this);
-        String channel = manager.getUpdateChannel();
-        String channelLabel = UpdateManager.CHANNEL_BETA.equals(channel) ? "Beta Channel" : "Stable Channel";
+        String channelLabel = "Stable Channel";
         String verInfo = "- Installed: v" + currentName + " (" + currentCode + ") - " + channelLabel + "\n\n";
 
         long downloadedMb = downloaded / (1024 * 1024);
