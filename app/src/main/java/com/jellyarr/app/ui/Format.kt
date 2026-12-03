@@ -73,26 +73,62 @@ object F {
 
     private fun utc(p: String) = SimpleDateFormat(p, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
 
-    fun dateTime(ms: Long): String = if (ms <= 0) "" else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(ms))
+    fun dateTime(ms: Long): String = if (ms <= 0) "" else SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(ms))
     fun date(ms: Long): String = if (ms <= 0) "" else SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ms))
     fun time(ms: Long): String = if (ms <= 0) "" else SimpleDateFormat("HH:mm", Locale.US).format(Date(ms))
     fun dateTime(iso: String?): String = dateTime(parseIso(iso))
     fun date(iso: String?): String = date(parseIso(iso))
 
-    /** "just now", "5 min ago", "3 h ago", "2 d ago", then a date. Future times read "in 3 h". */
+    /** Release dates are calendar days: format the yyyy-MM-dd part without shifting time zones. */
+    fun day(iso: String?): String {
+        if (iso == null || iso.length < 10) return ""
+        return try {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.substring(0, 10)) ?: return ""
+            SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(d)
+        } catch (t: Throwable) {
+            ""
+        }
+    }
+
+    /** .NET TimeSpan ("1.02:03:04" / "00:12:34") to "1d 2h" / "12m". */
+    fun timeSpan(ts: String?): String {
+        if (ts.isNullOrEmpty()) return ""
+        return try {
+            var days = 0
+            var rest: String = ts
+            val dot = ts.indexOf('.')
+            val colon = ts.indexOf(':')
+            if (dot > 0 && (colon < 0 || dot < colon)) {
+                days = ts.substring(0, dot).toInt()
+                rest = ts.substring(dot + 1)
+            }
+            val p = rest.split(":")
+            val h = p.getOrNull(0)?.toIntOrNull() ?: 0
+            val m = p.getOrNull(1)?.toIntOrNull() ?: 0
+            when {
+                days > 0 -> "${days}d ${h}h"
+                h > 0 -> "${h}h ${m}m"
+                m > 0 -> "${m}m"
+                else -> "<1m"
+            }
+        } catch (t: Throwable) {
+            ""
+        }
+    }
+
+    /** "just now", "5 min ago", "3 h ago", "2 d ago", then a date. Future times read "in 5 min", "in 3 h"... */
     fun relTime(ms: Long): String {
         if (ms <= 0) return ""
         val diff = System.currentTimeMillis() - ms
         val future = diff < 0
         val min = Math.abs(diff) / 60000
         if (min < 1) return tr("just now")
-        val v: String = when {
-            min < 60 -> tf("{0} min", min)
-            min < 60 * 24 -> tf("{0} h", min / 60)
-            min < 60 * 24 * 7 -> tf("{0} d", min / 1440)
-            else -> return SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(ms))
+        return when {
+            min < 60 -> tf(if (future) "in {0} min" else "{0} min ago", min)
+            min < 60 * 24 -> tf(if (future) "in {0} h" else "{0} h ago", min / 60)
+            min < 60 * 24 * 7 -> tf(if (future) "in {0} d" else "{0} d ago", min / 1440)
+            else -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(ms))
         }
-        return if (future) tf("in {0}", v) else tf("{0} ago", v)
     }
 
     fun relTime(iso: String?): String = relTime(parseIso(iso))
