@@ -336,27 +336,6 @@ abstract class ArrScreen<A : Any>(
         }
     }
 
-    /** Updates a [UiKit.progress] bar in place; returns the colour now applied. */
-    protected fun updateProgress(track: View, percent: Double, color: Int, current: Int): Int {
-        val l = track as? LinearLayout ?: return current
-        if (l.childCount < 2) return current
-        val fill = l.getChildAt(0)
-        val rest = l.getChildAt(1)
-        val a = fill.layoutParams as? LinearLayout.LayoutParams ?: return current
-        val b = rest.layoutParams as? LinearLayout.LayoutParams ?: return current
-        val p = percent.coerceIn(0.0, 100.0).toFloat()
-        val wa = maxOf(p, 0.001f)
-        val wb = maxOf(100f - p, 0.001f)
-        if (Math.abs(a.weight - wa) > 0.01f || Math.abs(b.weight - wb) > 0.01f) {
-            a.weight = wa
-            b.weight = wb
-            fill.layoutParams = a
-            rest.layoutParams = b
-        }
-        if (color != current) fill.background = UiKit.shape(act, color, 0, UiKit.R_PILL)
-        return color
-    }
-
     // ================================================================== history
 
     protected fun loadHistory() {
