@@ -43,4 +43,10 @@ public class JellyarrApplication extends TermuxApplication {
         // Stremio addon (in-process HTTP server), only when the user turned it on.
         try { com.jellyarr.app.services.StremioBridge.getInstance().startIfEnabled(context); } catch (Throwable ignored) {}
     }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        com.jellyarr.app.ui.PosterCache.trim(level);
+    }
 }
