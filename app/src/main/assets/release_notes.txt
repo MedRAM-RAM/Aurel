@@ -1,3 +1,5 @@
-What's new in 3.8.0
-- New Addons screen (Settings > Addons): the Stremio & Nuvio addon and the Jellyfin subtitles plugin in one place, each with install, update and remove, and an automatic-update switch. The addon's own settings (subtitle languages, keys with a TEST button, sync mode, the addon address, NEW KEY, activity) appear there.
-- The Stremio & Nuvio addon is now a separate addon, built and released from the jellyarr-addons repository. Jellyarr checks it every 12 hours, verifies it and installs newer versions by itself, so addon fixes and new settings no longer need an app update. Your addon address and settings are kept.
+What's new in 3.9.0
+- Discover opens instantly: the lists are kept on the phone and shown at once, then refreshed in the background. Each row loads on its own (top rows first) with placeholders instead of one long spinner, lists are trimmed to what is shown, and the big banner loads a light image first (about 25 KB instead of 800 KB).
+- After adding a movie or a series from Discover (and choosing which episodes), its full page opens: seasons, episodes, files and actions, the same page as for titles added earlier. Back returns to Discover. Titles already added open that page from Discover too.
+- Adding a series from the Sonarr tab also opens its page right away.
+- Sonarr and Radarr pages: icon buttons instead of long labels (search, manual search, episodes, more, back, add, refresh); long-press shows the name.

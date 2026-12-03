@@ -173,12 +173,13 @@ public final class SonarrTabView {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(AppTheme.bg());
 
-        Button addBtn = compact(UiKit.outline(act, I18n.tr("Add Series"), v -> showAddDialog()));
+        Button addBtn = UiKit.iconTonal(act, com.termux.R.drawable.ic_add, I18n.tr("Add Series"), v -> showAddDialog());
         LinearLayout header = UiKit.header(act, "Sonarr", I18n.tr("TV series"), addBtn);
         header.setPadding(dp(16), dp(12), dp(16), dp(10));
         ViewGroup.LayoutParams alp = addBtn.getLayoutParams();
         if (alp != null) {
-            alp.height = dp(34);
+            alp.width = dp(48);
+            alp.height = dp(48);
             addBtn.setLayoutParams(alp);
         }
         headerSub = UiKit.singleLine(findSubtitle(header));
@@ -615,6 +616,21 @@ public final class SonarrTabView {
         return row;
     }
 
+    /**
+     * Shows a series page without loading it yet: the host switches to this tab next, and its refresh loads the page
+     * (used by Discover after adding a series).
+     */
+    public void showSeries(int id) {
+        if (id <= 0) return;
+        section = S_SERIES;
+        page = 1;
+        detailSeriesId = id;
+        detailRoot = null;
+        seriesCache = null;
+        expandedSeasons.clear();
+        if (scroll != null) scroll.scrollTo(0, 0);
+    }
+
     private void openSeries(int id) {
         if (id <= 0) return;
         detailSeriesId = id;
@@ -666,8 +682,10 @@ public final class SonarrTabView {
         final int id = series.optInt("id");
         detailRoot = UiKit.column(act);
 
-        Button back = compact(UiKit.outline(act, I18n.tr("Back"), v -> onBack()));
-        LinearLayout.LayoutParams bk = new LinearLayout.LayoutParams(-2, dp(34));
+        // through the activity, so a page opened from Discover goes back to Discover
+        Button back = UiKit.icon(act, com.termux.R.drawable.ic_back, I18n.tr("Back"), false,
+                AppTheme.card(), AppTheme.text(), AppTheme.outlineStrong(), true, v -> act.onBackPressed());
+        LinearLayout.LayoutParams bk = new LinearLayout.LayoutParams(dp(48), dp(48));
         bk.bottomMargin = dp(12);
         detailRoot.addView(back, bk);
 
@@ -756,16 +774,17 @@ public final class SonarrTabView {
             });
         });
 
-        Button search = UiKit.primary(act, I18n.tr("Automatic search"), v ->
+        Button search = UiKit.iconPrimary(act, com.termux.R.drawable.ic_search, I18n.tr("Search"), v ->
                 runAction(v, api -> { api.searchSeries(id); return null; }, "Search started for monitored episodes.", null));
+        search.setContentDescription(I18n.tr("Automatic search"));
         final Button[] moreRef = new Button[1];
-        moreRef[0] = UiKit.more(act, I18n.tr("More"),
+        moreRef[0] = UiKit.moreIcon(act, I18n.tr("More"),
                 new String[] { I18n.tr("Refresh"), I18n.tr("Rescan"), "!" + I18n.tr("Delete Series") },
                 new Runnable[] {
                     () -> runAction(moreRef[0], api -> { api.refreshSeries(id); return null; }, "Refresh queued.", null),
                     () -> runAction(moreRef[0], api -> { api.rescanSeries(id); return null; }, "Disk rescan queued.", null),
                     () -> confirmDeleteSeries(series) });
-        card.addView(UiKit.buttonRow(act, search, moreRef[0]));
+        card.addView(UiKit.actionRow(act, search, moreRef[0]));
         detailRoot.addView(card);
 
         // seasons, newest first
@@ -873,12 +892,20 @@ public final class SonarrTabView {
             });
         });
 
-        Button search = UiKit.outline(act, I18n.tr("Automatic"), v ->
+        Button search = UiKit.iconOutline(act, com.termux.R.drawable.ic_search, I18n.tr("Automatic search"), v ->
                 runAction(v, api -> { api.searchSeason(id, seasonNo); return null; }, "Season search started.", null));
-        Button releases = UiKit.outline(act, I18n.tr("Manual"), v ->
+        Button releases = UiKit.iconOutline(act, com.termux.R.drawable.ic_manage_search, I18n.tr("Manual search"), v ->
                 showReleases(seasonNo, 0, id, series.optString("title", "") + " · " + label));
-        final Button toggle = UiKit.tonal(act, I18n.tr(expandedSeasons.contains(seasonNo) ? "Hide" : "Episodes"), null);
-        card.addView(UiKit.buttonRow(act, search, releases, toggle));
+        final UiKit.IconButton toggle = UiKit.icon(act, com.termux.R.drawable.ic_list, I18n.tr("Episodes"), true,
+                AppTheme.accentContainer(), AppTheme.onAccentContainer(), 0, false, null);
+        final Runnable syncToggle = () -> {
+            boolean open = expandedSeasons.contains(seasonNo);
+            toggle.setIcon(open ? com.termux.R.drawable.ic_expand_less : com.termux.R.drawable.ic_list);
+            toggle.setText(I18n.tr(open ? "Hide" : "Episodes"));
+            toggle.setLabel(I18n.tr(open ? "Hide" : "Episodes"));
+        };
+        syncToggle.run();
+        card.addView(UiKit.actionRow(act, toggle, search, releases));
 
         final LinearLayout list = UiKit.column(act);
         card.addView(list, new LinearLayout.LayoutParams(-1, -2));
@@ -896,7 +923,7 @@ public final class SonarrTabView {
         toggle.setOnClickListener(v -> {
             if (expandedSeasons.contains(seasonNo)) expandedSeasons.remove(seasonNo);
             else expandedSeasons.add(seasonNo);
-            toggle.setText(I18n.tr(expandedSeasons.contains(seasonNo) ? "Hide" : "Episodes"));
+            syncToggle.run();
             fill.run();
         });
         fill.run();
@@ -1324,14 +1351,17 @@ public final class SonarrTabView {
                 final boolean sm = search.isChecked();
                 setBusy(add, true);
                 async(slow, api -> {
-                    api.addSeries(lookup, root, prof, mon, sf, type, sm);
-                    return null;
-                }, r -> {
+                    return api.addSeries(lookup, root, prof, mon, sf, type, sm);
+                }, created -> {
                     toast("Series added.");
                     s.dismiss();
                     parent.dismiss();
                     seriesCache = null;
-                    go(S_SERIES);
+                    // straight to the new series' page: seasons, episodes and actions
+                    int nid = created == null ? 0 : ((JSONObject) created).optInt("id");
+                    section = S_SERIES;
+                    if (nid > 0) openSeries(nid);
+                    else go(S_SERIES);
                 }, e -> {
                     setBusy(add, false);
                     toast(msg(e));
