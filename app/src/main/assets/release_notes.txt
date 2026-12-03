@@ -1,4 +1,14 @@
-What's new in 3.3.4
+What's new in 3.4.0
+- The service screens (Library, Sonarr, Radarr, Prowlarr, Transmission) were rebuilt in Kotlin on one shared design: the same header with a refresh button and one main action, the same section chips, cards, dialogs and loading, empty and error states on every tab.
+- A service that is not running now shows a Start button on its tab; the screen loads by itself as soon as the service is up.
+- Lighter: one poster cache for the whole app (it shrinks when Android needs memory) and shared background threads that stop when idle, instead of separate caches and threads for every tab. Live lists (Radarr and Sonarr queues, Transmission torrents) update rows in place, so they no longer flicker or jump to the top, and refresh only while the tab is on screen.
+- Searching a list waits for you to stop typing instead of redrawing on every key.
+- Library: Scan button, All / Not watched / Watched filters, delete moved into each row's menu (long-press or ⋮).
+- Radarr and Sonarr: sort (title, recently added, year or next airing, size), counts on the filters, the next episode on series, remembered options when adding, and a themed picker instead of system dialogs.
+- Prowlarr: failing indexers listed first with a count, result sort (seeders, newest, size).
+- Transmission: long-press a torrent for quick actions (pause/resume, start now, verify, reannounce, remove), the sort order is remembered, a magnet link in the clipboard is pasted for you in Add, and seeding can stop after a set idle time.
+
+From 3.3.4:
 - Video that stutters: TorrServer was running with the defaults of a small box (64 MB cache, 25 peers, preload of half of it). The addon now sets it for smooth playback when a torrent is opened: 256 MB cache, a shorter preload (20%), full read-ahead and up to 60 peer connections. Anything else you changed in TorrServer is kept, and a larger cache or peer limit you set yourself is never lowered. Recent activity shows "TorrServer set for smooth playback" and, for every played torrent, the speed in Mbit/s and the number of peers: a stream whose speed is below the video's bitrate will still stutter, whatever the cache.
 - Since 3.3.0 (this release is the stable one): Jellyfin subtitles plugin managed by the app, OPEN IN NUVIO, Stremio fixes (streams carried both "title" and "description", which Stremio rejects), faster stream and subtitle lists.
 
