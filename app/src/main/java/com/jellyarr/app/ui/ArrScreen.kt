@@ -608,24 +608,7 @@ abstract class ArrScreen<A : Any>(
             if (str(st, "appData").isNotEmpty()) c.addView(kvMono("App data", str(st, "appData")))
         }
 
-        c = sysCard(shell, "Health")
-        val health = objects(o.optJSONArray("health"))
-        if (health.isEmpty()) {
-            c.addView(UiKit.badge(act, F.tr("No problems detected"), AppTheme.success()), LinearLayout.LayoutParams(-2, -2))
-        }
-        health.forEachIndexed { i, h ->
-            val type = str(h, "type").lowercase(Locale.ROOT)
-            val (label, color) = when (type) {
-                "error" -> "Error" to AppTheme.danger()
-                "warning" -> "Warning" to AppTheme.warning()
-                else -> "Notice" to AppTheme.accent()
-            }
-            val row = UiKit.column(act)
-            row.setPadding(0, if (i == 0) 0 else dp(10), 0, 0)
-            row.addView(UiKit.badge(act, F.tr(label), color), LinearLayout.LayoutParams(-2, -2))
-            row.addView(UiKit.body(act, str(h, "message")).apply { setPadding(0, dp(4), 0, 0) })
-            c.addView(row)
-        }
+        shell.addView(healthCard(objects(o.optJSONArray("health"))))
 
         val disk = objects(o.optJSONArray("disk"))
         if (disk.isNotEmpty()) {

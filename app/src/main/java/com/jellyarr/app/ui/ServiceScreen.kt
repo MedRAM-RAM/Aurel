@@ -461,6 +461,56 @@ abstract class ServiceScreen<A : Any>(
         s.show()
     }
 
+    /** Multi-choice list with check boxes; [checked] is updated only when the user taps Done. */
+    protected fun chooseMany(title: String, items: List<String>, checked: BooleanArray, onDone: () -> Unit) {
+        val s = Sheet(title)
+        val work = checked.clone()
+        items.forEachIndexed { i, item ->
+            val row = UiKit.text(act, "", 14f, AppTheme.text(), UiKit.MEDIUM)
+            fun paint() {
+                row.text = (if (work[i]) "☑  " else "☐  ") + F.tr(item)
+                row.setTextColor(if (work[i]) AppTheme.accent() else AppTheme.text())
+            }
+            paint()
+            row.setPadding(dp(12), dp(11), dp(12), dp(11))
+            row.background = UiKit.rowRipple(act)
+            row.isClickable = true
+            row.setOnClickListener {
+                work[i] = !work[i]
+                paint()
+            }
+            s.add(row)
+        }
+        s.buttons("Done") {
+            System.arraycopy(work, 0, checked, 0, checked.size)
+            s.dismiss()
+            onDone()
+        }
+        s.show()
+    }
+
+    /** Health card (Sonarr, Radarr, Prowlarr all report the same shape). */
+    protected fun healthCard(health: List<org.json.JSONObject>): LinearLayout {
+        val c = card()
+        c.addView(overline("Health"))
+        if (health.isEmpty()) {
+            c.addView(UiKit.badge(act, F.tr("No problems detected"), AppTheme.success()), LinearLayout.LayoutParams(-2, -2))
+        }
+        health.forEachIndexed { i, h ->
+            val (label, color) = when (h.optString("type", "").lowercase(java.util.Locale.ROOT)) {
+                "error" -> "Error" to AppTheme.danger()
+                "warning" -> "Warning" to AppTheme.warning()
+                else -> "Notice" to AppTheme.accent()
+            }
+            val row = UiKit.column(act)
+            row.setPadding(0, if (i == 0) 0 else dp(10), 0, 0)
+            row.addView(UiKit.badge(act, F.tr(label), color), LinearLayout.LayoutParams(-2, -2))
+            row.addView(UiKit.body(act, h.optString("message", "")).apply { setPadding(0, dp(4), 0, 0) })
+            c.addView(row)
+        }
+        return c
+    }
+
     /** Action list: each entry is a label and what it does; destructive entries are red. */
     protected fun actions(title: String, subtitle: String?, items: List<Triple<String, Boolean, () -> Unit>>) {
         val s = Sheet(title, subtitle)
