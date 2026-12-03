@@ -210,8 +210,14 @@ public final class RadarrTabView {
         if (version != null && movieCache != null) sub = trf("Radarr v{0} · {1} movies", version, movieCache.length());
         else if (version != null) sub = trf("Radarr v{0}", version);
         else sub = tr("Movies, downloads and releases");
-        Button refreshBtn = UiKit.outline(act, tr("Refresh"), v -> refresh());
+        Button refreshBtn = UiKit.iconOutline(act, com.termux.R.drawable.ic_refresh, tr("Refresh"), v -> refresh());
         headerSlot.addView(UiKit.header(act, tr("Radarr"), sub, refreshBtn));
+        ViewGroup.LayoutParams rlp = refreshBtn.getLayoutParams();
+        if (rlp != null) {
+            rlp.width = dp(48);
+            rlp.height = dp(48);
+            refreshBtn.setLayoutParams(rlp);
+        }
     }
 
     private void renderNav() {
@@ -456,10 +462,10 @@ public final class RadarrTabView {
         filter.setSelection(filter.getText().length());
         filter.setImeOptions(EditorInfo.IME_ACTION_DONE);
         bar.addView(filter, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        Button add = UiKit.primary(act, tr("Add movie"), v -> {
+        Button add = UiKit.icon(act, com.termux.R.drawable.ic_add, tr("Add movie"), false, AppTheme.accent(), AppTheme.onAccent(), 0, false, v -> {
             if (!debounce()) showAddDialog();
         });
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(48), dp(48));
         alp.setMarginStart(dp(8));
         bar.addView(add, alp);
         content.addView(bar, new LinearLayout.LayoutParams(-1, -2));
@@ -593,6 +599,19 @@ public final class RadarrTabView {
         return UiKit.badge(act, tr("Not released"), AppTheme.textMuted());
     }
 
+    /**
+     * Shows a movie page without loading it yet: the host switches to this tab next, and its refresh loads the page
+     * (used by Discover after adding a movie).
+     */
+    public void showMovie(int id) {
+        if (id <= 0) return;
+        section = S_MOVIES;
+        page = 1;
+        movieCache = null;
+        detailMovieId = id;
+        if (scroll != null) scroll.scrollTo(0, 0);
+    }
+
     private void openMovie(int id) {
         if (id <= 0) return;
         detailMovieId = id;
@@ -636,9 +655,10 @@ public final class RadarrTabView {
         final int id = movie.optInt("id");
         final String title = titleYear(movie);
 
-        TextView back = UiKit.chip(act, tr("Back"), false);
-        back.setOnClickListener(v -> onBack());
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+        // through the activity, so a page opened from Discover goes back to Discover
+        Button back = UiKit.icon(act, com.termux.R.drawable.ic_back, tr("Back"), false,
+                AppTheme.card(), AppTheme.text(), AppTheme.outlineStrong(), true, v -> act.onBackPressed());
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(48), dp(48));
         blp.bottomMargin = dp(12);
         content.addView(back, blp);
 
@@ -685,16 +705,17 @@ public final class RadarrTabView {
             hero.addView(o);
         }
 
-        final Button search = UiKit.primary(act, tr("Automatic search"), null);
+        final Button search = UiKit.iconPrimary(act, com.termux.R.drawable.ic_search, tr("Search"), null);
+        search.setContentDescription(tr("Automatic search"));
         search.setOnClickListener(v -> action(search, api -> {
             api.searchMovie(id);
             return null;
         }, tr("Search started. Radarr grabs the best release it finds."), null));
-        Button interactive = UiKit.outline(act, tr("Manual search"), v -> {
+        Button interactive = UiKit.iconOutline(act, com.termux.R.drawable.ic_manage_search, tr("Manual search"), v -> {
             if (!debounce()) showReleases(id, title);
         });
         final Button[] moreRef = new Button[1];
-        moreRef[0] = UiKit.more(act, tr("More"),
+        moreRef[0] = UiKit.moreIcon(act, tr("More"),
                 new String[] { tr("Refresh"), tr("Rescan"), "!" + tr("Delete") },
                 new Runnable[] {
                     () -> action(moreRef[0], api -> { api.refreshMovie(id); return null; },
@@ -702,7 +723,7 @@ public final class RadarrTabView {
                     () -> action(moreRef[0], api -> { api.rescanMovie(id); return null; },
                             tr("Rescanning the movie folder…"), () -> movieCache = null),
                     () -> { if (!debounce()) confirmDeleteMovie(movie); } });
-        hero.addView(UiKit.buttonRow(act, search, interactive, moreRef[0]));
+        hero.addView(UiKit.actionRow(act, search, interactive, moreRef[0]));
         content.addView(hero);
 
         // ---- monitored

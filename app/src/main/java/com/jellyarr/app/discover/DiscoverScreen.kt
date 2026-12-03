@@ -1,10 +1,6 @@
 package com.jellyarr.app.discover
 
 import android.app.Activity
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +38,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +76,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,14 +98,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.jellyarr.app.AppTheme
 import com.jellyarr.app.I18n
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
@@ -117,8 +116,13 @@ class DiscoverView(private val act: Activity) {
     private val repo = DiscoverRepository(act.applicationContext)
     private var tick by mutableIntStateOf(0)
 
+    /** Opens the Radarr movie / Sonarr series page (the same page as for titles added earlier). */
+    private val openPage: (Boolean, Int) -> Unit = { movie, id ->
+        (act as? com.jellyarr.app.JellyarrActivity)?.openFromDiscover(movie, id)
+    }
+
     val view: ComposeView = ComposeView(act).apply {
-        setContent { DiscoverTheme { DiscoverScreen(repo, tick) } }
+        setContent { DiscoverTheme { DiscoverScreen(repo, tick, openPage) } }
     }
 
     /** Called when the tab is shown again: re-reads the library state. */
@@ -149,7 +153,10 @@ private fun DiscoverTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-private class Shelf(val title: String, val type: String, val catalog: String, val extra: String? = null)
+@Immutable
+private class Shelf(val title: String, val type: String, val catalog: String, val extra: String? = null) {
+    val key: String get() = "$type/$catalog/${extra ?: ""}"
+}
 
 private fun shelves(filter: Int): List<Shelf> {
     val year = Calendar.getInstance().get(Calendar.YEAR).toString()
@@ -178,18 +185,23 @@ private fun shelves(filter: Int): List<Shelf> {
     }
 }
 
+/** True when the system asks for less motion (animations off): the hero then does not turn by itself. */
+private fun reducedMotion(ctx: android.content.Context): Boolean = try {
+    android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+} catch (_: Throwable) { false }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
+private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boolean, Int) -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     var filter by remember { mutableIntStateOf(0) } // 0 all, 1 movies, 2 series
     var query by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
-    var rows by remember { mutableStateOf<List<Pair<Shelf, List<Title>>>>(emptyList()) }
+    // Lists by shelf key: absent = not loaded yet (skeleton), empty = nothing came back (row hidden).
+    val data = remember { mutableStateMapOf<String, List<Title>>() }
     var results by remember { mutableStateOf<List<Title>?>(null) }
-    var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
     var library by remember { mutableStateOf(repo.library) }
     var selected by remember { mutableStateOf<Title?>(null) }
@@ -200,32 +212,49 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
     var showSettings by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf<Pair<Title, JSONObject>?>(null) }
     val posterW = when (posterSize) { "s" -> 96.dp; "l" -> 136.dp; else -> 112.dp }
+    val shelfList = remember(filter) { shelves(filter) }
 
     LaunchedEffect(tick) {
         withContext(Dispatchers.IO) { repo.refreshLibrary() }
         library = repo.library
     }
     LaunchedEffect(filter, reload) {
-        loading = rows.isEmpty()
-        val list = shelves(filter)
-        val loaded = withContext(Dispatchers.IO) {
-            coroutineScope { list.map { s -> async { s to repo.catalog(s.type, s.catalog, s.extra) } }.awaitAll() }
+        // 1) the saved copies, at once (no network): the screen is full the moment it opens
+        val saved = withContext(Dispatchers.IO) { shelfList.associate { it.key to repo.cached(it.type, it.catalog, it.extra) } }
+        saved.forEach { (k, v) -> if (v != null && data[k] == null) data[k] = v }
+        // 2) fresh lists, top rows first and three at a time, each shown as soon as it arrives
+        val gate = Semaphore(3)
+        shelfList.forEach { s ->
+            if (repo.isFresh(s.type, s.catalog, s.extra) && data[s.key] != null) return@forEach
+            launch {
+                gate.withPermit {
+                    val list = withContext(Dispatchers.IO) { repo.catalog(s.type, s.catalog, s.extra) }
+                    if (list.isNotEmpty() || data[s.key] == null) data[s.key] = list
+                }
+            }
         }
-        rows = loaded.filter { it.second.isNotEmpty() }
-        loading = false
     }
     LaunchedEffect(submitted, filter) {
         if (submitted.isBlank()) { results = null; return@LaunchedEffect }
         results = emptyList()
         val types = when (filter) { 1 -> listOf("movie"); 2 -> listOf("series"); else -> listOf("movie", "series") }
-        results = withContext(Dispatchers.IO) {
-            coroutineScope { types.map { t -> async { repo.search(t, submitted) } }.awaitAll() }
-        }.flatten().sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 }
+        val found = ArrayList<Title>()
+        types.map { t -> launch { val r = withContext(Dispatchers.IO) { repo.search(t, submitted) }; found += r } }.forEach { it.join() }
+        results = found.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 }
     }
 
-    suspend fun report(err: String?, t: Title) {
+    /** After an add: open the title's page in Radarr / Sonarr, or say what went wrong. */
+    suspend fun done(err: String?, t: Title, id: Int) {
         library = repo.library
-        if (err == null) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (err == null) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            selected = null
+            if (id > 0) {
+                android.widget.Toast.makeText(appCtx, tr("Added. It will download automatically."), android.widget.Toast.LENGTH_SHORT).show()
+                openPage(t.type == "movie", id)
+                return
+            }
+        }
         snackbar.showSnackbar(if (err == null) tr("Added. It will download automatically.") else tr(friendly(err, t.type)))
     }
 
@@ -240,13 +269,14 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
                     }
                     adding = null
                     val lookup = found.first
-                    if (lookup != null) picker = t to lookup else report(found.second, t)
+                    if (lookup != null) picker = t to lookup else done(found.second, t, 0)
                 } else {
+                    var id = 0
                     val err = withContext(Dispatchers.IO) {
-                        try { repo.add(t); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                        try { id = repo.add(t); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
                     }
                     adding = null
-                    report(err, t)
+                    done(err, t, id)
                 }
             }
         }
@@ -254,15 +284,21 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
 
     val addPicked: (Title, JSONObject, Monitor, List<Int>) -> Unit = { t, lookup, monitor, seasons ->
         picker = null
-        selected = null
         adding = t.imdb
         scope.launch {
+            var id = 0
             val err = withContext(Dispatchers.IO) {
-                try { repo.addSeries(lookup, monitor, seasons); repo.markWanted(t.imdb); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                try { id = repo.addSeries(lookup, monitor, seasons); repo.markWanted(t.imdb, id); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
             }
             adding = null
-            report(err, t)
+            done(err, t, id)
         }
+    }
+
+    /** A title already added: open its page; otherwise add it. */
+    val primaryAction: (Title) -> Unit = { t ->
+        val id = library.id(t.imdb)
+        if (library[t.imdb] != null && id > 0) { selected = null; openPage(t.type == "movie", id) } else if (library[t.imdb] == null) addTitle(t)
     }
 
     val focus = LocalFocusManager.current
@@ -312,41 +348,41 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
                         selected = filter == i,
                         onClick = { filter = i },
                         shape = SegmentedButtonDefaults.itemShape(i, 3),
-                    ) { Text(label) }
+                    ) { Text(label, maxLines = 1) }
                 }
             }
             Spacer(Modifier.height(8.dp))
 
-            Crossfade(targetState = results != null, label = "mode") { searching ->
-                if (searching) {
-                    val list = results.orEmpty().filter { !hideLibrary || library[it.imdb] == null }
-                    if (list.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (submitted.isNotBlank() && results != null) CircularProgressIndicator()
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(posterW - 4.dp),
-                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            items(list, key = { it.type + it.imdb }) { t ->
-                                PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { selected = t }
-                            }
+            val searching = results != null
+            if (searching) {
+                val list = remember(results, library, hideLibrary) { results.orEmpty().filter { !hideLibrary || library[it.imdb] == null } }
+                if (list.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (submitted.isNotBlank()) CircularProgressIndicator()
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(posterW - 4.dp),
+                        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(list, key = { it.type + it.imdb }) { t ->
+                            PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { selected = t }
                         }
                     }
-                } else if (loading) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                } else if (rows.isEmpty()) {
+                }
+            } else {
+                val allFailed = shelfList.all { data[it.key]?.isEmpty() == true }
+                if (allFailed) {
                     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(tr("Could not load the lists"), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(4.dp))
                             Text(tr("Check the internet connection and try again."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(16.dp))
-                            FilledTonalButton(onClick = { reload++ }) {
+                            FilledTonalButton(onClick = { shelfList.forEach { data.remove(it.key) }; reload++ }) {
                                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(tr("Retry"))
@@ -354,16 +390,24 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
                         }
                     }
                 } else {
+                    val first = data[shelfList[0].key]
+                    val second = data[shelfList.getOrNull(1)?.key ?: ""]
+                    val hero = remember(first, second) {
+                        listOfNotNull(first, second).flatMap { it.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(5)
+                    }
                     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-                        item(key = "hero") {
-                            val hero = rows.flatMap { it.second.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(8)
-                            if (hero.isNotEmpty()) Hero(hero, library, adding, addTitle) { selected = it }
+                        item(key = "hero", contentType = "hero") {
+                            if (hero.isNotEmpty()) Hero(hero, library, adding, primaryAction) { selected = it }
+                            else if (first == null) HeroSkeleton()
                         }
-                        items(
-                            rows.map { (shelf, titles) -> shelf to titles.filter { !hideLibrary || library[it.imdb] == null } }.filter { it.second.isNotEmpty() },
-                            key = { it.first.type + it.first.catalog + it.first.extra },
-                        ) { (shelf, titles) ->
-                            ShelfRow(shelf.title, titles, library, posterW) { selected = it }
+                        items(shelfList, key = { it.key }, contentType = { "shelf" }) { shelf ->
+                            val titles = data[shelf.key]
+                            if (titles == null) {
+                                ShelfSkeleton(shelf.title, posterW)
+                            } else {
+                                val shown = remember(titles, library, hideLibrary) { titles.filter { !hideLibrary || library[it.imdb] == null } }
+                                if (shown.isNotEmpty()) ShelfRow(shelf.title, shown, library, posterW) { selected = it }
+                            }
                         }
                     }
                 }
@@ -377,7 +421,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
     selected?.let { t ->
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = { selected = null }, sheetState = sheet) {
-            DetailSheet(t, library[t.imdb], adding == t.imdb) { addTitle(t) }
+            DetailSheet(t, library[t.imdb], library.id(t.imdb) > 0, adding == t.imdb) { primaryAction(t) }
         }
     }
     picker?.let { (t, lookup) ->
@@ -393,7 +437,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int) {
                 appCtx,
                 onHide = { hideLibrary = it },
                 onPoster = { posterSize = it },
-                onClearCache = { repo.clearCache(); reload++ },
+                onClearCache = { repo.clearCache(); data.clear(); reload++ },
             )
         }
     }
@@ -409,13 +453,22 @@ private fun friendly(err: String, type: String): String {
     }
 }
 
+/** An image request that fades in, so posters do not pop. */
 @Composable
-private fun Hero(items: List<Title>, library: Map<String, LibState>, adding: String?, onAdd: (Title) -> Unit, onOpen: (Title) -> Unit) {
+private fun rememberImage(url: String?): ImageRequest? {
+    val ctx = LocalContext.current
+    return remember(url) { url?.let { ImageRequest.Builder(ctx).data(it).crossfade(180).build() } }
+}
+
+@Composable
+private fun Hero(items: List<Title>, library: Library, adding: String?, onAction: (Title) -> Unit, onOpen: (Title) -> Unit) {
     val pager = rememberPagerState { items.size }
-    LaunchedEffect(pager) {
+    val ctx = LocalContext.current
+    LaunchedEffect(pager, items.size) {
+        if (reducedMotion(ctx)) return@LaunchedEffect
         while (true) {
-            delay(6000)
-            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+            delay(7000)
+            if (!pager.isScrollInProgress && items.size > 1) pager.animateScrollToPage((pager.currentPage + 1) % items.size)
         }
     }
     Column {
@@ -423,15 +476,18 @@ private fun Hero(items: List<Title>, library: Map<String, LibState>, adding: Str
             state = pager,
             contentPadding = PaddingValues(horizontal = 16.dp),
             pageSpacing = 12.dp,
+            key = { items[it].imdb },
             modifier = Modifier.padding(top = 8.dp),
         ) { page ->
             val t = items[page]
             Box(
-                Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClickLabel = tr("Details")) { onOpen(t) },
             ) {
-                AsyncImage(model = t.background, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                // the small backdrop (~25 KB) shows at once; the full one fades in over it when it arrives
+                AsyncImage(model = rememberImage(t.backgroundSmall), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(model = rememberImage(t.background), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f)),
@@ -444,7 +500,7 @@ private fun Hero(items: List<Title>, library: Map<String, LibState>, adding: Str
                         MetaLine(t, Color.White.copy(alpha = 0.85f))
                     }
                     Spacer(Modifier.width(12.dp))
-                    AddButton(library[t.imdb], adding == t.imdb) { onAdd(t) }
+                    AddButton(library[t.imdb], adding == t.imdb) { onAction(t) }
                 }
             }
         }
@@ -460,22 +516,50 @@ private fun Hero(items: List<Title>, library: Map<String, LibState>, adding: Str
     }
 }
 
-/** Round icon button: add (auto-download), adding, or the library state. */
 @Composable
-private fun AddButton(state: LibState?, busy: Boolean, onAdd: () -> Unit) {
+private fun HeroSkeleton() {
+    Box(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}
+
+/** Placeholder row while a list loads: same size as the real one, so nothing jumps when it arrives. */
+@Composable
+private fun ShelfSkeleton(title: String, posterW: androidx.compose.ui.unit.Dp) {
+    Column(Modifier.padding(top = 20.dp)) {
+        Text(
+            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(4) {
+                Column(Modifier.width(posterW)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                    Box(Modifier.padding(top = 8.dp).fillMaxWidth(0.7f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                }
+            }
+        }
+    }
+}
+
+/** Round icon button: add (auto-download), adding, or the library state (tap opens the title's page). */
+@Composable
+private fun AddButton(state: LibState?, busy: Boolean, onClick: () -> Unit) {
     when {
         busy -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Color.White)
         }
         state == LibState.AVAILABLE -> FilledIconButton(
-            onClick = {}, enabled = false, modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = Color(AppTheme.success()), disabledContentColor = Color.White),
+            onClick = onClick, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(AppTheme.success()), contentColor = Color.White),
         ) { Icon(Icons.Filled.CheckCircle, contentDescription = tr("In your library")) }
         state == LibState.WANTED -> FilledIconButton(
-            onClick = {}, enabled = false, modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.primaryContainer, disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+            onClick = onClick, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
         ) { Icon(Icons.Filled.Check, contentDescription = tr("Added, downloading")) }
-        else -> FilledIconButton(onClick = onAdd, modifier = Modifier.size(48.dp)) {
+        else -> FilledIconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Add, contentDescription = tr("Add to library"))
         }
     }
@@ -495,23 +579,23 @@ private fun MetaLine(t: Title, color: Color) {
 }
 
 @Composable
-private fun ShelfRow(title: String, items: List<Title>, library: Map<String, LibState>, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
+private fun ShelfRow(title: String, items: List<Title>, library: Library, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
     Column(Modifier.padding(top = 20.dp)) {
         Text(
             title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
         )
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(items, key = { it.imdb }) { t -> PosterCard(t, library[t.imdb], Modifier.width(posterW)) { onOpen(t) } }
+            items(items, key = { it.imdb }, contentType = { "poster" }) { t -> PosterCard(t, library[t.imdb], Modifier.width(posterW)) { onOpen(t) } }
         }
     }
 }
 
 @Composable
 private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.semantics { contentDescription = t.name }.clickable(onClick = onClick)) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).semantics { contentDescription = t.name }.clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            AsyncImage(model = t.poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (state != null) {
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).clip(CircleShape)
@@ -528,22 +612,23 @@ private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: 
         }
         Text(
             t.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
+            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp, bottom = 2.dp),
         )
     }
 }
 
 @Composable
-private fun DetailSheet(t: Title, state: LibState?, busy: Boolean, onAdd: () -> Unit) {
+private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Boolean, onAction: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-            AsyncImage(model = t.background ?: t.poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = rememberImage(t.backgroundSmall ?: t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = rememberImage(t.background ?: t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.surfaceContainerLow)))
         }
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
             AsyncImage(
-                model = t.poster, contentDescription = null, contentScale = ContentScale.Crop,
+                model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.width(92.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
             )
             Spacer(Modifier.width(16.dp))
@@ -572,27 +657,35 @@ private fun DetailSheet(t: Title, state: LibState?, busy: Boolean, onAdd: () -> 
             )
         }
         Spacer(Modifier.height(20.dp))
-        val label = when (state) {
-            LibState.AVAILABLE -> tr("In your library")
-            LibState.WANTED -> tr("Added, downloading")
-            else -> tr("Add to library")
+        if (state != null) {
+            // already added: its state, and a button to its full page (seasons, episodes, files)
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (state == LibState.AVAILABLE) Icons.Filled.CheckCircle else Icons.Filled.Check, contentDescription = null,
+                    tint = if (state == LibState.AVAILABLE) Color(AppTheme.success()) else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (state == LibState.AVAILABLE) tr("In your library") else tr("Added, downloading"),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Button(
-            onClick = onAdd, enabled = state == null && !busy,
+            onClick = onAction, enabled = !busy && (state == null || canOpen),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 52.dp),
             shape = RoundedCornerShape(16.dp),
         ) {
-            AnimatedVisibility(busy, enter = fadeIn(), exit = fadeOut()) {
-                CircularProgressIndicator(Modifier.size(18.dp).padding(end = 0.dp), strokeWidth = 2.dp)
-            }
-            if (!busy) Icon(if (state == null) Icons.Filled.Add else Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            else Icon(if (state == null) Icons.Filled.Add else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(label, fontWeight = FontWeight.SemiBold)
+            Text(if (state == null) tr("Add") else tr("Details"), fontWeight = FontWeight.SemiBold)
         }
         if (state == null) {
             Text(
                 if (t.type == "movie") tr("Radarr adds it and downloads the best release automatically.")
-                else tr("Sonarr adds every season and downloads the episodes automatically."),
+                else tr("Sonarr adds it and downloads the episodes you pick."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )

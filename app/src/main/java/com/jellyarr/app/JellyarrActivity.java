@@ -817,6 +817,16 @@ public final class JellyarrActivity extends AppCompatActivity
             closeSideDrawer();
             return;
         }
+        // A Radarr / Sonarr page opened from Discover: Back closes it and returns to Discover.
+        if (returnToDiscover && (activeTab == 6 || activeTab == TAB_RADARR)) {
+            returnToDiscover = false;
+            if (activeTab == 6 && sonarrTabView != null) sonarrTabView.onBack();
+            if (activeTab == TAB_RADARR && radarrTabView != null) radarrTabView.onBack();
+            activeTab = TAB_DISCOVER;
+            updateBottomNavSelection();
+            renderActiveTab();
+            return;
+        }
         if (activeTab == 5 && libraryTabView != null && libraryTabView.onBack()) {
             return;
         }
@@ -1154,6 +1164,7 @@ public final class JellyarrActivity extends AppCompatActivity
             }
             if (activeTab != tabIndex) {
                 final long t0 = SystemClock.elapsedRealtime();
+                returnToDiscover = false;
                 activeTab = tabIndex;
                 updateBottomNavSelection();
                 renderActiveTab();
@@ -1243,6 +1254,25 @@ public final class JellyarrActivity extends AppCompatActivity
                 label.setTypeface(Typeface.create("sans-serif-medium", selected ? Typeface.BOLD : Typeface.NORMAL));
             }
         }
+    }
+
+    /** True while a Radarr / Sonarr page opened from Discover is shown: Back then returns to Discover. */
+    private boolean returnToDiscover;
+
+    /**
+     * Opens the page of a title just added from Discover (or already in the library): the Radarr movie or the
+     * Sonarr series page, with its seasons and episodes, the same page as for titles added earlier.
+     */
+    public void openFromDiscover(boolean movie, int id) {
+        if (id <= 0) return;
+        int tab = movie ? TAB_RADARR : 6;
+        ensureServiceTab(tab);
+        if (movie && radarrTabView != null) radarrTabView.showMovie(id);
+        if (!movie && sonarrTabView != null) sonarrTabView.showSeries(id);
+        returnToDiscover = true;
+        activeTab = tab;
+        updateBottomNavSelection();
+        renderActiveTab();
     }
 
     // -- Tab View Router (Cached & Zero-Recreation) ---------------------------
@@ -4804,6 +4834,7 @@ public final class JellyarrActivity extends AppCompatActivity
         item.setOnClickListener(v -> {
             closeSideDrawer();
             if (activeTab != tabIndex) {
+                returnToDiscover = false;
                 activeTab = tabIndex;
                 updateBottomNavSelection();
                 renderActiveTab();
