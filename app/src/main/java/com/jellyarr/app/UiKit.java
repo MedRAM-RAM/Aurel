@@ -242,12 +242,9 @@ public final class UiKit {
     public static IconButton icon(final Context c, int iconRes, final CharSequence label, boolean showLabel,
                                   int fill, final int fg, int stroke, boolean mirror, View.OnClickListener l) {
         IconButton b = new IconButton(c, fg, mirror);
-        b.setIcon(iconRes);
-        style(b, showLabel ? label : "", fill, fg, stroke, l);
-        if (showLabel) {
-            // room for the icon before the text
-            b.setPaddingRelative(dp(c, 14) + b.size + b.gap, 0, dp(c, 14), 0);
-        } else {
+        style(b, "", fill, fg, stroke, l);
+        b.set(iconRes, showLabel ? label : "");
+        if (!showLabel) {
             b.setPadding(0, 0, 0, 0);
             b.setMinWidth(dp(c, 48));
             b.setMinimumWidth(dp(c, 48));
@@ -256,25 +253,36 @@ public final class UiKit {
         return b;
     }
 
-    /** A button that draws a vector icon, alone or before its text; the label is its accessible name and tooltip. */
+    /**
+     * A button whose icon is part of its text (an image span), so the system draws it with the label, centred, in
+     * either layout direction. The label is also its accessible name and tooltip.
+     */
     public static final class IconButton extends Button {
         private final int fg;
         private final boolean mirror;
-        final int size, gap;
-        private Drawable d;
 
         IconButton(Context c, int fg, boolean mirror) {
             super(c);
             this.fg = fg;
             this.mirror = mirror;
-            size = dp(c, 20);
-            gap = dp(c, 8);
         }
 
-        public void setIcon(int res) {
-            d = getContext().getResources().getDrawable(res, null).mutate();
+        /** Icon (before the text) and text; an empty text gives an icon-only button. */
+        public void set(int iconRes, CharSequence text) {
+            final Context c = getContext();
+            final Drawable d = c.getResources().getDrawable(iconRes, null).mutate();
             d.setTint(fg);
-            invalidate();
+            final int size = dp(c, 20);
+            d.setBounds(0, 0, size, size);
+            if (mirror) {
+                d.setAutoMirrored(true);
+                d.setLayoutDirection(getResources().getConfiguration().getLayoutDirection());
+            }
+            boolean hasText = text != null && text.length() > 0;
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("\uFFFC");
+            if (hasText) sb.append("  ").append(text);
+            sb.setSpan(new CenteredIconSpan(d), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            setText(sb);
         }
 
         public void setLabel(final CharSequence label) {
@@ -285,29 +293,27 @@ public final class UiKit {
                 return true;
             });
         }
+    }
 
-        @Override protected void onDraw(android.graphics.Canvas cv) {
-            super.onDraw(cv);
-            if (d == null) return;
-            int w = getWidth(), h = getHeight();
-            boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-            CharSequence t = getText();
-            int x;
-            if (t == null || t.length() == 0) {
-                x = (w - size) / 2;
-            } else {
-                int left = getPaddingLeft(), right = getPaddingRight();
-                float tw = Math.min(getPaint().measureText(t.toString()), Math.max(0, w - left - right));
-                float cx = (left + w - right) / 2f;
-                x = rtl ? (int) (cx + tw / 2f + gap) : (int) (cx - tw / 2f - gap - size);
-            }
-            int y = (h - size) / 2;
-            d.setBounds(x, y, x + size, y + size);
-            d.setAlpha(isEnabled() ? 255 : 112);
-            cv.save();
-            if (mirror && rtl) cv.scale(-1f, 1f, x + size / 2f, y + size / 2f);
-            d.draw(cv);
-            cv.restore();
+    /** An inline icon centred on its text line. */
+    private static final class CenteredIconSpan extends android.text.style.DynamicDrawableSpan {
+        private final Drawable d;
+
+        CenteredIconSpan(Drawable d) { this.d = d; }
+
+        @Override public Drawable getDrawable() { return d; }
+
+        @Override public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end,
+                                     android.graphics.Paint.FontMetricsInt fm) {
+            return d.getBounds().width();
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end, float x,
+                                   int top, int y, int bottom, android.graphics.Paint paint) {
+            canvas.save();
+            canvas.translate(x, top + (bottom - top - d.getBounds().height()) / 2f);
+            d.draw(canvas);
+            canvas.restore();
         }
     }
 

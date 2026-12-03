@@ -56,6 +56,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
   "Radarr / Sonarr first" engine is `AutoImport.organizeOne`. Keep `OrganizePlannerTest` / `OrganizeExecutorTest` green.
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
   `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
+- Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,
+  the Prowlarr / Radarr / Sonarr / Transmission instances that were running are restarted first, then indexers and download
+  clients are tested (`/health` flags them, `testall` clears what works) every 30 s for ~20 min, restarting a service that
+  stays broken (3 bad rounds). The same check runs every 10 min while online (20 min restart cooldown). Jellyfin is never
+  restarted for lack of internet; it is restarted only if it answers on 127.0.0.1 but not on the phone's LAN address.
+  Icon buttons (`UiKit.icon*`) draw their icon as an image span inside the button text.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly
