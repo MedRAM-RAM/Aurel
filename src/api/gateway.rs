@@ -264,3 +264,75 @@ fn error_text(v: &Value, code: u16) -> String {
         _ => format!("Server answered {code}"),
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::cinemeta::Kind;
+
+    fn title(kind: Kind, imdb: &str, name: &str, year: &str) -> Title {
+        Title {
+            imdb: imdb.into(),
+            kind,
+            name: name.into(),
+            poster: None,
+            background: None,
+            year: year.into(),
+            rating: String::new(),
+            genres: Vec::new(),
+            description: String::new(),
+        }
+    }
+
+    #[test]
+    fn lookup_prefers_exact_imdb_id() {
+        let wanted = title(Kind::Series, "tt1234567", "A Show", "2020");
+        let data = json!([
+            {"imdbId": "tt7654321", "title": "Other Show", "year": 2020},
+            {"imdbId": "tt1234567", "title": "A Show", "year": 2020}
+        ]);
+        assert_eq!(pick(&data, &wanted).unwrap()["imdbId"], "tt1234567");
+    }
+
+    #[test]
+    fn lookup_falls_back_to_case_insensitive_title_and_year() {
+        let wanted = title(Kind::Series, "tt1234567", "A SHOW", "2020–2024");
+        let data = json!([
+            {"imdbId": "tt0000001", "title": "A Show", "year": 2019},
+            {"imdbId": "tt0000002", "title": "a show", "year": 2020}
+        ]);
+        assert_eq!(pick(&data, &wanted).unwrap()["imdbId"], "tt0000002");
+    }
+
+    #[test]
+    fn lookup_does_not_choose_an_unrelated_series() {
+        let wanted = title(Kind::Series, "tt1234567", "Missing Show", "2020");
+        let data = json!([{"imdbId": "tt7654321", "title": "Other Show", "year": 2020}]);
+        assert!(pick(&data, &wanted).is_none());
+    }
+
+    #[test]
+    fn movie_lookup_keeps_first_result_as_last_resort() {
+        let wanted = title(Kind::Movie, "tt1234567", "Missing Movie", "2020");
+        let data = json!([{"imdbId": "tt7654321", "title": "Other Movie", "year": 2019}]);
+        assert_eq!(pick(&data, &wanted).unwrap()["imdbId"], "tt7654321");
+    }
+
+    #[test]
+    fn poster_urls_are_upgraded_to_https() {
+        let data = json!({"images": [
+            {"coverType": "banner", "remoteUrl": "http://example.test/banner.jpg"},
+            {"coverType": "poster", "remoteUrl": "http://example.test/poster.jpg"}
+        ]});
+        assert_eq!(poster(&data).as_deref(), Some("https://example.test/poster.jpg"));
+    }
+
+    #[test]
+    fn server_errors_use_service_and_pairing_messages() {
+        assert!(error_text(&Value::Null, 503).contains("not running"));
+        assert!(error_text(&Value::Null, 404).contains("Pair again"));
+        assert_eq!(error_text(&json!({"message": "Denied"}), 401), "Denied");
+        assert_eq!(error_text(&json!([{"errorMessage": "Bad API key"}]), 400), "Bad API key");
+    }
+}
