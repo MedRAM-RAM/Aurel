@@ -22,3 +22,6 @@
 - Bump `version` in Cargo.toml and rewrite `RELEASE_NOTES.md` (only this version's changes) for every build;
   CI sets versionCode = 1000 + run number, signs with `keystore/aurel-untrusted.jks` and publishes a release.
 - Maven Central rate-limits shared runners: `.github/gradle-mirror.init.gradle` puts Google's mirror first.
+
+## Design rules (unprompted)
+Skills in `.claude/skills/unprompted*` (github.com/mocasus/unprompted, MIT), mode `during` (`.unpromptedrc.json`). Follow them for any UI or copy change.

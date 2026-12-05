@@ -1,2 +1,3 @@
-What's new in 0.2.1
-- Fixed: choosing specific seasons when adding a series downloaded nothing, because Sonarr's add options overwrite the seasons' own flags. The series is now added with nothing monitored, then exactly the seasons you picked are switched on and searched.
+What's new in 0.2.2
+- Added the unprompted design and accessibility rules for contributors (`.claude/skills`).
+- Aurel Server now works on its own; its LAN gateway is optional and off by default, so enable it in Aurel Server > Settings > LAN API before pairing.
