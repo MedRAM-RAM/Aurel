@@ -8297,6 +8297,76 @@ public final class JellyarrActivity extends AppCompatActivity
 
 
     /**
+     * Installs the music downloader (Python, yt-dlp, a JavaScript runtime) into its own folder from the Termux
+     * packages, then checks that yt-dlp starts. Runs a background thread; {@code done} gets null or the problem.
+     */
+    private void installMusicTools(final java.util.function.Consumer<String> done) {
+        final OledProgressDialog progress = showOledProgressDialog("INSTALLING MUSIC DOWNLOADER", "Reading the package list...", true);
+        new Thread(() -> {
+            String problem = null;
+            try {
+                java.util.Map<String, com.jellyarr.app.services.TermuxRepo.Pkg> index = com.jellyarr.app.services.TermuxRepo.load();
+                java.util.List<com.jellyarr.app.services.TermuxRepo.Pkg> list = com.jellyarr.app.services.TermuxRepo.closure(
+                        index, com.jellyarr.app.services.MusicDownloader.SKIP, com.jellyarr.app.services.MusicDownloader.ROOTS);
+                File prefix = com.jellyarr.app.services.MusicDownloader.prefix();
+                File marks = new File(prefix, ".pkgs");
+                marks.mkdirs();
+                for (int i = 0; i < list.size(); i++) {
+                    final com.jellyarr.app.services.TermuxRepo.Pkg p = list.get(i);
+                    if (progress.isCancelled()) throw new InterruptedException("Installation cancelled");
+                    File mark = new File(marks, p.name);
+                    if (mark.exists()) continue;
+                    final String step = "(" + (i + 1) + "/" + list.size() + ") " + p.name;
+                    runOnUiThread(() -> progress.setMessage(step));
+                    File deb = new File(getCacheDir(), "music-" + p.name + ".deb");
+                    DownloadProgressCallback cb = new DownloadProgressCallback() {
+                        @Override public void onProgress(long cur, long total, double kbps) {
+                            runOnUiThread(() -> progress.updateDownloadProgress(step, cur, total, kbps));
+                        }
+                        @Override public boolean isCancelled() { return progress.isCancelled(); }
+                    };
+                    Exception last = null;
+                    boolean ok = false;
+                    for (String mirror : com.jellyarr.app.services.TermuxRepo.MIRRORS) {
+                        try {
+                            downloadWithRedirects(mirror + p.filename, deb, cb);
+                            ok = deb.exists() && deb.length() > 0;
+                            if (ok) break;
+                        } catch (InterruptedException ie) {
+                            deb.delete();
+                            throw ie;
+                        } catch (Exception e) {
+                            last = e;
+                        }
+                    }
+                    if (!ok) throw last != null ? last : new IOException("Could not download " + p.name);
+                    runOnUiThread(() -> progress.setStep("Extracting " + p.name + "...", "Unpacking..."));
+                    extractDebPackage(deb, prefix);
+                    deb.delete();
+                    mark.createNewFile();
+                }
+                ensurePythonSymlinks(prefix);
+                String bad = com.jellyarr.app.services.MusicDownloader.selfTest(this);
+                if (bad != null) throw new IllegalStateException(bad);
+                com.jellyarr.app.services.MusicDownloader.markInstalled();
+            } catch (InterruptedException ie) {
+                problem = "cancelled";
+            } catch (Throwable t) {
+                Log.e(TAG, "Music downloader install failed", t);
+                problem = String.valueOf(t.getMessage());
+            }
+            final String result = problem;
+            if (result != null && !"cancelled".equals(result)) {
+                // keep what was downloaded (a retry resumes), but a half install must not count as installed
+            }
+            runOnUiThread(() -> {
+                progress.dismiss();
+                done.accept(result);
+            });
+        }, "jellyarr-music-install").start();
+    }
+
+    /**
      * Navidrome comes from the Termux package, built for Android (bionic, uses the phone's linker, DNS and certificates).
      * The official Linux build is statically linked and Android kills it at once (SIGSYS, exit code 159).
      * The package is unpacked in a scratch folder and only the program is kept, in services/navidrome.
@@ -11533,6 +11603,16 @@ public final class JellyarrActivity extends AppCompatActivity
             card.addView(mk, new LinearLayout.LayoutParams(-1, dp(40)));
         }
 
+        // --- Music downloader (yt-dlp) ------------------------------------------------------
+        card.addView(createSettingsDivider());
+        card.addView(UiKit.overline(this, I18n.tr("Download music")));
+        TextView dlAbout = UiKit.caption(this, I18n.tr("Paste a YouTube / YouTube Music link (a song or a playlist) or type a song name. The audio is saved in the music folder as Artist/Album/Song. Use it only for music you have the right to download."));
+        dlAbout.setPadding(0, dp(2), 0, dp(6));
+        card.addView(dlAbout);
+        final LinearLayout dlBox = UiKit.column(this);
+        card.addView(dlBox);
+        buildMusicDownloaderBox(dlBox);
+
         // --- Apply ---------------------------------------------------------------------------
         card.addView(createSettingsDivider());
         TextView note = UiKit.caption(this, I18n.tr("Changes apply the next time Navidrome starts."));
@@ -11603,6 +11683,103 @@ public final class JellyarrActivity extends AppCompatActivity
         scroll.addView(col, new ViewGroup.LayoutParams(-1, -2));
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         return root;
+    }
+
+    private com.jellyarr.app.services.MusicDownloader.Job musicJob;
+
+    /** Install button, or the download form (link / name, format, DOWNLOAD / STOP, live output) once installed. */
+    private void buildMusicDownloaderBox(final LinearLayout box) {
+        box.removeAllViews();
+        final android.content.Context ctx = this;
+        if (!com.jellyarr.app.services.MusicDownloader.isInstalled()) {
+            TextView need = UiKit.caption(this, I18n.tr("Needs a one-time download of Python and yt-dlp (about 200 MB)."));
+            need.setPadding(0, 0, 0, dp(6));
+            box.addView(need);
+            box.addView(UiKit.primary(this, buttonLabel("INSTALL MUSIC DOWNLOADER"), v ->
+                    installMusicTools(problem -> {
+                        if (problem == null) {
+                            Toast.makeText(ctx, I18n.tr("Music downloader installed."), Toast.LENGTH_LONG).show();
+                            buildMusicDownloaderBox(box);
+                        } else if (!"cancelled".equals(problem)) {
+                            TextView t = UiKit.mono(ctx, problem);
+                            t.setTextIsSelectable(true);
+                            ScrollView sv = new ScrollView(ctx);
+                            sv.setPadding(dp(16), dp(8), dp(16), dp(8));
+                            sv.addView(t);
+                            new android.app.AlertDialog.Builder(ctx).setTitle(I18n.tr("Installation failed"))
+                                    .setView(sv).setPositiveButton(I18n.tr("Close"), null).show();
+                        }
+                    })), new LinearLayout.LayoutParams(-1, dp(42)));
+            return;
+        }
+        final android.widget.EditText input = UiKit.input(this, I18n.tr("Link or song name"));
+        input.setSingleLine(true);
+        input.setTextDirection(View.TEXT_DIRECTION_LTR);
+        box.addView(input, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(navidromeChoiceRow("Format", "Audio format of the saved files.",
+                new String[][]{{"Opus (small, best quality)", "opus"}, {"MP3 (works everywhere)", "mp3"}, {"M4A (AAC)", "m4a"}},
+                com.jellyarr.app.services.MusicDownloader.getFormat(this),
+                v -> com.jellyarr.app.services.MusicDownloader.setFormat(ctx, v)));
+        final TextView out = UiKit.mono(this, "");
+        out.setTextSize(10f);
+        out.setTextIsSelectable(true);
+        out.setVisibility(View.GONE);
+        final Button go = UiKit.primary(this, buttonLabel("DOWNLOAD"), null);
+        final Button stop = UiKit.danger(this, buttonLabel("STOP"), v -> {
+            if (musicJob != null) musicJob.cancel();
+        });
+        stop.setVisibility(View.GONE);
+        LinearLayout row = UiKit.row(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        lp.setMarginEnd(dp(6));
+        row.addView(go, lp);
+        row.addView(stop, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = dp(8);
+        box.addView(row, rlp);
+        box.addView(out, new LinearLayout.LayoutParams(-1, -2));
+        final java.util.ArrayList<String> lines = new java.util.ArrayList<>();
+        go.setOnClickListener(v -> {
+            final String text = input.getText().toString();
+            if (com.jellyarr.app.services.MusicDownloader.target(text) == null) {
+                Toast.makeText(ctx, I18n.tr("Type a link or the name of a song."), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            lines.clear();
+            out.setVisibility(View.VISIBLE);
+            out.setText(I18n.tr("Starting..."));
+            go.setEnabled(false);
+            stop.setVisibility(View.VISIBLE);
+            final com.jellyarr.app.services.MusicDownloader.Job job = new com.jellyarr.app.services.MusicDownloader.Job();
+            musicJob = job;
+            runBg(() -> {
+                int code = com.jellyarr.app.services.MusicDownloader.download(ctx, text, job, line -> runOnUiThread(() -> {
+                    lines.add(line);
+                    if (lines.size() > 14) lines.remove(0);
+                    out.setText(android.text.TextUtils.join("\n", lines));
+                }));
+                boolean scanned = code == 0 && com.jellyarr.app.services.NavidromeApi.startScan(ctx);
+                final int fCode = code;
+                runOnUiThread(() -> {
+                    go.setEnabled(true);
+                    stop.setVisibility(View.GONE);
+                    musicJob = null;
+                    Toast.makeText(ctx, I18n.tr(fCode == 0
+                            ? (scanned ? "Done. Navidrome is scanning the new music." : "Done. Navidrome will find it at its next scan.")
+                            : fCode == -2 ? "Stopped." : "The download failed. See the output below."), Toast.LENGTH_LONG).show();
+                });
+            });
+        });
+        box.addView(UiKit.outline(this, I18n.tr("Remove music downloader"), v ->
+                new android.app.AlertDialog.Builder(ctx).setTitle(I18n.tr("Remove music downloader"))
+                        .setMessage(I18n.tr("Removes Python and yt-dlp. Music already downloaded is kept."))
+                        .setPositiveButton(I18n.tr("Remove"), (d, w) -> {
+                            runBg(() -> {
+                                com.jellyarr.app.services.MusicDownloader.uninstall();
+                                runOnUiThread(() -> buildMusicDownloaderBox(box));
+                            });
+                        }).setNegativeButton(I18n.tr("Cancel"), null).show()),
+                new LinearLayout.LayoutParams(-1, dp(40)));
     }
 
     /** A row with a title, a hint and a button that opens a single-choice list; {@code choices} are {label, value}. */
