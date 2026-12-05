@@ -3420,6 +3420,7 @@ public final class JellyarrActivity extends AppCompatActivity
             case "sonarr":       return R.drawable.logo_sonarr;
             case "prowlarr":     return R.drawable.logo_prowlarr;
             case "transmission": return R.drawable.logo_transmission;
+            case "navidrome":    return R.drawable.logo_navidrome;
             case "jellyfin":
             default:             return R.drawable.logo_jellyfin;
         }
@@ -5995,6 +5996,11 @@ public final class JellyarrActivity extends AppCompatActivity
                 credBox.addView(detailCopyRow(null, "No login required. Set a unified account in Settings > Security & Identity to protect it.", false,
                         svc.getDisplayName() + " URL", "http://127.0.0.1:9091/transmission/web/"));
             }
+        } else if ("navidrome".equalsIgnoreCase(id)) {
+            credBox.addView(detailCopyRow(null, unified
+                    ? "The unified account is the Navidrome admin (created on first start). More users: Navidrome web UI."
+                    : "The first visit to the web UI asks you to create the admin account.", false,
+                    svc.getDisplayName() + " URL", "http://127.0.0.1:4533"));
         } else {
             String apiKey = MediaServiceManager.getInstance(this).getServiceApiKey(id);
             if (apiKey != null && !apiKey.isEmpty()) {
@@ -6019,6 +6025,8 @@ public final class JellyarrActivity extends AppCompatActivity
             mediaTargetDir = MediaStorageManager.getInstance(this).getTvDir();
         } else if ("transmission".equalsIgnoreCase(id)) {
             mediaTargetDir = MediaStorageManager.getInstance(this).getDownloadsDir();
+        } else if ("navidrome".equalsIgnoreCase(id)) {
+            mediaTargetDir = new File(com.jellyarr.app.services.NavidromePrefs.getMusicFolder(this));
         } else if ("jellyfin".equalsIgnoreCase(id)) {
             mediaTargetDir = MediaStorageManager.getInstance(this).getMediaRoot();
         }
@@ -6617,6 +6625,8 @@ public final class JellyarrActivity extends AppCompatActivity
             }
         } else if ("transmission".equals(id)) {
             checks.add("[OK] Runtime: Native ARM64 Bionic Ready");
+        } else if ("navidrome".equals(id)) {
+            checks.add("[OK] Runtime: Native ARM64 binary, no extra runtime needed");
         }
 
         return new CompatibilityReport(ok, checks, failReason);
@@ -8243,6 +8253,43 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
 
+    /** Navidrome is one static Go binary: the newest linux_arm64 release from GitHub, else the pinned version. */
+    private void installNavidrome(ManagedService svc, OledProgressDialog progress, File servicesDir) throws Exception {
+        String url = fetchGitHubApiAssetUrl("navidrome/navidrome", "linux_arm64.tar.gz");
+        if (url == null || url.isEmpty()) {
+            url = "https://github.com/navidrome/navidrome/releases/download/v" + com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION
+                    + "/navidrome_" + com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION + "_linux_arm64.tar.gz";
+        }
+        String version = com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION;
+        java.util.regex.Matcher vm = java.util.regex.Pattern.compile("navidrome_([0-9][0-9A-Za-z.\\-]*)_linux_arm64").matcher(url);
+        if (vm.find()) version = vm.group(1);
+
+        final String step = "Downloading " + svc.getDisplayName() + "...";
+        runOnUiThread(() -> { if (progress != null) progress.setMessage(I18n.tr(step)); });
+        File cacheTar = new File(getCacheDir(), "navidrome.tar.gz");
+        downloadWithRedirects(url, cacheTar, new DownloadProgressCallback() {
+            @Override public void onProgress(long current, long total, double speedKbps) {
+                if (progress != null) runOnUiThread(() -> progress.updateDownloadProgress(step, current, total, speedKbps));
+            }
+            @Override public boolean isCancelled() { return progress != null && progress.isCancelled(); }
+        });
+        if (progress != null && progress.isCancelled()) {
+            cacheTar.delete();
+            throw new InterruptedException("Installation cancelled");
+        }
+        runOnUiThread(() -> { if (progress != null) progress.setStep("Extracting " + svc.getDisplayName() + "...", "Unpacking the server..."); });
+        File target = new File(servicesDir, "navidrome");
+        if (target.exists()) deleteRecursive(target);
+        extractTarGzArchive(cacheTar, target);
+        cacheTar.delete();
+        File bin = new File(target, "navidrome");
+        if (!bin.exists()) throw new IllegalStateException("Navidrome binary not found after extraction");
+        bin.setExecutable(true, false);
+        try { android.system.Os.chmod(bin.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
+        com.jellyarr.app.services.NavidromePrefs.setInstalledVersion(this, version);
+        svc.reconcileInstalledState();
+    }
+
     private void performServiceInstallSync(ManagedService svc, OledProgressDialog progress) throws Exception {
         if (progress != null && progress.isCancelled()) {
             throw new InterruptedException("Installation cancelled");
@@ -8275,6 +8322,11 @@ public final class JellyarrActivity extends AppCompatActivity
             MediaServiceManager.getInstance(this).ensureServiceConfigSanitized("transmission");
             MediaServiceManager.getInstance(this).autoWireStack(null);
             svc.reconcileInstalledState();
+            return;
+        }
+
+        if ("navidrome".equalsIgnoreCase(id)) {
+            installNavidrome(svc, progress, servicesDir);
             return;
         }
 
@@ -9389,7 +9441,8 @@ public final class JellyarrActivity extends AppCompatActivity
         addSettingsGroupHeader("SERVER");
         addSettingsMenuRow("General & Startup", "Auto-start, keep screen on, media stack", buildGeneralSection());
         addSettingsMenuRow("Automation", "Transmission cleanup, auto-recheck, Wi-Fi only", buildAutomationSection());
-        addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", buildCompanionServicesSection());
+        addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr, Transmission and Navidrome", buildCompanionServicesSection());
+        addSettingsMenuRow("Navidrome", "Music server: folder, scan, access and login", buildNavidromeSection());
         addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
         addSettingsMenuRow("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", buildAddonsSection());
 
@@ -11275,6 +11328,224 @@ public final class JellyarrActivity extends AppCompatActivity
         sw.setChecked(checked);
         sw.setOnCheckedChangeListener(l);
         row.addView(sw);
+        return row;
+    }
+
+    /** Settings > Navidrome: install, start/stop, address, music folder, scan, language and access of the music server. */
+    private View buildNavidromeSection() {
+        final com.jellyarr.app.services.MediaServiceManager mgr = com.jellyarr.app.services.MediaServiceManager.getInstance(this);
+        final com.jellyarr.app.model.ManagedService svc = mgr == null ? null : mgr.getService("navidrome");
+        LinearLayout section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.addView(createSettingsSectionHeader("NAVIDROME"));
+        LinearLayout card = createSettingsSectionCard();
+        if (svc == null) {
+            card.addView(UiKit.caption(this, I18n.tr("Service manager not ready yet - reopen this tab in a moment.")));
+            section.addView(card);
+            return section;
+        }
+        final android.content.Context ctx = this;
+
+        // --- Status and actions -------------------------------------------------------------
+        card.addView(UiKit.text(this, "Navidrome", 15f, AppTheme.text(), UiKit.BOLD));
+        TextView about = UiKit.caption(this, I18n.tr("Your own music streaming server. Put music in the folder below, then play it from any Subsonic app (Symfonium, DSub, Substreamer...) or the web page."));
+        about.setPadding(0, dp(2), 0, dp(8));
+        card.addView(about);
+        final TextView status = UiKit.body(this, "");
+        card.addView(status);
+        final LinearLayout actions = UiKit.row(this);
+        actions.setPadding(0, dp(8), 0, 0);
+        card.addView(actions);
+        final LinearLayout urls = UiKit.column(this);
+        card.addView(urls);
+
+        final Runnable[] refresh = new Runnable[1];
+        refresh[0] = () -> {
+            boolean installed = svc.isInstalled();
+            boolean running = svc.isRunning();
+            boolean starting = svc.isStarting();
+            String st = !installed ? "Not installed" : running ? "Running" : starting ? "Starting..." : "Stopped";
+            status.setText(I18n.tr(st) + (installed ? "  •  v" + com.jellyarr.app.services.NavidromePrefs.getInstalledVersion(this) + "  •  :" + com.jellyarr.app.services.NavidromePrefs.PORT : ""));
+            status.setTextColor(running ? AppTheme.success() : starting ? AppTheme.warning() : AppTheme.textSecondary());
+            actions.removeAllViews();
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
+            lp.setMarginEnd(dp(6));
+            if (!installed) {
+                actions.addView(UiKit.primary(this, buttonLabel("INSTALL"), v -> showServiceInstallCompatibilityDialog(svc)), lp);
+            } else if (running || starting) {
+                actions.addView(UiKit.primary(this, buttonLabel("OPEN"), v -> openServiceWeb(svc)), lp);
+                actions.addView(UiKit.danger(this, buttonLabel("STOP"), v -> {
+                    mgr.stopService("navidrome");
+                    actions.postDelayed(refresh[0], 2000);
+                }), lp);
+            } else {
+                actions.addView(UiKit.primary(this, buttonLabel("START"), v -> {
+                    mgr.startService("navidrome");
+                    actions.postDelayed(refresh[0], 2500);
+                    actions.postDelayed(refresh[0], 8000);
+                }), lp);
+            }
+            urls.removeAllViews();
+            if (installed) {
+                java.util.List<NetworkUtils.LanEndpoint> eps = NetworkUtils.getAllAvailableLanEndpoints();
+                if (eps != null && com.jellyarr.app.services.NavidromePrefs.isLanAccess(this)) {
+                    for (NetworkUtils.LanEndpoint ep : eps) {
+                        String u = ep.getUrl(com.jellyarr.app.services.NavidromePrefs.PORT, "/");
+                        urls.addView(detailCopyRow(ep.label, u, true, "Navidrome " + ep.label + " URL", u));
+                    }
+                }
+                String local = "http://127.0.0.1:" + com.jellyarr.app.services.NavidromePrefs.PORT;
+                urls.addView(detailCopyRow("LOCAL", local, true, "Navidrome Local URL", local));
+            }
+        };
+        refresh[0].run();
+
+        // --- Music ----------------------------------------------------------------------
+        card.addView(createSettingsDivider());
+        card.addView(UiKit.overline(this, I18n.tr("Music")));
+        addBridgeTextSetting(card, "Music folder",
+                "Folders of Artist/Album/track files. Empty = the Music folder of the media root. Restart Navidrome after changing it.",
+                () -> com.jellyarr.app.services.NavidromePrefs.getMusicFolder(ctx),
+                v -> com.jellyarr.app.services.NavidromePrefs.setMusicFolder(ctx, v),
+                false, false, "Saved. Restart Navidrome to apply.");
+        card.addView(navidromeChoiceRow("Scan the folder", "How often new music is looked for.",
+                com.jellyarr.app.services.NavidromePrefs.SCAN_CHOICES,
+                com.jellyarr.app.services.NavidromePrefs.getScanSchedule(this),
+                v -> com.jellyarr.app.services.NavidromePrefs.setScanSchedule(ctx, v)));
+        card.addView(navidromeChoiceRow("Language", "Language of the web page.",
+                new String[][]{{"العربية", "ar"}, {"English", "en"}},
+                com.jellyarr.app.services.NavidromePrefs.getLanguage(this),
+                v -> com.jellyarr.app.services.NavidromePrefs.setLanguage(ctx, v)));
+
+        // --- Access -----------------------------------------------------------------------
+        card.addView(createSettingsDivider());
+        card.addView(UiKit.overline(this, I18n.tr("Access")));
+        card.addView(settingsSwitchRow("Reach it from other devices on Wi-Fi",
+                "Off: only this phone can open it. The server is never exposed to the internet by the app.",
+                com.jellyarr.app.services.NavidromePrefs.isLanAccess(this),
+                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setLanAccess(ctx, checked)));
+        card.addView(settingsSwitchRow("Internet info for artists and albums",
+                "Lets Navidrome fetch cover art and biographies from the internet. Off keeps everything on the phone.",
+                com.jellyarr.app.services.NavidromePrefs.isExternalServices(this),
+                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setExternalServices(ctx, checked)));
+        card.addView(settingsSwitchRow("Share links",
+                "Allow users to create public share links to songs and albums.",
+                com.jellyarr.app.services.NavidromePrefs.isSharing(this),
+                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setSharing(ctx, checked)));
+        card.addView(settingsSwitchRow("Edit transcoding commands",
+                "Lets admins change the ffmpeg commands in the web page. Leave off unless you need it.",
+                com.jellyarr.app.services.NavidromePrefs.isTranscodingConfig(this),
+                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setTranscodingConfig(ctx, checked)));
+        card.addView(navidromeChoiceRow("Log detail", "Shown in the service log.",
+                new String[][]{{"Errors only", "error"}, {"Warnings", "warn"}, {"Normal", "info"}, {"Debug", "debug"}},
+                com.jellyarr.app.services.NavidromePrefs.getLogLevel(this),
+                v -> com.jellyarr.app.services.NavidromePrefs.setLogLevel(ctx, v)));
+
+        // --- Account -----------------------------------------------------------------------
+        card.addView(createSettingsDivider());
+        card.addView(UiKit.overline(this, I18n.tr("Account")));
+        TextView acc = UiKit.caption(this, I18n.tr(UnifiedAccount.isConfigured(this)
+                ? "The unified account becomes the Navidrome admin the first time it starts. Other users are added in the web page."
+                : "No unified account is set: open the web page and create the admin account there."));
+        acc.setPadding(0, dp(2), 0, dp(6));
+        card.addView(acc);
+        if (UnifiedAccount.isConfigured(this)) {
+            Button mk = UiKit.outline(this, I18n.tr("Create admin from unified account"), v -> {
+                if (!svc.isRunning()) {
+                    Toast.makeText(ctx, I18n.tr("Start Navidrome first."), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                runBg(() -> {
+                    String r = com.jellyarr.app.services.NavidromeApi.ensureAdmin(ctx);
+                    boolean ok = com.jellyarr.app.services.NavidromeApi.canLogin(UnifiedAccount.getUsername(ctx), UnifiedAccount.getPassword(ctx));
+                    runOnUiThread(() -> Toast.makeText(ctx, I18n.tr(ok
+                            ? (r != null ? "Admin account created." : "This account already works in Navidrome.")
+                            : "Navidrome already has other users. Add this one in its web page."), Toast.LENGTH_LONG).show());
+                });
+            });
+            card.addView(mk, new LinearLayout.LayoutParams(-1, dp(40)));
+        }
+
+        // --- Apply ---------------------------------------------------------------------------
+        card.addView(createSettingsDivider());
+        TextView note = UiKit.caption(this, I18n.tr("Changes apply the next time Navidrome starts."));
+        note.setPadding(0, 0, 0, dp(6));
+        card.addView(note);
+        Button restart = UiKit.tonal(this, buttonLabel("RESTART NAVIDROME"), v -> {
+            if (!svc.isInstalled()) {
+                Toast.makeText(ctx, I18n.tr("Install Navidrome first."), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            runBg(() -> {
+                mgr.stopService("navidrome");
+                try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+                mgr.startService("navidrome");
+            });
+            Toast.makeText(ctx, I18n.tr("Restarting Navidrome..."), Toast.LENGTH_SHORT).show();
+            v.postDelayed(refresh[0], 3000);
+            v.postDelayed(refresh[0], 9000);
+        });
+        card.addView(restart, new LinearLayout.LayoutParams(-1, dp(42)));
+        if (svc.isInstalled()) {
+            Button logs = UiKit.outline(this, I18n.tr("Show log"), v -> {
+                String all = svc.getLogs();
+                String[] ls = all == null || all.isEmpty() ? new String[0] : all.split("\\n");
+                int from = Math.max(0, ls.length - 80);
+                TextView t = UiKit.mono(ctx, ls.length == 0 ? I18n.tr("No log yet.") : android.text.TextUtils.join("\n", java.util.Arrays.copyOfRange(ls, from, ls.length)));
+                t.setTextIsSelectable(true);
+                ScrollView sv = new ScrollView(ctx);
+                sv.setPadding(dp(16), dp(8), dp(16), dp(8));
+                sv.addView(t);
+                new android.app.AlertDialog.Builder(ctx).setTitle("Navidrome").setView(sv)
+                        .setPositiveButton(I18n.tr("Close"), null).show();
+            });
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(40));
+            ll.topMargin = dp(8);
+            card.addView(logs, ll);
+        }
+        section.addView(card);
+        return section;
+    }
+
+    /** A row with a title, a hint and a button that opens a single-choice list; {@code choices} are {label, value}. */
+    private View navidromeChoiceRow(String title, String hint, final String[][] choices, String current,
+                                    final java.util.function.Consumer<String> save) {
+        LinearLayout row = UiKit.row(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(8), 0, dp(4));
+        LinearLayout text = UiKit.column(this);
+        text.addView(UiKit.text(this, I18n.tr(title), 13.5f, AppTheme.text(), UiKit.BOLD));
+        text.addView(UiKit.caption(this, I18n.tr(hint)));
+        final TextView value = UiKit.caption(this, "");
+        value.setTextColor(AppTheme.accent());
+        text.addView(value);
+        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        final String[] cur = {current};
+        final Runnable show = () -> {
+            for (String[] c : choices) if (c[1].equals(cur[0])) value.setText(I18n.tr(c[0]));
+        };
+        show.run();
+        Button b = UiKit.outline(this, I18n.tr("Change"), v -> {
+            String[] labels = new String[choices.length];
+            int sel = 0;
+            for (int i = 0; i < choices.length; i++) {
+                labels[i] = I18n.tr(choices[i][0]);
+                if (choices[i][1].equals(cur[0])) sel = i;
+            }
+            new android.app.AlertDialog.Builder(this).setTitle(I18n.tr(title))
+                    .setSingleChoiceItems(labels, sel, (d, which) -> {
+                        cur[0] = choices[which][1];
+                        save.accept(cur[0]);
+                        show.run();
+                        d.dismiss();
+                        Toast.makeText(this, I18n.tr("Saved. Restart Navidrome to apply."), Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton(I18n.tr("Cancel"), null).show();
+        });
+        b.setTextSize(12f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(34));
+        lp.setMarginStart(dp(8));
+        row.addView(b, lp);
         return row;
     }
 
