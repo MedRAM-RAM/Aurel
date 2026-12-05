@@ -1,2 +1,2 @@
-What's new in 4.3.1
-- Navidrome now starts: the Linux build was killed by Android at once (exit code 159). It is now installed from the Android build of Navidrome. If you installed it before, open Navidrome and tap REINSTALL.
+What's new in 4.3.2
+- Navidrome: fixed "could not open config file ... permission denied". It now uses its own settings file inside the app, so it can start.
