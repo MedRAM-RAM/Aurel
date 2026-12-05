@@ -106,8 +106,12 @@ public final class NavidromePrefs {
     /** The ND_* variables for the process. Creates the music and data folders. */
     public static void applyEnv(Context c, Map<String, String> env, File dataDir) {
         File music = new File(getMusicFolder(c));
-        if (!music.isDirectory()) music.mkdirs();
         if (!dataDir.isDirectory()) dataDir.mkdirs();
+        if (!music.isDirectory() && !music.mkdirs()) {
+            // shared storage not reachable (no permission, card removed): keep the server alive with a private folder
+            music = new File(dataDir, "music");
+            music.mkdirs();
+        }
         env.put("ND_MUSICFOLDER", music.getAbsolutePath());
         env.put("ND_DATAFOLDER", dataDir.getAbsolutePath());
         env.put("ND_PORT", String.valueOf(PORT));
