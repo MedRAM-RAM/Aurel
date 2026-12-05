@@ -1,2 +1,2 @@
-What's new in 4.3.2
-- Navidrome: fixed "could not open config file ... permission denied". It now uses its own settings file inside the app, so it can start.
+What's new in 4.4.0
+- Navidrome page: new "Download music". Paste a YouTube / YouTube Music link (song or playlist) or type a song name and the audio is saved in the music folder as Artist/Album/Song (Opus, MP3 or M4A), then Navidrome is asked to scan. It runs yt-dlp with its own Python in a separate folder (one-time download of about 200 MB, removable), using Jellyfin's ffmpeg.

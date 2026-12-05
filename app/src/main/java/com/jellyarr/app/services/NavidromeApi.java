@@ -75,6 +75,22 @@ public final class NavidromeApi {
         }
     }
 
+    /** Asks Navidrome to look for new music now (Subsonic API, signed with the unified account). Best effort. */
+    public static boolean startScan(Context c) {
+        try {
+            if (!UnifiedAccount.isConfigured(c)) return false;
+            String u = UnifiedAccount.getUsername(c), pw = UnifiedAccount.getPassword(c);
+            String salt = Long.toHexString(System.nanoTime());
+            byte[] md = java.security.MessageDigest.getInstance("MD5").digest((pw + salt).getBytes(StandardCharsets.UTF_8));
+            StringBuilder t = new StringBuilder();
+            for (byte b : md) t.append(String.format("%02x", b));
+            String q = "u=" + java.net.URLEncoder.encode(u, "UTF-8") + "&t=" + t + "&s=" + salt + "&v=1.16.1&c=jellyarr&f=json";
+            return (Integer) call("GET", "/rest/startScan.view?" + q, null)[0] == 200;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     /**
      * After a start: when a unified account exists and Navidrome has no user yet, the account becomes its admin.
      * Returns a log line, or null when there was nothing to do.
