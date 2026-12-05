@@ -1100,8 +1100,19 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                             android.system.Os.chmod(targetDllOrBin.getAbsolutePath(), 0755);
                         } catch (Throwable ignored) {}
                     }
+                    // The Android build has Termux's config path built in (not readable by this app): use our own file.
+                    File ndConfig = new File(configDir, "navidrome.toml");
+                    if (!ndConfig.exists()) {
+                        try {
+                            java.nio.file.Files.write(ndConfig.toPath(),
+                                    "# Jellyarr: settings come from Settings > Navidrome (ND_* variables).\n".getBytes(StandardCharsets.UTF_8));
+                        } catch (Throwable t) {
+                            Log.w(TAG, "Could not create navidrome.toml: " + t.getMessage());
+                        }
+                    }
                     pb = new ProcessBuilder(
                             targetDllOrBin.getAbsolutePath(),
+                            "--configfile", ndConfig.getAbsolutePath(),
                             "--datafolder", dataDir.getAbsolutePath()
                     );
                 } else {
@@ -1138,6 +1149,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 env.put("AllowedHosts", "*");
                 if ("navidrome".equalsIgnoreCase(id)) {
                     NavidromePrefs.applyEnv(appContext, env, dataDir);
+                    env.put("ND_CONFIGFILE", new File(configDir, "navidrome.toml").getAbsolutePath());
                     ms.appendLog("Music folder: " + env.get("ND_MUSICFOLDER") + "  •  address " + env.get("ND_ADDRESS") + ":" + env.get("ND_PORT"));
                 }
 
