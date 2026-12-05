@@ -18,7 +18,7 @@ public final class NavidromePrefs {
 
     public static final int PORT = 4533;
     /** Version shown before the real one is known, and the download used when GitHub's API cannot be reached. */
-    public static final String PINNED_VERSION = "0.58.0";
+    public static final String PINNED_VERSION = "0.65.0";
 
     private static final String PREFS = "jellyarr_navidrome";
     private static final String K_MUSIC = "music_folder";
