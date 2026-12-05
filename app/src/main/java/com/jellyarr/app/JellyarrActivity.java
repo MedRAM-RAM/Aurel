@@ -8296,41 +8296,37 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
 
-    /** Navidrome is one static Go binary: the newest linux_arm64 release from GitHub, else the pinned version. */
+    /**
+     * Navidrome comes from the Termux package, built for Android (bionic, uses the phone's linker, DNS and certificates).
+     * The official Linux build is statically linked and Android kills it at once (SIGSYS, exit code 159).
+     * The package is unpacked in a scratch folder and only the program is kept, in services/navidrome.
+     */
     private void installNavidrome(ManagedService svc, OledProgressDialog progress, File servicesDir) throws Exception {
-        String url = fetchGitHubApiAssetUrl("navidrome/navidrome", "linux_arm64.tar.gz");
-        if (url == null || url.isEmpty()) {
-            url = "https://github.com/navidrome/navidrome/releases/download/v" + com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION
-                    + "/navidrome_" + com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION + "_linux_arm64.tar.gz";
-        }
-        String version = com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION;
-        java.util.regex.Matcher vm = java.util.regex.Pattern.compile("navidrome_([0-9][0-9A-Za-z.\\-]*)_linux_arm64").matcher(url);
-        if (vm.find()) version = vm.group(1);
-
-        final String step = "Downloading " + svc.getDisplayName() + "...";
-        runOnUiThread(() -> { if (progress != null) progress.setMessage(I18n.tr(step)); });
-        File cacheTar = new File(getCacheDir(), "navidrome.tar.gz");
-        downloadWithRedirects(url, cacheTar, new DownloadProgressCallback() {
-            @Override public void onProgress(long current, long total, double speedKbps) {
-                if (progress != null) runOnUiThread(() -> progress.updateDownloadProgress(step, current, total, speedKbps));
+        File scratch = new File(getCacheDir(), "navidrome-prefix");
+        if (scratch.exists()) deleteRecursive(scratch);
+        scratch.mkdirs();
+        try {
+            String rel = fetchDynamicTermuxDebRelPath("navidrome");
+            String version = com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION;
+            if (rel != null) {
+                java.util.regex.Matcher vm = java.util.regex.Pattern.compile("navidrome_([^_/]+)_aarch64").matcher(rel);
+                if (vm.find()) version = vm.group(1);
             }
-            @Override public boolean isCancelled() { return progress != null && progress.isCancelled(); }
-        });
-        if (progress != null && progress.isCancelled()) {
-            cacheTar.delete();
-            throw new InterruptedException("Installation cancelled");
+            downloadAndInstallDebPackage("navidrome", scratch, progress, "Downloading " + svc.getDisplayName() + "...");
+            File src = new File(scratch, "bin/navidrome");
+            if (!src.exists()) throw new IllegalStateException("Navidrome program not found in the package");
+            File target = new File(servicesDir, "navidrome");
+            if (target.exists()) deleteRecursive(target);
+            target.mkdirs();
+            File bin = new File(target, "navidrome");
+            copyFile(src, bin);
+            bin.setExecutable(true, false);
+            try { android.system.Os.chmod(bin.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
+            com.jellyarr.app.services.NavidromePrefs.setInstalledVersion(this, version);
+            svc.reconcileInstalledState();
+        } finally {
+            deleteRecursive(scratch);
         }
-        runOnUiThread(() -> { if (progress != null) progress.setStep("Extracting " + svc.getDisplayName() + "...", "Unpacking the server..."); });
-        File target = new File(servicesDir, "navidrome");
-        if (target.exists()) deleteRecursive(target);
-        extractTarGzArchive(cacheTar, target);
-        cacheTar.delete();
-        File bin = new File(target, "navidrome");
-        if (!bin.exists()) throw new IllegalStateException("Navidrome binary not found after extraction");
-        bin.setExecutable(true, false);
-        try { android.system.Os.chmod(bin.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-        com.jellyarr.app.services.NavidromePrefs.setInstalledVersion(this, version);
-        svc.reconcileInstalledState();
     }
 
     private void performServiceInstallSync(ManagedService svc, OledProgressDialog progress) throws Exception {
@@ -11436,7 +11432,12 @@ public final class JellyarrActivity extends AppCompatActivity
                         }
                     });
                 }), lp);
-                if (failed) actions.addView(UiKit.outline(this, I18n.tr("Show log"), v -> showNavidromeProblem(svc)), lp);
+                if (err != null && err.startsWith("OLD_BINARY")) {
+                    actions.removeAllViews();
+                    actions.addView(UiKit.primary(this, buttonLabel("REINSTALL"), v -> showServiceInstallCompatibilityDialog(svc)), lp);
+                } else if (failed) {
+                    actions.addView(UiKit.outline(this, I18n.tr("Show log"), v -> showNavidromeProblem(svc)), lp);
+                }
             }
             urls.removeAllViews();
             if (installed) {

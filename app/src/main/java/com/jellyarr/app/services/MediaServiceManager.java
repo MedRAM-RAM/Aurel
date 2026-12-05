@@ -645,6 +645,17 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         }
     }
 
+    /** True when the program asks for Android's own linker (an Android build), not a static Linux one. */
+    private static boolean isAndroidProgram(File f) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] h = new byte[2048];
+            int n = in.read(h);
+            return n > 0 && new String(h, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1).contains("/system/bin/linker");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private byte[] readAssetQuietly(String assetPath) {
         try (java.io.InputStream in = appContext.getAssets().open(assetPath)) {
             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
@@ -1065,6 +1076,15 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     );
                 } else if ("navidrome".equalsIgnoreCase(id)) {
                     // Native music server (Navidrome): configured only through ND_* variables
+                    if (isElfBinary(targetDllOrBin) && !isAndroidProgram(targetDllOrBin)) {
+                        ms.setLastError("OLD_BINARY: this copy of Navidrome was built for Linux and Android blocks it. Reinstall it (the Android build is downloaded).");
+                        ms.setState(ServiceState.ERROR);
+                        notifyListeners(id, ServiceState.ERROR);
+                        if (callback != null) {
+                            callback.onResult(new ServiceLifecycleResult.Failure(id, ms.getLastError(), null));
+                        }
+                        return;
+                    }
                     if (!isElfBinary(targetDllOrBin)) {
                         ms.setLastError("BAD_BINARY: " + targetDllOrBin.getName() + " is not a program (damaged download). Uninstall and install Navidrome again.");
                         ms.setState(ServiceState.ERROR);

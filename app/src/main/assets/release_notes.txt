@@ -1,4 +1,2 @@
-What's new in 4.3.0
-- Navidrome: its page is now in the side drawer like the other services, shows up on the Home screen once installed, and follows the service by itself (install, start, stop, errors) with no need to leave the app. If it fails to start, the reason and its log are shown.
-- Faster downloads: big files (services, updates) now use several connections at once.
-- Updates: stable versions always download by themselves. New "Beta builds" switch (Settings > Software Updates) turns the automatic check and download of beta versions on or off.
+What's new in 4.3.1
+- Navidrome now starts: the Linux build was killed by Android at once (exit code 159). It is now installed from the Android build of Navidrome. If you installed it before, open Navidrome and tap REINSTALL.
