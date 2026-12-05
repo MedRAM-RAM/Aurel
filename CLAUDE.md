@@ -68,3 +68,6 @@ The owner wants every app build published as a GitHub **release**, not left as a
   better match, otherwise the file is returned unchanged. The reference is never guessed: only the library file,
   or a hash-matched subtitle. Keep `SyncTest`-style synthetic tests (known offset,
   fps ratio, cuts, unrelated and partial files) green when changing it.
+
+## Design rules (unprompted)
+Skills in `.claude/skills/unprompted*` (github.com/mocasus/unprompted, MIT), mode `during` (`.unpromptedrc.json`). Follow them for any UI or copy change.
