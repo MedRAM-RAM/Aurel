@@ -161,6 +161,8 @@ public final class JellyarrActivity extends AppCompatActivity
     private TransmissionTabView transmissionTabView;
     private static final int TAB_RADARR = 10;
     private static final int TAB_TRANSMISSION = 12;
+    private static final int TAB_NAVIDROME = 13;
+    private View cachedNavidromeView;
     private View cachedProwlarrView;
     private ProwlarrTabView prowlarrTabView;
     private static final int TAB_PROWLARR = 11;
@@ -1291,6 +1293,8 @@ public final class JellyarrActivity extends AppCompatActivity
         } else if (tab == TAB_PROWLARR && prowlarrTabView == null) {
             prowlarrTabView = new ProwlarrTabView(this);
             v = cachedProwlarrView = prowlarrTabView.getView();
+        } else if (tab == TAB_NAVIDROME && cachedNavidromeView == null) {
+            v = cachedNavidromeView = buildNavidromeScreen();
         } else if (tab == TAB_DISCOVER && discoverView == null) {
             discoverView = new com.jellyarr.app.discover.DiscoverView(this);
             v = cachedDiscoverView = discoverView.getView();
@@ -1496,6 +1500,7 @@ public final class JellyarrActivity extends AppCompatActivity
         if (cachedRadarrView != null) cachedRadarrView.setVisibility(activeTab == TAB_RADARR ? View.VISIBLE : View.GONE);
         if (cachedTransmissionView != null) cachedTransmissionView.setVisibility(activeTab == TAB_TRANSMISSION ? View.VISIBLE : View.GONE);
         if (cachedProwlarrView != null) cachedProwlarrView.setVisibility(activeTab == TAB_PROWLARR ? View.VISIBLE : View.GONE);
+        if (cachedNavidromeView != null) cachedNavidromeView.setVisibility(activeTab == TAB_NAVIDROME ? View.VISIBLE : View.GONE);
         if (cachedDiscoverView != null) {
             boolean show = activeTab == TAB_DISCOVER;
             if (show && cachedDiscoverView.getVisibility() != View.VISIBLE && discoverView != null) discoverView.refresh();
@@ -1503,7 +1508,7 @@ public final class JellyarrActivity extends AppCompatActivity
         }
         if (cachedPlaceholderView != null) {
             boolean ph = activeTab >= PLACEHOLDER_TAB_BASE && activeTab != TAB_RADARR && activeTab != TAB_TRANSMISSION
-                    && activeTab != TAB_PROWLARR;
+                    && activeTab != TAB_PROWLARR && activeTab != TAB_NAVIDROME;
             cachedPlaceholderView.setVisibility(ph ? View.VISIBLE : View.GONE);
             if (ph) showPlaceholderFor(activeTab);
         }
@@ -3248,7 +3253,7 @@ public final class JellyarrActivity extends AppCompatActivity
         ids.add("jellyfin");
         if (!isMovieStreamerModeEnabled() && isMediaStackEnabled()) {
             MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            for (String sid : new String[]{"radarr", "sonarr", "prowlarr", "transmission"}) {
+            for (String sid : new String[]{"radarr", "sonarr", "prowlarr", "transmission", "navidrome"}) {
                 ManagedService s = mgr.getService(sid);
                 if (s != null && s.isInstalled()) ids.add(s.getId());
             }
@@ -4669,14 +4674,14 @@ public final class JellyarrActivity extends AppCompatActivity
     private boolean sideDrawerOpen = false;
 
     private static final int PLACEHOLDER_TAB_BASE = 10;
-    private static final String[] PLACEHOLDER_NAMES = {"Radarr", "Prowlarr", "Transmission"};
+    private static final String[] PLACEHOLDER_NAMES = {"Radarr", "Prowlarr", "Transmission", "Navidrome"};
     private static final int[] PLACEHOLDER_ICONS = {R.drawable.logo_radarr, R.drawable.logo_prowlarr,
-            R.drawable.logo_transmission};
+            R.drawable.logo_transmission, R.drawable.logo_navidrome};
 
     /** True for the full-colour original service logos (PNG); they are never tinted. */
     private static boolean isColorLogoRes(int res) {
         return res == R.drawable.logo_jellyfin || res == R.drawable.logo_radarr || res == R.drawable.logo_sonarr || res == R.drawable.logo_prowlarr
-                || res == R.drawable.logo_transmission;
+                || res == R.drawable.logo_transmission || res == R.drawable.logo_navidrome;
     }
 
     /** Colour logo: full colour when active, desaturated and faded when off. */
@@ -7508,7 +7513,45 @@ public final class JellyarrActivity extends AppCompatActivity
         return null;
     }
 
+    /**
+     * Several connections at once (HTTP Range) for big files: one connection to a release server is far slower than
+     * the phone's line. Small files, servers without ranges and API asset links use the single stream below.
+     * Returns true when the file is complete in {@code destFile}.
+     */
+    private static boolean downloadInParallel(String url, File destFile, final DownloadProgressCallback cb) throws Exception {
+        if (url.contains("api.github.com")) return false;
+        ParallelDownloader.Probe pr = ParallelDownloader.probe(url);
+        if (pr == null) return false;
+        File part = new File(destFile.getPath() + ".part");
+        try {
+            final long[] last = {SystemClock.uptimeMillis(), 0};
+            ParallelDownloader.download(pr.url, part, pr.total, () -> cb != null && cb.isCancelled(), (done, total) -> {
+                if (cb == null) return;
+                long now = SystemClock.uptimeMillis();
+                double kbps = 0;
+                if (now > last[0]) kbps = (done - last[1]) * 1000.0 / ((now - last[0]) * 1024.0);
+                last[0] = now;
+                last[1] = done;
+                cb.onProgress(done, total, kbps);
+            });
+            if (destFile.exists()) destFile.delete();
+            if (!part.renameTo(destFile)) throw new IOException("Could not finish the download");
+            ParallelDownloader.segFile(part).delete();
+            return true;
+        } catch (java.util.concurrent.CancellationException ce) {
+            part.delete();
+            ParallelDownloader.segFile(part).delete();
+            throw new InterruptedException("Download cancelled by user");
+        } catch (Exception e) {
+            Log.w(TAG, "Parallel download failed, using one connection: " + e.getMessage());
+            part.delete();
+            ParallelDownloader.segFile(part).delete();
+            return false;
+        }
+    }
+
     private static void downloadWithRedirects(String initialUrl, File destFile, DownloadProgressCallback cb) throws Exception {
+        if (downloadInParallel(initialUrl, destFile, cb)) return;
         String currentUrl = initialUrl;
         int hops = 0;
         HttpURLConnection conn = null;
@@ -9442,7 +9485,6 @@ public final class JellyarrActivity extends AppCompatActivity
         addSettingsMenuRow("General & Startup", "Auto-start, keep screen on, media stack", buildGeneralSection());
         addSettingsMenuRow("Automation", "Transmission cleanup, auto-recheck, Wi-Fi only", buildAutomationSection());
         addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr, Transmission and Navidrome", buildCompanionServicesSection());
-        addSettingsMenuRow("Navidrome", "Music server: folder, scan, access and login", buildNavidromeSection());
         addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
         addSettingsMenuRow("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", buildAddonsSection());
 
@@ -11360,13 +11402,23 @@ public final class JellyarrActivity extends AppCompatActivity
         card.addView(urls);
 
         final Runnable[] refresh = new Runnable[1];
+        final String[] lastKey = {null};
         refresh[0] = () -> {
             boolean installed = svc.isInstalled();
             boolean running = svc.isRunning();
             boolean starting = svc.isStarting();
-            String st = !installed ? "Not installed" : running ? "Running" : starting ? "Starting..." : "Stopped";
-            status.setText(I18n.tr(st) + (installed ? "  •  v" + com.jellyarr.app.services.NavidromePrefs.getInstalledVersion(this) + "  •  :" + com.jellyarr.app.services.NavidromePrefs.PORT : ""));
-            status.setTextColor(running ? AppTheme.success() : starting ? AppTheme.warning() : AppTheme.textSecondary());
+            com.jellyarr.app.model.ServiceState ss = svc.getState();
+            boolean failed = installed && !running && !starting
+                    && (ss == com.jellyarr.app.model.ServiceState.ERROR || ss == com.jellyarr.app.model.ServiceState.FAILED
+                    || ss == com.jellyarr.app.model.ServiceState.UNHEALTHY);
+            String err = failed ? svc.getLastError() : null;
+            String key = installed + ":" + running + ":" + starting + ":" + failed + ":" + err;
+            if (key.equals(lastKey[0])) return;   // nothing changed: keep the buttons stable
+            lastKey[0] = key;
+            String st = !installed ? "Not installed" : running ? "Running" : starting ? "Starting..." : failed ? "Failed to start" : "Stopped";
+            status.setText(I18n.tr(st) + (installed ? "  •  v" + com.jellyarr.app.services.NavidromePrefs.getInstalledVersion(this) + "  •  :" + com.jellyarr.app.services.NavidromePrefs.PORT : "")
+                    + (err != null && !err.isEmpty() ? "\n" + err : ""));
+            status.setTextColor(running ? AppTheme.success() : starting ? AppTheme.warning() : failed ? AppTheme.danger() : AppTheme.textSecondary());
             actions.removeAllViews();
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
             lp.setMarginEnd(dp(6));
@@ -11374,16 +11426,17 @@ public final class JellyarrActivity extends AppCompatActivity
                 actions.addView(UiKit.primary(this, buttonLabel("INSTALL"), v -> showServiceInstallCompatibilityDialog(svc)), lp);
             } else if (running || starting) {
                 actions.addView(UiKit.primary(this, buttonLabel("OPEN"), v -> openServiceWeb(svc)), lp);
-                actions.addView(UiKit.danger(this, buttonLabel("STOP"), v -> {
-                    mgr.stopService("navidrome");
-                    actions.postDelayed(refresh[0], 2000);
-                }), lp);
+                actions.addView(UiKit.danger(this, buttonLabel("STOP"), v -> mgr.stopService("navidrome")), lp);
             } else {
                 actions.addView(UiKit.primary(this, buttonLabel("START"), v -> {
-                    mgr.startService("navidrome");
-                    actions.postDelayed(refresh[0], 2500);
-                    actions.postDelayed(refresh[0], 8000);
+                    Toast.makeText(ctx, I18n.tr("Starting Navidrome..."), Toast.LENGTH_SHORT).show();
+                    mgr.startService("navidrome", ctx, result -> {
+                        if (result instanceof com.jellyarr.app.services.ServiceLifecycleResult.Failure) {
+                            runOnUiThread(() -> showNavidromeProblem(svc));
+                        }
+                    });
                 }), lp);
+                if (failed) actions.addView(UiKit.outline(this, I18n.tr("Show log"), v -> showNavidromeProblem(svc)), lp);
             }
             urls.removeAllViews();
             if (installed) {
@@ -11398,6 +11451,19 @@ public final class JellyarrActivity extends AppCompatActivity
                 urls.addView(detailCopyRow("LOCAL", local, true, "Navidrome Local URL", local));
             }
         };
+        // The page follows the service by itself (install, start, stop, failure) while it is on screen.
+        final Handler live = new Handler(Looper.getMainLooper());
+        final Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (!section.isAttachedToWindow()) return;
+                refresh[0].run();
+                live.postDelayed(this, 1500);
+            }
+        };
+        section.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { live.removeCallbacks(tick); live.post(tick); }
+            @Override public void onViewDetachedFromWindow(View v) { live.removeCallbacks(tick); }
+        });
         refresh[0].run();
 
         // --- Music ----------------------------------------------------------------------
@@ -11482,8 +11548,6 @@ public final class JellyarrActivity extends AppCompatActivity
                 mgr.startService("navidrome");
             });
             Toast.makeText(ctx, I18n.tr("Restarting Navidrome..."), Toast.LENGTH_SHORT).show();
-            v.postDelayed(refresh[0], 3000);
-            v.postDelayed(refresh[0], 9000);
         });
         card.addView(restart, new LinearLayout.LayoutParams(-1, dp(42)));
         if (svc.isInstalled()) {
@@ -11505,6 +11569,39 @@ public final class JellyarrActivity extends AppCompatActivity
         }
         section.addView(card);
         return section;
+    }
+
+    /** Why Navidrome did not start: the error and the end of its log, selectable so it can be copied. */
+    private void showNavidromeProblem(com.jellyarr.app.model.ManagedService svc) {
+        String all = svc.getLogs();
+        String[] ls = all == null || all.isEmpty() ? new String[0] : all.split("\n");
+        int from = Math.max(0, ls.length - 60);
+        String err = svc.getLastError();
+        String text = (err == null || err.isEmpty() ? "" : err + "\n\n")
+                + (ls.length == 0 ? I18n.tr("No log yet.") : android.text.TextUtils.join("\n", java.util.Arrays.copyOfRange(ls, from, ls.length)));
+        TextView t = UiKit.mono(this, text);
+        t.setTextIsSelectable(true);
+        ScrollView sv = new ScrollView(this);
+        sv.setPadding(dp(16), dp(8), dp(16), dp(8));
+        sv.addView(t);
+        new android.app.AlertDialog.Builder(this).setTitle(I18n.tr("Navidrome did not start"))
+                .setView(sv).setPositiveButton(I18n.tr("Close"), null).show();
+    }
+
+    /** The Navidrome screen of the side drawer: header plus the page of its settings. */
+    private View buildNavidromeScreen() {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(getBgColor());
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout col = UiKit.column(this);
+        col.setPadding(dp(16), dp(12), dp(16), dp(24));
+        col.addView(UiKit.header(this, "Navidrome", "Your music server", null));
+        col.addView(buildNavidromeSection());
+        scroll.addView(col, new ViewGroup.LayoutParams(-1, -2));
+        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        return root;
     }
 
     /** A row with a title, a hint and a button that opens a single-choice list; {@code choices} are {label, value}. */
@@ -12140,11 +12237,28 @@ public final class JellyarrActivity extends AppCompatActivity
 
         content.addView(createSettingsDivider());
         final UpdateManager umSettings = UpdateManager.getInstance(this);
-        content.addView(updateToggleRow("Download updates automatically",
-                "Downloads new stable versions in the background and keeps the file until you install it. Interrupted downloads resume automatically.",
-                umSettings.isAutoDownloadEnabled(), checked -> {
-                    umSettings.setAutoDownloadEnabled(checked);
+        TextView stableNote = UiKit.caption(this, I18n.tr("Stable versions download by themselves in the background and wait for you to install them. Interrupted downloads resume automatically."));
+        stableNote.setPadding(0, dp(4), 0, dp(8));
+        content.addView(stableNote);
+        content.addView(updateToggleRow("Beta builds",
+                "On: test (beta) versions are also checked for and downloaded automatically, like stable ones. Off: only stable versions.",
+                umSettings.isBetaEnabled(), checked -> {
+                    umSettings.setBetaEnabled(checked);
                     UpdateNotifier.schedule(this);
+                    umSettings.checkForUpdates(this, true);
+                    if (checked) {
+                        // fetch the newest beta right away instead of waiting for the next background check
+                        new Thread(() -> {
+                            try {
+                                UpdateNotifier.Result r = UpdateNotifier.fetchLatest();
+                                UpdateNotifier.Latest sel = UpdateNotifier.pick(this, r);
+                                if (sel.found() && sel.code > umSettings.getCurrentVersionCode(this) && !sel.apkUrl.isEmpty()
+                                        && !umSettings.isReadyToInstall(sel.code) && umSettings.isNetworkAllowedForAuto(this)) {
+                                    umSettings.downloadBlocking(this, sel.code, sel.name, sel.apkUrl, sel.shaUrl);
+                                }
+                            } catch (Throwable ignored) {}
+                        }, "jellyarr-beta-dl").start();
+                    }
                     if (checked && Build.VERSION.SDK_INT >= 33
                             && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
@@ -15086,15 +15200,15 @@ public final class JellyarrActivity extends AppCompatActivity
                 final UpdateNotifier.Result r = UpdateNotifier.fetchLatest();
                 final int cur = UpdateManager.getInstance(this).getCurrentVersionCode(this);
                 runOnUiThread(() -> {
-                    UpdateNotifier.Latest latest = r.stable;
+                    UpdateNotifier.Latest latest = UpdateNotifier.pick(this, r);
                     if (updateLatestStatusView != null) {
                         updateLatestStatusView.setText(latest.found()
                                 ? "Latest: v" + latest.name + (latest.code > cur ? "  (newer than installed)" : "  (up to date)")
                                 : "Latest: none published");
                     }
                     final UpdateManager um = UpdateManager.getInstance(this);
-                    if (um.isAutoDownloadEnabled() && um.isNetworkAllowedForAuto(this)) {
-                        final UpdateNotifier.Latest sel = r.stable;
+                    if (um.isNetworkAllowedForAuto(this)) {
+                        final UpdateNotifier.Latest sel = UpdateNotifier.pick(this, r);
                         if (sel.found() && sel.code > cur && !sel.apkUrl.isEmpty() && !um.isReadyToInstall(sel.code)) {
                             new Thread(() -> um.downloadBlocking(this, sel.code, sel.name, sel.apkUrl, sel.shaUrl), "fishbowl-auto-dl").start();
                         }
@@ -15103,7 +15217,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     // "Update available" popup: only when automatic download is off (otherwise the bar shows the
                     // download); a finished download is handled by the install prompt.
                     if (um.isAutoDownloadEnabled()) return;
-                    UpdateNotifier.Latest l = r.stable;
+                    UpdateNotifier.Latest l = UpdateNotifier.pick(this, r);
                     if (l.found() && l.code > cur && !um.isReadyToInstall(l.code)) showUpdateNotice(l);
                 });
             } catch (Throwable ignored) {}
@@ -15138,7 +15252,7 @@ public final class JellyarrActivity extends AppCompatActivity
         new Thread(() -> {
             try {
                 final UpdateNotifier.Result r = UpdateNotifier.fetchLatest();
-                final UpdateNotifier.Latest l = r.stable;
+                final UpdateNotifier.Latest l = UpdateNotifier.pick(this, r);
                 int cur = UpdateManager.getInstance(this).getCurrentVersionCode(this);
                 runOnUiThread(() -> { if (l.found() && l.code > cur && !isFinishing()) showUpdateNotice(l); });
             } catch (Throwable ignored) {}

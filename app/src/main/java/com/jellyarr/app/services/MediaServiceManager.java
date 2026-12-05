@@ -635,6 +635,16 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
     }
 
+    /** True when the file starts with the ELF magic (a real Linux program, not an error page). */
+    private static boolean isElfBinary(File f) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] h = new byte[4];
+            return in.read(h) == 4 && h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F';
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private byte[] readAssetQuietly(String assetPath) {
         try (java.io.InputStream in = appContext.getAssets().open(assetPath)) {
             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
@@ -1055,6 +1065,15 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     );
                 } else if ("navidrome".equalsIgnoreCase(id)) {
                     // Native music server (Navidrome): configured only through ND_* variables
+                    if (!isElfBinary(targetDllOrBin)) {
+                        ms.setLastError("BAD_BINARY: " + targetDllOrBin.getName() + " is not a program (damaged download). Uninstall and install Navidrome again.");
+                        ms.setState(ServiceState.ERROR);
+                        notifyListeners(id, ServiceState.ERROR);
+                        if (callback != null) {
+                            callback.onResult(new ServiceLifecycleResult.Failure(id, ms.getLastError(), null));
+                        }
+                        return;
+                    }
                     if (targetDllOrBin.exists()) {
                         targetDllOrBin.setExecutable(true, false);
                         try {
@@ -1099,6 +1118,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 env.put("AllowedHosts", "*");
                 if ("navidrome".equalsIgnoreCase(id)) {
                     NavidromePrefs.applyEnv(appContext, env, dataDir);
+                    ms.appendLog("Music folder: " + env.get("ND_MUSICFOLDER") + "  •  address " + env.get("ND_ADDRESS") + ":" + env.get("ND_PORT"));
                 }
 
                 // Multi-service Android optimization: Workstation GC & thread caps to prevent UI lag & OOM kills

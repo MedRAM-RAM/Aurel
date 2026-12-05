@@ -1,4 +1,4 @@
-What's new in 4.2.0
-- New service: Navidrome, a personal music streaming server (Subsonic compatible). Install it from Settings > Companion services; it downloads the newest ARM64 release and runs on port 4533.
-- New page Settings > Navidrome: start / stop / open, copyable addresses, music folder, scan schedule, language, Wi-Fi access, internet info, share links, log detail, a restart button and the service log.
-- If a unified account exists, it becomes the Navidrome admin the first time the server starts.
+What's new in 4.3.0
+- Navidrome: its page is now in the side drawer like the other services, shows up on the Home screen once installed, and follows the service by itself (install, start, stop, errors) with no need to leave the app. If it fails to start, the reason and its log are shown.
+- Faster downloads: big files (services, updates) now use several connections at once.
+- Updates: stable versions always download by themselves. New "Beta builds" switch (Settings > Software Updates) turns the automatic check and download of beta versions on or off.
