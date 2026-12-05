@@ -1,4 +1,2 @@
-What's new in 4.1.0
-- Updates now always come from the stable releases. The Stable / Beta choice and the separate notification switches are gone: every new stable version gives a notification and a notice in the app, and the update bar can no longer be closed (you can still cancel a running download).
-- One new switch, "Stop over-the-air updates" (Settings > Software Updates), turns off update checks, notifications, downloads and the update bar. It is off by default.
-- Discover and all service screens are Kotlin (Discover was already built with Jetpack Compose).
+What's new in 4.1.1
+- Added the unprompted design and accessibility rules for contributors; no change to how the app behaves.
