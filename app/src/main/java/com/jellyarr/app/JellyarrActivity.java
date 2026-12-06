@@ -11211,6 +11211,12 @@ public final class JellyarrActivity extends AppCompatActivity
         sync.addView(settingsSwitchRow("Bring back from Trakt", "Titles watched elsewhere are marked as watched in Jellyfin.",
                 com.jellyarr.app.services.TraktSync.isPullEnabled(this),
                 (v, checked) -> com.jellyarr.app.services.TraktSync.setPullEnabled(ctx, checked)));
+        sync.addView(settingsSwitchRow("Live scrobble", "While you watch, in Jellyfin or in Stremio / Nuvio through the addon, Trakt shows it as watching now and keeps your progress (checked every 15 seconds). 80 % or more counts as watched.",
+                com.jellyarr.app.services.TraktScrobble.isEnabled(this),
+                (v, checked) -> com.jellyarr.app.services.TraktScrobble.setEnabled(ctx, checked)));
+        final TextView scrobbleStatus = UiKit.caption(this, "");
+        scrobbleStatus.setPadding(0, dp(2), 0, 0);
+        sync.addView(scrobbleStatus);
         final TextView syncStatus = UiKit.caption(this, "");
         syncStatus.setPadding(0, dp(6), 0, dp(6));
         sync.addView(syncStatus);
@@ -11271,6 +11277,10 @@ public final class JellyarrActivity extends AppCompatActivity
                     : at == 0 ? I18n.tr("Not synced yet.")
                     : I18n.tr("Last sync") + ": " + android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", at) + "\n" + I18n.tr(res));
             syncStatus.setTextColor(res.startsWith("Failed") ? AppTheme.danger() : AppTheme.textSecondary());
+            String sc = com.jellyarr.app.services.TraktScrobble.status(ctx);
+            scrobbleStatus.setVisibility(on && !sc.isEmpty() ? View.VISIBLE : View.GONE);
+            scrobbleStatus.setText(I18n.tr(sc));
+            scrobbleStatus.setTextColor(sc.startsWith("Failed") ? AppTheme.danger() : sc.startsWith("Watching") ? AppTheme.success() : AppTheme.textSecondary());
 
             listRows.removeAllViews();
             org.json.JSONArray all = com.jellyarr.app.services.TraktLists.all(ctx);

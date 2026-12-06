@@ -466,6 +466,26 @@ public final class TraktSync {
         return count;
     }
 
+    /** Trakt ids of a Jellyfin ProviderIds object (tvdb only for shows). */
+    static JSONObject traktIds(JSONObject p, boolean show) throws Exception {
+        JSONObject ids = new JSONObject();
+        if (p == null) return ids;
+        String imdb = str(p, "Imdb", "imdb"), tmdb = str(p, "Tmdb", "tmdb"), tvdb = str(p, "Tvdb", "tvdb");
+        if (imdb.startsWith("tt")) ids.put("imdb", imdb);
+        try { if (!tmdb.isEmpty() && !tmdb.equals("0")) ids.put("tmdb", Long.parseLong(tmdb)); } catch (NumberFormatException ignored) {}
+        try { if (show && !tvdb.isEmpty() && !tvdb.equals("0")) ids.put("tvdb", Long.parseLong(tvdb)); } catch (NumberFormatException ignored) {}
+        return ids;
+    }
+
+    /** Adds keys to the local copy of Trakt's watched list (a scrobble Trakt counted as a watch). */
+    static void addKnown(Context c, List<String> keys) {
+        if (keys == null || keys.isEmpty()) return;
+        synchronized (LOCK) {
+            Set<String> k = loadKnown(c);
+            if (k.addAll(keys)) saveKnown(c, k);
+        }
+    }
+
     private static boolean containsAny(Set<String> s, List<String> keys) {
         for (String k : keys) if (s.contains(k)) return true;
         return false;

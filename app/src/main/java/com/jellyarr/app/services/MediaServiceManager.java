@@ -478,6 +478,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             automationScheduler.scheduleWithFixedDelay(() -> {
                 try { if (appContext != null) TraktLists.tick(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] lists: " + t.getMessage()); }
             }, 4, 5, java.util.concurrent.TimeUnit.MINUTES);
+            try { if (appContext != null) TraktScrobble.start(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] scrobble: " + t.getMessage()); }
             NetworkPolicyEnforcer.start(appContext, this);
             NetworkRecovery.start(appContext, this);
             ExitDiagnostics.install(appContext, this);
