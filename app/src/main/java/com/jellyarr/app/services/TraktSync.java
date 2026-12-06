@@ -199,7 +199,7 @@ public final class TraktSync {
         conn.setConnectTimeout(4000);
         conn.setReadTimeout(60000);
         conn.setRequestMethod(method);
-        conn.setRequestProperty("X-Emby-Token", token);
+        JellyfinLibraryClient.authorize(conn, token);
         conn.setRequestProperty("Accept", "application/json");
         try {
             if (body != null) {
