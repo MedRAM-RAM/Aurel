@@ -700,6 +700,10 @@ public final class JellyarrActivity extends AppCompatActivity
     protected void onResume() {
         super.onResume();
         PasswordResetManager.getInstance(getApplicationContext()).checkOnce();
+        if (traktWebOpened) {
+            traktWebOpened = false;
+            if (traktRefresh != null) mainHandler.postDelayed(() -> { if (traktRefresh != null && isUiAlive()) traktRefresh.run(); }, 800);
+        }
         mainHandler.removeCallbacks(firstRunFlowRunnable);
         mainHandler.postDelayed(firstRunFlowRunnable, 1500);
         if (controller != null) {
@@ -11175,6 +11179,8 @@ public final class JellyarrActivity extends AppCompatActivity
         card.addView(sync, slp);
         final Button disconnect = UiKit.outline(this, buttonLabel("DISCONNECT ACCOUNT"), null);
         card.addView(disconnect, slp);
+        final Button web = UiKit.tonal(this, buttonLabel("OPEN TRAKT PAGE IN JELLYFIN"), null);
+        card.addView(web, slp);
         final Button install = UiKit.tonal(this, buttonLabel("INSTALL"), null);
         card.addView(install, slp);
         final Button restart = UiKit.tonal(this, buttonLabel("RESTART JELLYFIN"), null);
@@ -11200,6 +11206,7 @@ public final class JellyarrActivity extends AppCompatActivity
             connect.setVisibility(View.GONE);
             sync.setVisibility(View.GONE);
             disconnect.setVisibility(View.GONE);
+            web.setVisibility(have != null && !pending ? View.VISIBLE : View.GONE);
             options.removeAllViews();
             account.setVisibility(View.GONE);
             if (have == null) {
@@ -11309,16 +11316,96 @@ public final class JellyarrActivity extends AppCompatActivity
             if (traktRefresh != null) traktRefresh.run();
         });
         restart.setOnClickListener(v -> {
-            try {
-                controller.restart(ctx);
-                Toast.makeText(ctx, I18n.tr("Restarting Jellyfin..."), Toast.LENGTH_SHORT).show();
-            } catch (Throwable t) {
-                Toast.makeText(ctx, I18n.tr("Could not restart Jellyfin."), Toast.LENGTH_SHORT).show();
-            }
-            card.postDelayed(() -> { if (traktRefresh != null && isUiAlive()) traktRefresh.run(); }, 20000);
+            Toast.makeText(ctx, I18n.tr("Restarting Jellyfin..."), Toast.LENGTH_SHORT).show();
+            runBg(() -> {
+                // the same restart as Jellyfin's own dashboard; the app's restart only when that is refused
+                String err = com.jellyarr.app.services.TraktPlugin.restartJellyfin(ctx);
+                if (err != null) {
+                    try { controller.restart(ctx); } catch (Throwable ignored) {}
+                }
+            });
+            card.postDelayed(() -> { if (traktRefresh != null && isUiAlive()) traktRefresh.run(); }, 25000);
         });
+        web.setOnClickListener(v -> runBg(() -> {
+            final String url = com.jellyarr.app.services.TraktPlugin.webPageUrl(ctx);
+            traktWebOpened = true;
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+                catch (Throwable t) { Toast.makeText(ctx, I18n.tr("Could not open the browser."), Toast.LENGTH_LONG).show(); }
+            });
+        }));
+        card.addView(buildTraktWatchedBox());
+        UiStyle.styleAllSwitches(this, section);
         traktRefresh.run();
         return section;
+    }
+
+    /** Set when the Trakt page of Jellyfin was opened in the browser: the app page re-reads the state on return. */
+    private boolean traktWebOpened = false;
+
+    /** How a title counts as watched: the Stremio addon's switch, share and minimum stretch, and Jellyfin's own share. */
+    private View buildTraktWatchedBox() {
+        final android.content.Context ctx = this;
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(createSettingsDivider());
+        box.addView(UiKit.text(this, I18n.tr("When does a title count as watched?"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        final com.jellyarr.addons.api.Addon addon = com.jellyarr.app.services.AddonManager.get(this).addon(com.jellyarr.app.services.AddonManager.STREMIO);
+        if (addon == null) {
+            TextView none = UiKit.caption(this, I18n.tr("The Stremio & Nuvio addon is not installed. Install it in Settings > Addons so what you watch there reaches Jellyfin and Trakt."));
+            none.setPadding(0, dp(4), 0, dp(4));
+            box.addView(none);
+        } else {
+            TextView link = UiKit.caption(this, I18n.tr("Linked with the Stremio & Nuvio addon: a title played there is marked as watched in Jellyfin, which sends it to Trakt at once."));
+            link.setPadding(0, dp(4), 0, dp(4));
+            box.addView(link);
+            final String pct = addon.getSetting("watched_pct");
+            if (pct == null || pct.isEmpty()) {
+                TextView old = UiKit.caption(this, I18n.tr("Update the Stremio & Nuvio addon (Settings > Addons) to change these."));
+                box.addView(old);
+            } else {
+                box.addView(settingsSwitchRow("Mark Stremio / Nuvio plays as watched",
+                        "Turn off to keep Stremio from changing your watched list.",
+                        "true".equals(addon.getSetting("mark_watched")),
+                        (v, checked) -> addon.setSetting("mark_watched", String.valueOf(checked))));
+                addBridgeTextSetting(box, "Watched after (% of the file played in Stremio / Nuvio)",
+                        "50 to 100. Default 90.",
+                        () -> addon.getSetting("watched_pct"),
+                        v -> addon.setSetting("watched_pct", v == null ? "" : v.trim()) == null,
+                        false, false, "Saved.");
+                addBridgeTextSetting(box, "Smallest stretch that counts (MB)",
+                        "Players also read the end of a file for its index; a read shorter than this never marks a title as watched. Default 4.",
+                        () -> addon.getSetting("watched_min_mb"),
+                        v -> addon.setSetting("watched_min_mb", v == null ? "" : v.trim()) == null,
+                        false, false, "Saved.");
+            }
+        }
+        final LinearLayout jf = new LinearLayout(this);
+        jf.setOrientation(LinearLayout.VERTICAL);
+        box.addView(jf);
+        runBg(() -> {
+            final int cur = com.jellyarr.app.services.TraktPlugin.getJellyfinWatchedPct(ctx);
+            if (cur < 0) return;
+            runOnUiThread(() -> {
+                if (!isUiAlive()) return;
+                addBridgeTextSetting(jf, "Watched after (% of the file played in Jellyfin)",
+                        "50 to 100. Jellyfin's own setting for its players. Default 90.",
+                        () -> String.valueOf(cur),
+                        v -> {
+                            int n;
+                            try { n = Integer.parseInt(v.trim()); } catch (Throwable t) { return false; }
+                            if (n < 50 || n > 100) return false;
+                            final int fn = n;
+                            runBg(() -> {
+                                String err = com.jellyarr.app.services.TraktPlugin.setJellyfinWatchedPct(ctx, fn);
+                                if (err != null) runOnUiThread(() -> Toast.makeText(ctx, err, Toast.LENGTH_LONG).show());
+                            });
+                            return true;
+                        },
+                        false, false, "Saved.");
+            });
+        });
+        return box;
     }
 
     private void addTraktOption(final LinearLayout box, final String uid, final String key, String title, String hint) {

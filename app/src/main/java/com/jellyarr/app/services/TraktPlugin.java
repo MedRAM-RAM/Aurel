@@ -242,7 +242,7 @@ public final class TraktPlugin {
 
     /** One call to Jellyfin as the app. Returns the body (may be empty); throws with the HTTP code on failure. */
     private static String jf(Context c, String method, String path, String body) throws Exception {
-        String token = JellyfinLibraryClient.getToken(c);
+        String token = JellyfinLibraryClient.adminToken(c);
         HttpURLConnection conn = (HttpURLConnection) new URL(JF + path).openConnection();
         conn.setConnectTimeout(4000);
         conn.setReadTimeout(20000);
@@ -256,7 +256,7 @@ public final class TraktPlugin {
         }
         try {
             int code = conn.getResponseCode();
-            if (code >= 400) throw new Exception("Jellyfin HTTP " + code);
+            if (code >= 400) throw new Exception("Jellyfin HTTP " + code + " (" + method + " " + path.replaceAll("[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}", "…") + ")");
             InputStream in = conn.getInputStream();
             return in == null ? "" : new String(JellyfinSubtitlesPlugin.readAll(in), StandardCharsets.UTF_8);
         } finally {
@@ -429,5 +429,49 @@ public final class TraktPlugin {
             Log.w(TAG, "syncNow: " + t.getMessage());
         }
         return started;
+    }
+
+    /** Restarts Jellyfin the way its own dashboard does (the app's supervisor starts it again). */
+    public static String restartJellyfin(Context c) {
+        try {
+            jf(c, "POST", "/System/Restart", "");
+            prefs(c).edit().putBoolean("restart", false).apply();
+            return null;
+        } catch (Throwable t) {
+            return String.valueOf(t.getMessage());
+        }
+    }
+
+    /** Address of the plugin's own settings page inside Jellyfin's web interface. Blocking. */
+    public static String webPageUrl(Context c) {
+        String name = NAME;
+        try {
+            JSONArray pages = new JSONArray(jf(c, "GET", "/web/ConfigurationPages", null));
+            for (int i = 0; i < pages.length(); i++) {
+                JSONObject p = pages.getJSONObject(i);
+                if (norm(GUID).equals(norm(p.optString("PluginId"))) && !p.optString("Name").isEmpty()) { name = p.optString("Name"); break; }
+            }
+        } catch (Throwable ignored) {}
+        return JF + "/web/index.html#!/configurationpage?name=" + name.replace(" ", "%20");
+    }
+
+    /** Jellyfin's own "counts as watched after" share of a title (percent), or -1. Blocking. */
+    public static int getJellyfinWatchedPct(Context c) {
+        try {
+            return new JSONObject(jf(c, "GET", "/System/Configuration", null)).optInt("MaxResumePct", -1);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    public static String setJellyfinWatchedPct(Context c, int pct) {
+        try {
+            JSONObject cfg = new JSONObject(jf(c, "GET", "/System/Configuration", null));
+            cfg.put("MaxResumePct", pct);
+            jf(c, "POST", "/System/Configuration", cfg.toString());
+            return null;
+        } catch (Throwable t) {
+            return String.valueOf(t.getMessage());
+        }
     }
 }
