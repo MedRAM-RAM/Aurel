@@ -1,2 +1,5 @@
-What's new in 4.4.0
-- Navidrome page: new "Download music". Paste a YouTube / YouTube Music link (song or playlist) or type a song name and the audio is saved in the music folder as Artist/Album/Song (Opus, MP3 or M4A), then Navidrome is asked to scan. It runs yt-dlp with its own Python in a separate folder (one-time download of about 200 MB, removable), using Jellyfin's ffmpeg.
+What's new in 4.5.0
+- Music is gone: the Navidrome music server and its yt-dlp music downloader (4.2.0 to 4.4.0) are removed, with their settings page and strings.
+- Jellyfin now knows what you watched in Stremio / Nuvio: when a player streams a movie or episode through the Jellyarr addon to the end, it is marked as watched in Jellyfin. Switch it in Settings > Addons > "Mark as watched in Jellyfin" (on by default; needs the updated Stremio addon 1.1.0, which the app fetches by itself).
+- Companion services are optional: on a fresh install, once Jellyfin is ready, a screen lets you pick Radarr, Sonarr, Prowlarr or Transmission (nothing is ticked), or choose LATER. They can be installed any time from Settings > Companion services. Only Jellyfin is installed by default.
+- Faster downloads (more connections) and an optional "Beta builds" switch in Settings > Software Updates.

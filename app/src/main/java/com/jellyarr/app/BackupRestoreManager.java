@@ -115,7 +115,7 @@ public final class BackupRestoreManager {
         return changed;
     }
 
-    private static final int[] SERVICE_PORTS = {8096, 8989, 7878, 9696, 9091, 4533};
+    private static final int[] SERVICE_PORTS = {8096, 8989, 7878, 9696, 9091};
 
     private static boolean anyServicePortOpen() {
         for (int port : SERVICE_PORTS) {

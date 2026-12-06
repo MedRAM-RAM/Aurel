@@ -48,7 +48,6 @@ object DashboardPresenter {
             "sonarr", "snr" -> parseHexColor("#CCFBFA")
             "prowlarr", "prr" -> parseHexColor("#FFFC8C")
             "transmission", "trr" -> parseHexColor("#FF788D")
-            "navidrome", "nvd" -> parseHexColor("#0084FF")
             "flaresolverr", "flr" -> parseHexColor("#34D399")
             "jellyfin", "jfn", "jf" -> parseHexColor("#AB03A9")
             else -> -1
