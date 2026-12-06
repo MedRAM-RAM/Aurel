@@ -265,6 +265,11 @@ public final class TraktPlugin {
     }
 
     /** "Active", another status Jellyfin reports, "NotLoaded" when it is not in Jellyfin's list, null when Jellyfin cannot be asked. */
+    private static volatile String lastCallError;
+
+    /** Why the last call to Jellyfin failed (shown when its state cannot be read). */
+    public static String lastCallError() { return lastCallError; }
+
     public static String loadedStatus(Context c) {
         try {
             JSONArray arr = new JSONArray(jf(c, "GET", "/Plugins", null));
@@ -274,6 +279,7 @@ public final class TraktPlugin {
             }
             return "NotLoaded";
         } catch (Throwable t) {
+            lastCallError = String.valueOf(t.getMessage());
             return null;
         }
     }
