@@ -11226,7 +11226,25 @@ public final class JellyarrActivity extends AppCompatActivity
                 runOnUiThread(() -> {
                     if (!isUiAlive()) return;
                     if (st == null) {
-                        status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Start Jellyfin to see its state."));
+                        String why = com.jellyarr.app.services.TraktPlugin.lastCallError();
+                        status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Could not read the plugin state from Jellyfin. Is Jellyfin running?")
+                                + (why != null ? "\n" + why : ""));
+                        status.setTextColor(AppTheme.danger());
+                        // the buttons stay available: each one tries and says what went wrong
+                        connect.setVisibility(View.VISIBLE);
+                        sync.setVisibility(View.VISIBLE);
+                        connect.setOnClickListener(v -> runBg(() -> {
+                            try {
+                                String id = com.jellyarr.app.services.TraktPlugin.userId(ctx, UnifiedAccount.getUsername(ctx));
+                                traktLogin(id);
+                            } catch (Throwable t) {
+                                runOnUiThread(() -> Toast.makeText(ctx, I18n.tr("Jellyfin did not answer. Start it and try again.") + " " + t.getMessage(), Toast.LENGTH_LONG).show());
+                            }
+                        }));
+                        sync.setOnClickListener(v -> runBg(() -> {
+                            int n = com.jellyarr.app.services.TraktPlugin.syncNow(ctx);
+                            runOnUiThread(() -> Toast.makeText(ctx, I18n.tr(n > 0 ? "Sync started. It runs in the background." : "Could not start the sync."), Toast.LENGTH_LONG).show());
+                        }));
                     } else if (st.equals("NotLoaded")) {
                         status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Jellyfin has not loaded it. Restart Jellyfin."));
                         status.setTextColor(AppTheme.danger());
