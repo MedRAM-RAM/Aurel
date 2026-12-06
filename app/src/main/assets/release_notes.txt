@@ -1,4 +1,3 @@
-What's new in 4.8.1
-- Trakt sync works with the app's Jellyfin: requests to Jellyfin now use the sign-in header newer Jellyfin versions require, so watching in Jellyfin is sent to Trakt and titles watched elsewhere are marked again (the sync failed with "Jellyfin HTTP 401").
-- Stremio / Nuvio addon 1.3.1: playing the library and marking titles as watched work again with the app's Jellyfin. The addon now uses the app's administrator key, so what it marks is the same user the Trakt sync reads.
-- The Jellyfin subtitles plugin status check uses the same fix.
+What's new in 4.8.2
+- Trakt sync finds what you watched in Jellyfin again: it reads your latest plays by watch date (newer Jellyfin no longer reports them through the filter used before) and SYNC NOW sends every played title Trakt does not have yet.
+- The sync result now says how many titles were found as played in Jellyfin, how many Trakt added and how many were marked in Jellyfin; an error names the request that failed.
