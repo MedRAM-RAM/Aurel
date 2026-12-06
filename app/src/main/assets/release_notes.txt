@@ -1,5 +1,3 @@
-What's new in 4.5.0
-- Music is gone: the Navidrome music server and its yt-dlp music downloader (4.2.0 to 4.4.0) are removed, with their settings page and strings.
-- Jellyfin now knows what you watched in Stremio / Nuvio: when a player streams a movie or episode through the Jellyarr addon to the end, it is marked as watched in Jellyfin. Switch it in Settings > Addons > "Mark as watched in Jellyfin" (on by default; needs the updated Stremio addon 1.1.0, which the app fetches by itself).
-- Companion services are optional: on a fresh install, once Jellyfin is ready, a screen lets you pick Radarr, Sonarr, Prowlarr or Transmission (nothing is ticked), or choose LATER. They can be installed any time from Settings > Companion services. Only Jellyfin is installed by default.
-- Faster downloads (more connections) and an optional "Beta builds" switch in Settings > Software Updates.
+What's new in 4.6.0
+- New Settings > Trakt: Jellyfin's official Trakt plugin is now installed by default (downloaded from Jellyfin's plugin repository, checked, and kept up to date every time Jellyfin starts). Connect your Trakt account with a code, sync now, and choose what is synced. What you watch in Jellyfin, or in Stremio / Nuvio through the Jellyarr addon, is sent to Trakt, and your Trakt history comes back.
+- Stremio & Nuvio addon 1.2.0 (updates by itself): the library list is kept ready, so TVs no longer time out while a big library is read; titles whose Jellyfin entry has no IMDb id are now found by name and year, so more of your library shows streams.
