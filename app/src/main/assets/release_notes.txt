@@ -1,3 +1,3 @@
-What's new in 4.8.2
-- Trakt sync finds what you watched in Jellyfin again: it reads your latest plays by watch date (newer Jellyfin no longer reports them through the filter used before) and SYNC NOW sends every played title Trakt does not have yet.
-- The sync result now says how many titles were found as played in Jellyfin, how many Trakt added and how many were marked in Jellyfin; an error names the request that failed.
+What's new in 4.9.0
+- Live Trakt scrobble: while you watch, in Jellyfin or in Stremio / Nuvio through the Jellyarr addon, Trakt shows the title as watching now and keeps your real progress (start, pause, stop; checked every 15 seconds). Stopping at 80 % or more counts as watched. A switch and a "now watching" line are on the Trakt page.
+- Stremio / Nuvio addon 1.4.0: where you are in a movie or episode is saved in Jellyfin every 30 seconds, so Jellyfin's "continue watching" follows what you watch in Stremio / Nuvio.

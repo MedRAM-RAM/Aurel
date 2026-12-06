@@ -72,4 +72,16 @@ public class TraktTest {
         assertEquals("already watched", TraktLists.filteredOut(l, it, watched));
         assertNull(TraktLists.filteredOut(new JSONObject(l.toString()).put("skip_watched", false), it, watched));
     }
+
+    @Test public void scrobbleHelpers() throws Exception {
+        assertEquals(50.0, TraktScrobble.percent(50, 100), 0.001);
+        assertEquals(0.0, TraktScrobble.percent(10, 0), 0.001);
+        assertEquals(100.0, TraktScrobble.percent(200, 100), 0.001);
+        assertEquals(TraktScrobble.parseDate("2026-12-06T21:00:00Z") + 60_000L, TraktScrobble.parseDate("2026-12-06T21:01:00.1234567Z"));
+        assertEquals(0L, TraktScrobble.parseDate(null));
+        JSONObject ids = TraktSync.traktIds(new JSONObject("{\"Imdb\":\"tt1\",\"Tmdb\":\"2\",\"Tvdb\":\"3\"}"), true);
+        assertEquals("tt1", ids.getString("imdb"));
+        assertEquals(3L, ids.getLong("tvdb"));
+        assertFalse(TraktSync.traktIds(new JSONObject("{\"Tvdb\":\"3\"}"), false).has("tvdb"));
+    }
 }
