@@ -700,10 +700,7 @@ public final class JellyarrActivity extends AppCompatActivity
     protected void onResume() {
         super.onResume();
         PasswordResetManager.getInstance(getApplicationContext()).checkOnce();
-        if (traktWebOpened) {
-            traktWebOpened = false;
-            if (traktRefresh != null) mainHandler.postDelayed(() -> { if (traktRefresh != null && isUiAlive()) traktRefresh.run(); }, 800);
-        }
+        if (traktRefresh != null) mainHandler.postDelayed(() -> { if (traktRefresh != null && isUiAlive()) traktRefresh.run(); }, 600);
         mainHandler.removeCallbacks(firstRunFlowRunnable);
         mainHandler.postDelayed(firstRunFlowRunnable, 1500);
         if (controller != null) {
@@ -9410,7 +9407,7 @@ public final class JellyarrActivity extends AppCompatActivity
         addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", buildCompanionServicesSection());
         addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
         addSettingsMenuRow("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", buildAddonsSection());
-        addSettingsMenuRow("Trakt", "Sync what you watch (in Jellyfin or through the Stremio addon) with Trakt", buildTraktSection());
+        addSettingsMenuRow("Trakt", "Account, watched history with Jellyfin and the Stremio addon, lists for Radarr / Sonarr", buildTraktSection());
 
         addSettingsGroupHeader("DEVICE & SECURITY");
         addSettingsMenuRow("Storage", "Jellyarr footprint and disk usage", buildStorageSection());
@@ -11149,199 +11146,557 @@ public final class JellyarrActivity extends AppCompatActivity
     /** Install, update and remove the Jellyarr Subtitles plugin of Jellyfin, and what Jellyfin says about it. */
     private Runnable traktRefresh;
 
-    /** Settings > Trakt: Jellyfin's Trakt plugin (installed by default), Trakt login, sync and the plugin's switches. */
+    /** Settings > Trakt: the user's own Trakt API app, sign-in, watched history sync and lists for Radarr / Sonarr. */
     private View buildTraktSection() {
         final android.content.Context ctx = this;
         LinearLayout section = new LinearLayout(this);
         section.setOrientation(LinearLayout.VERTICAL);
-        section.addView(createSettingsSectionHeader("TRAKT"));
-        final LinearLayout card = createSettingsSectionCard();
-        section.addView(card);
 
-        card.addView(UiKit.text(this, I18n.tr("Trakt for Jellyfin"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView hint = UiKit.caption(this, I18n.tr(
-                "Jellyfin's Trakt plugin keeps your watched history the same in Jellyfin and on Trakt. Whatever you finish, in Jellyfin or in Stremio / Nuvio through the Jellyarr addon, goes to Trakt, and what you watched elsewhere comes back."));
-        hint.setPadding(0, dp(2), 0, dp(6));
-        card.addView(hint);
+        // ---- 1. account ----
+        section.addView(createSettingsSectionHeader("TRAKT ACCOUNT"));
+        final LinearLayout acc = createSettingsSectionCard();
+        section.addView(acc);
+        acc.addView(UiKit.text(this, I18n.tr("Your Trakt API application"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        TextView steps = UiKit.caption(this, I18n.tr(
+                "1. Open the Trakt developer page and create an app (any name, for example Jellyarr).\n"
+                        + "2. In Redirect URIs put the two lines below, one per line.\n"
+                        + "3. Create the app, copy its Client ID and save it here.\n"
+                        + "4. Press CONNECT TO TRAKT and allow the app."));
+        steps.setPadding(0, dp(2), 0, dp(6));
+        acc.addView(steps);
+        Button dev = UiKit.tonal(this, buttonLabel("OPEN TRAKT DEVELOPER PAGE"), v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(com.jellyarr.app.services.TraktApi.NEW_APP_PAGE))); }
+            catch (Throwable t) { Toast.makeText(ctx, I18n.tr("Could not open the browser."), Toast.LENGTH_LONG).show(); }
+        });
+        acc.addView(dev, new LinearLayout.LayoutParams(-1, dp(42)));
+        acc.addView(detailCopyRow("REDIRECT 1", com.jellyarr.app.services.TraktApi.REDIRECT_APP, true, "Redirect URI", com.jellyarr.app.services.TraktApi.REDIRECT_APP));
+        acc.addView(detailCopyRow("REDIRECT 2", com.jellyarr.app.services.TraktApi.REDIRECT_OOB, true, "Redirect URI", com.jellyarr.app.services.TraktApi.REDIRECT_OOB));
+        addBridgeTextSetting(acc, "Client ID", "From your app's page on developer.trakt.tv (Credentials). No secret is needed.",
+                () -> com.jellyarr.app.services.TraktApi.getClientId(ctx),
+                v -> {
+                    if (v == null || v.trim().length() < 20) return false;
+                    com.jellyarr.app.services.TraktApi.setClientId(ctx, v);
+                    if (traktRefresh != null) mainHandler.post(traktRefresh);
+                    return true;
+                }, false, false, "Saved.");
 
-        final TextView status = UiKit.caption(this, "");
-        status.setPadding(0, dp(2), 0, dp(6));
-        card.addView(status);
-        final TextView account = UiKit.caption(this, "");
-        account.setPadding(0, 0, 0, dp(6));
-        card.addView(account);
+        final TextView accStatus = UiKit.caption(this, "");
+        accStatus.setPadding(0, dp(8), 0, dp(6));
+        acc.addView(accStatus);
+        final Button connect = UiKit.primary(this, buttonLabel("CONNECT TO TRAKT"), v -> traktSignIn(false));
+        acc.addView(connect, new LinearLayout.LayoutParams(-1, dp(42)));
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(42));
+        gap.topMargin = dp(6);
+        final Button manual = UiKit.outline(this, buttonLabel("SIGN IN WITH A CODE INSTEAD"), v -> traktSignIn(true));
+        acc.addView(manual, gap);
+        final Button disconnect = UiKit.danger(this, buttonLabel("DISCONNECT ACCOUNT"), v -> {
+            com.jellyarr.app.services.TraktApi.disconnect(ctx);
+            if (traktRefresh != null) traktRefresh.run();
+        });
+        LinearLayout.LayoutParams gap2 = new LinearLayout.LayoutParams(-1, dp(42));
+        gap2.topMargin = dp(6);
+        acc.addView(disconnect, gap2);
 
-        final Button connect = UiKit.primary(this, buttonLabel("CONNECT TO TRAKT"), null);
-        card.addView(connect, new LinearLayout.LayoutParams(-1, dp(42)));
-        final Button sync = UiKit.tonal(this, buttonLabel("SYNC NOW"), null);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, dp(42));
-        slp.topMargin = dp(6);
-        card.addView(sync, slp);
-        final Button disconnect = UiKit.outline(this, buttonLabel("DISCONNECT ACCOUNT"), null);
-        card.addView(disconnect, slp);
-        final Button web = UiKit.tonal(this, buttonLabel("OPEN TRAKT PAGE IN JELLYFIN"), null);
-        card.addView(web, slp);
-        final Button install = UiKit.tonal(this, buttonLabel("INSTALL"), null);
-        card.addView(install, slp);
-        final Button restart = UiKit.tonal(this, buttonLabel("RESTART JELLYFIN"), null);
-        card.addView(restart, slp);
-        final Button remove = UiKit.outline(this, buttonLabel("REMOVE PLUGIN"), null);
-        card.addView(remove, slp);
-
-        final LinearLayout options = new LinearLayout(this);
-        options.setOrientation(LinearLayout.VERTICAL);
-        card.addView(options);
-
-        card.addView(settingsSwitchRow("Install automatically",
-                "Installed and kept up to date every time Jellyfin starts.",
-                com.jellyarr.app.services.TraktPlugin.isAutoInstall(this),
-                (v, checked) -> com.jellyarr.app.services.TraktPlugin.setAutoInstall(ctx, checked)));
-
-        traktRefresh = () -> {
-            final String have = com.jellyarr.app.services.TraktPlugin.installedVersion();
-            final boolean pending = com.jellyarr.app.services.TraktPlugin.isRestartPending(ctx);
-            install.setText(buttonLabel(have == null ? "INSTALL" : "CHECK FOR UPDATE"));
-            remove.setVisibility(have == null ? View.GONE : View.VISIBLE);
-            restart.setVisibility(have != null && pending ? View.VISIBLE : View.GONE);
-            connect.setVisibility(View.GONE);
-            sync.setVisibility(View.GONE);
-            disconnect.setVisibility(View.GONE);
-            web.setVisibility(have != null && !pending ? View.VISIBLE : View.GONE);
-            options.removeAllViews();
-            account.setVisibility(View.GONE);
-            if (have == null) {
-                String err = com.jellyarr.app.services.TraktPlugin.lastError(ctx);
-                status.setText(I18n.tr("Not installed") + (err != null ? "\n" + I18n.tr(err) : ""));
-                status.setTextColor(err != null ? AppTheme.danger() : AppTheme.textSecondary());
-                return;
-            }
-            status.setText(I18n.tr("Installed") + " " + have + (pending ? "\n" + I18n.tr("Restart Jellyfin to load it.") : ""));
-            status.setTextColor(AppTheme.textSecondary());
-            if (pending) return;
+        // ---- 2. watched history ----
+        section.addView(createSettingsSectionHeader("WATCHED HISTORY"));
+        final LinearLayout sync = createSettingsSectionCard();
+        section.addView(sync);
+        TextView sh = UiKit.caption(this, I18n.tr(
+                "What you finish in Jellyfin, or in Stremio / Nuvio through the Jellyarr addon, is sent to Trakt within a minute. What you watched elsewhere comes back to Jellyfin (checked every 10 minutes). Jellyfin user: the first administrator, the same one the addon uses."));
+        sh.setPadding(0, 0, 0, dp(6));
+        sync.addView(sh);
+        sync.addView(settingsSwitchRow("Send to Trakt", "Jellyfin and Stremio / Nuvio plays are added to your Trakt history.",
+                com.jellyarr.app.services.TraktSync.isPushEnabled(this),
+                (v, checked) -> com.jellyarr.app.services.TraktSync.setPushEnabled(ctx, checked)));
+        sync.addView(settingsSwitchRow("Bring back from Trakt", "Titles watched elsewhere are marked as watched in Jellyfin.",
+                com.jellyarr.app.services.TraktSync.isPullEnabled(this),
+                (v, checked) -> com.jellyarr.app.services.TraktSync.setPullEnabled(ctx, checked)));
+        final TextView syncStatus = UiKit.caption(this, "");
+        syncStatus.setPadding(0, dp(6), 0, dp(6));
+        sync.addView(syncStatus);
+        final Button syncNow = UiKit.tonal(this, buttonLabel("SYNC NOW"), null);
+        sync.addView(syncNow, new LinearLayout.LayoutParams(-1, dp(42)));
+        syncNow.setOnClickListener(v -> {
+            syncNow.setEnabled(false);
+            syncNow.setText(buttonLabel("WORKING..."));
             runBg(() -> {
-                final String st = com.jellyarr.app.services.TraktPlugin.loadedStatus(ctx);
-                String uid = null;
-                boolean linked = false;
-                if ("Active".equals(st)) {
-                    try {
-                        uid = com.jellyarr.app.services.TraktPlugin.userId(ctx, null);
-                        linked = com.jellyarr.app.services.TraktPlugin.isLinked(ctx, uid);
-                    } catch (Throwable ignored) {}
-                }
-                final String fuid = uid;
-                final boolean flinked = linked;
+                final String r = com.jellyarr.app.services.TraktSync.syncNow(ctx);
                 runOnUiThread(() -> {
-                    if (!isUiAlive()) return;
-                    if (st == null) {
-                        String why = com.jellyarr.app.services.TraktPlugin.lastCallError();
-                        status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Could not read the plugin state from Jellyfin. Is Jellyfin running?")
-                                + (why != null ? "\n" + why : ""));
-                        status.setTextColor(AppTheme.danger());
-                        // the buttons stay available: each one tries and says what went wrong
-                        connect.setVisibility(View.VISIBLE);
-                        sync.setVisibility(View.VISIBLE);
-                        connect.setOnClickListener(v -> runBg(() -> {
-                            try {
-                                String id = com.jellyarr.app.services.TraktPlugin.userId(ctx, null);
-                                traktLogin(id);
-                            } catch (Throwable t) {
-                                runOnUiThread(() -> Toast.makeText(ctx, I18n.tr("Jellyfin did not answer. Start it and try again.") + " " + t.getMessage(), Toast.LENGTH_LONG).show());
-                            }
-                        }));
-                        sync.setOnClickListener(v -> runBg(() -> {
-                            int n = com.jellyarr.app.services.TraktPlugin.syncNow(ctx);
-                            runOnUiThread(() -> Toast.makeText(ctx, I18n.tr(n > 0 ? "Sync started. It runs in the background." : "Could not start the sync."), Toast.LENGTH_LONG).show());
-                        }));
-                    } else if (st.equals("NotLoaded")) {
-                        status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Jellyfin has not loaded it. Restart Jellyfin."));
-                        status.setTextColor(AppTheme.danger());
-                        restart.setVisibility(View.VISIBLE);
-                    } else if (!st.equals("Active")) {
-                        status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Jellyfin reports:") + " " + st);
-                        status.setTextColor(AppTheme.danger());
-                    } else {
-                        status.setText(I18n.tr("Installed") + " " + have + "\n" + I18n.tr("Active in Jellyfin."));
-                        status.setTextColor(AppTheme.success());
-                        if (fuid == null) return;
-                        if (!flinked) {
-                            account.setText(I18n.tr("No Trakt account is connected yet."));
-                            account.setVisibility(View.VISIBLE);
-                            connect.setVisibility(View.VISIBLE);
-                            connect.setOnClickListener(v -> traktLogin(fuid));
-                        } else {
-                            account.setText(I18n.tr("A Trakt account is connected."));
-                            account.setTextColor(AppTheme.accent());
-                            account.setVisibility(View.VISIBLE);
-                            sync.setVisibility(View.VISIBLE);
-                            disconnect.setVisibility(View.VISIBLE);
-                            sync.setOnClickListener(v -> runBg(() -> {
-                                int n = com.jellyarr.app.services.TraktPlugin.syncNow(ctx);
-                                runOnUiThread(() -> Toast.makeText(ctx, I18n.tr(n > 0 ? "Sync started. It runs in the background." : "Could not start the sync."), Toast.LENGTH_LONG).show());
-                            }));
-                            disconnect.setOnClickListener(v -> runBg(() -> {
-                                String err = com.jellyarr.app.services.TraktPlugin.disconnect(ctx, fuid);
-                                runOnUiThread(() -> {
-                                    if (err != null) Toast.makeText(ctx, I18n.tr(err), Toast.LENGTH_LONG).show();
-                                    if (traktRefresh != null && isUiAlive()) traktRefresh.run();
-                                });
-                            }));
-                            addTraktOption(options, fuid, "SkipUnwatchedImportFromTrakt", "Keep my watched marks",
-                                    "On: Trakt never turns something you watched in Jellyfin back to unwatched.");
-                            addTraktOption(options, fuid, "SkipPlaybackProgressImportFromTrakt", "Do not take resume positions from Trakt",
-                                    "On: only watched / unwatched is synced, not where you stopped.");
-                            addTraktOption(options, fuid, "SynchronizeCollections", "Send my library to Trakt collection",
-                                    "Adds the movies and episodes you have to your Trakt collection.");
-                        }
-                    }
-                });
-            });
-        };
-
-        install.setOnClickListener(v -> {
-            install.setEnabled(false);
-            install.setText(buttonLabel("WORKING..."));
-            runBg(() -> {
-                String err = com.jellyarr.app.services.TraktPlugin.install(ctx);
-                if (err == null) com.jellyarr.app.services.TraktPlugin.setAutoInstall(ctx, true);
-                runOnUiThread(() -> {
-                    install.setEnabled(true);
-                    Toast.makeText(ctx, err != null ? I18n.tr(err) : I18n.tr("Installed. Restart Jellyfin to load it."), Toast.LENGTH_LONG).show();
+                    syncNow.setEnabled(true);
+                    syncNow.setText(buttonLabel("SYNC NOW"));
+                    Toast.makeText(ctx, I18n.tr(r), Toast.LENGTH_LONG).show();
                     if (traktRefresh != null && isUiAlive()) traktRefresh.run();
                 });
             });
         });
-        remove.setOnClickListener(v -> {
-            String err = com.jellyarr.app.services.TraktPlugin.remove(ctx);
-            Toast.makeText(ctx, err != null ? I18n.tr(err) : I18n.tr("Removed. Restart Jellyfin to finish."), Toast.LENGTH_LONG).show();
-            if (traktRefresh != null) traktRefresh.run();
-        });
-        restart.setOnClickListener(v -> {
-            Toast.makeText(ctx, I18n.tr("Restarting Jellyfin..."), Toast.LENGTH_SHORT).show();
-            runBg(() -> {
-                // the same restart as Jellyfin's own dashboard; the app's restart only when that is refused
-                String err = com.jellyarr.app.services.TraktPlugin.restartJellyfin(ctx);
-                if (err != null) {
-                    try { controller.restart(ctx); } catch (Throwable ignored) {}
+        sync.addView(buildTraktWatchedBox());
+
+        // ---- 3. lists ----
+        section.addView(createSettingsSectionHeader("TRAKT LISTS → RADARR / SONARR"));
+        final LinearLayout lists = createSettingsSectionCard();
+        section.addView(lists);
+        TextView lh = UiKit.caption(this, I18n.tr(
+                "Titles in these lists are added to Radarr (movies) and Sonarr (series) by themselves: your watchlist, your public or private lists, lists you liked, any list by its address, or Trakt's trending, popular and other global lists. Each list has its own filters and options."));
+        lh.setPadding(0, 0, 0, dp(6));
+        lists.addView(lh);
+        final LinearLayout listRows = new LinearLayout(this);
+        listRows.setOrientation(LinearLayout.VERTICAL);
+        lists.addView(listRows);
+        Button addList = UiKit.primary(this, buttonLabel("ADD A LIST"), v -> editTraktList(com.jellyarr.app.services.TraktLists.newList(), true));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, dp(42));
+        alp.topMargin = dp(8);
+        lists.addView(addList, alp);
+
+        traktRefresh = () -> {
+            boolean hasId = !com.jellyarr.app.services.TraktApi.getClientId(ctx).isEmpty();
+            boolean on = com.jellyarr.app.services.TraktApi.isConnected(ctx);
+            String user = com.jellyarr.app.services.TraktApi.getUser(ctx);
+            if (!hasId) {
+                accStatus.setText(I18n.tr("Enter the Client ID of your Trakt application first."));
+                accStatus.setTextColor(AppTheme.textSecondary());
+            } else if (on) {
+                accStatus.setText(I18n.tr("Connected") + (user.isEmpty() ? "" : " · @" + user));
+                accStatus.setTextColor(AppTheme.success());
+            } else {
+                accStatus.setText(I18n.tr("Not connected."));
+                accStatus.setTextColor(AppTheme.textSecondary());
+            }
+            connect.setVisibility(hasId && !on ? View.VISIBLE : View.GONE);
+            manual.setVisibility(hasId && !on ? View.VISIBLE : View.GONE);
+            disconnect.setVisibility(on ? View.VISIBLE : View.GONE);
+            syncNow.setEnabled(on);
+            long at = com.jellyarr.app.services.TraktSync.lastSyncAt(ctx);
+            String res = com.jellyarr.app.services.TraktSync.lastResult(ctx);
+            syncStatus.setText(!on ? I18n.tr("Connect your Trakt account to sync.")
+                    : at == 0 ? I18n.tr("Not synced yet.")
+                    : I18n.tr("Last sync") + ": " + android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", at) + "\n" + I18n.tr(res));
+            syncStatus.setTextColor(res.startsWith("Failed") ? AppTheme.danger() : AppTheme.textSecondary());
+
+            listRows.removeAllViews();
+            org.json.JSONArray all = com.jellyarr.app.services.TraktLists.all(ctx);
+            if (all.length() == 0) {
+                listRows.addView(UiKit.caption(this, I18n.tr("No lists yet.")));
+            }
+            for (int i = 0; i < all.length(); i++) {
+                final org.json.JSONObject l = all.optJSONObject(i);
+                if (l == null) continue;
+                LinearLayout row = UiKit.inset(this);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+                rlp.topMargin = dp(6);
+                row.setLayoutParams(rlp);
+                row.addView(UiKit.text(this, l.optString("name"), 13f, AppTheme.text(), UiKit.BOLD));
+                org.json.JSONObject st = l.optJSONObject("state");
+                String sub = I18n.tr(com.jellyarr.app.services.TraktLists.label(com.jellyarr.app.services.TraktLists.SOURCES, l.optString("source")))
+                        + " · " + I18n.tr(com.jellyarr.app.services.TraktLists.label(com.jellyarr.app.services.TraktLists.KINDS, l.optString("kind")))
+                        + " · " + I18n.tr(com.jellyarr.app.services.TraktLists.label(com.jellyarr.app.services.TraktLists.INTERVALS, String.valueOf(l.optInt("interval", 60))))
+                        + (l.optBoolean("enabled", true) ? "" : " · " + I18n.tr("Off"));
+                row.addView(UiKit.caption(this, sub));
+                if (st != null && !st.optString("last_result").isEmpty()) {
+                    TextView lr = UiKit.caption(this, android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", st.optLong("last_run")) + " · " + st.optString("last_result"));
+                    lr.setTextColor(st.optString("last_result").startsWith("Failed") ? AppTheme.danger() : AppTheme.textMuted());
+                    row.addView(lr);
                 }
-            });
-            card.postDelayed(() -> { if (traktRefresh != null && isUiAlive()) traktRefresh.run(); }, 25000);
-        });
-        web.setOnClickListener(v -> runBg(() -> {
-            final String url = com.jellyarr.app.services.TraktPlugin.webPageUrl(ctx);
-            traktWebOpened = true;
-            runOnUiThread(() -> {
-                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-                catch (Throwable t) { Toast.makeText(ctx, I18n.tr("Could not open the browser."), Toast.LENGTH_LONG).show(); }
-            });
-        }));
-        card.addView(buildTraktWatchedBox());
+                LinearLayout btns = UiKit.row(this);
+                btns.setPadding(0, dp(6), 0, 0);
+                Button edit = UiKit.outline(this, buttonLabel("EDIT"), v -> {
+                    try { editTraktList(new org.json.JSONObject(l.toString()), false); } catch (Throwable ignored) {}
+                });
+                Button runNow = UiKit.tonal(this, buttonLabel("RUN NOW"), v -> runTraktList(l.optString("id"), false));
+                Button logB = UiKit.outline(this, buttonLabel("LOG"), v -> showTraktListLog(l.optString("id")));
+                btns.addView(edit, new LinearLayout.LayoutParams(0, dp(38), 1f));
+                LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(0, dp(38), 1f);
+                m.setMarginStart(dp(6));
+                btns.addView(runNow, m);
+                LinearLayout.LayoutParams m2 = new LinearLayout.LayoutParams(0, dp(38), 1f);
+                m2.setMarginStart(dp(6));
+                btns.addView(logB, m2);
+                row.addView(btns);
+                listRows.addView(row);
+            }
+        };
         UiStyle.styleAllSwitches(this, section);
         traktRefresh.run();
         return section;
     }
 
-    /** Set when the Trakt page of Jellyfin was opened in the browser: the app page re-reads the state on return. */
-    private boolean traktWebOpened = false;
+    /** Opens Trakt's consent page. {@code withCode}: Trakt shows a code that is pasted here (no return to the app). */
+    private void traktSignIn(final boolean withCode) {
+        final android.content.Context ctx = this;
+        try {
+            String url = com.jellyarr.app.services.TraktApi.authorizeUrl(ctx,
+                    withCode ? com.jellyarr.app.services.TraktApi.REDIRECT_OOB : com.jellyarr.app.services.TraktApi.REDIRECT_APP);
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Throwable t) {
+            Toast.makeText(ctx, I18n.tr(String.valueOf(t.getMessage())), Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!withCode) return;
+        final EditText code = UiKit.input(this, I18n.tr("Code from Trakt"));
+        LinearLayout body = UiKit.column(this);
+        body.setPadding(dp(20), dp(12), dp(20), 0);
+        body.addView(UiKit.body(this, I18n.tr("Allow the app on Trakt, copy the code it shows and paste it here.")));
+        body.addView(code);
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle(I18n.tr("Connect to Trakt"))
+                .setView(body)
+                .setPositiveButton(I18n.tr("CONNECT"), null)
+                .setNegativeButton(I18n.tr("CANCEL"), null)
+                .create();
+        dlg.setOnShowListener(d -> dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
+            final String typed = code.getText().toString();
+            runBg(() -> {
+                final String err = com.jellyarr.app.services.TraktApi.finishFromPaste(ctx, typed);
+                runOnUiThread(() -> {
+                    Toast.makeText(ctx, err == null ? I18n.tr("Trakt connected.") : I18n.tr(err), Toast.LENGTH_LONG).show();
+                    if (err == null) { try { dlg.dismiss(); } catch (Throwable ignored) {} }
+                    if (traktRefresh != null && isUiAlive()) traktRefresh.run();
+                });
+            });
+        }));
+        safeShow(dlg);
+    }
+
+    /** A row showing a setting's current choice; tapping it opens the list of choices ({value, label}). */
+    private View traktChoiceRow(final String title, final String[][] choices, final String current,
+                                final java.util.function.Consumer<String> save) {
+        final LinearLayout row = UiKit.column(this);
+        row.setPadding(0, dp(10), 0, dp(4));
+        row.addView(UiKit.text(this, I18n.tr(title), 12.5f, AppTheme.text(), UiKit.MEDIUM));
+        final TextView val = UiKit.caption(this, I18n.tr(com.jellyarr.app.services.TraktLists.label(choices, current)));
+        val.setTextColor(AppTheme.accent());
+        row.addView(val);
+        row.setClickable(true);
+        row.setFocusable(true);
+        final String[] cur = {current};
+        row.setOnClickListener(v -> {
+            String[] labels = new String[choices.length];
+            int sel = -1;
+            for (int i = 0; i < choices.length; i++) {
+                labels[i] = I18n.tr(choices[i][1]);
+                if (choices[i][0].equals(cur[0])) sel = i;
+            }
+            new android.app.AlertDialog.Builder(this).setTitle(I18n.tr(title))
+                    .setSingleChoiceItems(labels, sel, (d, which) -> {
+                        cur[0] = choices[which][0];
+                        val.setText(labels[which]);
+                        save.accept(cur[0]);
+                        d.dismiss();
+                    })
+                    .setNegativeButton(I18n.tr("CANCEL"), null)
+                    .show();
+        });
+        return row;
+    }
+
+    /** A titled text field bound to {@code key} of {@code o} (numbers when {@code number}). */
+    private void traktField(LinearLayout box, String title, String hint, final org.json.JSONObject o, final String key, final boolean number) {
+        TextView t = UiKit.text(this, I18n.tr(title), 12.5f, AppTheme.text(), UiKit.MEDIUM);
+        t.setPadding(0, dp(10), 0, dp(2));
+        box.addView(t);
+        final EditText e = UiKit.input(this, I18n.tr(hint));
+        Object v = o.opt(key);
+        String s = v == null ? "" : String.valueOf(v);
+        if (number && "0".equals(s)) s = "";
+        e.setText(s);
+        if (number) e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence a, int b, int c, int d) {}
+            @Override public void onTextChanged(CharSequence a, int b, int c, int d) {}
+            @Override public void afterTextChanged(android.text.Editable ed) {
+                try {
+                    if (number) {
+                        int n = 0;
+                        try { n = Integer.parseInt(ed.toString().trim()); } catch (Throwable ignored) {}
+                        o.put(key, n);
+                    } else {
+                        o.put(key, ed.toString().trim());
+                    }
+                } catch (Throwable ignored) {}
+            }
+        });
+        box.addView(e, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void traktSwitch(LinearLayout box, String title, String hint, final org.json.JSONObject o, final String key, boolean def) {
+        box.addView(settingsSwitchRow(title, hint, o.optBoolean(key, def), (v, checked) -> {
+            try { o.put(key, checked); } catch (Throwable ignored) {}
+        }));
+    }
+
+    /** Editor of one Trakt list: source, filters, Radarr and Sonarr options, schedule and removal. */
+    private void editTraktList(final org.json.JSONObject w, final boolean isNew) {
+        final android.content.Context ctx = this;
+        if (!com.jellyarr.app.services.TraktApi.isConnected(ctx)) {
+            Toast.makeText(ctx, I18n.tr("Connect your Trakt account first."), Toast.LENGTH_LONG).show();
+            return;
+        }
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout root = UiKit.column(this);
+        root.setPadding(dp(18), dp(16), dp(18), dp(12));
+        root.setBackground(UiKit.shape(this, AppTheme.card(), AppTheme.outline(), UiKit.R_CARD));
+        root.addView(UiKit.title(this, I18n.tr(isNew ? "New Trakt list" : "Edit Trakt list")));
+        ScrollView sv = new ScrollView(this);
+        final LinearLayout f = UiKit.column(this);
+        f.setPadding(0, dp(6), 0, dp(6));
+        sv.addView(f);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        traktField(f, "Name", "Shown in this page", w, "name", false);
+        traktSwitch(f, "On", "Off keeps the list but never runs it.", w, "enabled", true);
+
+        // source
+        f.addView(createSettingsDivider());
+        f.addView(UiKit.text(this, I18n.tr("Source"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        final LinearLayout srcExtra = UiKit.column(this);
+        final Runnable[] drawExtra = new Runnable[1];
+        f.addView(traktChoiceRow("Where the titles come from", com.jellyarr.app.services.TraktLists.SOURCES, w.optString("source", "watchlist"), v -> {
+            try { w.put("source", v); } catch (Throwable ignored) {}
+            drawExtra[0].run();
+        }));
+        f.addView(srcExtra);
+        drawExtra[0] = () -> {
+            srcExtra.removeAllViews();
+            String src = w.optString("source", "watchlist");
+            if ("personal".equals(src) || "liked".equals(src)) {
+                final TextView chosen = UiKit.caption(this, w.optString("list_name", "").isEmpty()
+                        ? I18n.tr("No list chosen") : w.optString("list_name"));
+                chosen.setTextColor(AppTheme.accent());
+                chosen.setPadding(0, dp(6), 0, dp(4));
+                srcExtra.addView(chosen);
+                Button pick = UiKit.outline(this, buttonLabel("CHOOSE THE LIST"), v -> runBg(() -> {
+                    try {
+                        final boolean liked = "liked".equals(src);
+                        final java.util.List<String[]> ls = liked ? com.jellyarr.app.services.TraktLists.likedLists(ctx)
+                                : com.jellyarr.app.services.TraktLists.myLists(ctx);
+                        runOnUiThread(() -> {
+                            if (ls.isEmpty()) { Toast.makeText(ctx, I18n.tr("No lists found on Trakt."), Toast.LENGTH_LONG).show(); return; }
+                            String[] labels = new String[ls.size()];
+                            for (int i = 0; i < ls.size(); i++) {
+                                String[] x = ls.get(i);
+                                labels[i] = liked ? x[0] + " · @" + x[1] : x[0] + (x[2].isEmpty() ? "" : " · " + I18n.tr(x[2]));
+                            }
+                            new android.app.AlertDialog.Builder(this).setTitle(I18n.tr("CHOOSE THE LIST"))
+                                    .setItems(labels, (dd, which) -> {
+                                        String[] x = ls.get(which);
+                                        try {
+                                            w.put("list_name", x[0]);
+                                            if (liked) { w.put("list_user", x[1]); w.put("list_slug", x[2]); }
+                                            else { w.put("list_user", "me"); w.put("list_slug", x[1]); }
+                                        } catch (Throwable ignored) {}
+                                        chosen.setText(x[0]);
+                                    }).show();
+                        });
+                    } catch (Throwable t) {
+                        runOnUiThread(() -> Toast.makeText(ctx, String.valueOf(t.getMessage()), Toast.LENGTH_LONG).show());
+                    }
+                }));
+                srcExtra.addView(pick, new LinearLayout.LayoutParams(-1, dp(40)));
+            } else if ("url".equals(src)) {
+                traktField(srcExtra, "List address", "https://trakt.tv/users/NAME/lists/LIST", w, "list_url", false);
+            } else if ("watched".equals(src)) {
+                srcExtra.addView(traktChoiceRow("Period", com.jellyarr.app.services.TraktLists.PERIODS, w.optString("period", "weekly"),
+                        v -> { try { w.put("period", v); } catch (Throwable ignored) {} }));
+            }
+            if (!"watchlist".equals(src) && !"personal".equals(src) && !"liked".equals(src) && !"url".equals(src)) {
+                traktField(srcExtra, "How many titles", "1 to 100 (top of the list)", w, "limit", true);
+            }
+        };
+        drawExtra[0].run();
+        f.addView(traktChoiceRow("Movies, series or both", com.jellyarr.app.services.TraktLists.KINDS, w.optString("kind", "both"),
+                v -> { try { w.put("kind", v); } catch (Throwable ignored) {} }));
+
+        // filters
+        f.addView(createSettingsDivider());
+        f.addView(UiKit.text(this, I18n.tr("Filters"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        traktField(f, "From year", "Empty = any", w, "year_from", true);
+        traktField(f, "To year", "Empty = any", w, "year_to", true);
+        traktField(f, "Lowest Trakt rating (%)", "0 to 100. Empty = any", w, "min_rating", true);
+        traktField(f, "Only these genres", "Comma separated Trakt genres: action, comedy, drama, science-fiction, animation... Empty = all", w, "genres_in", false);
+        traktField(f, "Never these genres", "Comma separated, for example horror, reality", w, "genres_out", false);
+        traktField(f, "Original languages", "Two-letter codes, comma separated: en, ar, fr... Empty = all", w, "languages", false);
+        traktSwitch(f, "Skip movies I already watched", "Uses your Trakt history.", w, "skip_watched", true);
+
+        // radarr
+        final org.json.JSONObject r = w.optJSONObject("radarr");
+        final org.json.JSONObject s = w.optJSONObject("sonarr");
+        f.addView(createSettingsDivider());
+        f.addView(UiKit.text(this, I18n.tr("Radarr (movies)"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        final LinearLayout rBox = UiKit.column(this);
+        f.addView(rBox);
+        f.addView(createSettingsDivider());
+        f.addView(UiKit.text(this, I18n.tr("Sonarr (series)"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        final LinearLayout sBox = UiKit.column(this);
+        f.addView(sBox);
+        rBox.addView(traktChoiceRow("Minimum availability", com.jellyarr.app.services.TraktLists.MIN_AVAIL, r.optString("min_avail", "released"),
+                v -> { try { r.put("min_avail", v); } catch (Throwable ignored) {} }));
+        traktSwitch(rBox, "Monitor the movie", null, r, "monitored", true);
+        traktSwitch(rBox, "Search right away", "Radarr looks for a release as soon as it is added.", r, "search", true);
+        sBox.addView(traktChoiceRow("Episodes to monitor", com.jellyarr.app.services.TraktLists.MONITOR, s.optString("monitor", "all"),
+                v -> { try { s.put("monitor", v); } catch (Throwable ignored) {} }));
+        sBox.addView(traktChoiceRow("Series type", com.jellyarr.app.services.TraktLists.SERIES_TYPE, s.optString("type", "standard"),
+                v -> { try { s.put("type", v); } catch (Throwable ignored) {} }));
+        traktSwitch(sBox, "Season folders", null, s, "season_folder", true);
+        traktSwitch(sBox, "Search right away", "Sonarr looks for the monitored episodes as soon as it is added.", s, "search", true);
+        addArrChoices(rBox, r, true);
+        addArrChoices(sBox, s, false);
+
+        // behaviour
+        f.addView(createSettingsDivider());
+        f.addView(UiKit.text(this, I18n.tr("Behaviour"), 13.5f, AppTheme.text(), UiKit.BOLD));
+        f.addView(traktChoiceRow("How often", com.jellyarr.app.services.TraktLists.INTERVALS, String.valueOf(w.optInt("interval", 60)),
+                v -> { try { w.put("interval", Integer.parseInt(v)); } catch (Throwable ignored) {} }));
+        f.addView(traktChoiceRow("When a title leaves the Trakt list", com.jellyarr.app.services.TraktLists.ON_REMOVE, w.optString("on_remove", "none"),
+                v -> { try { w.put("on_remove", v); } catch (Throwable ignored) {} }));
+        if (isNew || w.optJSONObject("state") == null) {
+            f.addView(traktChoiceRow("First run", com.jellyarr.app.services.TraktLists.FIRST_RUN, w.optString("first_run", "all"),
+                    v -> { try { w.put("first_run", v); } catch (Throwable ignored) {} }));
+        }
+        UiStyle.styleAllSwitches(this, f);
+
+        // buttons
+        LinearLayout btns = UiKit.row(this);
+        btns.setPadding(0, dp(10), 0, 0);
+        Button cancel = UiKit.outline(this, buttonLabel("CANCEL"), v -> d.dismiss());
+        Button preview = UiKit.tonal(this, buttonLabel("PREVIEW"), v -> {
+            com.jellyarr.app.services.TraktLists.save(ctx, w);
+            runTraktList(w.optString("id"), true);
+        });
+        Button save = UiKit.primary(this, buttonLabel("SAVE"), v -> {
+            com.jellyarr.app.services.TraktLists.save(ctx, w);
+            d.dismiss();
+            if (traktRefresh != null) traktRefresh.run();
+        });
+        btns.addView(cancel, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        b2.setMarginStart(dp(6));
+        btns.addView(preview, b2);
+        LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        b3.setMarginStart(dp(6));
+        btns.addView(save, b3);
+        root.addView(btns);
+        if (!isNew) {
+            Button del = UiKit.danger(this, buttonLabel("DELETE THIS LIST"), v -> {
+                com.jellyarr.app.services.TraktLists.delete(ctx, w.optString("id"));
+                d.dismiss();
+                if (traktRefresh != null) traktRefresh.run();
+            });
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(38));
+            dl.topMargin = dp(6);
+            root.addView(del, dl);
+        }
+        d.setContentView(I18n.attach(root));
+        applyDialogWindow(d, 0.94f);
+        if (d.getWindow() != null) d.getWindow().setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.94),
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.88));
+        safeShow(d);
+    }
+
+    /** Quality profile, root folder and tags of Radarr / Sonarr, read from the running service. */
+    private void addArrChoices(final LinearLayout box, final org.json.JSONObject o, final boolean radarr) {
+        final android.content.Context ctx = this;
+        final TextView wait = UiKit.caption(this, I18n.tr("Reading profiles and folders..."));
+        box.addView(wait);
+        runBg(() -> {
+            java.util.Map<String, java.util.List<String[]>> ch = null;
+            String err = null;
+            try { ch = com.jellyarr.app.services.TraktLists.arrChoices(ctx, radarr); } catch (Throwable t) { err = t.getMessage(); }
+            final java.util.Map<String, java.util.List<String[]>> fch = ch;
+            final String ferr = err;
+            runOnUiThread(() -> {
+                if (!isUiAlive()) return;
+                if (fch == null) {
+                    wait.setText(I18n.tr(radarr ? "Radarr is not running: its first quality profile and folder will be used." : "Sonarr is not running: its first quality profile and folder will be used.")
+                            + (ferr != null ? "\n" + ferr : ""));
+                    return;
+                }
+                box.removeView(wait);
+                String[][] q = toChoices(fch.get("quality"), "First profile");
+                String[][] rt = toChoices(fch.get("root"), "First folder");
+                box.addView(traktChoiceRow("Quality profile", q, String.valueOf(o.optInt("quality", 0)),
+                        v -> { try { o.put("quality", Integer.parseInt(v)); } catch (Throwable ignored) {} }), 0);
+                box.addView(traktChoiceRow("Root folder", rt, o.optString("root", "").isEmpty() ? "0" : o.optString("root"),
+                        v -> { try { o.put("root", "0".equals(v) ? "" : v); } catch (Throwable ignored) {} }), 1);
+                final java.util.List<String[]> tags = fch.get("tags");
+                if (tags != null && !tags.isEmpty()) {
+                    final TextView tv = UiKit.caption(this, "");
+                    final Runnable show = () -> {
+                        StringBuilder sb = new StringBuilder();
+                        org.json.JSONArray sel = o.optJSONArray("tags");
+                        for (String[] t : tags) {
+                            for (int i = 0; sel != null && i < sel.length(); i++) {
+                                if (String.valueOf(sel.optInt(i)).equals(t[0])) sb.append(sb.length() > 0 ? ", " : "").append(t[1]);
+                            }
+                        }
+                        tv.setText(I18n.tr("Tags") + ": " + (sb.length() == 0 ? I18n.tr("none") : sb));
+                    };
+                    show.run();
+                    tv.setTextColor(AppTheme.accent());
+                    tv.setPadding(0, dp(10), 0, dp(4));
+                    tv.setOnClickListener(v -> {
+                        String[] labels = new String[tags.size()];
+                        boolean[] checked = new boolean[tags.size()];
+                        org.json.JSONArray sel = o.optJSONArray("tags");
+                        for (int i = 0; i < tags.size(); i++) {
+                            labels[i] = tags.get(i)[1];
+                            for (int k = 0; sel != null && k < sel.length(); k++) if (String.valueOf(sel.optInt(k)).equals(tags.get(i)[0])) checked[i] = true;
+                        }
+                        new android.app.AlertDialog.Builder(this).setTitle(I18n.tr("Tags"))
+                                .setMultiChoiceItems(labels, checked, (dd, which, isChecked) -> checked[which] = isChecked)
+                                .setPositiveButton(I18n.tr("OK"), (dd, w2) -> {
+                                    org.json.JSONArray a = new org.json.JSONArray();
+                                    for (int i = 0; i < tags.size(); i++) if (checked[i]) a.put(Integer.parseInt(tags.get(i)[0]));
+                                    try { o.put("tags", a); } catch (Throwable ignored) {}
+                                    show.run();
+                                })
+                                .setNegativeButton(I18n.tr("CANCEL"), null).show();
+                    });
+                    box.addView(tv, 2);
+                }
+            });
+        });
+    }
+
+    private static String[][] toChoices(java.util.List<String[]> l, String firstLabel) {
+        int n = l == null ? 0 : l.size();
+        String[][] out = new String[n + 1][];
+        out[0] = new String[]{"0", firstLabel};
+        for (int i = 0; i < n; i++) out[i + 1] = l.get(i);
+        return out;
+    }
+
+    /** Runs a list (or previews it) and shows the report. */
+    private void runTraktList(final String id, final boolean preview) {
+        final android.content.Context ctx = this;
+        Toast.makeText(ctx, I18n.tr(preview ? "Reading the list..." : "Running the list..."), Toast.LENGTH_SHORT).show();
+        runBg(() -> {
+            final java.util.List<String> rep = com.jellyarr.app.services.TraktLists.run(ctx, id, preview);
+            runOnUiThread(() -> {
+                if (!isUiAlive()) return;
+                showTextDialog(I18n.tr(preview ? "Preview" : "Result"), android.text.TextUtils.join("\n", rep));
+                if (traktRefresh != null) traktRefresh.run();
+            });
+        });
+    }
+
+    private void showTraktListLog(String id) {
+        org.json.JSONObject l = com.jellyarr.app.services.TraktLists.find(this, id);
+        org.json.JSONObject st = l == null ? null : l.optJSONObject("state");
+        org.json.JSONArray log = st == null ? null : st.optJSONArray("log");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; log != null && i < log.length(); i++) sb.append(log.optString(i)).append('\n');
+        showTextDialog(I18n.tr("Log"), sb.length() == 0 ? I18n.tr("Nothing yet.") : sb.toString());
+    }
+
+    private void showTextDialog(String title, String text) {
+        TextView tv = UiKit.mono(this, text);
+        tv.setTextIsSelectable(true);
+        tv.setTextDirection(View.TEXT_DIRECTION_LTR);
+        tv.setPadding(dp(18), dp(10), dp(18), dp(10));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this).setTitle(title).setView(sv).setPositiveButton(I18n.tr("OK"), null).show();
+    }
 
     /** How a title counts as watched: the Stremio addon's switch, share and minimum stretch, and Jellyfin's own share. */
     private View buildTraktWatchedBox() {
@@ -11384,7 +11739,7 @@ public final class JellyarrActivity extends AppCompatActivity
         jf.setOrientation(LinearLayout.VERTICAL);
         box.addView(jf);
         runBg(() -> {
-            final int cur = com.jellyarr.app.services.TraktPlugin.getJellyfinWatchedPct(ctx);
+            final int cur = com.jellyarr.app.services.TraktSync.getJellyfinWatchedPct(ctx);
             if (cur < 0) return;
             runOnUiThread(() -> {
                 if (!isUiAlive()) return;
@@ -11397,7 +11752,7 @@ public final class JellyarrActivity extends AppCompatActivity
                             if (n < 50 || n > 100) return false;
                             final int fn = n;
                             runBg(() -> {
-                                String err = com.jellyarr.app.services.TraktPlugin.setJellyfinWatchedPct(ctx, fn);
+                                String err = com.jellyarr.app.services.TraktSync.setJellyfinWatchedPct(ctx, fn);
                                 if (err != null) runOnUiThread(() -> Toast.makeText(ctx, err, Toast.LENGTH_LONG).show());
                             });
                             return true;
@@ -11406,71 +11761,6 @@ public final class JellyarrActivity extends AppCompatActivity
             });
         });
         return box;
-    }
-
-    private void addTraktOption(final LinearLayout box, final String uid, final String key, String title, String hint) {
-        final android.content.Context ctx = this;
-        boolean on = com.jellyarr.app.services.TraktPlugin.getOption(ctx, uid, key, false);
-        box.addView(settingsSwitchRow(title, hint, on, (v, checked) -> runBg(() -> {
-            String err = com.jellyarr.app.services.TraktPlugin.setOption(ctx, uid, key, checked);
-            if (err != null) runOnUiThread(() -> Toast.makeText(ctx, I18n.tr(err), Toast.LENGTH_LONG).show());
-        })));
-        UiStyle.styleAllSwitches(this, box);
-    }
-
-    /** Trakt device login: shows the code, opens trakt.tv and waits until Jellyfin has the account. */
-    private void traktLogin(final String userId) {
-        final android.content.Context ctx = this;
-        runBg(() -> {
-            final com.jellyarr.app.services.TraktPlugin.DeviceCode dc;
-            try {
-                dc = com.jellyarr.app.services.TraktPlugin.startLogin(ctx, userId);
-            } catch (Throwable t) {
-                runOnUiThread(() -> Toast.makeText(ctx, I18n.tr("Could not start the Trakt login.") + " " + t.getMessage(), Toast.LENGTH_LONG).show());
-                return;
-            }
-            final boolean[] stop = {false};
-            runOnUiThread(() -> {
-                if (!isUiAlive()) { stop[0] = true; return; }
-                TextView code = UiKit.mono(this, dc.code);
-                code.setTextSize(28f);
-                code.setGravity(Gravity.CENTER);
-                code.setTextIsSelectable(true);
-                code.setPadding(0, dp(12), 0, dp(12));
-                LinearLayout body = UiKit.column(this);
-                body.setPadding(dp(20), dp(12), dp(20), 0);
-                body.addView(UiKit.body(this, I18n.tr("Open the page below, sign in to Trakt and type this code. This window closes by itself when it works.")));
-                body.addView(code);
-                body.addView(UiKit.caption(this, dc.url));
-                final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
-                        .setTitle(I18n.tr("Connect to Trakt"))
-                        .setView(body)
-                        .setPositiveButton(I18n.tr("OPEN TRAKT"), null)
-                        .setNegativeButton(I18n.tr("CANCEL"), (d, w) -> stop[0] = true)
-                        .create();
-                dlg.setOnCancelListener(d -> stop[0] = true);
-                dlg.setOnShowListener(d -> dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(dc.url))); } catch (Throwable ignored) {}
-                }));
-                safeShow(dlg);
-                runBg(() -> {
-                    long end = System.currentTimeMillis() + dc.expiresIn * 1000L;
-                    while (!stop[0] && System.currentTimeMillis() < end) {
-                        try { Thread.sleep(dc.interval * 1000L); } catch (InterruptedException e) { return; }
-                        if (stop[0]) return;
-                        if (com.jellyarr.app.services.TraktPlugin.pollLogin(ctx, userId)) {
-                            runOnUiThread(() -> {
-                                try { dlg.dismiss(); } catch (Throwable ignored) {}
-                                Toast.makeText(ctx, I18n.tr("Trakt connected."), Toast.LENGTH_LONG).show();
-                                if (traktRefresh != null && isUiAlive()) traktRefresh.run();
-                            });
-                            return;
-                        }
-                    }
-                    runOnUiThread(() -> { try { dlg.dismiss(); } catch (Throwable ignored) {} });
-                });
-            });
-        });
     }
 
     private View buildJellyfinSubtitlesPluginCard() {
