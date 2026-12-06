@@ -197,6 +197,22 @@ public final class JellyfinLibraryClient {
         throw new AuthException("Could not sign in to Jellyfin automatically." + detail);
     }
 
+    private static volatile String adminKey;
+
+    /**
+     * A token that can administer Jellyfin (plugins, settings, restart): the app's own API key when it works,
+     * else the normal sign-in. The unified account may be a plain user, which Jellyfin refuses for those calls.
+     */
+    public static String adminToken(Context ctx) throws ApiException {
+        Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+        String k = adminKey;
+        if (k != null && check(k) == 200) return k;
+        if (!isReachable()) throw unreachable();
+        k = createApiKeyInDb(app);
+        if (k != null && check(k) == 200) { adminKey = k; return k; }
+        return getToken(ctx);
+    }
+
     /**
      * Signs in with the given credentials, remembers the password and caches the token.
      * Returns null on success, otherwise a readable error.

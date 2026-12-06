@@ -1,3 +1,5 @@
-What's new in 4.6.1
-- Settings > Trakt: the connect and sync buttons are always shown. If Jellyfin does not answer, the reason is written on the page instead of hiding the Trakt settings.
-- Stremio & Nuvio addon 1.2.1: a title is marked as watched in Jellyfin (and so on Trakt, right away) as soon as the player reaches the last 10 %, not when it closes.
+What's new in 4.7.0
+- Settings > Trakt now talks to Jellyfin with the app's own administrator key, so it no longer fails with a normal user account, and the real reason is shown when something still fails.
+- RESTART JELLYFIN on that page restarts Jellyfin the way its dashboard does (the app's restart only if that is refused), so the Trakt plugin loads.
+- New button "Open Trakt page in Jellyfin": opens the plugin's own settings page in the browser; when you come back, the app checks again and shows the connection.
+- The Trakt page now holds the watched rules: Stremio / Nuvio plays on or off, the share that counts as watched and the smallest stretch (addon 1.3.0, updates by itself), and Jellyfin's own watched share.
