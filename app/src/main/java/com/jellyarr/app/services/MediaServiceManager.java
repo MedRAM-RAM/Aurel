@@ -258,7 +258,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         Log.i(TAG, "[LMKRecovery] Scheduling staggered background cold-start for persisted services: " + active);
         serviceExecutor.execute(() -> {
             try {
-                String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr", "navidrome"};
+                String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr"};
                 for (String sid : startOrder) {
                     if (!active.contains(sid)) continue;
                     try {
@@ -311,7 +311,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             File home = TermuxConstants.TERMUX_HOME_DIR;
             File servicesDir = new File(home, "services");
             Set<String> allowedCompanions = new HashSet<>(Arrays.asList(
-                    "radarr", "sonarr", "prowlarr", "transmission", "transmission-daemon", "navidrome"
+                    "radarr", "sonarr", "prowlarr", "transmission", "transmission-daemon"
             ));
             if (servicesDir.exists()) {
                 File[] subs = servicesDir.listFiles();
@@ -331,7 +331,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             File configDir = new File(home, ".config");
             if (configDir.exists()) {
                 String canonicalConfig = configDir.getCanonicalPath();
-                String[] compConfigs = {"radarr", "sonarr", "prowlarr", "transmission-daemon", "Radarr", "Sonarr", "Prowlarr", "navidrome"};
+                String[] compConfigs = {"radarr", "sonarr", "prowlarr", "transmission-daemon", "Radarr", "Sonarr", "Prowlarr"};
                 for (String c : compConfigs) {
                     File cf = new File(configDir, c);
                     if (cf.exists()) {
@@ -611,49 +611,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         );
         services.put(transmission.getId(), new ManagedService(transmission));
 
-        // 6. Music server: Navidrome (single static Go binary, no runtime needed)
-        ServiceManifest navidrome = new ServiceManifest(
-                "navidrome",
-                "Navidrome",
-                "Music",
-                NavidromePrefs.PINNED_VERSION,
-                "Personal music streaming server, compatible with Subsonic apps.",
-                NavidromePrefs.PORT,
-                "/ping",
-                "/",
-                new File(home, "services/navidrome").getAbsolutePath(),
-                new File(home, "services/navidrome/navidrome").getAbsolutePath(),
-                new File(home, ".config/navidrome").getAbsolutePath(),
-                new File(home, ".config/navidrome").getAbsolutePath(),
-                new File(home, ".config/navidrome/logs").getAbsolutePath(),
-                "Native ARM64 (static)",
-                false,
-                60,
-                24
-        );
-        services.put(navidrome.getId(), new ManagedService(navidrome));
-
-    }
-
-    /** True when the file starts with the ELF magic (a real Linux program, not an error page). */
-    private static boolean isElfBinary(File f) {
-        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-            byte[] h = new byte[4];
-            return in.read(h) == 4 && h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F';
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    /** True when the program asks for Android's own linker (an Android build), not a static Linux one. */
-    private static boolean isAndroidProgram(File f) {
-        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-            byte[] h = new byte[2048];
-            int n = in.read(h);
-            return n > 0 && new String(h, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1).contains("/system/bin/linker");
-        } catch (Throwable t) {
-            return false;
-        }
     }
 
     private byte[] readAssetQuietly(String assetPath) {
@@ -1074,47 +1031,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                             "-f",
                             "-g", configDir.getAbsolutePath()
                     );
-                } else if ("navidrome".equalsIgnoreCase(id)) {
-                    // Native music server (Navidrome): configured only through ND_* variables
-                    if (isElfBinary(targetDllOrBin) && !isAndroidProgram(targetDllOrBin)) {
-                        ms.setLastError("OLD_BINARY: this copy of Navidrome was built for Linux and Android blocks it. Reinstall it (the Android build is downloaded).");
-                        ms.setState(ServiceState.ERROR);
-                        notifyListeners(id, ServiceState.ERROR);
-                        if (callback != null) {
-                            callback.onResult(new ServiceLifecycleResult.Failure(id, ms.getLastError(), null));
-                        }
-                        return;
-                    }
-                    if (!isElfBinary(targetDllOrBin)) {
-                        ms.setLastError("BAD_BINARY: " + targetDllOrBin.getName() + " is not a program (damaged download). Uninstall and install Navidrome again.");
-                        ms.setState(ServiceState.ERROR);
-                        notifyListeners(id, ServiceState.ERROR);
-                        if (callback != null) {
-                            callback.onResult(new ServiceLifecycleResult.Failure(id, ms.getLastError(), null));
-                        }
-                        return;
-                    }
-                    if (targetDllOrBin.exists()) {
-                        targetDllOrBin.setExecutable(true, false);
-                        try {
-                            android.system.Os.chmod(targetDllOrBin.getAbsolutePath(), 0755);
-                        } catch (Throwable ignored) {}
-                    }
-                    // The Android build has Termux's config path built in (not readable by this app): use our own file.
-                    File ndConfig = new File(configDir, "navidrome.toml");
-                    if (!ndConfig.exists()) {
-                        try {
-                            java.nio.file.Files.write(ndConfig.toPath(),
-                                    "# Jellyarr: settings come from Settings > Navidrome (ND_* variables).\n".getBytes(StandardCharsets.UTF_8));
-                        } catch (Throwable t) {
-                            Log.w(TAG, "Could not create navidrome.toml: " + t.getMessage());
-                        }
-                    }
-                    pb = new ProcessBuilder(
-                            targetDllOrBin.getAbsolutePath(),
-                            "--configfile", ndConfig.getAbsolutePath(),
-                            "--datafolder", dataDir.getAbsolutePath()
-                    );
                 } else {
                     if (targetDllOrBin.exists()) {
                         targetDllOrBin.setExecutable(true, false);
@@ -1147,11 +1063,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 }
                 env.put("ASPNETCORE_ALLOWEDHOSTS", "*");
                 env.put("AllowedHosts", "*");
-                if ("navidrome".equalsIgnoreCase(id)) {
-                    NavidromePrefs.applyEnv(appContext, env, dataDir);
-                    env.put("ND_CONFIGFILE", new File(configDir, "navidrome.toml").getAbsolutePath());
-                    ms.appendLog("Music folder: " + env.get("ND_MUSICFOLDER") + "  •  address " + env.get("ND_ADDRESS") + ":" + env.get("ND_PORT"));
-                }
 
                 // Multi-service Android optimization: Workstation GC & thread caps to prevent UI lag & OOM kills
                 env.put("DOTNET_gcServer", "0");
@@ -1327,14 +1238,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     ms.appendLog("HTTP API verified and ready.");
                     if ("transmission".equalsIgnoreCase(id)) {
                         MediaStorageManager.getInstance(appContext).setTransmissionSessionLimits(true, 0.0);
-                    }
-                    if ("navidrome".equalsIgnoreCase(id)) {
-                        try {
-                            String r = NavidromeApi.ensureAdmin(appContext);
-                            if (r != null) ms.appendLog(r);
-                        } catch (Throwable t) {
-                            Log.w(TAG, "Navidrome admin setup failed: " + t.getMessage());
-                        }
                     }
 
                     // Fully running
@@ -2037,8 +1940,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 killProcessByPattern("prowlarr");
             } else if ("transmission".equalsIgnoreCase(serviceId)) {
                 killProcessByPattern("transmission-daemon");
-            } else if ("navidrome".equalsIgnoreCase(serviceId)) {
-                killProcessByPattern("navidrome");
             }
         }
 
@@ -2070,8 +1971,8 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
     public int reclaimAllZombiePorts() {
         int reclaimedCount = 0;
-        int[] ports = {8096, 7878, 8989, 9696, 9091, NavidromePrefs.PORT};
-        String[] ids = {"jellyfin", "radarr", "sonarr", "prowlarr", "transmission", "navidrome"};
+        int[] ports = {8096, 7878, 8989, 9696, 9091};
+        String[] ids = {"jellyfin", "radarr", "sonarr", "prowlarr", "transmission"};
         for (int i = 0; i < ports.length; i++) {
             int port = ports[i];
             String id = ids[i];
@@ -2802,7 +2703,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
     public void startAllServices() {
         serviceExecutor.execute(() -> {
             ensureForegroundServiceActive();
-            String[] startOrder = {"jellyfin", "transmission", "prowlarr", "radarr", "sonarr", "navidrome"};
+            String[] startOrder = {"jellyfin", "transmission", "prowlarr", "radarr", "sonarr"};
             for (String id : startOrder) {
                 ManagedService svc = services.get(id);
                 if (svc != null && svc.isEnabled() && !svc.isBlocked() && svc.isInstalled() && !svc.isRunning()) {
@@ -2847,7 +2748,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
     public void startCompanionServices() {
         serviceExecutor.execute(() -> {
             ensureForegroundServiceActive();
-            String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr", "navidrome"};
+            String[] startOrder = {"transmission", "prowlarr", "radarr", "sonarr"};
             for (String id : startOrder) {
                 ManagedService svc = services.get(id);
                 if (svc != null && svc.isEnabled() && !svc.isBlocked() && svc.isInstalled() && !svc.isRunning()) {
@@ -2867,7 +2768,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
      * Strictly does NOT stop Jellyfin core server.
      */
     public void stopCompanionServices() {
-        for (String cid : new String[]{"transmission", "prowlarr", "radarr", "sonarr", "navidrome"}) {
+        for (String cid : new String[]{"transmission", "prowlarr", "radarr", "sonarr"}) {
             recordServiceActive(cid, false);
         }
         serviceExecutor.execute(() -> {
@@ -2906,7 +2807,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             }
 
             // 2. Selectively restore only companion services present in targetIds
-            String[] companionOrder = {"transmission", "prowlarr", "radarr", "sonarr", "navidrome"};
+            String[] companionOrder = {"transmission", "prowlarr", "radarr", "sonarr"};
             for (String id : companionOrder) {
                 if (!targetIds.contains(id)) continue;
                 ManagedService svc = services.get(id);

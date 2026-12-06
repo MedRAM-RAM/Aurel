@@ -161,8 +161,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private TransmissionTabView transmissionTabView;
     private static final int TAB_RADARR = 10;
     private static final int TAB_TRANSMISSION = 12;
-    private static final int TAB_NAVIDROME = 13;
-    private View cachedNavidromeView;
     private View cachedProwlarrView;
     private ProwlarrTabView prowlarrTabView;
     private static final int TAB_PROWLARR = 11;
@@ -1293,8 +1291,6 @@ public final class JellyarrActivity extends AppCompatActivity
         } else if (tab == TAB_PROWLARR && prowlarrTabView == null) {
             prowlarrTabView = new ProwlarrTabView(this);
             v = cachedProwlarrView = prowlarrTabView.getView();
-        } else if (tab == TAB_NAVIDROME && cachedNavidromeView == null) {
-            v = cachedNavidromeView = buildNavidromeScreen();
         } else if (tab == TAB_DISCOVER && discoverView == null) {
             discoverView = new com.jellyarr.app.discover.DiscoverView(this);
             v = cachedDiscoverView = discoverView.getView();
@@ -1500,7 +1496,6 @@ public final class JellyarrActivity extends AppCompatActivity
         if (cachedRadarrView != null) cachedRadarrView.setVisibility(activeTab == TAB_RADARR ? View.VISIBLE : View.GONE);
         if (cachedTransmissionView != null) cachedTransmissionView.setVisibility(activeTab == TAB_TRANSMISSION ? View.VISIBLE : View.GONE);
         if (cachedProwlarrView != null) cachedProwlarrView.setVisibility(activeTab == TAB_PROWLARR ? View.VISIBLE : View.GONE);
-        if (cachedNavidromeView != null) cachedNavidromeView.setVisibility(activeTab == TAB_NAVIDROME ? View.VISIBLE : View.GONE);
         if (cachedDiscoverView != null) {
             boolean show = activeTab == TAB_DISCOVER;
             if (show && cachedDiscoverView.getVisibility() != View.VISIBLE && discoverView != null) discoverView.refresh();
@@ -1508,7 +1503,7 @@ public final class JellyarrActivity extends AppCompatActivity
         }
         if (cachedPlaceholderView != null) {
             boolean ph = activeTab >= PLACEHOLDER_TAB_BASE && activeTab != TAB_RADARR && activeTab != TAB_TRANSMISSION
-                    && activeTab != TAB_PROWLARR && activeTab != TAB_NAVIDROME;
+                    && activeTab != TAB_PROWLARR;
             cachedPlaceholderView.setVisibility(ph ? View.VISIBLE : View.GONE);
             if (ph) showPlaceholderFor(activeTab);
         }
@@ -3253,7 +3248,7 @@ public final class JellyarrActivity extends AppCompatActivity
         ids.add("jellyfin");
         if (!isMovieStreamerModeEnabled() && isMediaStackEnabled()) {
             MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            for (String sid : new String[]{"radarr", "sonarr", "prowlarr", "transmission", "navidrome"}) {
+            for (String sid : new String[]{"radarr", "sonarr", "prowlarr", "transmission"}) {
                 ManagedService s = mgr.getService(sid);
                 if (s != null && s.isInstalled()) ids.add(s.getId());
             }
@@ -3425,7 +3420,6 @@ public final class JellyarrActivity extends AppCompatActivity
             case "sonarr":       return R.drawable.logo_sonarr;
             case "prowlarr":     return R.drawable.logo_prowlarr;
             case "transmission": return R.drawable.logo_transmission;
-            case "navidrome":    return R.drawable.logo_navidrome;
             case "jellyfin":
             default:             return R.drawable.logo_jellyfin;
         }
@@ -4674,14 +4668,14 @@ public final class JellyarrActivity extends AppCompatActivity
     private boolean sideDrawerOpen = false;
 
     private static final int PLACEHOLDER_TAB_BASE = 10;
-    private static final String[] PLACEHOLDER_NAMES = {"Radarr", "Prowlarr", "Transmission", "Navidrome"};
+    private static final String[] PLACEHOLDER_NAMES = {"Radarr", "Prowlarr", "Transmission"};
     private static final int[] PLACEHOLDER_ICONS = {R.drawable.logo_radarr, R.drawable.logo_prowlarr,
-            R.drawable.logo_transmission, R.drawable.logo_navidrome};
+            R.drawable.logo_transmission};
 
     /** True for the full-colour original service logos (PNG); they are never tinted. */
     private static boolean isColorLogoRes(int res) {
         return res == R.drawable.logo_jellyfin || res == R.drawable.logo_radarr || res == R.drawable.logo_sonarr || res == R.drawable.logo_prowlarr
-                || res == R.drawable.logo_transmission || res == R.drawable.logo_navidrome;
+                || res == R.drawable.logo_transmission;
     }
 
     /** Colour logo: full colour when active, desaturated and faded when off. */
@@ -6001,11 +5995,6 @@ public final class JellyarrActivity extends AppCompatActivity
                 credBox.addView(detailCopyRow(null, "No login required. Set a unified account in Settings > Security & Identity to protect it.", false,
                         svc.getDisplayName() + " URL", "http://127.0.0.1:9091/transmission/web/"));
             }
-        } else if ("navidrome".equalsIgnoreCase(id)) {
-            credBox.addView(detailCopyRow(null, unified
-                    ? "The unified account is the Navidrome admin (created on first start). More users: Navidrome web UI."
-                    : "The first visit to the web UI asks you to create the admin account.", false,
-                    svc.getDisplayName() + " URL", "http://127.0.0.1:4533"));
         } else {
             String apiKey = MediaServiceManager.getInstance(this).getServiceApiKey(id);
             if (apiKey != null && !apiKey.isEmpty()) {
@@ -6030,8 +6019,6 @@ public final class JellyarrActivity extends AppCompatActivity
             mediaTargetDir = MediaStorageManager.getInstance(this).getTvDir();
         } else if ("transmission".equalsIgnoreCase(id)) {
             mediaTargetDir = MediaStorageManager.getInstance(this).getDownloadsDir();
-        } else if ("navidrome".equalsIgnoreCase(id)) {
-            mediaTargetDir = new File(com.jellyarr.app.services.NavidromePrefs.getMusicFolder(this));
         } else if ("jellyfin".equalsIgnoreCase(id)) {
             mediaTargetDir = MediaStorageManager.getInstance(this).getMediaRoot();
         }
@@ -6630,8 +6617,6 @@ public final class JellyarrActivity extends AppCompatActivity
             }
         } else if ("transmission".equals(id)) {
             checks.add("[OK] Runtime: Native ARM64 Bionic Ready");
-        } else if ("navidrome".equals(id)) {
-            checks.add("[OK] Runtime: Native ARM64 binary, no extra runtime needed");
         }
 
         return new CompatibilityReport(ok, checks, failReason);
@@ -6660,6 +6645,8 @@ public final class JellyarrActivity extends AppCompatActivity
                     UnifiedAccount.setFirstRunDone(this);
                 } else {
                     firstRunFlowShowing = true;
+                    // a fresh install: once Jellyfin is ready, ask which optional services to add
+                    getSharedPreferences("fishbowl", MODE_PRIVATE).edit().putBoolean("services_choice_pending", true).apply();
                     final boolean restorePrompted = getSharedPreferences("fishbowl", MODE_PRIVATE)
                             .getBoolean("first_run_restore_prompted", false);
                     // Backup discovery scans storage: keep it off the UI thread.
@@ -6684,6 +6671,11 @@ public final class JellyarrActivity extends AppCompatActivity
                     });
                 }
                 return;
+            }
+            if (!firstRunFlowShowing && JellyfinBootstrapper.isInitialized(this)
+                    && getSharedPreferences("fishbowl", MODE_PRIVATE).getBoolean("services_choice_pending", false)) {
+                getSharedPreferences("fishbowl", MODE_PRIVATE).edit().putBoolean("services_choice_pending", false).apply();
+                showSelectiveInstallDialog(true);
             }
             if (UnifiedAccount.hasDue(this) && !firstRunFlowShowing
                     && System.currentTimeMillis() - lastUnifiedAutoApply > 45000L) {
@@ -7513,45 +7505,7 @@ public final class JellyarrActivity extends AppCompatActivity
         return null;
     }
 
-    /**
-     * Several connections at once (HTTP Range) for big files: one connection to a release server is far slower than
-     * the phone's line. Small files, servers without ranges and API asset links use the single stream below.
-     * Returns true when the file is complete in {@code destFile}.
-     */
-    private static boolean downloadInParallel(String url, File destFile, final DownloadProgressCallback cb) throws Exception {
-        if (url.contains("api.github.com")) return false;
-        ParallelDownloader.Probe pr = ParallelDownloader.probe(url);
-        if (pr == null) return false;
-        File part = new File(destFile.getPath() + ".part");
-        try {
-            final long[] last = {SystemClock.uptimeMillis(), 0};
-            ParallelDownloader.download(pr.url, part, pr.total, () -> cb != null && cb.isCancelled(), (done, total) -> {
-                if (cb == null) return;
-                long now = SystemClock.uptimeMillis();
-                double kbps = 0;
-                if (now > last[0]) kbps = (done - last[1]) * 1000.0 / ((now - last[0]) * 1024.0);
-                last[0] = now;
-                last[1] = done;
-                cb.onProgress(done, total, kbps);
-            });
-            if (destFile.exists()) destFile.delete();
-            if (!part.renameTo(destFile)) throw new IOException("Could not finish the download");
-            ParallelDownloader.segFile(part).delete();
-            return true;
-        } catch (java.util.concurrent.CancellationException ce) {
-            part.delete();
-            ParallelDownloader.segFile(part).delete();
-            throw new InterruptedException("Download cancelled by user");
-        } catch (Exception e) {
-            Log.w(TAG, "Parallel download failed, using one connection: " + e.getMessage());
-            part.delete();
-            ParallelDownloader.segFile(part).delete();
-            return false;
-        }
-    }
-
     private static void downloadWithRedirects(String initialUrl, File destFile, DownloadProgressCallback cb) throws Exception {
-        if (downloadInParallel(initialUrl, destFile, cb)) return;
         String currentUrl = initialUrl;
         int hops = 0;
         HttpURLConnection conn = null;
@@ -8296,109 +8250,6 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
 
-    /**
-     * Installs the music downloader (Python, yt-dlp, a JavaScript runtime) into its own folder from the Termux
-     * packages, then checks that yt-dlp starts. Runs a background thread; {@code done} gets null or the problem.
-     */
-    private void installMusicTools(final java.util.function.Consumer<String> done) {
-        final OledProgressDialog progress = showOledProgressDialog("INSTALLING MUSIC DOWNLOADER", "Reading the package list...", true);
-        new Thread(() -> {
-            String problem = null;
-            try {
-                java.util.Map<String, com.jellyarr.app.services.TermuxRepo.Pkg> index = com.jellyarr.app.services.TermuxRepo.load();
-                java.util.List<com.jellyarr.app.services.TermuxRepo.Pkg> list = com.jellyarr.app.services.TermuxRepo.closure(
-                        index, com.jellyarr.app.services.MusicDownloader.SKIP, com.jellyarr.app.services.MusicDownloader.ROOTS);
-                File prefix = com.jellyarr.app.services.MusicDownloader.prefix();
-                File marks = new File(prefix, ".pkgs");
-                marks.mkdirs();
-                for (int i = 0; i < list.size(); i++) {
-                    final com.jellyarr.app.services.TermuxRepo.Pkg p = list.get(i);
-                    if (progress.isCancelled()) throw new InterruptedException("Installation cancelled");
-                    File mark = new File(marks, p.name);
-                    if (mark.exists()) continue;
-                    final String step = "(" + (i + 1) + "/" + list.size() + ") " + p.name;
-                    runOnUiThread(() -> progress.setMessage(step));
-                    File deb = new File(getCacheDir(), "music-" + p.name + ".deb");
-                    DownloadProgressCallback cb = new DownloadProgressCallback() {
-                        @Override public void onProgress(long cur, long total, double kbps) {
-                            runOnUiThread(() -> progress.updateDownloadProgress(step, cur, total, kbps));
-                        }
-                        @Override public boolean isCancelled() { return progress.isCancelled(); }
-                    };
-                    Exception last = null;
-                    boolean ok = false;
-                    for (String mirror : com.jellyarr.app.services.TermuxRepo.MIRRORS) {
-                        try {
-                            downloadWithRedirects(mirror + p.filename, deb, cb);
-                            ok = deb.exists() && deb.length() > 0;
-                            if (ok) break;
-                        } catch (InterruptedException ie) {
-                            deb.delete();
-                            throw ie;
-                        } catch (Exception e) {
-                            last = e;
-                        }
-                    }
-                    if (!ok) throw last != null ? last : new IOException("Could not download " + p.name);
-                    runOnUiThread(() -> progress.setStep("Extracting " + p.name + "...", "Unpacking..."));
-                    extractDebPackage(deb, prefix);
-                    deb.delete();
-                    mark.createNewFile();
-                }
-                ensurePythonSymlinks(prefix);
-                String bad = com.jellyarr.app.services.MusicDownloader.selfTest(this);
-                if (bad != null) throw new IllegalStateException(bad);
-                com.jellyarr.app.services.MusicDownloader.markInstalled();
-            } catch (InterruptedException ie) {
-                problem = "cancelled";
-            } catch (Throwable t) {
-                Log.e(TAG, "Music downloader install failed", t);
-                problem = String.valueOf(t.getMessage());
-            }
-            final String result = problem;
-            if (result != null && !"cancelled".equals(result)) {
-                // keep what was downloaded (a retry resumes), but a half install must not count as installed
-            }
-            runOnUiThread(() -> {
-                progress.dismiss();
-                done.accept(result);
-            });
-        }, "jellyarr-music-install").start();
-    }
-
-    /**
-     * Navidrome comes from the Termux package, built for Android (bionic, uses the phone's linker, DNS and certificates).
-     * The official Linux build is statically linked and Android kills it at once (SIGSYS, exit code 159).
-     * The package is unpacked in a scratch folder and only the program is kept, in services/navidrome.
-     */
-    private void installNavidrome(ManagedService svc, OledProgressDialog progress, File servicesDir) throws Exception {
-        File scratch = new File(getCacheDir(), "navidrome-prefix");
-        if (scratch.exists()) deleteRecursive(scratch);
-        scratch.mkdirs();
-        try {
-            String rel = fetchDynamicTermuxDebRelPath("navidrome");
-            String version = com.jellyarr.app.services.NavidromePrefs.PINNED_VERSION;
-            if (rel != null) {
-                java.util.regex.Matcher vm = java.util.regex.Pattern.compile("navidrome_([^_/]+)_aarch64").matcher(rel);
-                if (vm.find()) version = vm.group(1);
-            }
-            downloadAndInstallDebPackage("navidrome", scratch, progress, "Downloading " + svc.getDisplayName() + "...");
-            File src = new File(scratch, "bin/navidrome");
-            if (!src.exists()) throw new IllegalStateException("Navidrome program not found in the package");
-            File target = new File(servicesDir, "navidrome");
-            if (target.exists()) deleteRecursive(target);
-            target.mkdirs();
-            File bin = new File(target, "navidrome");
-            copyFile(src, bin);
-            bin.setExecutable(true, false);
-            try { android.system.Os.chmod(bin.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-            com.jellyarr.app.services.NavidromePrefs.setInstalledVersion(this, version);
-            svc.reconcileInstalledState();
-        } finally {
-            deleteRecursive(scratch);
-        }
-    }
-
     private void performServiceInstallSync(ManagedService svc, OledProgressDialog progress) throws Exception {
         if (progress != null && progress.isCancelled()) {
             throw new InterruptedException("Installation cancelled");
@@ -8431,11 +8282,6 @@ public final class JellyarrActivity extends AppCompatActivity
             MediaServiceManager.getInstance(this).ensureServiceConfigSanitized("transmission");
             MediaServiceManager.getInstance(this).autoWireStack(null);
             svc.reconcileInstalledState();
-            return;
-        }
-
-        if ("navidrome".equalsIgnoreCase(id)) {
-            installNavidrome(svc, progress, servicesDir);
             return;
         }
 
@@ -8798,7 +8644,10 @@ public final class JellyarrActivity extends AppCompatActivity
         }).start();
     }
 
-    private void showSelectiveInstallDialog() {
+    private void showSelectiveInstallDialog() { showSelectiveInstallDialog(false); }
+
+    /** firstRun: nothing is ticked, the title says they are optional and CANCEL reads LATER (they stay in Settings). */
+    private void showSelectiveInstallDialog(final boolean firstRun) {
         MediaServiceManager mgr = MediaServiceManager.getInstance(this);
         List<ManagedService> all = mgr.getAllServices();
         List<ManagedService> candidates = new ArrayList<>();
@@ -8814,8 +8663,10 @@ public final class JellyarrActivity extends AppCompatActivity
         }
 
         final Set<String> selectedIds = new HashSet<>();
-        for (ManagedService s : candidates) {
-            selectedIds.add(s.getId());
+        if (!firstRun) {
+            for (ManagedService s : candidates) {
+                selectedIds.add(s.getId());
+            }
         }
 
         Dialog d = new Dialog(this);
@@ -8835,7 +8686,7 @@ public final class JellyarrActivity extends AppCompatActivity
         root.addView(badge);
 
         TextView titleTv = new TextView(this);
-        titleTv.setText("Select Services to Install");
+        titleTv.setText(firstRun ? "Optional services" : "Select Services to Install");
         titleTv.setTextSize(15f);
         titleTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         titleTv.setTextColor(AppTheme.text());
@@ -8843,7 +8694,9 @@ public final class JellyarrActivity extends AppCompatActivity
         root.addView(titleTv);
 
         TextView subTv = new TextView(this);
-        subTv.setText("Choose companion engines to deploy to your media stack:");
+        subTv.setText(firstRun
+                ? "Jellyfin is ready. These extra services are optional: pick any you want now, or install them later from Settings > Companion services."
+                : "Choose companion engines to deploy to your media stack:");
         subTv.setTextSize(11f);
         subTv.setTextColor(AppTheme.textSecondary());
         subTv.setPadding(0, dp(2), 0, dp(12));
@@ -8860,7 +8713,7 @@ public final class JellyarrActivity extends AppCompatActivity
         selectAllCard.setLayoutParams(sacLp);
 
         CheckBox selectAllCb = UiStyle.newCheckBox(this);
-        selectAllCb.setChecked(true);
+        selectAllCb.setChecked(!firstRun);
         selectAllCard.addView(selectAllCb);
 
         TextView selectAllLabel = new TextView(this);
@@ -8957,7 +8810,7 @@ public final class JellyarrActivity extends AppCompatActivity
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setPadding(0, dp(14), 0, 0);
 
-        Button cancelBtn = createOutlinePixelButton("CANCEL", AppTheme.outlineStrong(), AppTheme.textSecondary());
+        Button cancelBtn = createOutlinePixelButton(firstRun ? "LATER" : "CANCEL", AppTheme.outlineStrong(), AppTheme.textSecondary());
         cancelBtn.setTextSize(10f);
         cancelBtn.setOnClickListener(v -> d.dismiss());
         footer.addView(cancelBtn, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
@@ -9550,7 +9403,7 @@ public final class JellyarrActivity extends AppCompatActivity
         addSettingsGroupHeader("SERVER");
         addSettingsMenuRow("General & Startup", "Auto-start, keep screen on, media stack", buildGeneralSection());
         addSettingsMenuRow("Automation", "Transmission cleanup, auto-recheck, Wi-Fi only", buildAutomationSection());
-        addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr, Transmission and Navidrome", buildCompanionServicesSection());
+        addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", buildCompanionServicesSection());
         addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
         addSettingsMenuRow("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", buildAddonsSection());
 
@@ -11436,391 +11289,6 @@ public final class JellyarrActivity extends AppCompatActivity
         sw.setChecked(checked);
         sw.setOnCheckedChangeListener(l);
         row.addView(sw);
-        return row;
-    }
-
-    /** Settings > Navidrome: install, start/stop, address, music folder, scan, language and access of the music server. */
-    private View buildNavidromeSection() {
-        final com.jellyarr.app.services.MediaServiceManager mgr = com.jellyarr.app.services.MediaServiceManager.getInstance(this);
-        final com.jellyarr.app.model.ManagedService svc = mgr == null ? null : mgr.getService("navidrome");
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.addView(createSettingsSectionHeader("NAVIDROME"));
-        LinearLayout card = createSettingsSectionCard();
-        if (svc == null) {
-            card.addView(UiKit.caption(this, I18n.tr("Service manager not ready yet - reopen this tab in a moment.")));
-            section.addView(card);
-            return section;
-        }
-        final android.content.Context ctx = this;
-
-        // --- Status and actions -------------------------------------------------------------
-        card.addView(UiKit.text(this, "Navidrome", 15f, AppTheme.text(), UiKit.BOLD));
-        TextView about = UiKit.caption(this, I18n.tr("Your own music streaming server. Put music in the folder below, then play it from any Subsonic app (Symfonium, DSub, Substreamer...) or the web page."));
-        about.setPadding(0, dp(2), 0, dp(8));
-        card.addView(about);
-        final TextView status = UiKit.body(this, "");
-        card.addView(status);
-        final LinearLayout actions = UiKit.row(this);
-        actions.setPadding(0, dp(8), 0, 0);
-        card.addView(actions);
-        final LinearLayout urls = UiKit.column(this);
-        card.addView(urls);
-
-        final Runnable[] refresh = new Runnable[1];
-        final String[] lastKey = {null};
-        refresh[0] = () -> {
-            boolean installed = svc.isInstalled();
-            boolean running = svc.isRunning();
-            boolean starting = svc.isStarting();
-            com.jellyarr.app.model.ServiceState ss = svc.getState();
-            boolean failed = installed && !running && !starting
-                    && (ss == com.jellyarr.app.model.ServiceState.ERROR || ss == com.jellyarr.app.model.ServiceState.FAILED
-                    || ss == com.jellyarr.app.model.ServiceState.UNHEALTHY);
-            String err = failed ? svc.getLastError() : null;
-            String key = installed + ":" + running + ":" + starting + ":" + failed + ":" + err;
-            if (key.equals(lastKey[0])) return;   // nothing changed: keep the buttons stable
-            lastKey[0] = key;
-            String st = !installed ? "Not installed" : running ? "Running" : starting ? "Starting..." : failed ? "Failed to start" : "Stopped";
-            status.setText(I18n.tr(st) + (installed ? "  •  v" + com.jellyarr.app.services.NavidromePrefs.getInstalledVersion(this) + "  •  :" + com.jellyarr.app.services.NavidromePrefs.PORT : "")
-                    + (err != null && !err.isEmpty() ? "\n" + err : ""));
-            status.setTextColor(running ? AppTheme.success() : starting ? AppTheme.warning() : failed ? AppTheme.danger() : AppTheme.textSecondary());
-            actions.removeAllViews();
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
-            lp.setMarginEnd(dp(6));
-            if (!installed) {
-                actions.addView(UiKit.primary(this, buttonLabel("INSTALL"), v -> showServiceInstallCompatibilityDialog(svc)), lp);
-            } else if (running || starting) {
-                actions.addView(UiKit.primary(this, buttonLabel("OPEN"), v -> openServiceWeb(svc)), lp);
-                actions.addView(UiKit.danger(this, buttonLabel("STOP"), v -> mgr.stopService("navidrome")), lp);
-            } else {
-                actions.addView(UiKit.primary(this, buttonLabel("START"), v -> {
-                    Toast.makeText(ctx, I18n.tr("Starting Navidrome..."), Toast.LENGTH_SHORT).show();
-                    mgr.startService("navidrome", ctx, result -> {
-                        if (result instanceof com.jellyarr.app.services.ServiceLifecycleResult.Failure) {
-                            runOnUiThread(() -> showNavidromeProblem(svc));
-                        }
-                    });
-                }), lp);
-                if (err != null && err.startsWith("OLD_BINARY")) {
-                    actions.removeAllViews();
-                    actions.addView(UiKit.primary(this, buttonLabel("REINSTALL"), v -> showServiceInstallCompatibilityDialog(svc)), lp);
-                } else if (failed) {
-                    actions.addView(UiKit.outline(this, I18n.tr("Show log"), v -> showNavidromeProblem(svc)), lp);
-                }
-            }
-            urls.removeAllViews();
-            if (installed) {
-                java.util.List<NetworkUtils.LanEndpoint> eps = NetworkUtils.getAllAvailableLanEndpoints();
-                if (eps != null && com.jellyarr.app.services.NavidromePrefs.isLanAccess(this)) {
-                    for (NetworkUtils.LanEndpoint ep : eps) {
-                        String u = ep.getUrl(com.jellyarr.app.services.NavidromePrefs.PORT, "/");
-                        urls.addView(detailCopyRow(ep.label, u, true, "Navidrome " + ep.label + " URL", u));
-                    }
-                }
-                String local = "http://127.0.0.1:" + com.jellyarr.app.services.NavidromePrefs.PORT;
-                urls.addView(detailCopyRow("LOCAL", local, true, "Navidrome Local URL", local));
-            }
-        };
-        // The page follows the service by itself (install, start, stop, failure) while it is on screen.
-        final Handler live = new Handler(Looper.getMainLooper());
-        final Runnable tick = new Runnable() {
-            @Override public void run() {
-                if (!section.isAttachedToWindow()) return;
-                refresh[0].run();
-                live.postDelayed(this, 1500);
-            }
-        };
-        section.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { live.removeCallbacks(tick); live.post(tick); }
-            @Override public void onViewDetachedFromWindow(View v) { live.removeCallbacks(tick); }
-        });
-        refresh[0].run();
-
-        // --- Music ----------------------------------------------------------------------
-        card.addView(createSettingsDivider());
-        card.addView(UiKit.overline(this, I18n.tr("Music")));
-        addBridgeTextSetting(card, "Music folder",
-                "Folders of Artist/Album/track files. Empty = the Music folder of the media root. Restart Navidrome after changing it.",
-                () -> com.jellyarr.app.services.NavidromePrefs.getMusicFolder(ctx),
-                v -> com.jellyarr.app.services.NavidromePrefs.setMusicFolder(ctx, v),
-                false, false, "Saved. Restart Navidrome to apply.");
-        card.addView(navidromeChoiceRow("Scan the folder", "How often new music is looked for.",
-                com.jellyarr.app.services.NavidromePrefs.SCAN_CHOICES,
-                com.jellyarr.app.services.NavidromePrefs.getScanSchedule(this),
-                v -> com.jellyarr.app.services.NavidromePrefs.setScanSchedule(ctx, v)));
-        card.addView(navidromeChoiceRow("Language", "Language of the web page.",
-                new String[][]{{"العربية", "ar"}, {"English", "en"}},
-                com.jellyarr.app.services.NavidromePrefs.getLanguage(this),
-                v -> com.jellyarr.app.services.NavidromePrefs.setLanguage(ctx, v)));
-
-        // --- Access -----------------------------------------------------------------------
-        card.addView(createSettingsDivider());
-        card.addView(UiKit.overline(this, I18n.tr("Access")));
-        card.addView(settingsSwitchRow("Reach it from other devices on Wi-Fi",
-                "Off: only this phone can open it. The server is never exposed to the internet by the app.",
-                com.jellyarr.app.services.NavidromePrefs.isLanAccess(this),
-                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setLanAccess(ctx, checked)));
-        card.addView(settingsSwitchRow("Internet info for artists and albums",
-                "Lets Navidrome fetch cover art and biographies from the internet. Off keeps everything on the phone.",
-                com.jellyarr.app.services.NavidromePrefs.isExternalServices(this),
-                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setExternalServices(ctx, checked)));
-        card.addView(settingsSwitchRow("Share links",
-                "Allow users to create public share links to songs and albums.",
-                com.jellyarr.app.services.NavidromePrefs.isSharing(this),
-                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setSharing(ctx, checked)));
-        card.addView(settingsSwitchRow("Edit transcoding commands",
-                "Lets admins change the ffmpeg commands in the web page. Leave off unless you need it.",
-                com.jellyarr.app.services.NavidromePrefs.isTranscodingConfig(this),
-                (v, checked) -> com.jellyarr.app.services.NavidromePrefs.setTranscodingConfig(ctx, checked)));
-        card.addView(navidromeChoiceRow("Log detail", "Shown in the service log.",
-                new String[][]{{"Errors only", "error"}, {"Warnings", "warn"}, {"Normal", "info"}, {"Debug", "debug"}},
-                com.jellyarr.app.services.NavidromePrefs.getLogLevel(this),
-                v -> com.jellyarr.app.services.NavidromePrefs.setLogLevel(ctx, v)));
-
-        // --- Account -----------------------------------------------------------------------
-        card.addView(createSettingsDivider());
-        card.addView(UiKit.overline(this, I18n.tr("Account")));
-        TextView acc = UiKit.caption(this, I18n.tr(UnifiedAccount.isConfigured(this)
-                ? "The unified account becomes the Navidrome admin the first time it starts. Other users are added in the web page."
-                : "No unified account is set: open the web page and create the admin account there."));
-        acc.setPadding(0, dp(2), 0, dp(6));
-        card.addView(acc);
-        if (UnifiedAccount.isConfigured(this)) {
-            Button mk = UiKit.outline(this, I18n.tr("Create admin from unified account"), v -> {
-                if (!svc.isRunning()) {
-                    Toast.makeText(ctx, I18n.tr("Start Navidrome first."), Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                runBg(() -> {
-                    String r = com.jellyarr.app.services.NavidromeApi.ensureAdmin(ctx);
-                    boolean ok = com.jellyarr.app.services.NavidromeApi.canLogin(UnifiedAccount.getUsername(ctx), UnifiedAccount.getPassword(ctx));
-                    runOnUiThread(() -> Toast.makeText(ctx, I18n.tr(ok
-                            ? (r != null ? "Admin account created." : "This account already works in Navidrome.")
-                            : "Navidrome already has other users. Add this one in its web page."), Toast.LENGTH_LONG).show());
-                });
-            });
-            card.addView(mk, new LinearLayout.LayoutParams(-1, dp(40)));
-        }
-
-        // --- Music downloader (yt-dlp) ------------------------------------------------------
-        card.addView(createSettingsDivider());
-        card.addView(UiKit.overline(this, I18n.tr("Download music")));
-        TextView dlAbout = UiKit.caption(this, I18n.tr("Paste a YouTube / YouTube Music link (a song or a playlist) or type a song name. The audio is saved in the music folder as Artist/Album/Song. Use it only for music you have the right to download."));
-        dlAbout.setPadding(0, dp(2), 0, dp(6));
-        card.addView(dlAbout);
-        final LinearLayout dlBox = UiKit.column(this);
-        card.addView(dlBox);
-        buildMusicDownloaderBox(dlBox);
-
-        // --- Apply ---------------------------------------------------------------------------
-        card.addView(createSettingsDivider());
-        TextView note = UiKit.caption(this, I18n.tr("Changes apply the next time Navidrome starts."));
-        note.setPadding(0, 0, 0, dp(6));
-        card.addView(note);
-        Button restart = UiKit.tonal(this, buttonLabel("RESTART NAVIDROME"), v -> {
-            if (!svc.isInstalled()) {
-                Toast.makeText(ctx, I18n.tr("Install Navidrome first."), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            runBg(() -> {
-                mgr.stopService("navidrome");
-                try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
-                mgr.startService("navidrome");
-            });
-            Toast.makeText(ctx, I18n.tr("Restarting Navidrome..."), Toast.LENGTH_SHORT).show();
-        });
-        card.addView(restart, new LinearLayout.LayoutParams(-1, dp(42)));
-        if (svc.isInstalled()) {
-            Button logs = UiKit.outline(this, I18n.tr("Show log"), v -> {
-                String all = svc.getLogs();
-                String[] ls = all == null || all.isEmpty() ? new String[0] : all.split("\\n");
-                int from = Math.max(0, ls.length - 80);
-                TextView t = UiKit.mono(ctx, ls.length == 0 ? I18n.tr("No log yet.") : android.text.TextUtils.join("\n", java.util.Arrays.copyOfRange(ls, from, ls.length)));
-                t.setTextIsSelectable(true);
-                ScrollView sv = new ScrollView(ctx);
-                sv.setPadding(dp(16), dp(8), dp(16), dp(8));
-                sv.addView(t);
-                new android.app.AlertDialog.Builder(ctx).setTitle("Navidrome").setView(sv)
-                        .setPositiveButton(I18n.tr("Close"), null).show();
-            });
-            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(40));
-            ll.topMargin = dp(8);
-            card.addView(logs, ll);
-        }
-        section.addView(card);
-        return section;
-    }
-
-    /** Why Navidrome did not start: the error and the end of its log, selectable so it can be copied. */
-    private void showNavidromeProblem(com.jellyarr.app.model.ManagedService svc) {
-        String all = svc.getLogs();
-        String[] ls = all == null || all.isEmpty() ? new String[0] : all.split("\n");
-        int from = Math.max(0, ls.length - 60);
-        String err = svc.getLastError();
-        String text = (err == null || err.isEmpty() ? "" : err + "\n\n")
-                + (ls.length == 0 ? I18n.tr("No log yet.") : android.text.TextUtils.join("\n", java.util.Arrays.copyOfRange(ls, from, ls.length)));
-        TextView t = UiKit.mono(this, text);
-        t.setTextIsSelectable(true);
-        ScrollView sv = new ScrollView(this);
-        sv.setPadding(dp(16), dp(8), dp(16), dp(8));
-        sv.addView(t);
-        new android.app.AlertDialog.Builder(this).setTitle(I18n.tr("Navidrome did not start"))
-                .setView(sv).setPositiveButton(I18n.tr("Close"), null).show();
-    }
-
-    /** The Navidrome screen of the side drawer: header plus the page of its settings. */
-    private View buildNavidromeScreen() {
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(getBgColor());
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout col = UiKit.column(this);
-        col.setPadding(dp(16), dp(12), dp(16), dp(24));
-        col.addView(UiKit.header(this, "Navidrome", "Your music server", null));
-        col.addView(buildNavidromeSection());
-        scroll.addView(col, new ViewGroup.LayoutParams(-1, -2));
-        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        return root;
-    }
-
-    private com.jellyarr.app.services.MusicDownloader.Job musicJob;
-
-    /** Install button, or the download form (link / name, format, DOWNLOAD / STOP, live output) once installed. */
-    private void buildMusicDownloaderBox(final LinearLayout box) {
-        box.removeAllViews();
-        final android.content.Context ctx = this;
-        if (!com.jellyarr.app.services.MusicDownloader.isInstalled()) {
-            TextView need = UiKit.caption(this, I18n.tr("Needs a one-time download of Python and yt-dlp (about 200 MB)."));
-            need.setPadding(0, 0, 0, dp(6));
-            box.addView(need);
-            box.addView(UiKit.primary(this, buttonLabel("INSTALL MUSIC DOWNLOADER"), v ->
-                    installMusicTools(problem -> {
-                        if (problem == null) {
-                            Toast.makeText(ctx, I18n.tr("Music downloader installed."), Toast.LENGTH_LONG).show();
-                            buildMusicDownloaderBox(box);
-                        } else if (!"cancelled".equals(problem)) {
-                            TextView t = UiKit.mono(ctx, problem);
-                            t.setTextIsSelectable(true);
-                            ScrollView sv = new ScrollView(ctx);
-                            sv.setPadding(dp(16), dp(8), dp(16), dp(8));
-                            sv.addView(t);
-                            new android.app.AlertDialog.Builder(ctx).setTitle(I18n.tr("Installation failed"))
-                                    .setView(sv).setPositiveButton(I18n.tr("Close"), null).show();
-                        }
-                    })), new LinearLayout.LayoutParams(-1, dp(42)));
-            return;
-        }
-        final android.widget.EditText input = UiKit.input(this, I18n.tr("Link or song name"));
-        input.setSingleLine(true);
-        input.setTextDirection(View.TEXT_DIRECTION_LTR);
-        box.addView(input, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(navidromeChoiceRow("Format", "Audio format of the saved files.",
-                new String[][]{{"Opus (small, best quality)", "opus"}, {"MP3 (works everywhere)", "mp3"}, {"M4A (AAC)", "m4a"}},
-                com.jellyarr.app.services.MusicDownloader.getFormat(this),
-                v -> com.jellyarr.app.services.MusicDownloader.setFormat(ctx, v)));
-        final TextView out = UiKit.mono(this, "");
-        out.setTextSize(10f);
-        out.setTextIsSelectable(true);
-        out.setVisibility(View.GONE);
-        final Button go = UiKit.primary(this, buttonLabel("DOWNLOAD"), null);
-        final Button stop = UiKit.danger(this, buttonLabel("STOP"), v -> {
-            if (musicJob != null) musicJob.cancel();
-        });
-        stop.setVisibility(View.GONE);
-        LinearLayout row = UiKit.row(this);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
-        lp.setMarginEnd(dp(6));
-        row.addView(go, lp);
-        row.addView(stop, new LinearLayout.LayoutParams(0, dp(42), 1f));
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-        rlp.topMargin = dp(8);
-        box.addView(row, rlp);
-        box.addView(out, new LinearLayout.LayoutParams(-1, -2));
-        final java.util.ArrayList<String> lines = new java.util.ArrayList<>();
-        go.setOnClickListener(v -> {
-            final String text = input.getText().toString();
-            if (com.jellyarr.app.services.MusicDownloader.target(text) == null) {
-                Toast.makeText(ctx, I18n.tr("Type a link or the name of a song."), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            lines.clear();
-            out.setVisibility(View.VISIBLE);
-            out.setText(I18n.tr("Starting..."));
-            go.setEnabled(false);
-            stop.setVisibility(View.VISIBLE);
-            final com.jellyarr.app.services.MusicDownloader.Job job = new com.jellyarr.app.services.MusicDownloader.Job();
-            musicJob = job;
-            runBg(() -> {
-                int code = com.jellyarr.app.services.MusicDownloader.download(ctx, text, job, line -> runOnUiThread(() -> {
-                    lines.add(line);
-                    if (lines.size() > 14) lines.remove(0);
-                    out.setText(android.text.TextUtils.join("\n", lines));
-                }));
-                boolean scanned = code == 0 && com.jellyarr.app.services.NavidromeApi.startScan(ctx);
-                final int fCode = code;
-                runOnUiThread(() -> {
-                    go.setEnabled(true);
-                    stop.setVisibility(View.GONE);
-                    musicJob = null;
-                    Toast.makeText(ctx, I18n.tr(fCode == 0
-                            ? (scanned ? "Done. Navidrome is scanning the new music." : "Done. Navidrome will find it at its next scan.")
-                            : fCode == -2 ? "Stopped." : "The download failed. See the output below."), Toast.LENGTH_LONG).show();
-                });
-            });
-        });
-        box.addView(UiKit.outline(this, I18n.tr("Remove music downloader"), v ->
-                new android.app.AlertDialog.Builder(ctx).setTitle(I18n.tr("Remove music downloader"))
-                        .setMessage(I18n.tr("Removes Python and yt-dlp. Music already downloaded is kept."))
-                        .setPositiveButton(I18n.tr("Remove"), (d, w) -> {
-                            runBg(() -> {
-                                com.jellyarr.app.services.MusicDownloader.uninstall();
-                                runOnUiThread(() -> buildMusicDownloaderBox(box));
-                            });
-                        }).setNegativeButton(I18n.tr("Cancel"), null).show()),
-                new LinearLayout.LayoutParams(-1, dp(40)));
-    }
-
-    /** A row with a title, a hint and a button that opens a single-choice list; {@code choices} are {label, value}. */
-    private View navidromeChoiceRow(String title, String hint, final String[][] choices, String current,
-                                    final java.util.function.Consumer<String> save) {
-        LinearLayout row = UiKit.row(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(8), 0, dp(4));
-        LinearLayout text = UiKit.column(this);
-        text.addView(UiKit.text(this, I18n.tr(title), 13.5f, AppTheme.text(), UiKit.BOLD));
-        text.addView(UiKit.caption(this, I18n.tr(hint)));
-        final TextView value = UiKit.caption(this, "");
-        value.setTextColor(AppTheme.accent());
-        text.addView(value);
-        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
-        final String[] cur = {current};
-        final Runnable show = () -> {
-            for (String[] c : choices) if (c[1].equals(cur[0])) value.setText(I18n.tr(c[0]));
-        };
-        show.run();
-        Button b = UiKit.outline(this, I18n.tr("Change"), v -> {
-            String[] labels = new String[choices.length];
-            int sel = 0;
-            for (int i = 0; i < choices.length; i++) {
-                labels[i] = I18n.tr(choices[i][0]);
-                if (choices[i][1].equals(cur[0])) sel = i;
-            }
-            new android.app.AlertDialog.Builder(this).setTitle(I18n.tr(title))
-                    .setSingleChoiceItems(labels, sel, (d, which) -> {
-                        cur[0] = choices[which][1];
-                        save.accept(cur[0]);
-                        show.run();
-                        d.dismiss();
-                        Toast.makeText(this, I18n.tr("Saved. Restart Navidrome to apply."), Toast.LENGTH_SHORT).show();
-                    })
-                    .setNegativeButton(I18n.tr("Cancel"), null).show();
-        });
-        b.setTextSize(12f);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(34));
-        lp.setMarginStart(dp(8));
-        row.addView(b, lp);
         return row;
     }
 
