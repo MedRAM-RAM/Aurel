@@ -224,7 +224,10 @@ public final class TraktApi {
             Resp r = request(method, API + path, json, id, auth ? token(c) : null);
             if (r.code == 401 && auth && attempt == 0 && refresh(c)) continue;
             if (r.code == 429 && attempt < 2) { Thread.sleep(1500L * (attempt + 1)); continue; }
-            if (r.code >= 400) throw new Exception("Trakt HTTP " + r.code);
+            if (r.code >= 400) {
+                int q = path.indexOf('?');
+                throw new Exception("Trakt HTTP " + r.code + " (" + method + " " + (q < 0 ? path : path.substring(0, q)) + ")" + errorText(r.body));
+            }
             return r.body;
         }
         throw new Exception("Trakt did not answer.");

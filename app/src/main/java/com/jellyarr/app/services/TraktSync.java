@@ -208,7 +208,10 @@ public final class TraktSync {
                 try (OutputStream out = conn.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
             }
             int code = conn.getResponseCode();
-            if (code >= 400) throw new Exception("Jellyfin HTTP " + code);
+            if (code >= 400) {
+                int q = path.indexOf('?');
+                throw new Exception("Jellyfin HTTP " + code + " (" + method + " " + (q < 0 ? path : path.substring(0, q)) + ")");
+            }
             InputStream in = conn.getInputStream();
             if (in == null) return "";
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -257,16 +260,21 @@ public final class TraktSync {
     }
 
     private static List<JSONObject> items(Context c, String uid, String query) throws Exception {
+        return items(c, uid, query, 0);
+    }
+
+    /** {@code max} > 0: stop after that many (the query sorts the newest first). */
+    private static List<JSONObject> items(Context c, String uid, String query, int max) throws Exception {
         List<JSONObject> out = new ArrayList<>();
-        int start = 0, page = 500;
+        int start = 0, page = max > 0 ? Math.min(500, max) : 500;
         while (true) {
             JSONObject res = new JSONObject(jf(c, "GET", "/Users/" + uid + "/Items?Recursive=true&EnableImages=false"
-                    + "&Fields=ProviderIds&StartIndex=" + start + "&Limit=" + page + query, null));
+                    + "&EnableUserData=true&Fields=ProviderIds&StartIndex=" + start + "&Limit=" + page + query, null));
             JSONArray a = res.optJSONArray("Items");
             if (a == null || a.length() == 0) break;
             for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i));
             start += a.length();
-            if (a.length() < page) break;
+            if (a.length() < page || (max > 0 && out.size() >= max)) break;
         }
         return out;
     }
@@ -318,9 +326,10 @@ public final class TraktSync {
                     }
                     prefs(c).edit().putLong("pull_checked", System.currentTimeMillis()).apply();
                 }
-                if (isPushEnabled(c)) sent = push(c, uid, known);
-                String r = "OK" + (sent > 0 ? " · " + sent + " sent to Trakt" : "") + (marked > 0 ? " · " + marked + " marked in Jellyfin" : "");
-                if (force || sent > 0 || marked > 0 || lastResult(c).isEmpty() || !lastResult(c).startsWith("OK")) result(c, r);
+                int[] seen = {0};
+                if (isPushEnabled(c)) sent = push(c, uid, known, force, seen);
+                String r = "OK · " + seen[0] + " played in Jellyfin · " + sent + " sent to Trakt · " + marked + " marked in Jellyfin";
+                if (force || sent > 0 || marked > 0 || !lastResult(c).startsWith("OK")) result(c, r);
                 else prefs(c).edit().putLong("sync_at", System.currentTimeMillis()).apply();
                 return r;
             } catch (Throwable t) {
@@ -379,12 +388,14 @@ public final class TraktSync {
     }
 
     /** Sends to Trakt what Jellyfin marked as played and Trakt does not have yet. Returns how many were sent. */
-    private static int push(Context c, String uid, Set<String> known) throws Exception {
-        String since = prefs(c).getString("push_since", "");
-        long started = System.currentTimeMillis();
-        String q = "&IncludeItemTypes=Movie,Episode&IsPlayed=true&Fields=ProviderIds,UserData"
-                + (since.isEmpty() ? "" : "&MinDateLastSavedForUser=" + since);
-        List<JSONObject> played = items(c, uid, q);
+    private static int push(Context c, String uid, Set<String> known, boolean full, int[] seen) throws Exception {
+        // Newest plays first. A full pass (first run, SYNC NOW, once an hour) reads every played title; otherwise the
+        // last 150 are enough: what Trakt already has is skipped by the local copy of its watched list.
+        full = full || !prefs(c).getBoolean("push_full_done", false)
+                || System.currentTimeMillis() - prefs(c).getLong("push_full_at", 0) > 3600_000L;
+        String q = "&IncludeItemTypes=Movie,Episode&IsPlayed=true&SortBy=DatePlayed&SortOrder=Descending";
+        List<JSONObject> played = items(c, uid, q, full ? 0 : 150);
+        seen[0] = played.size();
         JSONArray movies = new JSONArray();
         Map<String, JSONObject> shows = new LinkedHashMap<>();
         Map<String, List<String>> seriesKeys = new HashMap<>();
@@ -445,12 +456,13 @@ public final class TraktSync {
             JSONArray showArr = new JSONArray();
             for (JSONObject s : shows.values()) if (s.getJSONArray("seasons").length() > 0) showArr.put(s);
             JSONObject body = new JSONObject().put("movies", movies).put("shows", showArr);
-            TraktApi.post(c, "/sync/history", body.toString());
+            JSONObject res = new JSONObject(TraktApi.post(c, "/sync/history", body.toString()));
+            JSONObject added = res.optJSONObject("added");
+            if (added != null) count = added.optInt("movies") + added.optInt("episodes");
             known.addAll(newKeys);
             saveKnown(c, known);
         }
-        // a little overlap so nothing saved during this run is missed next time
-        prefs(c).edit().putString("push_since", iso(started - 120_000L)).apply();
+        if (full) prefs(c).edit().putBoolean("push_full_done", true).putLong("push_full_at", System.currentTimeMillis()).apply();
         return count;
     }
 
