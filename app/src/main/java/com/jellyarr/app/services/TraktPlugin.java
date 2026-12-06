@@ -284,7 +284,7 @@ public final class TraktPlugin {
         }
     }
 
-    /** The Jellyfin user linked to Trakt: the unified account's user when it exists, else the first administrator. */
+    /** The Jellyfin user linked to Trakt: the first administrator (the same one the Stremio addon marks as watched). Never the unified app account. */
     public static String userId(Context c, String preferredName) throws Exception {
         JSONArray users = new JSONArray(jf(c, "GET", "/Users", null));
         String first = null, admin = null;

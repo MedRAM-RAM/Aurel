@@ -11224,7 +11224,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 boolean linked = false;
                 if ("Active".equals(st)) {
                     try {
-                        uid = com.jellyarr.app.services.TraktPlugin.userId(ctx, UnifiedAccount.getUsername(ctx));
+                        uid = com.jellyarr.app.services.TraktPlugin.userId(ctx, null);
                         linked = com.jellyarr.app.services.TraktPlugin.isLinked(ctx, uid);
                     } catch (Throwable ignored) {}
                 }
@@ -11242,7 +11242,7 @@ public final class JellyarrActivity extends AppCompatActivity
                         sync.setVisibility(View.VISIBLE);
                         connect.setOnClickListener(v -> runBg(() -> {
                             try {
-                                String id = com.jellyarr.app.services.TraktPlugin.userId(ctx, UnifiedAccount.getUsername(ctx));
+                                String id = com.jellyarr.app.services.TraktPlugin.userId(ctx, null);
                                 traktLogin(id);
                             } catch (Throwable t) {
                                 runOnUiThread(() -> Toast.makeText(ctx, I18n.tr("Jellyfin did not answer. Start it and try again.") + " " + t.getMessage(), Toast.LENGTH_LONG).show());
