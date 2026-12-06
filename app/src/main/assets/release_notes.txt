@@ -1,4 +1,4 @@
-What's new in 4.8.0
-- New Trakt page in Settings, built into the app (the Jellyfin Trakt plugin is no longer used and is removed from old installs). You create your own Trakt API app and enter its Client ID; the page shows each step and the redirect addresses to copy.
-- Watched history sync with Trakt: what you finish in Jellyfin, or in Stremio / Nuvio through the Jellyarr addon, is sent to Trakt within a minute, and what you watched elsewhere is marked in Jellyfin. Each direction can be turned off. SYNC NOW runs it on demand.
-- Trakt lists to Radarr / Sonarr: follow your watchlist, your public or private lists, lists you liked, any list by its address, or Trakt's recommended, trending, popular, anticipated, most watched and box office lists. Each list has its own filters (years, rating, genres, languages, skip watched), Radarr and Sonarr options (quality profile, folder, tags, availability, episodes to monitor, series type, search), schedule, first-run choice and what to do when a title leaves the list, with PREVIEW, RUN NOW and a log.
+What's new in 4.8.1
+- Trakt sync works with the app's Jellyfin: requests to Jellyfin now use the sign-in header newer Jellyfin versions require, so watching in Jellyfin is sent to Trakt and titles watched elsewhere are marked again (the sync failed with "Jellyfin HTTP 401").
+- Stremio / Nuvio addon 1.3.1: playing the library and marking titles as watched work again with the app's Jellyfin. The addon now uses the app's administrator key, so what it marks is the same user the Trakt sync reads.
+- The Jellyfin subtitles plugin status check uses the same fix.
