@@ -261,6 +261,9 @@ public final class JellyarrActivity extends AppCompatActivity
     // Setup Permissions Card References
     private TextView setupPermStorageBadge;
     private TextView setupPermBatteryBadge;
+    private Button setupBtnSkipPerms;
+    /** The user chose to start the download without the background / battery permissions. */
+    private boolean setupSkipPermissions = false;
     private TextView setupPermNotifBadge;
     private TextView setupPermOemBadge;
 
@@ -1675,7 +1678,7 @@ public final class JellyarrActivity extends AppCompatActivity
         progressCard.addView(setupProgressBar, pbParams);
 
         // Granular Element Stage Rows
-        TextView row1 = createSetupCheckItem("1. Recombining split package archives (asset chunks)");
+        TextView row1 = createSetupCheckItem("1. Downloading the Jellyfin runtime (about 130 MB)");
         row1.setTag("setup_step_1");
         progressCard.addView(row1);
 
@@ -1852,7 +1855,7 @@ public final class JellyarrActivity extends AppCompatActivity
         card.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Grant permissions now to enable 24/7 background streaming and external drive access.");
+        sub.setText("Allow notifications and unrestricted battery use first. The Jellyfin download starts as soon as both are granted, and keeps going with the screen off.");
         sub.setTextSize(10.5f);
         sub.setTextColor(AppTheme.textMuted());
         sub.setPadding(0, dp(2), 0, dp(8));
@@ -1911,6 +1914,17 @@ public final class JellyarrActivity extends AppCompatActivity
         btnLp.topMargin = dp(10);
         card.addView(setupBtnGrantAll, btnLp);
 
+        setupBtnSkipPerms = createOutlinePixelButton("SKIP (NOT RECOMMENDED)", AppTheme.textMuted(), AppTheme.textMuted());
+        setupBtnSkipPerms.setTextSize(9.5f);
+        setupBtnSkipPerms.setOnClickListener(v -> {
+            setupSkipPermissions = true;
+            ensureBootstrapStartedIfNeeded();
+            renderSetupOverlayState();
+        });
+        LinearLayout.LayoutParams skipLp = new LinearLayout.LayoutParams(-1, dp(32));
+        skipLp.topMargin = dp(6);
+        card.addView(setupBtnSkipPerms, skipLp);
+
         refreshPermissionsUI();
         return card;
     }
@@ -1959,6 +1973,13 @@ public final class JellyarrActivity extends AppCompatActivity
         return tv;
     }
 
+    /** Notifications (keeps the setup service alive) and no battery restriction, or the user chose to skip them. */
+    private boolean setupPermissionsReady() {
+        if (setupSkipPermissions) return true;
+        return com.jellyarr.app.permissions.AppPermissionManager.isNotificationGranted(this)
+                && com.jellyarr.app.permissions.AppPermissionManager.isBatteryOptimizationExempted(this);
+    }
+
     private void ensureBootstrapStartedIfNeeded() {
         if (controller == null) return;
         boolean initialized = JellyfinBootstrapper.isInitialized(this);
@@ -1968,6 +1989,11 @@ public final class JellyarrActivity extends AppCompatActivity
             boolean hasFailed = (state == JellyfinController.State.FAILED || state == JellyfinController.State.CRASHED)
                     || (lastErr != null && !lastErr.isEmpty() && state != JellyfinController.State.INITIALIZING && state != JellyfinController.State.STARTING);
             if (!hasFailed && state != JellyfinController.State.INITIALIZING && state != JellyfinController.State.STARTING) {
+                if (!setupPermissionsReady()) {
+                    // The first setup downloads ~130 MB and unpacks ~430 MB: Android must not stop it in the background.
+                    Log.i(TAG, "ensureBootstrapStartedIfNeeded: waiting for background / battery permissions");
+                    return;
+                }
                 Log.i(TAG, "ensureBootstrapStartedIfNeeded: initiating automatic Jellyfin runtime extraction & stack start");
                 triggerServerAction(JellyfinServerService.ACTION_START);
                 controller.start(getApplicationContext());
@@ -2061,6 +2087,8 @@ public final class JellyarrActivity extends AppCompatActivity
             }
         } else {
             // Active extraction / verification state
+            boolean waitingForPerms = !initialized && !isInitializing && !isStarting && !setupPermissionsReady();
+            if (setupBtnSkipPerms != null) setupBtnSkipPerms.setVisibility(waitingForPerms ? View.VISIBLE : View.GONE);
             int displayPct = Math.max(isInitializing ? 5 : 0, pct);
             if (setupProgressBar != null) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -2070,11 +2098,13 @@ public final class JellyarrActivity extends AppCompatActivity
                 }
             }
             if (setupProgressText != null) {
-                setupProgressText.setText(displayPct + "%");
+                setupProgressText.setText(waitingForPerms ? "WAITING" : displayPct + "%");
                 setupProgressText.setTextColor(getAccentColor());
             }
             if (setupDetailText != null) {
-                String detail = (msg != null && !msg.isEmpty()) ? msg : (initialized ? "Runtime components fully verified & ready." : "Configuring runtime files...");
+                String detail = waitingForPerms
+                        ? "Waiting for permissions: allow notifications and unrestricted battery use, then the download starts by itself."
+                        : (msg != null && !msg.isEmpty()) ? msg : (initialized ? "Runtime components fully verified & ready." : "Configuring runtime files...");
                 setupDetailText.setText(detail);
                 setupDetailText.setTextColor(initialized ? AppTheme.success() : getSecondaryTextColor());
             }
@@ -2094,8 +2124,8 @@ public final class JellyarrActivity extends AppCompatActivity
             }
 
             // Update stage rows
-            updateSetupStageItem("setup_step_1", "1. Recombining split package archives (asset chunks)", pct >= 35 || initialized, pct > 0 && pct < 35);
-            updateSetupStageItem("setup_step_2", "2. Extracting Jellyarr & Jellyfin Core 12.4.0 ARM64 runtime", pct >= 65 || initialized, pct >= 35 && pct < 65);
+            updateSetupStageItem("setup_step_1", "1. Downloading the Jellyfin runtime (about 130 MB)", pct >= 40 || initialized, pct > 0 && pct < 40);
+            updateSetupStageItem("setup_step_2", "2. Extracting Jellyarr & Jellyfin Core 12.4.0 ARM64 runtime", pct >= 65 || initialized, pct >= 40 && pct < 65);
             updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", pct >= 88 || initialized, pct >= 65 && pct < 88);
             updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", pct >= 95 || initialized, pct >= 88 && pct < 95);
             updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", initialized || pct == 100, pct >= 95 && !initialized);
@@ -13794,6 +13824,9 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private void refreshPermissionsUI() {
+        if (controller != null && !JellyfinBootstrapper.isInitialized(this) && setupPermissionsReady()) {
+            ensureBootstrapStartedIfNeeded();   // the last permission was just granted
+        }
         // 1. Storage
         boolean storageGranted = com.jellyarr.app.permissions.AppPermissionManager.isStorageGranted(this);
         if (permStorageBadge != null) {
@@ -14599,8 +14632,8 @@ public final class JellyarrActivity extends AppCompatActivity
             setupLogSummaryText.setText(message);
         }
 
-        updateSetupStageItem("setup_step_1", "1. Recombining split package archives (asset chunks)", percent >= 35, percent > 0 && percent < 35);
-        updateSetupStageItem("setup_step_2", "2. Extracting Jellyarr & Jellyfin Core 12.4.0 ARM64 runtime", percent >= 65, percent >= 35 && percent < 65);
+        updateSetupStageItem("setup_step_1", "1. Downloading the Jellyfin runtime (about 130 MB)", percent >= 40, percent > 0 && percent < 40);
+        updateSetupStageItem("setup_step_2", "2. Extracting Jellyarr & Jellyfin Core 12.4.0 ARM64 runtime", percent >= 65, percent >= 40 && percent < 65);
         updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", percent >= 88, percent >= 65 && percent < 88);
         updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", percent >= 95, percent >= 88 && percent < 95);
         updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", percent >= 100, percent >= 95 && percent < 100);

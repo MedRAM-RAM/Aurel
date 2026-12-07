@@ -428,7 +428,8 @@ public final class UpdateManager {
                         JSONArray releases = new JSONArray(rawJson);
                         for (int i = 0; i < releases.length(); i++) {
                             JSONObject rel = releases.getJSONObject(i);
-                            if ((rel.optBoolean("prerelease", false) && !beta) || rel.optBoolean("draft", false)) continue;
+                            if ((rel.optBoolean("prerelease", false) && !beta) || rel.optBoolean("draft", false)
+                                    || rel.optString("tag_name", "").startsWith("runtime-")) continue;
                             int code = extractVersionCode(rel);
                             if (code > highestVerCode) {
                                 highestVerCode = code;
