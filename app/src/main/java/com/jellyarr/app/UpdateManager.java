@@ -551,6 +551,8 @@ public final class UpdateManager {
 
     static int extractVersionCode(JSONObject releaseJson) {
         if (releaseJson == null) return -1;
+        // "runtime-*" releases only hold the Jellyfin runtime archive: never an app update
+        if (releaseJson.optString("tag_name", "").startsWith("runtime-")) return -1;
         String body = releaseJson.optString("body", "");
         if (!body.isEmpty()) {
             for (String bLine : body.split("\n")) {

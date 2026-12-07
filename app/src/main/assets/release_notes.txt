@@ -1,4 +1,2 @@
-What's new in 4.10.0
-- Much smaller app: the Jellyfin runtime (about 130 MB) is no longer inside the APK. The app downloads it once during the first setup, with resume and a checksum check. The first setup needs the internet and about 1 GB of free space.
-- The first setup now asks for notifications and unrestricted battery use before the download starts, so Android does not stop it in the background. It starts by itself as soon as both are granted.
-- An already installed Jellyfin is not touched by this update.
+What's new in 4.10.1
+- Fix: the Jellyfin runtime download page (a release that holds no app) could be taken for a newer app version by the update check when beta updates are on. It is now ignored.
