@@ -1,3 +1,4 @@
-What's new in 4.9.0
-- Live Trakt scrobble: while you watch, in Jellyfin or in Stremio / Nuvio through the Jellyarr addon, Trakt shows the title as watching now and keeps your real progress (start, pause, stop; checked every 15 seconds). Stopping at 80 % or more counts as watched. A switch and a "now watching" line are on the Trakt page.
-- Stremio / Nuvio addon 1.4.0: where you are in a movie or episode is saved in Jellyfin every 30 seconds, so Jellyfin's "continue watching" follows what you watch in Stremio / Nuvio.
+What's new in 4.10.0
+- Much smaller app: the Jellyfin runtime (about 130 MB) is no longer inside the APK. The app downloads it once during the first setup, with resume and a checksum check. The first setup needs the internet and about 1 GB of free space.
+- The first setup now asks for notifications and unrestricted battery use before the download starts, so Android does not stop it in the background. It starts by itself as soon as both are granted.
+- An already installed Jellyfin is not touched by this update.
