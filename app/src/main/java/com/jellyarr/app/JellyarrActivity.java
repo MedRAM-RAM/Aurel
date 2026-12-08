@@ -625,8 +625,8 @@ public final class JellyarrActivity extends AppCompatActivity
 
     @Override
     public void onBackPressed() {
-        if (sideDrawerOpen) {
-            closeSideDrawer();
+        if (sideDrawer().isOpen()) {
+            sideDrawer().close();
             return;
         }
         // A Radarr / Sonarr page opened from Discover: Back closes it and returns to Discover.
@@ -692,7 +692,7 @@ public final class JellyarrActivity extends AppCompatActivity
             statusBarInsetTop = statusBarInset.top;
             statusBarInsetBottom = navBarInset.bottom;
             applyTopInsets();
-            applyDrawerInsets(statusBarInset.top, navBarInset.bottom);
+            sideDrawer().applyInsets(statusBarInset.top);
             if (bottomNavLayout != null) {
                 ViewGroup.LayoutParams blp = bottomNavLayout.getLayoutParams();
                 if (blp instanceof FrameLayout.LayoutParams) {
@@ -822,11 +822,6 @@ public final class JellyarrActivity extends AppCompatActivity
         // Library / Sonarr / Radarr / Transmission / Prowlarr screens are built on demand (see ensureServiceTab),
         // which keeps start-up and theme changes fast.
 
-        cachedPlaceholderView = buildPlaceholderView();
-        cachedPlaceholderView.setVisibility(View.GONE);
-        contentContainer.addView(cachedPlaceholderView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
         // Dedicated Full-Screen Setup / Loading Overlay (placed on top of tabs)
         setupOverlayView = setupOverlay().build();
         contentContainer.addView(setupOverlayView, new FrameLayout.LayoutParams(
@@ -836,7 +831,7 @@ public final class JellyarrActivity extends AppCompatActivity
         bottomNavLayout = buildBottomNavBar();
         bottomNavLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
             if (b - t != ob - ot) {
-                syncDrawerBottomMargin();
+                sideDrawer().syncBottomMargin();
                 updateContentInsetsForTab();
             }
         });
@@ -849,7 +844,7 @@ public final class JellyarrActivity extends AppCompatActivity
         FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         navLp.setMargins(dp(14), 0, dp(14), dp(10) + statusBarInsetBottom);
         shell.addView(bottomNavLayout, navLp);
-        buildSideDrawer(shell);
+        sideDrawer().build(shell);
         return shell;
     }
 
@@ -873,7 +868,7 @@ public final class JellyarrActivity extends AppCompatActivity
         logo.setClickable(true);
         logo.setFocusable(true);
         logo.setBackground(UiKit.rowRipple(this));
-        logo.setOnClickListener(v -> toggleSideDrawer());
+        logo.setOnClickListener(v -> sideDrawer().toggle());
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(44), dp(44));
         logoParams.setMarginEnd(dp(6));
         header.addView(logo, logoParams);
@@ -943,7 +938,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 UiKit.shape(this, 0xFFFFFFFF, 0, 20)));
         tab.setOnClickListener(v -> {
             if (tabIndex == -1) {
-                toggleSideDrawer();
+                sideDrawer().toggle();
                 return;
             }
             if (activeTab == tabIndex) {
@@ -998,7 +993,7 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private void updateBottomNavSelection() {
-        updateDrawerSelection();
+        sideDrawer().updateSelection();
         if (bottomNavLayout == null) return;
         for (int i = 0; i < bottomNavLayout.getChildCount(); i++) {
             View child = bottomNavLayout.getChildAt(i);
@@ -1287,12 +1282,6 @@ public final class JellyarrActivity extends AppCompatActivity
             if (show && cachedDiscoverView.getVisibility() != View.VISIBLE && discoverView != null) discoverView.refresh();
             cachedDiscoverView.setVisibility(show ? View.VISIBLE : View.GONE);
         }
-        if (cachedPlaceholderView != null) {
-            boolean ph = activeTab >= PLACEHOLDER_TAB_BASE && activeTab != TAB_RADARR && activeTab != TAB_TRANSMISSION
-                    && activeTab != TAB_PROWLARR;
-            cachedPlaceholderView.setVisibility(ph ? View.VISIBLE : View.GONE);
-            if (ph) showPlaceholderFor(activeTab);
-        }
         updateServiceGate();
 
         if (activeTab == 0) {
@@ -1480,12 +1469,10 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private com.jellyarr.app.ui.home.HomeDashboard homeDashboard;
-    private com.jellyarr.app.ui.shell.DrawerMenu drawerMenu;
-    private static final int DRAWER_W = 296;
 
     /** Shows one tab (drawer, dashboard tiles). */
     private void selectTab(int tab) {
-        closeSideDrawer();
+        sideDrawer().close();
         if (activeTab == tab) return;
         returnToDiscover = false;
         activeTab = tab;
@@ -1647,297 +1634,40 @@ public final class JellyarrActivity extends AppCompatActivity
         if (bottomNavLayout == null) return;
         bottomNavLayout.removeAllViews();
         populateNavTabs(bottomNavLayout);
-        rebuildDrawerItems();
+        sideDrawer().rebuildItems();
         updateBottomNavSelection();
     }
 
-    // -- Icon-only side drawer (Library / Sonarr), opened from the "Menu" item of the bottom bar ----
+    // -- Side drawer and swipe gesture: ui/shell/SideDrawer.kt --------------------------------------
 
-    private FrameLayout sideDrawerScrim;
-    private LinearLayout sideDrawerPanel;
-    private LinearLayout sideDrawerItems;
-    private boolean sideDrawerOpen = false;
+    private com.jellyarr.app.ui.shell.SideDrawer sideDrawer;
 
-    private static final int PLACEHOLDER_TAB_BASE = 10;
-    private static final String[] PLACEHOLDER_NAMES = {"Radarr", "Prowlarr", "Transmission"};
-    private static final int[] PLACEHOLDER_ICONS = {R.drawable.logo_radarr, R.drawable.logo_prowlarr,
-            R.drawable.logo_transmission};
-
-    private static void applyColorLogoState(ImageView iv, boolean active) {
-        com.jellyarr.app.ui.ServiceLooks.applyColorLogoState(iv, active);
-    }
-    private View cachedPlaceholderView;
-    private ImageView placeholderIcon;
-    private TextView placeholderTitle;
-
-    private void buildSideDrawer(FrameLayout shell) {
-        sideDrawerScrim = new FrameLayout(this);
-        sideDrawerScrim.setBackgroundColor(0x99000000);
-        sideDrawerScrim.setVisibility(View.GONE);
-        sideDrawerScrim.setAlpha(0f);
-        sideDrawerScrim.setOnClickListener(v -> closeSideDrawer());
-        shell.addView(sideDrawerScrim, new FrameLayout.LayoutParams(-1, -1));
-
-        sideDrawerPanel = new LinearLayout(this);
-        sideDrawerPanel.setOrientation(LinearLayout.VERTICAL);
-        sideDrawerPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        sideDrawerPanel.setBackground(drawerBackground());
-        sideDrawerPanel.setPadding(0, dp(20), 0, dp(12));
-        sideDrawerPanel.setVisibility(View.GONE);
-        sideDrawerPanel.setClickable(true);
-        sideDrawerPanel.setElevation(dp(12));
-        final float[] downX = new float[1];
-        sideDrawerPanel.setOnTouchListener((v, ev) -> {
-            if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) downX[0] = ev.getRawX();
-            else if (ev.getAction() == android.view.MotionEvent.ACTION_MOVE
-                    && (ev.getRawX() - downX[0]) * drawerOffscreenSign() > dp(36)) {
-                closeSideDrawer();
-                return true;
-            }
-            return false;
-        });
-        drawerMenu = new com.jellyarr.app.ui.shell.DrawerMenu(this, tab -> {
-            selectTab(tab);
-            return kotlin.Unit.INSTANCE;
-        });
-        drawerMenu.setFooter("Jellyarr v" + com.termux.BuildConfig.VERSION_NAME);
-        sideDrawerItems = new LinearLayout(this);   // kept for older code paths; the list is drawn by DrawerMenu
-        sideDrawerPanel.addView(drawerMenu.getView(), new LinearLayout.LayoutParams(-1, -1));
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(DRAWER_W), -1);
-        plp.gravity = Gravity.START;
-        shell.addView(sideDrawerPanel, plp);
-        rebuildDrawerItems();
-    }
-
-    /** Shared empty page for the services whose tab is not built yet. */
-    private View buildPlaceholderView() {
-        FrameLayout wrap = new FrameLayout(this);
-        wrap.setBackgroundColor(AppTheme.bg());
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        placeholderIcon = new ImageView(this);
-        placeholderIcon.setColorFilter(AppTheme.textMuted());
-        col.addView(placeholderIcon, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        placeholderTitle = new TextView(this);
-        placeholderTitle.setTextSize(16f);
-        placeholderTitle.setTextColor(AppTheme.text());
-        placeholderTitle.setTypeface(UiKit.BOLD);
-        placeholderTitle.setPadding(0, dp(14), 0, dp(4));
-        col.addView(placeholderTitle);
-        TextView soon = UiKit.caption(this, "Coming soon");
-        col.addView(soon);
-        wrap.addView(col, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        return wrap;
-    }
-
-    private void showPlaceholderFor(int tab) {
-        int i = tab - PLACEHOLDER_TAB_BASE;
-        if (i < 0 || i >= PLACEHOLDER_NAMES.length || placeholderIcon == null) return;
-        placeholderIcon.setImageResource(PLACEHOLDER_ICONS[i]);
-        placeholderTitle.setText(PLACEHOLDER_NAMES[i]);
+    private com.jellyarr.app.ui.shell.SideDrawer sideDrawer() {
+        if (sideDrawer == null) {
+            sideDrawer = new com.jellyarr.app.ui.shell.SideDrawer(this, new com.jellyarr.app.ui.shell.SideDrawer.Host() {
+                @Override public void selectTab(int tab) { JellyarrActivity.this.selectTab(tab); }
+                @Override public int activeTab() { return activeTab; }
+                @Override public boolean isMediaStackEnabled() { return JellyarrActivity.this.isMediaStackEnabled(); }
+                @Override public boolean isSetupShowing() { return JellyarrActivity.this.isSetupShowing(); }
+                @Override public int bottomInset() { return bottomNavLayout == null ? 0 : floatingNavInset(); }
+                @Override public boolean dispatchSuper(android.view.MotionEvent ev) { return JellyarrActivity.super.dispatchTouchEvent(ev); }
+            });
+        }
+        return sideDrawer;
     }
 
     private boolean isDrawerTab(int tab) {
-        return tab == 5 || tab == 6 || tab >= PLACEHOLDER_TAB_BASE || (tab == 2 && isMediaStackEnabled());
+        return tab == 5 || tab == 6 || tab >= 10 || (tab == 2 && isMediaStackEnabled());
     }
 
     private boolean isRtlLayout() {
         return getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
     }
 
-    /** Direction the drawer slides toward when hidden: -1 = off the left edge (LTR), +1 = off the right edge (RTL). */
-    private int drawerOffscreenSign() {
-        return isRtlLayout() ? 1 : -1;
-    }
-
-    /** Card-coloured panel whose rounded corners and hairline face the content, in both LTR and RTL. */
-    private android.graphics.drawable.Drawable drawerBackground() {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(AppTheme.card());
-        float r = dp(20);
-        // corner order: top-left, top-right, bottom-right, bottom-left (x,y pairs)
-        g.setCornerRadii(isRtlLayout()
-                ? new float[]{r, r, 0, 0, 0, 0, r, r}
-                : new float[]{0, 0, r, r, r, r, 0, 0});
-        g.setStroke(dp(1), AppTheme.outline());
-        return g;
-    }
-
-    private void applyDrawerInsets(int top, int bottom) {
-        if (sideDrawerPanel != null) sideDrawerPanel.setPadding(0, top + dp(20), 0, dp(12));
-    }
-
-    private void rebuildDrawerItems() {
-        if (drawerMenu == null) return;
-        java.util.List<com.jellyarr.app.ui.shell.DrawerMenu.Item> items = new java.util.ArrayList<>();
-        boolean stack = isMediaStackEnabled();
-        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(0, R.drawable.ic_home, "Dashboard", "Media"));
-        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(5, R.drawable.logo_jellyfin, "Jellyfin Library", "Media", true));
-        if (stack) {
-            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_DISCOVER, R.drawable.ic_discover, "Discover", "Media"));
-            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(1, R.drawable.ic_services, "Media", "Media"));
-            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(6, R.drawable.logo_sonarr, "Sonarr", "Services", true));
-            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_RADARR, R.drawable.logo_radarr, "Radarr", "Services", true));
-            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_PROWLARR, R.drawable.logo_prowlarr, "Prowlarr", "Services", true));
-            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_TRANSMISSION, R.drawable.logo_transmission, "Transmission", "Services", true));
-        }
-        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(2, R.drawable.ic_activity, "Activity", "System"));
-        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(3, R.drawable.ic_settings, "Settings", "System"));
-        drawerMenu.setItems(items);
-        updateDrawerSelection();
-    }
-
-    private void updateDrawerSelection() {
-        if (drawerMenu != null) drawerMenu.setSelected(activeTab);
-    }
-
-    private float edgeDownX, edgeDownY;
-    private long edgeDownTime;
-    private boolean edgeTracking = false;
-    private boolean swallowDrawerGesture = false;
-    private final int[] swipeHitLoc = new int[2];
-
-    /**
-     * True when the finger landed on something that scrolls or drags sideways (chip rows, sliders,
-     * seek bars, pagers, horizontal lists, wide tables...). Walks the visible view tree under the
-     * raw touch point, so tab views do not need to cooperate beyond tagging custom scrollers "h-scroll".
-     */
-    private boolean touchStartsOnHorizontalScroller(float rawX, float rawY) {
-        Window w = getWindow();
-        View root = w != null ? w.getDecorView() : null;
-        return root != null && blocksDrawerSwipe(root, Math.round(rawX), Math.round(rawY), 0);
-    }
-
-    private boolean blocksDrawerSwipe(View v, int x, int y, int depth) {
-        if (v == null || depth > 80 || v.getVisibility() != View.VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) return false;
-        if (v == sideDrawerPanel || v == sideDrawerScrim) return false;
-        v.getLocationOnScreen(swipeHitLoc);
-        if (x < swipeHitLoc[0] || y < swipeHitLoc[1]
-                || x >= swipeHitLoc[0] + v.getWidth() || y >= swipeHitLoc[1] + v.getHeight()) return false;
-        if (v instanceof HorizontalScrollView || v instanceof android.widget.AbsSeekBar
-                || "h-scroll".equals(v.getTag())
-                || v.canScrollHorizontally(1) || v.canScrollHorizontally(-1)) return true;
-        String cls = v.getClass().getName();
-        if (cls.contains("ViewPager") || cls.endsWith("Slider")) return true;
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = g.getChildCount() - 1; i >= 0; i--) {
-                if (blocksDrawerSwipe(g.getChildAt(i), x, y, depth + 1)) return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Swipe anywhere: a clearly horizontal fling toward the inside (rightwards in LTR, leftwards in RTL)
-     * opens the drawer; the opposite fling closes it. Gestures that start on a horizontal scroller,
-     * during setup, or with more than one finger are left to the views.
-     */
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-        int action = ev.getActionMasked();
-        if (swallowDrawerGesture) {
-            // The rest of a gesture that opened / closed the drawer belongs to nobody else.
-            if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
-                swallowDrawerGesture = false;
-            }
-            if (action != android.view.MotionEvent.ACTION_DOWN) return true;
-            swallowDrawerGesture = false;
-        }
-        try {
-            if (sideDrawerPanel != null) {
-                int slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
-                boolean rtl = isRtlLayout();
-                switch (action) {
-                    case android.view.MotionEvent.ACTION_DOWN: {
-                        boolean setupShowing = isSetupShowing();
-                        edgeDownX = ev.getRawX();
-                        edgeDownY = ev.getRawY();
-                        edgeDownTime = ev.getEventTime();
-                        edgeTracking = !setupShowing
-                                && (sideDrawerOpen || !touchStartsOnHorizontalScroller(edgeDownX, edgeDownY));
-                        break;
-                    }
-                    case android.view.MotionEvent.ACTION_POINTER_DOWN:
-                        edgeTracking = false;
-                        break;
-                    case android.view.MotionEvent.ACTION_MOVE: {
-                        if (!edgeTracking) break;
-                        float dx = ev.getRawX() - edgeDownX;
-                        float dy = ev.getRawY() - edgeDownY;
-                        if (Math.abs(dy) > slop * 2 && Math.abs(dy) > Math.abs(dx)) {
-                            edgeTracking = false;   // vertical scroll: never steal it later
-                            break;
-                        }
-                        boolean quick = ev.getEventTime() - edgeDownTime < 700;
-                        if (quick && Math.abs(dx) > Math.max(slop * 4, dp(48)) && Math.abs(dx) > Math.abs(dy) * 2.5f) {
-                            boolean inward = rtl ? dx < 0 : dx > 0;
-                            edgeTracking = false;
-                            if (sideDrawerOpen != inward) {
-                                if (inward) openSideDrawer(); else closeSideDrawer();
-                                android.view.MotionEvent c = android.view.MotionEvent.obtain(ev);
-                                c.setAction(android.view.MotionEvent.ACTION_CANCEL);
-                                super.dispatchTouchEvent(c);
-                                c.recycle();
-                                swallowDrawerGesture = true;
-                                return true;
-                            }
-                        }
-                        break;
-                    }
-                    case android.view.MotionEvent.ACTION_UP:
-                    case android.view.MotionEvent.ACTION_CANCEL:
-                        edgeTracking = false;
-                        break;
-                    default:
-                        break;
-                }
-            }
-        } catch (Throwable ignored) {}
+        if (sideDrawer().onTouch(ev)) return true;
         return super.dispatchTouchEvent(ev);
-    }
-
-    private void toggleSideDrawer() {
-        if (sideDrawerOpen) closeSideDrawer(); else openSideDrawer();
-    }
-
-    /** Keeps the drawer and its scrim above the bottom navigation bar so they never cover it. */
-    private void syncDrawerBottomMargin() {
-        if (sideDrawerPanel == null || sideDrawerScrim == null || bottomNavLayout == null) return;
-        int h = floatingNavInset();
-        View[] vs = {sideDrawerPanel, sideDrawerScrim};
-        for (View v : vs) {
-            ViewGroup.LayoutParams lp = v.getLayoutParams();
-            if (lp instanceof FrameLayout.LayoutParams && ((FrameLayout.LayoutParams) lp).bottomMargin != h) {
-                ((FrameLayout.LayoutParams) lp).bottomMargin = h;
-                v.setLayoutParams(lp);
-            }
-        }
-    }
-
-    private void openSideDrawer() {
-        if (sideDrawerPanel == null || sideDrawerOpen) return;
-        syncDrawerBottomMargin();
-        sideDrawerOpen = true;
-        updateDrawerSelection();
-        sideDrawerScrim.setVisibility(View.VISIBLE);
-        sideDrawerPanel.setVisibility(View.VISIBLE);
-        sideDrawerPanel.setTranslationX(drawerOffscreenSign() * dp(DRAWER_W));
-        sideDrawerScrim.animate().alpha(1f).setDuration(200).start();
-        sideDrawerPanel.animate().translationX(0f).setDuration(220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-    }
-
-    private void closeSideDrawer() {
-        if (sideDrawerPanel == null || !sideDrawerOpen) return;
-        sideDrawerOpen = false;
-        sideDrawerScrim.animate().alpha(0f).setDuration(180).withEndAction(() -> {
-            if (!sideDrawerOpen) sideDrawerScrim.setVisibility(View.GONE);
-        }).start();
-        sideDrawerPanel.animate().translationX(drawerOffscreenSign() * dp(DRAWER_W)).setDuration(180).withEndAction(() -> {
-            if (!sideDrawerOpen) sideDrawerPanel.setVisibility(View.GONE);
-        }).start();
     }
 
     // -- Media tab (services): ui/services/ServicesTab.kt ------------------------------------------
