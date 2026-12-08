@@ -1,4 +1,4 @@
-What's new in 4.22.0
+What's new in 4.23.0
 
-- Under the hood: the on/off switch control, the download-history tracker and the process-exit supervisor moved to Kotlin.
+- Under the hood: the stack-linking engine (Radarr / Sonarr / Prowlarr / Transmission wiring and the recommended indexers) and the one-time cleanup of removed features moved out of the services manager into Kotlin (about 350 lines).
 - No visible change.

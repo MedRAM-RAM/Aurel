@@ -482,8 +482,8 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             NetworkPolicyEnforcer.start(appContext, this);
             NetworkRecovery.start(appContext, this);
             ExitDiagnostics.install(appContext, this);
-            serviceExecutor.execute(this::removeLegacyTunnel);
-            serviceExecutor.execute(this::removeLegacyTorrServer);
+            serviceExecutor.execute(() -> new LegacyCleanup(appContext, this).removeTunnel());
+            serviceExecutor.execute(() -> new LegacyCleanup(appContext, this).removeTorrServer());
         } catch (Throwable t) {
             Log.w(TAG, "Failed to start automation watchers: " + t.getMessage());
         }
@@ -2297,242 +2297,15 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         });
     }
 
-    public boolean wireRadarr(StringBuilder log) {
-        if (!isPortOccupied(7878)) {
-            log.append("[SKIP] Radarr is not running (Port 7878 offline)\n");
-            return false;
-        }
-        String radarrKey = getServiceApiKey("radarr");
-        if (radarrKey == null) {
-            log.append("[FAIL] Could not read Radarr API key\n");
-            return false;
-        }
-        File movies = MediaStorageManager.getInstance(appContext).getMoviesDir();
-        if (!movies.exists()) movies.mkdirs();
+    private StackWiring wiring() { return new StackWiring(appContext, this); }
 
-        // 1. Root folder configuration
-        if (!hasRootFolder(7878, radarrKey, movies.getAbsolutePath())) {
-            if (postJson("http://127.0.0.1:7878/api/v3/rootfolder?apiKey=" + radarrKey,
-                    "{\"path\":\"" + movies.getAbsolutePath() + "\"}")) {
-                log.append("[OK] Radarr root folder linked -> ").append(movies.getAbsolutePath()).append("\n");
-            } else {
-                log.append("[WARN] Radarr root folder linking pending\n");
-            }
-        } else {
-            log.append("[OK] Radarr root folder verified -> ").append(movies.getAbsolutePath()).append("\n");
-        }
+    public boolean wireRadarr(StringBuilder log) { return wiring().radarr(log); }
 
-        // 2. Discover and auto-import existing movies from disk
-        ArrLibraryImport.movies(7878, radarrKey, movies, log);
+    public boolean wireSonarr(StringBuilder log) { return wiring().sonarr(log); }
 
-        // 3. Configure Media Management (Atomic move / Hardlinks)
-        configureMediaManagement(7878, radarrKey, MediaStorageManager.getInstance(appContext).isHardlinkSupported());
+    public boolean wireProwlarr(StringBuilder log) { return wiring().prowlarr(log); }
 
-        // 4. Link Transmission if running
-        if (isPortOccupied(9091)) {
-            ensureTransmissionClient(7878, radarrKey, "radarr", log); repairIndexerDownloadClients(7878, radarrKey, log);
-        }
-
-        // 5. Link into Prowlarr if running
-        if (isPortOccupied(9696)) {
-            String prowlarrKey = getServiceApiKey("prowlarr");
-            if (prowlarrKey != null) {
-                if (!hasProwlarrApp(prowlarrKey, "Radarr")) {
-                    String body = buildProwlarrAppJson("Radarr", "http://127.0.0.1:7878", radarrKey, "RadarrSettings");
-                    if (postJson("http://127.0.0.1:9696/api/v1/applications?apiKey=" + prowlarrKey, body)) {
-                        log.append("[OK] Radarr registered in Prowlarr\n");
-                    }
-                } else {
-                    log.append("[OK] Radarr verified in Prowlarr\n");
-                }
-                postJson("http://127.0.0.1:9696/api/v1/command?apiKey=" + prowlarrKey, "{\"name\":\"ApplicationIndexerSync\"}");
-            }
-        }
-
-        // 6. Enforce Quality Profiles & Custom Formats (No 4K, Strictly 720p/1080p, Max < 20GB, IMAX, HDR, x265, x264, Hindi-English)
-        // Once the user applied Setup presets, quality and size are theirs: the old built-in rules (no 4K,
-        // 100 MB/min cap, delete 4K profiles) would undo them on every sync.
-        if (StackPresets.wasApplied(appContext)) {
-            log.append("[OK] Radarr quality: managed by Setup presets\n");
-        } else {
-            ArrQuality.configureRadarr(radarrKey, log);
-        }
-
-        return true;
-    }
-
-    public boolean wireSonarr(StringBuilder log) {
-        if (!isPortOccupied(8989)) {
-            log.append("[SKIP] Sonarr is not running (Port 8989 offline)\n");
-            return false;
-        }
-        String sonarrKey = getServiceApiKey("sonarr");
-        if (sonarrKey == null) {
-            log.append("[FAIL] Could not read Sonarr API key\n");
-            return false;
-        }
-        File tv = MediaStorageManager.getInstance(appContext).getTvDir();
-        if (!tv.exists()) tv.mkdirs();
-
-        // 1. Root folder configuration
-        if (!hasRootFolder(8989, sonarrKey, tv.getAbsolutePath())) {
-            if (postJson("http://127.0.0.1:8989/api/v3/rootfolder?apiKey=" + sonarrKey,
-                    "{\"path\":\"" + tv.getAbsolutePath() + "\"}")) {
-                log.append("[OK] Sonarr root folder linked -> ").append(tv.getAbsolutePath()).append("\n");
-            } else {
-                log.append("[WARN] Sonarr root folder linking pending\n");
-            }
-        } else {
-            log.append("[OK] Sonarr root folder verified -> ").append(tv.getAbsolutePath()).append("\n");
-        }
-
-        // 2. Discover and auto-import existing series from disk
-        ArrLibraryImport.series(8989, sonarrKey, tv, log);
-
-        // 3. Configure Media Management
-        configureMediaManagement(8989, sonarrKey, MediaStorageManager.getInstance(appContext).isHardlinkSupported());
-
-        // 4. Link Transmission if running
-        if (isPortOccupied(9091)) {
-            ensureTransmissionClient(8989, sonarrKey, "sonarr", log); repairIndexerDownloadClients(8989, sonarrKey, log);
-        }
-
-        // 5. Link into Prowlarr if running
-        if (isPortOccupied(9696)) {
-            String prowlarrKey = getServiceApiKey("prowlarr");
-            if (prowlarrKey != null) {
-                if (!hasProwlarrApp(prowlarrKey, "Sonarr")) {
-                    String body = buildProwlarrAppJson("Sonarr", "http://127.0.0.1:8989", sonarrKey, "SonarrSettings");
-                    if (postJson("http://127.0.0.1:9696/api/v1/applications?apiKey=" + prowlarrKey, body)) {
-                        log.append("[OK] Sonarr registered in Prowlarr\n");
-                    }
-                } else {
-                    log.append("[OK] Sonarr verified in Prowlarr\n");
-                }
-                postJson("http://127.0.0.1:9696/api/v1/command?apiKey=" + prowlarrKey, "{\"name\":\"ApplicationIndexerSync\"}");
-            }
-        }
-
-        // 6. Enforce Quality Profiles & Custom Formats (No 4K, Strictly 720p/1080p, Max < 20GB, IMAX, HDR, x265, x264, Hindi-English)
-        // Once the user applied Setup presets, quality and size are theirs: the old built-in rules (no 4K,
-        // 100 MB/min cap, delete 4K profiles) would undo them on every sync.
-        if (StackPresets.wasApplied(appContext)) {
-            log.append("[OK] Sonarr quality: managed by Setup presets\n");
-        } else {
-            ArrQuality.configureSonarr(sonarrKey, log);
-        }
-
-        return true;
-    }
-
-    public boolean wireProwlarr(StringBuilder log) {
-        if (!isPortOccupied(9696)) {
-            log.append("[SKIP] Prowlarr is not running (Port 9696 offline)\n");
-            return false;
-        }
-        String prowlarrKey = getServiceApiKey("prowlarr");
-        if (prowlarrKey == null) {
-            log.append("[FAIL] Could not read Prowlarr API key\n");
-            return false;
-        }
-
-        syncRecommendedIndexers(prowlarrKey, log);
-
-        // Link into Radarr if running
-        if (isPortOccupied(7878)) {
-            String radarrKey = getServiceApiKey("radarr");
-            if (radarrKey != null) {
-                ensureProwlarrApp(prowlarrKey, "Radarr", "http://127.0.0.1:7878", radarrKey, "RadarrSettings");
-                cleanupRadarrCorruptIndexers(radarrKey);
-                log.append("[OK] Radarr configured in Prowlarr (fullSync)\n");
-            }
-        }
-
-        // Link into Sonarr if running
-        if (isPortOccupied(8989)) {
-            String sonarrKey = getServiceApiKey("sonarr");
-            if (sonarrKey != null) {
-                ensureProwlarrApp(prowlarrKey, "Sonarr", "http://127.0.0.1:8989", sonarrKey, "SonarrSettings");
-                log.append("[OK] Sonarr configured in Prowlarr (fullSync)\n");
-            }
-        }
-
-        // Ensure obsolete Byparr proxy is purged from Prowlarr
-        removeProwlarrProxy(prowlarrKey, "Byparr");
-
-        // Wire native in-app Chromium solver proxy (listening on 127.0.0.1:8191)
-        if (isPortOccupied(8191)) {
-            int cfTagId = ensureProwlarrTag(prowlarrKey, "flaresolverr");
-            if (!hasProwlarrProxy(prowlarrKey, "FlareSolverr")) {
-                String proxyBody = buildFlareSolverrProxyJson("FlareSolverr", "http://127.0.0.1:8191/", 60, cfTagId);
-                if (postJson("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=" + prowlarrKey, proxyBody)) {
-                    log.append("[OK] Native Cloudflare Solver registered in Prowlarr\n");
-                } else {
-                    log.append("[WARN] Failed to register Native Cloudflare Solver in Prowlarr\n");
-                }
-            } else {
-                ensureProxyTagged(prowlarrKey, "FlareSolverr", cfTagId);
-                log.append("[OK] Native Cloudflare Solver already active in Prowlarr\n");
-            }
-            ensureIndexersTagged(prowlarrKey, cfTagId);
-        }
-
-        // Trigger sync command to push indexers to Radarr and Sonarr
-        postJson("http://127.0.0.1:9696/api/v1/command?apiKey=" + prowlarrKey, "{\"name\":\"ApplicationIndexerSync\"}");
-        log.append("[OK] ApplicationIndexerSync triggered\n");
-        return true;
-    }
-
-    public boolean wireTransmission(StringBuilder log) {
-        if (!isPortOccupied(9091)) {
-            log.append("[SKIP] Transmission is not running (Port 9091 offline)\n");
-            return false;
-        }
-        MediaStorageManager.getInstance(appContext).setTransmissionSessionLimits(true, 0.0);
-        log.append("[OK] Transmission session configured\n");
-
-        // Link into Radarr if running
-        if (isPortOccupied(7878)) {
-            String radarrKey = getServiceApiKey("radarr");
-            if (radarrKey != null) {
-                ensureTransmissionClient(7878, radarrKey, "radarr", log); repairIndexerDownloadClients(7878, radarrKey, log);
-            }
-        }
-
-        // Link into Sonarr if running
-        if (isPortOccupied(8989)) {
-            String sonarrKey = getServiceApiKey("sonarr");
-            if (sonarrKey != null) {
-                ensureTransmissionClient(8989, sonarrKey, "sonarr", log); repairIndexerDownloadClients(8989, sonarrKey, log);
-            }
-        }
-
-        return true;
-    }
-
-    private boolean hasProwlarrProxy(String apiKey, String name) {
-        try {
-            String resp = httpGet("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=" + apiKey);
-            return resp != null && resp.contains("\"" + name + "\"");
-        } catch (Exception e) { return false; }
-    }
-
-    private void removeProwlarrProxy(String apiKey, String name) {
-        try {
-            String resp = httpGet("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=" + apiKey);
-            if (resp == null || !resp.contains(name)) return;
-            org.json.JSONArray arr = new org.json.JSONArray(resp);
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject obj = arr.optJSONObject(i);
-                if (obj != null && name.equalsIgnoreCase(obj.optString("name"))) {
-                    int id = obj.optInt("id", -1);
-                    if (id > 0) {
-                        httpDelete("http://127.0.0.1:9696/api/v1/indexerproxy/" + id + "?apiKey=" + apiKey);
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
+    public boolean wireTransmission(StringBuilder log) { return wiring().transmission(log); }
 
     public interface AutoWireProgress { void onStep(String line); }
 
@@ -2683,80 +2456,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         scheduleAutoWireDebounced(2000);
     }
 
-    private boolean syncRecommendedIndexers(String prowlarrKey, StringBuilder log) {
-        try {
-            // Check existing indexers
-            String existing = httpGet("http://127.0.0.1:9696/api/v1/indexer?apiKey=" + prowlarrKey);
-            String existingLower = (existing != null) ? existing.toLowerCase(Locale.ROOT) : "";
-
-            // Fetch available indexer schemas
-            String schemaResp = httpGet("http://127.0.0.1:9696/api/v1/indexer/schema?apiKey=" + prowlarrKey);
-            if (schemaResp == null || !schemaResp.trim().startsWith("[")) {
-                log.append("[WARN] Prowlarr schema fetch skipped\n");
-                return false;
-            }
-
-            int cfTagId = ensureProwlarrTag(prowlarrKey, "flaresolverr");
-
-            org.json.JSONArray schemas = new org.json.JSONArray(schemaResp);
-            String[] targetIndexers = {"1337x", "uindex", "EZTV", "TorrentGalaxy", "YTS", "LimeTorrents"};
-            int added = 0;
-
-            for (String target : targetIndexers) {
-                String tLower = target.toLowerCase(Locale.ROOT);
-                if (existingLower.contains("\"name\":\"" + tLower + "\"") ||
-                    existingLower.contains("\"definitionname\":\"" + tLower + "\"") ||
-                    existingLower.contains("\"sortname\":\"" + tLower + "\"")) {
-                    continue;
-                }
-
-                for (int i = 0; i < schemas.length(); i++) {
-                    org.json.JSONObject item = schemas.getJSONObject(i);
-                    String name = item.optString("name", "");
-                    String def = item.optString("definitionName", "");
-                    if (target.equalsIgnoreCase(name) || target.equalsIgnoreCase(def)) {
-                        item.put("enable", true);
-                        item.put("appProfileId", 1);
-                        item.put("priority", 25);
-
-                        String lowerName = name.toLowerCase(Locale.ROOT);
-                        String lowerDef = def.toLowerCase(Locale.ROOT);
-                        String raw = item.toString().toLowerCase(Locale.ROOT);
-                        if (cfTagId > 0 && (lowerName.contains("1337x") || lowerDef.contains("1337x") ||
-                                            lowerName.contains("uindex") || lowerDef.contains("uindex") ||
-                                            lowerName.contains("52bt") || lowerDef.contains("52bt") ||
-                                            lowerName.contains("kickass") || lowerDef.contains("kickass") ||
-                                            lowerName.contains("torrentdownload") || lowerDef.contains("torrentdownload") ||
-                                            raw.contains("flaresolverr") || raw.contains("cloudflare"))) {
-                            org.json.JSONArray tags = new org.json.JSONArray();
-                            tags.put(cfTagId);
-                            item.put("tags", tags);
-                        }
-
-                        if (postJson("http://127.0.0.1:9696/api/v1/indexer?apiKey=" + prowlarrKey, item.toString())) {
-                            added++;
-                            log.append("[OK] Added indexer: ").append(target).append("\n");
-                        }
-                        break;
-                    }
-                }
-            }
-
-            if (added > 0) {
-                postJson("http://127.0.0.1:9696/api/v1/command?apiKey=" + prowlarrKey, "{\"name\":\"ApplicationIndexerSync\"}");
-                log.append("[OK] Synced indexers into Radarr & Sonarr\n");
-                return true;
-            } else {
-                log.append("[OK] All recommended indexers present\n");
-                return true;
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "syncRecommendedIndexers error: " + t.getMessage());
-            log.append("[WARN] Indexers auto-sync skipped: ").append(t.getMessage()).append("\n");
-            return false;
-        }
-    }
-
     public interface AutoWireCallback {
         void onResult(boolean success, String statusMessage);
     }
@@ -2768,65 +2467,12 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
     // -- Helpers -------------------------------------------------------------
 
-    private String extractApiKey(String urlStr) { return ArrHttp.extractApiKey(urlStr); }
-
     // Local API calls of the auto-wire engine: ArrApi.kt (HTTP helpers: ArrHttp.kt)
-
-    private String getApiPrefix(int port) { return ArrApi.prefix(port); }
-
-    private boolean verifyApiKey(int port, String apiKey) { return ArrApi.verifyApiKey(port, apiKey); }
-
-    private boolean verifyIndexersSynced(int port, String apiKey) { return ArrApi.verifyIndexersSynced(port, apiKey); }
 
     public String readApiKey(File configXml) { return ArrApi.readApiKey(configXml); }
 
     public String getServiceApiKey(String serviceId) { return ArrApi.serviceApiKey(serviceId); }
 
-    private boolean hasDownloadClient(int port, String apiKey, String name) { return ArrApi.hasDownloadClient(port, apiKey, name); }
-
-    private boolean hasProwlarrApp(String apiKey, String name) { return ArrApi.hasProwlarrApp(apiKey, name); }
-
-    private boolean hasRootFolder(int port, String apiKey, String path) { return ArrApi.hasRootFolder(port, apiKey, path); }
-
-    private String httpGet(String urlStr) throws Exception { return ArrHttp.get(urlStr); }
-
-    private boolean postJson(String urlStr, String jsonBody) { return ArrHttp.post(urlStr, jsonBody); }
-
-    private boolean postJson(String urlStr, String jsonBody, int timeoutMs) { return ArrHttp.post(urlStr, jsonBody, timeoutMs); }
-
-    private boolean putJson(String urlStr, String jsonBody) { return ArrHttp.put(urlStr, jsonBody); }
-
-    private boolean httpDelete(String urlStr) { return ArrHttp.delete(urlStr); }
-
-    private boolean configureMediaManagement(int port, String apiKey, boolean copyUsingHardlinks) {
-        return ArrApi.configureMediaManagement(port, apiKey, copyUsingHardlinks);
-    }
-
-    private void repairIndexerDownloadClients(int port, String apiKey, StringBuilder log) { ArrApi.repairIndexerDownloadClients(port, apiKey, log); }
-
-    private void ensureTransmissionClient(int port, String apiKey, String forService, StringBuilder log) {
-        ArrApi.ensureTransmissionClient(appContext, port, apiKey, forService, log);
-    }
-
-    private String buildProwlarrAppJson(String name, String baseUrl, String apiKey, String configContract) {
-        return ArrApi.prowlarrAppJson(name, baseUrl, apiKey, configContract);
-    }
-
-    private void ensureProwlarrApp(String prowlarrKey, String name, String baseUrl, String appKey, String configContract) {
-        ArrApi.ensureProwlarrApp(prowlarrKey, name, baseUrl, appKey, configContract);
-    }
-
-    private void cleanupRadarrCorruptIndexers(String radarrKey) { ArrApi.cleanupRadarrCorruptIndexers(radarrKey); }
-
-    private String buildFlareSolverrProxyJson(String name, String hostUrl, int timeoutSec, int tagId) {
-        return ArrApi.flareSolverrProxyJson(name, hostUrl, timeoutSec, tagId);
-    }
-
-    private int ensureProwlarrTag(String apiKey, String tagLabel) { return ArrApi.ensureProwlarrTag(apiKey, tagLabel); }
-
-    private void ensureProxyTagged(String apiKey, String name, int tagId) { ArrApi.ensureProxyTagged(apiKey, name, tagId); }
-
-    private void ensureIndexersTagged(String apiKey, int tagId) { ArrApi.ensureIndexersTagged(apiKey, tagId); }
 
     private static File findExecutableOrDll(File dir, String id) {
         if (dir == null || !dir.exists() || !dir.isDirectory()) return null;
@@ -2845,57 +2491,5 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             }
         }
         return null;
-    }
-
-    /**
-     * 3.2.0 removed the Cloudflare Tunnel. On phones that had it: stop cloudflared, delete its binary, config and
-     * saved token, and forget the public address, so nothing of it keeps running or stays on disk.
-     */
-    private void removeLegacyTunnel() {
-        try {
-            android.content.SharedPreferences done = appContext.getSharedPreferences("jellyarr_migrations", Context.MODE_PRIVATE);
-            if (done.getBoolean("tunnel_removed", false)) return;
-            recordServiceActive("cloudflared", false);
-            File bin = new File(TermuxConstants.TERMUX_PREFIX_DIR, "bin/cloudflared");
-            File cfg = new File(TermuxConstants.TERMUX_HOME_DIR, ".config/cloudflared");
-            if (bin.exists() || cfg.exists()) killProcessByPattern("cloudflared");
-            if (bin.exists() && !bin.delete()) Log.w(TAG, "could not delete " + bin);
-            deleteTree(cfg);
-            appContext.getSharedPreferences("cloudflare_tunnel", Context.MODE_PRIVATE).edit().clear().apply();
-            appContext.getSharedPreferences("stremio_bridge", Context.MODE_PRIVATE).edit()
-                    .remove("public_url").remove("stream_links").apply();
-            done.edit().putBoolean("tunnel_removed", true).apply();
-        } catch (Throwable t) {
-            Log.w(TAG, "tunnel cleanup: " + t.getMessage());
-        }
-    }
-
-    /**
-     * Torrents are no longer watched directly (the Stremio addon plays the Jellyfin library and gives subtitles),
-     * so TorrServer is gone. On phones that had it: stop it, delete its binary, config and cache, forget its settings.
-     */
-    private void removeLegacyTorrServer() {
-        try {
-            android.content.SharedPreferences done = appContext.getSharedPreferences("jellyarr_migrations", Context.MODE_PRIVATE);
-            if (done.getBoolean("torrserver_removed", false)) return;
-            recordServiceActive("torrserver", false);
-            File bin = new File(TermuxConstants.TERMUX_PREFIX_DIR, "bin/torrserver");
-            File cfg = new File(TermuxConstants.TERMUX_HOME_DIR, ".config/torrserver");
-            if (bin.exists() || cfg.exists()) killProcessByPattern("torrserver");
-            if (bin.exists() && !bin.delete()) Log.w(TAG, "could not delete " + bin);
-            deleteTree(cfg);
-            appContext.getSharedPreferences("stremio_bridge", Context.MODE_PRIVATE).edit()
-                    .remove("torrents").remove("max_torrents").remove("catalogs").remove("cat_addons").apply();
-            done.edit().putBoolean("torrserver_removed", true).apply();
-        } catch (Throwable t) {
-            Log.w(TAG, "torrserver cleanup: " + t.getMessage());
-        }
-    }
-
-    private static void deleteTree(File f) {
-        if (f == null || !f.exists()) return;
-        File[] kids = f.isDirectory() ? f.listFiles() : null;
-        if (kids != null) for (File k : kids) deleteTree(k);
-        f.delete();
     }
 }
