@@ -1,0 +1,203 @@
+package com.jellyarr.app.settings
+
+import android.content.Context
+import android.graphics.Color
+import android.net.Uri
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.jellyarr.app.AppTheme
+import com.jellyarr.app.BackupRestoreManager
+import com.jellyarr.app.MediaStorageManager
+import com.jellyarr.app.RestartActivity
+import com.jellyarr.app.UiKit
+import com.jellyarr.app.install.TaskProgressDialog
+import com.jellyarr.app.ui.Widgets
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Settings > Backup & Restore: export a zip of settings and service configs, restore one from the backup
+ * folder or a picked file. After a restore the app restarts so no stale copy of the preferences survives.
+ */
+class BackupSettings(private val kit: SettingsKit, private val pickFile: Runnable) {
+    private val act = kit.act
+    private var status: TextView? = null
+
+    private fun dp(v: Int) = kit.dp(v)
+    private fun date(ms: Long) = SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault()).format(Date(ms))
+
+    fun build(): View {
+        val content = UiKit.column(act)
+        content.addView(TextView(act).apply {
+            text = "Create a portable compressed backup of your Jellyarr settings, credentials, and service configurations, or restore from an existing backup archive."
+            textSize = 12f
+            setTextColor(AppTheme.textSecondary())
+            setLineSpacing(dp(3).toFloat(), 1.15f)
+            setPadding(0, dp(2), 0, dp(10))
+        })
+
+        val snap = UiKit.column(act).apply {
+            background = Widgets.roundedBordered(act, AppTheme.inner(), AppTheme.outline(), dp(1), dp(8))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        snap.addView(UiKit.text(act, "BACKUP SNAPSHOT", 10.5f, AppTheme.textMuted(), UiKit.BOLD))
+        status = UiKit.text(act, "", 12.5f, AppTheme.text(), null).apply { setPadding(0, dp(4), 0, dp(2)) }
+            .also { snap.addView(it) }
+        snap.addView(UiKit.text(act, "Directory: /Download/" + BackupRestoreManager.BACKUP_DIR_NAME, 11f, AppTheme.textSecondary(), null))
+        content.addView(snap)
+        refresh()
+
+        val export = Widgets.button(act, "EXPORT BACKUP", TEAL, AppTheme.card()).apply { setOnClickListener { export() } }
+        val restore = Widgets.outlineButton(act, "RESTORE...", AppTheme.outlineStrong(), AppTheme.text()).apply {
+            setOnClickListener { showRestoreOptions() }
+        }
+        content.addView(UiKit.buttonRow(act, export, restore).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        })
+        return Widgets.card(act, content)
+    }
+
+    /** Shows when the last backup was made (or the newest one found). */
+    fun refresh() {
+        val tv = status ?: return
+        val sp = act.getSharedPreferences("fishbowl_settings", Context.MODE_PRIVATE)
+        val last = sp.getLong(BackupRestoreManager.PREF_LAST_BACKUP_TIME, 0)
+        val size = sp.getLong(BackupRestoreManager.PREF_LAST_BACKUP_SIZE, 0)
+        tv.text = when {
+            last > 0 -> "Last Exported: " + date(last) + if (size > 0) " (" + MediaStorageManager.formatBytes(size) + ")" else ""
+            else -> BackupRestoreManager.listExistingBackups(act).firstOrNull()?.let {
+                "Latest Found: " + date(it.lastModified()) + " (" + MediaStorageManager.formatBytes(it.length()) + ")"
+            } ?: "No backups created yet"
+        }
+    }
+
+    private fun progress(title: String, msg: String) =
+        TaskProgressDialog.show(act, title, msg, false).apply { setIndeterminate(true) }
+
+    private fun export() {
+        val p = progress("EXPORTING BACKUP", "Staging preferences and service configs...")
+        BackupRestoreManager.exportBackup(act, object : BackupRestoreManager.BackupCallback {
+            override fun onProgress(message: String) = p.setMessage(message)
+
+            override fun onSuccess(backupFile: File, fileSizeBytes: Long, itemsCount: Int) {
+                p.dismiss()
+                refresh()
+                showExported(backupFile, fileSizeBytes, itemsCount)
+            }
+
+            override fun onError(error: String) {
+                p.dismiss()
+                val tv = TextView(act).apply {
+                    text = error
+                    textSize = 11.5f
+                    setTextColor(AppTheme.danger())
+                    setTextIsSelectable(true)
+                }
+                Widgets.dialog(act, "BACKUP FAILED", "Details (select to copy)", tv, "OK", AppTheme.accent(), null, null, null)
+            }
+        })
+    }
+
+    private fun body(text: String) = TextView(act).apply {
+        this.text = text
+        textSize = 11.5f
+        setTextColor(AppTheme.text())
+        setLineSpacing(dp(2).toFloat(), 1.15f)
+    }
+
+    private fun showExported(file: File, size: Long, items: Int) {
+        val info = body("Jellyarr configuration archive created successfully:\n\n" +
+            "File: " + file.name + "\n" +
+            "Size: " + MediaStorageManager.formatBytes(size) + "\n" +
+            "Items: " + items + " files\n" +
+            "Path: " + file.absolutePath)
+        Widgets.dialog(act, "BACKUP EXPORTED", null, info, "SHARE / SEND", TEAL,
+            { BackupRestoreManager.shareBackupFile(act, file) }, "DONE", null)
+    }
+
+    private fun showRestoreOptions() {
+        val box = UiKit.column(act)
+        val backups = BackupRestoreManager.listExistingBackups(act)
+        lateinit var dialog: android.app.Dialog
+        if (backups.isEmpty()) {
+            box.addView(UiKit.text(act, "No backups found in /Download/" + BackupRestoreManager.BACKUP_DIR_NAME, 11f, AppTheme.textSecondary(), null)
+                .apply { setPadding(0, dp(6), 0, dp(12)) })
+        }
+        for (f in backups) {
+            val item = UiKit.column(act).apply {
+                background = Widgets.roundedBordered(act, AppTheme.inner(), AppTheme.outline(), dp(1), dp(8))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+                isClickable = true
+                setOnClickListener {
+                    dialog.dismiss()
+                    restoreFromFile(f)
+                }
+            }
+            item.addView(UiKit.text(act, f.name, 12f, AppTheme.text(), UiKit.BOLD))
+            item.addView(UiKit.text(act, date(f.lastModified()) + " • " + MediaStorageManager.formatBytes(f.length()), 10.5f, AppTheme.textMuted(), null)
+                .apply { setPadding(0, dp(2), 0, 0) })
+            box.addView(item)
+        }
+        val pick = Widgets.outlineButton(act, "CHOOSE FROM FILES... (SAF)", TEAL, TEAL).apply {
+            setOnClickListener {
+                dialog.dismiss()
+                pickFile.run()
+            }
+        }
+        box.addView(pick, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
+        val scroll = ScrollView(act).apply {
+            isVerticalScrollBarEnabled = false
+            addView(box)
+            layoutParams = LinearLayout.LayoutParams(-1, (act.resources.displayMetrics.heightPixels * 0.45).toInt())
+        }
+        if (backups.size < 4) scroll.layoutParams = LinearLayout.LayoutParams(-1, -2)
+        dialog = Widgets.dialog(act, "RESTORE CONFIGURATION", "Select a backup to restore preferences and service configs:",
+            scroll, null, 0, null, "CANCEL", null)
+    }
+
+    fun restoreFromFile(file: File) = confirm(file.name) { cb -> BackupRestoreManager.restoreBackup(act, file, cb) }
+
+    fun restoreFromUri(uri: Uri) = confirm("Selected File Archive") { cb -> BackupRestoreManager.restoreBackup(act, uri, cb) }
+
+    private fun confirm(source: String, start: (BackupRestoreManager.RestoreCallback) -> Unit) {
+        val msg = body("Restoring from:\n" + source + "\n\n" +
+            "This will overwrite your current Jellyarr preferences, API keys, and media service configurations with the backup archive.\n\n" +
+            "Are you sure you want to proceed?")
+        Widgets.dialog(act, "CONFIRM RESTORE", null, msg, "RESTORE NOW", AppTheme.warning(), {
+            val p = progress("RESTORING CONFIGURATION", "Extracting and applying configuration files...")
+            start(object : BackupRestoreManager.RestoreCallback {
+                override fun onProgress(message: String) = p.setMessage(message)
+
+                override fun onSuccess(restoredPrefsCount: Int, restoredConfigsCount: Int) {
+                    p.dismiss()
+                    showRestored(restoredPrefsCount, restoredConfigsCount)
+                }
+
+                override fun onError(error: String) {
+                    p.dismiss()
+                    kit.toast(error)
+                }
+            })
+        }, "CANCEL", null)
+    }
+
+    private fun showRestored(prefs: Int, configs: Int) {
+        val info = body("Successfully restored configuration files:\n\n" +
+            "• Preferences: " + prefs + " files\n" +
+            "• Service Configs: " + configs + " files\n\n" +
+            "Jellyarr restarts now so every service and screen uses the restored settings and accounts.")
+        // The restored preferences must be read from disk: a restart is the only way to drop the copies
+        // this process still holds (otherwise they are written back over the restored files).
+        Widgets.dialog(act, "CONFIGURATION RESTORED", null, info, "RESTART JELLYARR", TEAL,
+            { RestartActivity.restart(act) }, null, null).setCancelable(false)
+    }
+
+    private companion object {
+        val TEAL = Color.parseColor("#55A9A0")
+    }
+}
