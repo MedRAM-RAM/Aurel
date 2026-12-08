@@ -171,10 +171,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private int statusBarInsetBottom = 0;
 
     // Dynamic UI References for Dashboard
-    private TextView statusBadge;
-    private TextView healthStatusBadge;
-    private TextView healthDetailText;
-    private TextView healthUptimeText;
     private TextView healthRamText;
     private TextView healthStorageText;
     private TextView defaultIpValueText;
@@ -227,25 +223,10 @@ public final class JellyarrActivity extends AppCompatActivity
     // Security Section References
 
     // Real Startup Progress Card References
-    private View startupProgressCard;
-    private TextView startupProgressHeader;
-    private ProgressBar startupProgressBar;
-    private TextView txtStage1, txtStage2, txtStage3, txtStage4, txtStage5;
-    private long startupCompletedTimeMs = 0;
-    private long lastStartupActivityMs = 0;
-    private LinearLayout startupCompanionsContainer;
-    private final java.util.LinkedHashMap<String, TextView> startupCompanionRows = new java.util.LinkedHashMap<>();
-    private final Runnable startupProgressPoller = () -> renderCurrentState();
 
     // Transcoding & Hardware Dashboard References
-    private TextView transcodeEngineBadge;
-    private TextView transcodeActiveBadge;
-    private TextView transcodeDetailsText;
-    private TextView transcodeCodecSummaryText;
 
     // External Storage Space Dashboard References
-    private TextView healthExternalStorageText;
-    private View healthExternalStorageRow;
 
     // Slim Header Loading Bar & Status Banner
     private ProgressBar headerProgressBar;
@@ -348,7 +329,7 @@ public final class JellyarrActivity extends AppCompatActivity
         public void run() {
             // Only polls while Home is the visible tab; renderActiveTab() restarts it when Home is shown again.
             if (activeTab != 0 || !uiStarted) return;
-            refreshServerHealthUI();
+            serverStatus().refreshHealth();
             healthHandler.postDelayed(this, 4000);
         }
     };
@@ -374,7 +355,7 @@ public final class JellyarrActivity extends AppCompatActivity
             @Override
             public void onReceive(Context context, Intent intent) {
                 mainHandler.postDelayed(() -> {
-                    refreshServerHealthUI();
+                    serverStatus().refreshHealth();
                 }, 1000);
             }
         };
@@ -584,8 +565,7 @@ public final class JellyarrActivity extends AppCompatActivity
         runOnUiThread(() -> {
             requestThrottledServicesTabRefresh();
             if (activeTab == 0) {
-                mainHandler.removeCallbacks(startupProgressPoller);
-                mainHandler.postDelayed(startupProgressPoller, 150);   // companion startup rows follow service states
+                serverStatus().pollSoon(150);   // companion startup rows follow service states
             }
         });
     };
@@ -661,7 +641,7 @@ public final class JellyarrActivity extends AppCompatActivity
         logUpdatePending = false;
         healthHandler.removeCallbacks(healthPollRunnable);
         downloadAutoRefreshHandler.removeCallbacksAndMessages(null);
-        mainHandler.removeCallbacks(startupProgressPoller);
+        serverStatus().stopPolling();
         // the reset-PIN countdown is restarted by updatePasswordResetBanner() in onResume()
         resetBannerCountdownHandler.removeCallbacksAndMessages(null);
         super.onStop();
@@ -894,6 +874,7 @@ public final class JellyarrActivity extends AppCompatActivity
         headerStatusBanner.setTextColor(getSecondaryTextColor());
         headerStatusBanner.setVisibility(View.GONE);
         rootLayout.addView(headerStatusBanner);
+        serverStatus().bindHeader(headerProgressBar, headerStatusBanner);
 
         // Content Area
         contentContainer = new FrameLayout(this);
@@ -1478,6 +1459,22 @@ public final class JellyarrActivity extends AppCompatActivity
         }
     }
 
+    // -- Server status on Home: ui/home/ServerStatus.kt ---------------------------------------------
+
+    private com.jellyarr.app.ui.home.ServerStatus serverStatus;
+
+    private com.jellyarr.app.ui.home.ServerStatus serverStatus() {
+        if (serverStatus == null) {
+            serverStatus = new com.jellyarr.app.ui.home.ServerStatus(this, new com.jellyarr.app.ui.home.ServerStatus.Host() {
+                @Override public JellyfinController controller() { return controller; }
+                @Override public boolean isSetupShowing() { return JellyarrActivity.this.isSetupShowing(); }
+                @Override public void setChromeForSetup(boolean active) { setChromeVisibilityForSetup(active); }
+                @Override public void renderCurrentState() { JellyarrActivity.this.renderCurrentState(); }
+            });
+        }
+        return serverStatus;
+    }
+
     // -- First-run setup screen: ui/setup/SetupOverlay.kt ---------------------------------------------
 
     private com.jellyarr.app.ui.setup.SetupOverlay setupOverlay;
@@ -1530,7 +1527,7 @@ public final class JellyarrActivity extends AppCompatActivity
         layout.addView(homePasswordResetBanner);
 
         // 1. Hero Status Section (Clean, Unboxed)
-        layout.addView(buildServerHeroSection());
+        layout.addView(serverStatus().buildHero());
 
         // 1b. Control-center dashboard (Kotlin / Compose): storage, services, downloads, waiting imports
         homeDashboard = new com.jellyarr.app.ui.home.HomeDashboard(this, new com.jellyarr.app.ui.home.HomeDashboard.Host() {
@@ -1553,12 +1550,11 @@ public final class JellyarrActivity extends AppCompatActivity
 
         // 2. Error diagnostics right under the server status (the startup progress sits at the bottom of the
         //    Services card). Cards hide themselves when idle.
-        startupProgressCard = buildRealStartupProgressCard();   // shown at the bottom of the Services card
 
         layout.addView(errorDiagnosis().build());
 
         // startup progress, on its own card while the server starts (it hides itself when idle)
-        layout.addView(startupProgressCard);
+        layout.addView(serverStatus().buildStartupCard());
 
         layout.addView(createSectionSpacer(dp(12)));
 
@@ -1884,282 +1880,6 @@ public final class JellyarrActivity extends AppCompatActivity
         return true;
     }
 
-    private View buildServerHealthCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(createCardDrawable(getSurfaceColor(), dp(14)));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(12);
-        card.setLayoutParams(params);
-
-        TextView header = new TextView(this);
-        header.setText("STORAGE & PLAYBACK STATUS");
-        header.setTextSize(10);
-        header.setLetterSpacing(0.08f);
-        header.setTypeface(UiKit.BOLD);
-        header.setTextColor(getSecondaryTextColor());
-        header.setPadding(0, 0, 0, dp(10));
-        card.addView(header);
-        styleSectionLabel(header);
-
-        // Row 1: Client Playback & Direct Stream Status
-        LinearLayout rowStatus = new LinearLayout(this);
-        rowStatus.setOrientation(LinearLayout.HORIZONTAL);
-        rowStatus.setGravity(Gravity.CENTER_VERTICAL);
-        TextView lblStatus = new TextView(this);
-        lblStatus.setText("CLIENT PLAYBACK");
-        lblStatus.setTextSize(10);
-        lblStatus.setLetterSpacing(0.06f);
-        lblStatus.setTypeface(UiKit.BOLD);
-        lblStatus.setTextColor(getSecondaryTextColor());
-        rowStatus.addView(lblStatus, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        transcodeActiveBadge = new TextView(this);
-        transcodeActiveBadge.setText("● IDLE / DIRECT PLAY");
-        transcodeActiveBadge.setTextSize(11);
-        transcodeActiveBadge.setTypeface(UiKit.BOLD);
-        transcodeActiveBadge.setTextColor(getSuccessColor());
-        rowStatus.addView(transcodeActiveBadge);
-        card.addView(rowStatus);
-
-        transcodeDetailsText = new TextView(this);
-        transcodeDetailsText.setText("Direct stream ready (0% phone CPU load for client devices)");
-        transcodeDetailsText.setTextSize(11.5f);
-        transcodeDetailsText.setTextColor(getSecondaryTextColor());
-        transcodeDetailsText.setPadding(0, dp(4), 0, dp(6));
-        card.addView(transcodeDetailsText);
-
-        // Hairline Divider
-        View d1 = new View(this);
-        d1.setBackgroundColor(getBorderColor());
-        LinearLayout.LayoutParams pD1 = new LinearLayout.LayoutParams(-1, dp(1));
-        pD1.topMargin = dp(10);
-        pD1.bottomMargin = dp(10);
-        card.addView(d1, pD1);
-
-        // Row 2: Internal Storage
-        LinearLayout rowStorage = new LinearLayout(this);
-        rowStorage.setOrientation(LinearLayout.HORIZONTAL);
-        rowStorage.setGravity(Gravity.CENTER_VERTICAL);
-        TextView lblStorage = new TextView(this);
-        lblStorage.setText("INTERNAL STORAGE");
-        lblStorage.setTextSize(10);
-        lblStorage.setLetterSpacing(0.06f);
-        lblStorage.setTypeface(UiKit.BOLD);
-        lblStorage.setTextColor(getSecondaryTextColor());
-        rowStorage.addView(lblStorage, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        healthStorageText = new TextView(this);
-        healthStorageText.setText("Checking...");
-        healthStorageText.setTextSize(12);
-        healthStorageText.setTypeface(Typeface.MONOSPACE);
-        healthStorageText.setTextColor(getPrimaryTextColor());
-        rowStorage.addView(healthStorageText);
-        card.addView(rowStorage);
-
-        // Hairline Divider
-        View d2 = new View(this);
-        d2.setBackgroundColor(getBorderColor());
-        LinearLayout.LayoutParams pD2 = new LinearLayout.LayoutParams(-1, dp(1));
-        pD2.topMargin = dp(10);
-        pD2.bottomMargin = dp(10);
-        card.addView(d2, pD2);
-
-        // Row 3: External Storage (USB OTG)
-        healthExternalStorageRow = new LinearLayout(this);
-        ((LinearLayout) healthExternalStorageRow).setOrientation(LinearLayout.HORIZONTAL);
-        ((LinearLayout) healthExternalStorageRow).setGravity(Gravity.CENTER_VERTICAL);
-        TextView lblExt = new TextView(this);
-        lblExt.setText("EXTERNAL USB STORAGE");
-        lblExt.setTextSize(10);
-        lblExt.setLetterSpacing(0.06f);
-        lblExt.setTypeface(UiKit.BOLD);
-        lblExt.setTextColor(getSecondaryTextColor());
-        ((LinearLayout) healthExternalStorageRow).addView(lblExt, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        healthExternalStorageText = new TextView(this);
-        healthExternalStorageText.setText("Checking...");
-        healthExternalStorageText.setTextSize(12);
-        healthExternalStorageText.setTypeface(Typeface.MONOSPACE);
-        healthExternalStorageText.setTextColor(getPrimaryTextColor());
-        ((LinearLayout) healthExternalStorageRow).addView(healthExternalStorageText);
-        card.addView(healthExternalStorageRow);
-
-        // Manage Media Storage Button
-        Button btnManageStorage = createPixelButton("MANAGE MEDIA STORAGE", getSurfaceElevatedColor(), getPrimaryTextColor());
-        btnManageStorage.setOnClickListener(v -> startActivity(new Intent(this, JellyfinStorageActivity.class)));
-        LinearLayout.LayoutParams pBtn = new LinearLayout.LayoutParams(-1, dp(38));
-        pBtn.topMargin = dp(12);
-        card.addView(btnManageStorage, pBtn);
-
-        return card;
-    }
-
-    private void refreshTranscodeCardUI() {
-        if (transcodeEngineBadge == null) return;
-        JellyfinEncodingConfig.EncodingOptions opts = JellyfinEncodingConfig.loadEncodingConfig(this);
-        boolean isHw = JellyfinEncodingConfig.HW_ACCEL_MEDIACODEC.equalsIgnoreCase(opts.hardwareAccelerationType);
-        transcodeEngineBadge.setText(isHw ? "Android MediaCodec (Hardware SoC)" : "ARM NEON SIMD (Multi-threaded Software)");
-        transcodeEngineBadge.setTextColor(isHw ? AppTheme.warning() : getAccentColor());
-    }
-
-    /** One health probe at a time: renderCurrentState() runs every 500 ms while the server starts. */
-    private volatile boolean healthRefreshInFlight = false;
-
-    private void refreshServerHealthUI() {
-        if (healthStatusBadge == null && healthUptimeText == null && healthStorageText == null) return;
-        if (healthRefreshInFlight || controller == null) return;
-        healthRefreshInFlight = true;
-        runBg(() -> {
-            final JellyfinController.ServerHealth health;
-            final StorageDriveHelper.DriveInfo extDrive;
-            final JellyfinEncodingConfig.EncodingOptions encOpts;
-            final long freeMb;
-            try {
-                health = controller.getServerHealth();
-                extDrive = StorageDriveHelper.getPrimaryExternalDrive(this);
-                encOpts = JellyfinEncodingConfig.loadEncodingConfig(this);
-                freeMb = controller.getAvailableInternalStorageMb();
-            } catch (Throwable t) {
-                healthRefreshInFlight = false;
-                return;
-            }
-            healthRefreshInFlight = false;
-            if (health == null) return;
-
-            runOnUiThread(() -> {
-                if (!isUiAlive()) return;
-                if (healthStatusBadge != null) {
-                    if (freeMb < 50) {
-                        healthStatusBadge.setText("● STORAGE FULL");
-                        healthStatusBadge.setTextColor(getDangerColor());
-                        healthStatusBadge.setBackground(createBorderedRoundedDrawable(AppTheme.withAlpha(AppTheme.danger(), 25), AppTheme.withAlpha(AppTheme.danger(), 60), dp(1), dp(6)));
-                    } else if (health.isHealthy) {
-                        healthStatusBadge.setText("● HTTP 200");
-                        healthStatusBadge.setTextColor(getSuccessColor());
-                        healthStatusBadge.setBackground(createBorderedRoundedDrawable(AppTheme.withAlpha(AppTheme.success(), 25), AppTheme.withAlpha(AppTheme.success(), 60), dp(1), dp(6)));
-                    } else if (controller.getState() == JellyfinController.State.RUNNING) {
-                        healthStatusBadge.setText("● Responding");
-                        healthStatusBadge.setTextColor(getWarningColor());
-                        healthStatusBadge.setBackground(createBorderedRoundedDrawable(AppTheme.withAlpha(AppTheme.warning(), 25), AppTheme.withAlpha(AppTheme.warning(), 60), dp(1), dp(6)));
-                    } else {
-                        healthStatusBadge.setText("● Offline");
-                        healthStatusBadge.setTextColor(getDangerColor());
-                        healthStatusBadge.setBackground(createBorderedRoundedDrawable(AppTheme.withAlpha(AppTheme.danger(), 25), AppTheme.withAlpha(AppTheme.danger(), 60), dp(1), dp(6)));
-                    }
-                }
-                if (healthDetailText != null) {
-                    if (freeMb < 50) {
-                        healthDetailText.setText("Critical: Device storage exhausted (<50 MB free)");
-                        healthDetailText.setTextColor(getDangerColor());
-                    } else if (health.isHealthy) {
-                        healthDetailText.setText("All server subsystems active & listening on port 8096");
-                        healthDetailText.setTextColor(getSuccessColor());
-                    } else if (controller.getState() == JellyfinController.State.RUNNING) {
-                        healthDetailText.setText("Server process running, polling HTTP endpoint...");
-                        healthDetailText.setTextColor(getWarningColor());
-                    } else {
-                        healthDetailText.setText("Server process is stopped");
-                        healthDetailText.setTextColor(getSecondaryTextColor());
-                    }
-                }
-                if (healthUptimeText != null) {
-                    long s = health.uptimeSeconds;
-                    long h = s / 3600;
-                    long m = (s % 3600) / 60;
-                    long sec = s % 60;
-                    String uptimeStr = (h > 0) ? String.format(Locale.ROOT, "%dh %dm %ds", h, m, sec)
-                            : (m > 0) ? String.format(Locale.ROOT, "%dm %ds", m, sec)
-                            : String.format(Locale.ROOT, "%ds", sec);
-                    healthUptimeText.setText(uptimeStr);
-                }
-                if (healthStorageText != null) {
-                    if (health.storageTotalMb > 0) {
-                        double freeGb = health.storageFreeMb / 1024.0;
-                        double totalGb = health.storageTotalMb / 1024.0;
-                        healthStorageText.setText(String.format(Locale.ROOT, "%.1f GB free / %.1f GB", freeGb, totalGb));
-                    } else {
-                        healthStorageText.setText("N/A");
-                    }
-                }
-                if (healthExternalStorageText != null) {
-                    if (extDrive != null && extDrive.totalBytes > 0) {
-                        String cap = StorageDriveHelper.formatCapacity(extDrive.freeBytes, extDrive.totalBytes);
-                        healthExternalStorageText.setText(extDrive.name + " - " + cap);
-                        healthExternalStorageText.setTextColor(getSuccessColor());
-                    } else if (extDrive != null) {
-                        healthExternalStorageText.setText(extDrive.name + " (Mounted)");
-                        healthExternalStorageText.setTextColor(getSuccessColor());
-                    } else {
-                        healthExternalStorageText.setText("No external drive connected");
-                        healthExternalStorageText.setTextColor(getSecondaryTextColor());
-                    }
-                }
-                if (transcodeActiveBadge != null) {
-                    if (health.isTranscodingActive) {
-                        transcodeActiveBadge.setText("● TRANSCODING ACTIVE (" + health.activeTranscodeCount + " files)");
-                        transcodeActiveBadge.setTextColor(getAccentColor());
-                        if (transcodeDetailsText != null) {
-                            transcodeDetailsText.setText("Active on-the-fly media transcoding to client");
-                            transcodeDetailsText.setTextColor(getAccentColor());
-                        }
-                    } else {
-                        transcodeActiveBadge.setText("● IDLE / DIRECT PLAY");
-                        transcodeActiveBadge.setTextColor(getSuccessColor());
-                    }
-                }
-                if (transcodeEngineBadge != null && encOpts != null) {
-                    boolean isHw = JellyfinEncodingConfig.HW_ACCEL_MEDIACODEC.equalsIgnoreCase(encOpts.hardwareAccelerationType);
-                    transcodeEngineBadge.setText(isHw ? "Android MediaCodec (Hardware SoC)" : "ARM NEON SIMD (Software)");
-                    transcodeEngineBadge.setTextColor(isHw ? AppTheme.warning() : getAccentColor());
-                }
-            });
-        });
-    }
-
-    private View buildServerHeroSection() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(4), 0, dp(4));
-
-        // Left Column: Status Badge
-        statusBadge = new TextView(this);
-        statusBadge.setText("● SERVER STOPPED");
-        statusBadge.setTextSize(12f);
-        statusBadge.setTypeface(UiKit.BOLD);
-        statusBadge.setLetterSpacing(0.05f);
-        statusBadge.setSingleLine(true);
-        statusBadge.setTextColor(AppTheme.textSecondary());
-        statusBadge.setPadding(dp(12), dp(6), dp(12), dp(6));
-        statusBadge.setBackground(UiKit.shape(this, AppTheme.withAlpha(AppTheme.textSecondary(), 0x22), 0, UiKit.R_PILL));
-        // pill hugs its text; the remaining width goes to a flexible gap before the uptime
-        row.addView(statusBadge, new LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.WRAP_CONTENT));
-        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1.0f));
-
-        // Right Column: Inline Uptime
-        LinearLayout uptimeRow = new LinearLayout(this);
-        uptimeRow.setOrientation(LinearLayout.HORIZONTAL);
-        uptimeRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-
-        TextView lblUptime = UiKit.text(this, "UPTIME", 11f, AppTheme.textMuted(), UiKit.BOLD);
-        lblUptime.setLetterSpacing(0.08f);
-        LinearLayout.LayoutParams upLp = new LinearLayout.LayoutParams(-2, -2);
-        upLp.setMarginEnd(dp(6));
-        uptimeRow.addView(lblUptime, upLp);
-
-        healthUptimeText = new TextView(this);
-        healthUptimeText.setText("0s");
-        healthUptimeText.setTextSize(12.5f);
-        healthUptimeText.setTypeface(UiKit.MEDIUM);
-        healthUptimeText.setTextColor(AppTheme.text());
-        uptimeRow.addView(healthUptimeText);
-
-        row.addView(uptimeRow);
-        return row;
-    }
-
     private View buildClientStreamingIpsSection() {
         LinearLayout section = new LinearLayout(this);
         section.setOrientation(LinearLayout.VERTICAL);
@@ -2357,104 +2077,10 @@ public final class JellyarrActivity extends AppCompatActivity
         }
     }
 
-    private View buildRealStartupProgressCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(createCardDrawable(getSurfaceElevatedColor(), dp(14)));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(12);
-        card.setLayoutParams(params);
-
-        startupProgressHeader = new TextView(this);
-        startupProgressHeader.setText("Starting Jellyarr Server");
-        startupProgressHeader.setTextSize(13);
-        startupProgressHeader.setTypeface(UiKit.BOLD);
-        startupProgressHeader.setTextColor(getPrimaryTextColor());
-        card.addView(startupProgressHeader);
-
-        startupProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        startupProgressBar.setIndeterminate(true);
-        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, dp(4));
-        progressParams.topMargin = dp(8);
-        progressParams.bottomMargin = dp(10);
-        card.addView(startupProgressBar, progressParams);
-
-        txtStage1 = createStageText("1. Starting runtime environment");
-        txtStage2 = createStageText("2. Launching Jellyarr core server process");
-        txtStage3 = createStageText("3. Waiting for server (binding port 8096)");
-        txtStage4 = createStageText("4. Checking readiness & migrating database");
-        txtStage5 = createStageText("5. Ready");
-
-        card.addView(txtStage1);
-        card.addView(txtStage2);
-        card.addView(txtStage3);
-        card.addView(txtStage4);
-        card.addView(txtStage5);
-
-        // Companion services (Transmission, Prowlarr, Radarr, Sonarr): one row each while they start
-        startupCompanionsContainer = new LinearLayout(this);
-        startupCompanionsContainer.setOrientation(LinearLayout.VERTICAL);
-        startupCompanionsContainer.setPadding(0, dp(8), 0, 0);
-        card.addView(startupCompanionsContainer);
-
-        return card;
-    }
-
-    /**
-     * Updates one startup row per installed companion service. Returns {0 = any starting, 1 = any still waiting}
-     * as booleans in a 2-element array.
-     */
-    private boolean[] updateStartupCompanionRows() {
-        boolean anyStarting = false;
-        boolean anyWaiting = false;
-        if (startupCompanionsContainer == null) return new boolean[]{false, false};
-        java.util.List<ManagedService> installed = new java.util.ArrayList<>();
-        try {
-            for (ManagedService s : MediaServiceManager.getInstance(this).getAllServices()) {
-                if ("jellyfin".equalsIgnoreCase(s.getId()) || !s.isInstalled()) continue;
-                installed.add(s);
-            }
-        } catch (Throwable ignored) {}
-        // Rebuild the rows only when the set of installed services changed.
-        boolean same = installed.size() == startupCompanionRows.size();
-        if (same) for (ManagedService s : installed) if (!startupCompanionRows.containsKey(s.getId())) { same = false; break; }
-        if (!same) {
-            startupCompanionsContainer.removeAllViews();
-            startupCompanionRows.clear();
-            for (ManagedService s : installed) {
-                TextView row = createStageText(s.getManifest().getDisplayName());
-                startupCompanionRows.put(s.getId(), row);
-                startupCompanionsContainer.addView(row);
-            }
-        }
-        for (ManagedService s : installed) {
-            boolean running = s.isRunning();
-            boolean starting = s.isStarting();
-            if (starting) anyStarting = true;
-            if (!running && !starting) anyWaiting = true;
-            updateStageRow(startupCompanionRows.get(s.getId()), s.getManifest().getDisplayName(), running, starting);
-        }
-        startupCompanionsContainer.setVisibility(installed.isEmpty() ? View.GONE : View.VISIBLE);
-        return new boolean[]{anyStarting, anyWaiting};
-    }
-
-    private TextView createStageText(String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(13);
-        tv.setTextColor(getSecondaryTextColor());
-        tv.setPadding(0, dp(2), 0, dp(2));
-        return tv;
-    }
-
-
-
     private void triggerServerAction(String action) {
         if (JellyfinServerService.ACTION_STOP_JELLYFIN.equals(action)
                 || JellyfinServerService.ACTION_STOP_ALL.equals(action)) {
-            startupCompletedTimeMs = 0;
-            mainHandler.removeCallbacks(startupProgressPoller);
+            serverStatus().resetStartup();
         }
         Intent svc = new Intent(this, JellyfinServerService.class);
         svc.setAction(action);
@@ -3885,193 +3511,8 @@ public final class JellyarrActivity extends AppCompatActivity
     private void renderCurrentState() {
         if (controller == null) return;
         renderSetupOverlayState();
+        serverStatus().render(controller);
         JellyfinController.State state = controller.getState();
-        JellyfinController.StartupStage stage = controller.getStartupStage();
-
-        if (statusBadge != null) {
-            int color;
-            String statusText;
-            switch (state) {
-                case RUNNING:
-                    color = getSuccessColor();
-                    statusText = "SERVER RUNNING";
-                    break;
-                case STARTING:
-                    color = getWarningColor();
-                    statusText = "STARTING SERVER";
-                    break;
-                case INITIALIZING:
-                    color = getWarningColor();
-                    statusText = "INITIALIZING RUNTIME";
-                    break;
-                case STOPPING:
-                    color = AppTheme.warning();
-                    statusText = "STOPPING SERVER";
-                    break;
-                case UNINITIALIZED:
-                case STOPPED:
-                    color = AppTheme.textSecondary();
-                    statusText = "SERVER STOPPED";
-                    break;
-                case CRASHED:
-                case FAILED:
-                    color = getDangerColor();
-                    statusText = "SERVER FAILED";
-                    break;
-                case CRASH_LOOP:
-                    color = getDangerColor();
-                    statusText = "CRASH LOOP DETECTED";
-                    break;
-                default:
-                    color = getWarningColor();
-                    statusText = state.name();
-                    break;
-            }
-            statusBadge.setText("● " + statusText);
-            statusBadge.setTextColor(color);
-            statusBadge.setBackground(UiKit.shape(this, AppTheme.withAlpha(color, 0x22), 0, UiKit.R_PILL));
-            statusBadge.setPadding(dp(12), dp(6), dp(12), dp(6));
-        }
-
-        // Render Slim Header Progress Bar & Notification Banner (Small progress bar not full screen)
-        if (headerProgressBar != null) {
-            boolean isSetupActive = (isSetupShowing());
-            if (isSetupActive) {
-                setChromeVisibilityForSetup(true);
-            }
-            boolean showLoading = !isSetupActive && (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING);
-            if (showLoading) {
-                headerProgressBar.setVisibility(View.VISIBLE);
-                if (headerStatusBanner != null) headerStatusBanner.setVisibility(View.VISIBLE);
-
-                int progressVal;
-                String stageText;
-
-                String bMsg = controller.getBootstrapProgressMessage();
-                int bPct = controller.getBootstrapProgressPercent();
-
-                if (state == JellyfinController.State.INITIALIZING && bMsg != null && !bMsg.isEmpty()) {
-                    progressVal = Math.max(5, bPct);
-                    stageText = "1/4 " + bMsg + " (" + progressVal + "%)";
-                } else {
-                    switch (stage) {
-                        case STARTING_RUNTIME:
-                            progressVal = (bPct > 0) ? bPct : 25;
-                            stageText = (bMsg != null && !bMsg.isEmpty()) ? "1/4 " + bMsg : "1/4 Starting runtime environment...";
-                            break;
-                        case LAUNCHING_SERVER:
-                            progressVal = 50;
-                            stageText = "2/4 Launching Jellyfin server process...";
-                            break;
-                        case WAITING_FOR_SERVER:
-                            progressVal = 70;
-                            stageText = "3/4 Binding HTTP ports...";
-                            break;
-                        case CHECKING_READINESS:
-                            progressVal = 90;
-                            stageText = "4/4 Polling readiness & migrating database...";
-                            break;
-                        case READY:
-                            progressVal = 100;
-                            stageText = "Server Ready";
-                            break;
-                        default:
-                            progressVal = 15;
-                            stageText = "Initializing Jellyfin server...";
-                            break;
-                    }
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    headerProgressBar.setProgress(progressVal, true);
-                } else {
-                    headerProgressBar.setProgress(progressVal);
-                }
-
-                if (headerStatusBanner != null) {
-                    headerStatusBanner.setText(stageText);
-                }
-            } else {
-                headerProgressBar.setVisibility(View.GONE);
-                if (headerStatusBanner != null) headerStatusBanner.setVisibility(View.GONE);
-            }
-        }
-
-        // Render Real Stage Progress Card (NO EMOJIS)
-        if (startupProgressCard != null) {
-            boolean initialized = JellyfinBootstrapper.isInitialized(this);
-            boolean isStarting = (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING);
-            long readyGraceMs = 1500;
-            if (state != JellyfinController.State.RUNNING) {
-                if (!isStarting) startupCompletedTimeMs = 0;
-            } else if (stage == JellyfinController.StartupStage.READY && startupCompletedTimeMs == 0) {
-                startupCompletedTimeMs = System.currentTimeMillis();
-            }
-
-            boolean isJustReady = (state == JellyfinController.State.RUNNING && stage == JellyfinController.StartupStage.READY
-                    && startupCompletedTimeMs > 0 && (System.currentTimeMillis() - startupCompletedTimeMs < readyGraceMs));
-            boolean[] comp = updateStartupCompanionRows();
-            boolean companionsStarting = comp[0];
-            long nowMs = System.currentTimeMillis();
-            if (isStarting || companionsStarting) lastStartupActivityMs = nowMs;
-            // Companions are started one after the other: stay visible while some still wait their turn.
-            long graceMs = comp[1] ? 8000L : readyGraceMs;
-            boolean sessionGrace = lastStartupActivityMs > 0 && nowMs - lastStartupActivityMs < graceMs;
-            boolean anyBusy = isStarting || companionsStarting || (sessionGrace && comp[1]);
-            boolean showStartupProgress = isStarting || isJustReady || companionsStarting || sessionGrace;
-
-            startupProgressCard.setVisibility(showStartupProgress ? View.VISIBLE : View.GONE);
-            int jfRows = (isStarting || isJustReady) ? View.VISIBLE : View.GONE;
-            for (TextView sr : new TextView[]{txtStage1, txtStage2, txtStage3, txtStage4, txtStage5}) {
-                if (sr != null) sr.setVisibility(jfRows);
-            }
-
-            if (showStartupProgress && txtStage1 != null) {
-                if (startupProgressHeader != null) {
-                    startupProgressHeader.setText(isStarting ? "Starting Jellyarr Server..."
-                            : anyBusy ? "Starting companion services..." : "Jellyarr Server Ready");
-                }
-                if (startupProgressBar != null) {
-                    if (!anyBusy && !isStarting) {
-                        startupProgressBar.setIndeterminate(false);
-                        startupProgressBar.setProgress(100);
-                    } else {
-                        startupProgressBar.setIndeterminate(true);
-                    }
-                }
-
-                String bMsg = controller.getBootstrapProgressMessage();
-                int bPct = controller.getBootstrapProgressPercent();
-
-                boolean isRuntimeDone = initialized || (bPct == 100) || stage.ordinal() > JellyfinController.StartupStage.STARTING_RUNTIME.ordinal() || state == JellyfinController.State.RUNNING;
-                String stage1Label = (bMsg != null && !bMsg.isEmpty()) ? "1. " + bMsg + " (" + bPct + "%)" : (initialized ? "1. Runtime environment ready" : "1. Starting runtime environment");
-                updateStageRow(txtStage1, stage1Label, isRuntimeDone, !isRuntimeDone && (stage == JellyfinController.StartupStage.STARTING_RUNTIME || state == JellyfinController.State.INITIALIZING));
-
-                boolean isLaunchDone = stage.ordinal() > JellyfinController.StartupStage.LAUNCHING_SERVER.ordinal() || state == JellyfinController.State.RUNNING;
-                boolean isLaunchActive = stage == JellyfinController.StartupStage.LAUNCHING_SERVER && state != JellyfinController.State.RUNNING;
-                updateStageRow(txtStage2, "2. Launching Jellyarr core server process", isLaunchDone, isLaunchActive);
-
-                boolean isWaitDone = stage.ordinal() > JellyfinController.StartupStage.WAITING_FOR_SERVER.ordinal() || state == JellyfinController.State.RUNNING;
-                boolean isWaitActive = stage == JellyfinController.StartupStage.WAITING_FOR_SERVER && state != JellyfinController.State.RUNNING;
-                updateStageRow(txtStage3, "3. Waiting for server (binding port 8096)", isWaitDone, isWaitActive);
-
-                boolean isReadinessDone = stage.ordinal() > JellyfinController.StartupStage.CHECKING_READINESS.ordinal() || state == JellyfinController.State.RUNNING;
-                boolean isReadinessActive = stage == JellyfinController.StartupStage.CHECKING_READINESS && state != JellyfinController.State.RUNNING;
-                updateStageRow(txtStage4, "4. Checking readiness & migrating database", isReadinessDone, isReadinessActive);
-
-                boolean isServerReady = stage == JellyfinController.StartupStage.READY || state == JellyfinController.State.RUNNING;
-                updateStageRow(txtStage5, "5. Ready (Server running)", isServerReady, false);
-            }
-
-            if (isStarting || companionsStarting || anyBusy) {
-                mainHandler.removeCallbacks(startupProgressPoller);
-                mainHandler.postDelayed(startupProgressPoller, 500);
-            } else if (showStartupProgress) {
-                long remaining = graceMs - (System.currentTimeMillis() - lastStartupActivityMs);
-                mainHandler.removeCallbacks(startupProgressPoller);
-                mainHandler.postDelayed(startupProgressPoller, Math.max(100, remaining + 50));
-            }
-        }
 
         // Real-Time Server Error Diagnosis Card
         errorDiagnosis().update(state);
@@ -4111,11 +3552,8 @@ public final class JellyarrActivity extends AppCompatActivity
         // Refresh Settings Runtime Status if visible
         refreshRuntimeStatusUI();
 
-        // Refresh live server health & resources
-        refreshServerHealthUI();
-
         // Broadcast state changes to Home Screen Widgets and the Quick Settings tile (not every 500 ms poll)
-        String widgetKey = state.name() + "/" + stage;
+        String widgetKey = state.name() + "/" + controller.getStartupStage();
         if (!widgetKey.equals(lastWidgetBroadcastKey)) {
             lastWidgetBroadcastKey = widgetKey;
             com.jellyarr.app.widget.JellyarrWidgetProvider.updateAllWidgets(this);
@@ -4153,20 +3591,6 @@ public final class JellyarrActivity extends AppCompatActivity
                 if (btnResetCrash != null && btnResetCrash.getVisibility() == View.VISIBLE) btnResetCrash.setText(crashLoopLabel());
             });
         });
-    }
-
-    private void updateStageRow(TextView tv, String label, boolean completed, boolean active) {
-        if (tv == null) return;
-        if (completed) {
-            tv.setText("[READY]  " + label);
-            tv.setTextColor(AppTheme.success());
-        } else if (active) {
-            tv.setText("[IN PROGRESS]  " + label);
-            tv.setTextColor(getWarningColor());
-        } else {
-            tv.setText("[WAITING]  " + label);
-            tv.setTextColor(getSecondaryTextColor());
-        }
     }
 
     // -- Storage & Network Helpers ----------------------------------------------
