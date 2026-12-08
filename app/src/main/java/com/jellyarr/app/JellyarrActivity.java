@@ -206,18 +206,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private static final long BUTTON_DEBOUNCE_MS = 1500;
 
     // Error Diagnosis Card References
-    private View errorDiagnosticCard;
-    private TextView errorCardCategoryText;
-    private TextView errorCardWhatText;
-    private TextView errorCardWhyText;
-    private TextView errorCardFixText;
-    private TextView errorCardRawText;
-    private View errorCardRawContainer;
-    private Button btnErrorClearCache;
-    private Button btnErrorOpenStorage;
-    private boolean errorCardDismissed = false;
-    private boolean hasShownErrorPopupForIncident = false;
-    private String lastPoppedIncident = "";
 
     // Permissions Card References
     private Button setupBtnGrantAll;
@@ -2184,8 +2172,7 @@ public final class JellyarrActivity extends AppCompatActivity
         //    Services card). Cards hide themselves when idle.
         startupProgressCard = buildRealStartupProgressCard();   // shown at the bottom of the Services card
 
-        errorDiagnosticCard = buildErrorDiagnosticCard();
-        layout.addView(errorDiagnosticCard);
+        layout.addView(errorDiagnosis().build());
 
         // startup progress, on its own card while the server starts (it hides itself when idle)
         layout.addView(startupProgressCard);
@@ -2463,7 +2450,7 @@ public final class JellyarrActivity extends AppCompatActivity
         serverControls = new com.jellyarr.app.ui.home.ServerControls(this,
                 () -> {
                     if (!debounceServerButton()) return;
-                    errorCardDismissed = false;
+                    errorDiagnosis().dismissed = false;
                     serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
                     startFullServer();
                 },
@@ -2474,7 +2461,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 },
                 () -> {
                     if (!debounceServerButton()) return;
-                    errorCardDismissed = false;
+                    errorDiagnosis().dismissed = false;
                     serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
                     stopFullServer();
                     mainHandler.postDelayed(this::startFullServer, 3500);
@@ -8436,350 +8423,23 @@ public final class JellyarrActivity extends AppCompatActivity
         refreshPermissionsUI();
     }
 
-    // -- Server Error Diagnoser Card -------------------------------------------
+    // -- Error diagnosis card and popup: ui/home/ErrorDiagnosis.kt ---------------------------------
 
-    private View buildErrorDiagnosticCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(createBorderedRoundedDrawable(AppTheme.dangerContainer(), AppTheme.dangerContainer(), dp(1), dp(14)));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(12);
-        card.setLayoutParams(params);
+    private com.jellyarr.app.ui.home.ErrorDiagnosis errorDiagnosis;
 
-        // Header Row: Title, Category Badge, Dismiss
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = new TextView(this);
-        title.setText("ERROR DIAGNOSIS");
-        title.setTextSize(11);
-        title.setTypeface(UiKit.BOLD);
-        title.setTextColor(AppTheme.danger());
-        headerRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        errorCardCategoryText = new TextView(this);
-        errorCardCategoryText.setText("DETECTED");
-        errorCardCategoryText.setTextSize(10);
-        errorCardCategoryText.setTypeface(UiKit.BOLD);
-        errorCardCategoryText.setTextColor(AppTheme.danger());
-        errorCardCategoryText.setBackground(createRoundedDrawable(AppTheme.dangerContainer(), dp(6)));
-        errorCardCategoryText.setPadding(dp(8), dp(3), dp(8), dp(3));
-        LinearLayout.LayoutParams catParams = new LinearLayout.LayoutParams(-2, -2);
-        catParams.setMarginEnd(dp(8));
-        headerRow.addView(errorCardCategoryText, catParams);
-
-        Button btnDismiss = createPillCopyButton();
-        btnDismiss.setText("DISMISS");
-        btnDismiss.setOnClickListener(v -> {
-            errorCardDismissed = true;
-            if (errorDiagnosticCard != null) errorDiagnosticCard.setVisibility(View.GONE);
-        });
-        headerRow.addView(btnDismiss);
-
-        card.addView(headerRow);
-
-        // Section 1: What Happened
-        TextView lblWhat = new TextView(this);
-        lblWhat.setText("WHAT HAPPENED");
-        lblWhat.setTextSize(10);
-        lblWhat.setTypeface(UiKit.BOLD);
-        lblWhat.setTextColor(getSecondaryTextColor());
-        lblWhat.setPadding(0, dp(10), 0, dp(2));
-        card.addView(lblWhat);
-
-        errorCardWhatText = new TextView(this);
-        errorCardWhatText.setText("Server process exited unexpectedly.");
-        errorCardWhatText.setTextSize(13);
-        errorCardWhatText.setTypeface(UiKit.BOLD);
-        errorCardWhatText.setTextColor(getPrimaryTextColor());
-        card.addView(errorCardWhatText);
-
-        // Section 2: Root Cause & Analysis
-        TextView lblWhy = new TextView(this);
-        lblWhy.setText("ROOT CAUSE & ANALYSIS");
-        lblWhy.setTextSize(10);
-        lblWhy.setTypeface(UiKit.BOLD);
-        lblWhy.setTextColor(getSecondaryTextColor());
-        lblWhy.setPadding(0, dp(8), 0, dp(2));
-        card.addView(lblWhy);
-
-        errorCardWhyText = new TextView(this);
-        errorCardWhyText.setText("An unhandled exception occurred during runtime launch.");
-        errorCardWhyText.setTextSize(12);
-        errorCardWhyText.setTextColor(AppTheme.danger());
-        card.addView(errorCardWhyText);
-
-        // Section 3: Recommended Action
-        TextView lblFix = new TextView(this);
-        lblFix.setText("RECOMMENDED ACTION");
-        lblFix.setTextSize(10);
-        lblFix.setTypeface(UiKit.BOLD);
-        lblFix.setTextColor(getSecondaryTextColor());
-        lblFix.setPadding(0, dp(8), 0, dp(2));
-        card.addView(lblFix);
-
-        errorCardFixText = new TextView(this);
-        errorCardFixText.setText("1. Tap RESTART SERVER to relaunch the process.\n2. Review terminal logs for stack trace details.");
-        errorCardFixText.setTextSize(12);
-        errorCardFixText.setTextColor(AppTheme.success());
-        card.addView(errorCardFixText);
-
-        // Section 4: Raw Diagnostics Box
-        errorCardRawContainer = new LinearLayout(this);
-        ((LinearLayout) errorCardRawContainer).setOrientation(LinearLayout.VERTICAL);
-        errorCardRawContainer.setPadding(dp(10), dp(8), dp(10), dp(8));
-        errorCardRawContainer.setBackground(createRoundedDrawable(AppTheme.dangerContainer(), dp(8)));
-        LinearLayout.LayoutParams rawParams = new LinearLayout.LayoutParams(-1, -2);
-        rawParams.topMargin = dp(8);
-        errorCardRawContainer.setLayoutParams(rawParams);
-
-        errorCardRawText = new TextView(this);
-        errorCardRawText.setTextSize(11);
-        errorCardRawText.setTypeface(Typeface.MONOSPACE);
-        errorCardRawText.setTextColor(AppTheme.danger());
-        errorCardRawText.setMaxLines(6);
-        errorCardRawText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        ((LinearLayout) errorCardRawContainer).addView(errorCardRawText);
-
-        card.addView(errorCardRawContainer);
-
-        // Storage Full Recovery Action Buttons Row
-        LinearLayout storageBtnRow = new LinearLayout(this);
-        storageBtnRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams sRowParams = new LinearLayout.LayoutParams(-1, -2);
-        sRowParams.topMargin = dp(8);
-        storageBtnRow.setLayoutParams(sRowParams);
-
-        btnErrorClearCache = createPixelButton("CLEAR CACHE & FREE SPACE", AppTheme.danger(), Color.WHITE);
-        btnErrorClearCache.setOnClickListener(v -> showClearCacheConfirmation());
-        storageBtnRow.addView(btnErrorClearCache, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
-
-        View sSpacer = new View(this);
-        storageBtnRow.addView(sSpacer, new LinearLayout.LayoutParams(dp(8), 1));
-
-        btnErrorOpenStorage = createPixelButton("OPEN STORAGE SETTINGS", getSurfaceElevatedColor(), AppTheme.warning());
-        btnErrorOpenStorage.setOnClickListener(v -> openStorageSettings());
-        storageBtnRow.addView(btnErrorOpenStorage, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
-
-        btnErrorClearCache.setVisibility(View.GONE);
-        btnErrorOpenStorage.setVisibility(View.GONE);
-        card.addView(storageBtnRow);
-
-        // Action Buttons Row
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams btnRowParams = new LinearLayout.LayoutParams(-1, -2);
-        btnRowParams.topMargin = dp(10);
-        btnRow.setLayoutParams(btnRowParams);
-
-        Button btnCopyDiag = createPixelButton("COPY DIAGNOSTICS", AppTheme.dangerContainer(), AppTheme.danger());
-        btnCopyDiag.setOnClickListener(v -> copyDiagnosticsToClipboard());
-        LinearLayout.LayoutParams pCopy = new LinearLayout.LayoutParams(0, -2, 1.0f);
-        pCopy.setMarginEnd(dp(6));
-        btnRow.addView(btnCopyDiag, pCopy);
-
-        Button btnLogs = createPixelButton("VIEW LOGS", getSurfaceElevatedColor(), getPrimaryTextColor());
-        btnLogs.setOnClickListener(v -> {
-            activeTab = 2; // Switch to Activity / Console tab
-            updateBottomNavSelection();
-            renderActiveTab();
-        });
-        LinearLayout.LayoutParams pLogs = new LinearLayout.LayoutParams(0, -2, 1.0f);
-        btnRow.addView(btnLogs, pLogs);
-
-        card.addView(btnRow);
-
-        card.setVisibility(View.GONE);
-        return card;
-    }
-
-    private void updateErrorDiagnosticCard(JellyfinController.State state) {
-        if (errorDiagnosticCard == null || controller == null) return;
-
-        boolean isError = (state == JellyfinController.State.CRASHED
-                || state == JellyfinController.State.CRASH_LOOP
-                || state == JellyfinController.State.FAILED);
-        String lastErr = controller.getLastError();
-        boolean hasErrorMsg = (lastErr != null && !lastErr.trim().isEmpty()
-                && state != JellyfinController.State.RUNNING
-                && state != JellyfinController.State.STOPPED);
-
-        if (state == JellyfinController.State.RUNNING) {
-            errorCardDismissed = false;
-            errorDiagnosticCard.setVisibility(View.GONE);
-            return;
-        }
-
-        if ((!isError && !hasErrorMsg) || errorCardDismissed) {
-            errorDiagnosticCard.setVisibility(View.GONE);
-            return;
-        }
-
-        errorDiagnosticCard.setVisibility(View.VISIBLE);
-
-        String errStr = (lastErr != null) ? lastErr : "";
-        long freeMb = (controller != null) ? controller.getAvailableInternalStorageMb() : 500;
-        boolean isStorageFull = (freeMb < 50)
-                || errStr.toLowerCase(Locale.ROOT).contains("storage is full")
-                || errStr.toLowerCase(Locale.ROOT).contains("disk is full")
-                || errStr.toLowerCase(Locale.ROOT).contains("sqlite_full")
-                || errStr.toLowerCase(Locale.ROOT).contains("enospc");
-
-        String cat;
-        String what;
-        String why;
-        String fix;
-
-        if (isStorageFull) {
-            cat = "CRITICAL: STORAGE FULL";
-            what = "Device internal storage is completely exhausted (< 50 MB free).";
-            why = "Jellyfin SQLite databases and server logs require disk space. Server launch and auto-restarts have been halted to prevent a continuous crash loop.";
-            fix = "1. Tap CLEAR CACHE & FREE SPACE below to remove temporary transcode caches.\n2. Tap OPEN STORAGE SETTINGS to delete unused applications or media files.\n3. Relaunch server once at least 100 MB free space is available.";
-            if (btnErrorClearCache != null) btnErrorClearCache.setVisibility(View.VISIBLE);
-            if (btnErrorOpenStorage != null) btnErrorOpenStorage.setVisibility(View.VISIBLE);
-        } else {
-            if (btnErrorClearCache != null) btnErrorClearCache.setVisibility(View.GONE);
-            if (btnErrorOpenStorage != null) btnErrorOpenStorage.setVisibility(View.GONE);
-
-            if (errStr.contains("8096") || errStr.toLowerCase(Locale.ROOT).contains("port")) {
-                cat = "PORT CONFLICT";
-                what = "HTTP Port 8096 is already bound or in use.";
-                why = "Another instance of Jellyfin or another network server on your phone is occupying TCP port 8096.";
-                fix = "1. Tap RESTART SERVER to terminate stale process sockets.\n2. Verify no secondary background media servers are running.";
-            } else if (state == JellyfinController.State.CRASH_LOOP || errStr.toLowerCase(Locale.ROOT).contains("crash loop")) {
-                cat = "CRASH LOOP";
-                what = "Server failed repeatedly during launch sequence.";
-                why = "Consecutive crashes exceeded the safety threshold (3 retries). This typically points to corrupted configuration, damaged database, or native library mismatch.";
-                fix = "1. Tap RESET CRASH LOOP to unlatch the server.\n2. Inspect terminal traces in the Logs tab.\n3. If database is corrupt, perform CLEAN REINSTALL in Settings.";
-            } else if (errStr.toLowerCase(Locale.ROOT).contains("bootstrap") || errStr.toLowerCase(Locale.ROOT).contains("extract") || errStr.toLowerCase(Locale.ROOT).contains("runtime")) {
-                cat = "RUNTIME INIT ERROR";
-                what = "Jellyfin binary package initialization failed.";
-                why = "Asset decompression or binary permission setup was interrupted. Device storage may be exhausted or file access restricted.";
-                fix = "1. Ensure at least 1 GB free internal storage.\n2. Confirm Storage permission is ON in Settings.\n3. Tap REINSTALL RUNTIME to unpack clean binaries.";
-            } else if (errStr.contains("139") || errStr.contains("137") || errStr.toLowerCase(Locale.ROOT).contains("sigkill") || errStr.toLowerCase(Locale.ROOT).contains("sigsegv")) {
-                cat = "PROCESS KILLED";
-                what = "Jellyfin engine process was killed by the operating system.";
-                why = "Android Low Memory Killer (LMK) stopped the background process to reclaim memory, or a native library segmentation fault occurred.";
-                fix = "1. Tap START SERVER to relaunch.\n2. Set Battery Optimization to UNRESTRICTED in Settings.\n3. Close heavy background apps before scanning large media libraries.";
-            } else {
-                cat = "STARTUP FAILURE";
-                what = "Server process exited unexpectedly (" + state.name() + ").";
-                why = (errStr.isEmpty()) ? "The Jellyfin daemon stopped without completing readiness handshake." : errStr;
-                fix = "1. Tap START SERVER or RESTART SERVER to retry.\n2. Review the terminal output in the Logs tab.\n3. Verify Storage and Battery permissions in Settings.";
-            }
-        }
-
-        if (errorCardCategoryText != null) errorCardCategoryText.setText(cat);
-        if (errorCardWhatText != null) errorCardWhatText.setText(what);
-        if (errorCardWhyText != null) errorCardWhyText.setText(why);
-        if (errorCardFixText != null) errorCardFixText.setText(fix);
-
-        if (errorCardRawText != null) {
-            String logs = controller.getLogs();
-            String logSnippet = "";
-            if (logs != null && !logs.isEmpty()) {
-                String[] lines = logs.split("\n");
-                int start = Math.max(0, lines.length - 4);
-                StringBuilder sb = new StringBuilder();
-                for (int i = start; i < lines.length; i++) {
-                    if (lines[i].trim().isEmpty()) continue;
-                    if (sb.length() > 0) sb.append("\n");
-                    sb.append(lines[i].trim());
+    private com.jellyarr.app.ui.home.ErrorDiagnosis errorDiagnosis() {
+        if (errorDiagnosis == null) {
+            errorDiagnosis = new com.jellyarr.app.ui.home.ErrorDiagnosis(this, new com.jellyarr.app.ui.home.ErrorDiagnosis.Host() {
+                @Override public JellyfinController controller() { return controller; }
+                @Override public void showClearCache() { showClearCacheConfirmation(); }
+                @Override public void openLogs() {
+                    activeTab = 2; // the Activity / console tab
+                    updateBottomNavSelection();
+                    renderActiveTab();
                 }
-                logSnippet = sb.toString();
-            }
-            String raw = "State: " + state.name() + (errStr.isEmpty() ? "" : "\nError: " + errStr) +
-                    (logSnippet.isEmpty() ? "" : "\nLogs:\n" + logSnippet);
-            errorCardRawText.setText(raw);
+            });
         }
-    }
-
-    private void copyDiagnosticsToClipboard() {
-        StringBuilder diag = new StringBuilder();
-        diag.append("Jellyarr Jellyfin Diagnostic Report\n");
-        diag.append("App Version: ").append(com.termux.BuildConfig.VERSION_NAME).append(" (Build ").append(com.termux.BuildConfig.VERSION_CODE).append(")\n");
-        diag.append("Jellyfin Core: 12.4.0 ARM64\n");
-        diag.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
-        diag.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
-        if (controller != null) {
-            diag.append("Server State: ").append(controller.getState().name()).append("\n");
-            diag.append("Last Error: ").append(controller.getLastError()).append("\n");
-            diag.append("\n--- Log Tail ---\n");
-            String logs = controller.getLogs();
-            if (logs != null && !logs.isEmpty()) {
-                String[] lines = logs.split("\n");
-                int start = Math.max(0, lines.length - 20);
-                for (int i = start; i < lines.length; i++) {
-                    diag.append(lines[i]).append("\n");
-                }
-            }
-        }
-        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("Jellyarr Error Diagnostics", diag.toString()));
-            Toast.makeText(this, I18n.tr("Diagnostic report copied to clipboard"), Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void checkAndShowErrorPopup(JellyfinController.State state, String lastError) {
-        if (state == JellyfinController.State.RUNNING || state == JellyfinController.State.STOPPED || state == JellyfinController.State.UNINITIALIZED) {
-            hasShownErrorPopupForIncident = false;
-            lastPoppedIncident = "";
-            return;
-        }
-
-        boolean isCritical = (state == JellyfinController.State.CRASHED || state == JellyfinController.State.CRASH_LOOP || state == JellyfinController.State.FAILED);
-        long freeMb = (controller != null) ? controller.getAvailableInternalStorageMb() : 500;
-        boolean isStorageFull = (freeMb < 50) || (lastError != null && (lastError.toLowerCase(Locale.ROOT).contains("storage is full") || lastError.toLowerCase(Locale.ROOT).contains("disk is full") || lastError.toLowerCase(Locale.ROOT).contains("sqlite_full")));
-
-        if (!isCritical && !isStorageFull) return;
-
-        String incidentKey = state.name() + ":" + (lastError != null ? lastError : "") + ":" + (isStorageFull ? "storage" : "normal");
-        if (hasShownErrorPopupForIncident && incidentKey.equals(lastPoppedIncident)) {
-            return;
-        }
-
-        hasShownErrorPopupForIncident = true;
-        lastPoppedIncident = incidentKey;
-
-        showErrorPopupDialog(state, lastError, isStorageFull);
-    }
-
-    private void showErrorPopupDialog(JellyfinController.State state, String lastError, boolean isStorageFull) {
-        if (isFinishing() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed())) return;
-
-        TextView tv = new TextView(this);
-        tv.setTextSize(11.5f);
-        tv.setTextColor(AppTheme.textSecondary());
-        tv.setLineSpacing(dp(2), 1.15f);
-
-        if (isStorageFull) {
-            tv.setText("Device internal storage has less than 50 MB remaining. The server cannot safely write to SQLite or log files and auto-restart has been halted to prevent a crash loop.\n\nPlease free up internal storage space.");
-            showOledDialog("Critical: Storage Full", "Device storage space exhausted", tv,
-                    "CLEAR CACHE", AppTheme.danger(), this::showClearCacheConfirmation, "DISMISS", null);
-        } else {
-            String msg = (lastError != null && !lastError.isEmpty()) ? lastError : "The server process exited unexpectedly.";
-            tv.setText(msg + "\n\nA diagnostic report can be copied or submitted to GitHub.");
-            showOledDialog("Server Crash Detected", "State: " + state.name(), tv,
-                    "COPY REPORT", getAccentColor(), this::copyDiagnosticsToClipboard, "DISMISS", null);
-        }
-    }
-
-    private void openStorageSettings() {
-        Intent[] storageIntents = new Intent[] {
-                new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
-                new Intent(Settings.ACTION_SETTINGS),
-                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))
-        };
-        for (Intent intent : storageIntents) {
-            try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-                return;
-            } catch (Throwable ignored) {}
-        }
+        return errorDiagnosis;
     }
 
     private long lastStorageScanMs = 0;
@@ -8793,98 +8453,10 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private void showClearCacheConfirmation() {
-        TextView tv = new TextView(this);
-        tv.setText("This removes temporary cache and FFmpeg transcode files only.\n\nYour Jellyfin server, libraries, accounts, media, and configurations will not be deleted.");
-        tv.setTextSize(11.5f);
-        tv.setTextColor(AppTheme.textSecondary());
-        tv.setLineSpacing(dp(2), 1.15f);
-
-        showOledDialog("Clear Temporary Cache?", "Safely reclaim storage space", tv,
-                "CLEAR CACHE", AppTheme.danger(), this::executeSafeClearCache, "CANCEL", null);
-    }
-
-    private void executeSafeClearCache() {
-        new Thread(() -> {
-            boolean allSuccess = true;
-            File home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR;
-            File jellyfinCache = new File(home, ".cache/jellyfin");
-            File appCache = getCacheDir();
-
-            // Strict allowlist: Only these subdirectories and disposable items may be cleared
-            String[] allowedJellyfinSubdirs = {
-                    "transcodes", "audiodb-album", "audiodb-artist",
-                    "extracted-audio-images", "fanart-movies", "images",
-                    "imagesbyname", "omdb"
-            };
-
-            try {
-                String canonicalCache = jellyfinCache.getCanonicalPath();
-
-                // Clear allowlisted Jellyfin cache subdirectories
-                if (jellyfinCache.exists() && jellyfinCache.isDirectory()) {
-                    for (String sub : allowedJellyfinSubdirs) {
-                        File targetSub = new File(jellyfinCache, sub);
-                        if (targetSub.exists()) {
-                            String canonicalTarget = targetSub.getCanonicalPath();
-                            // Strict boundary & path traversal check
-                            if (canonicalTarget.startsWith(canonicalCache) && !canonicalTarget.equals(canonicalCache)) {
-                                if (!deleteDirectoryRecursively(targetSub)) {
-                                    allSuccess = false;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Clear app-level cache
-                if (appCache != null && appCache.exists()) {
-                    File[] appFiles = appCache.listFiles();
-                    if (appFiles != null) {
-                        for (File f : appFiles) {
-                            if (!deleteDirectoryRecursively(f)) {
-                                allSuccess = false;
-                            }
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Error executing safe cache clear: " + e.getMessage(), e);
-                allSuccess = false;
-            }
-
-            final boolean finalSuccess = allSuccess;
-            runOnUiThread(() -> {
-                updateStorageInfoText();
-                refreshStorageBar();
-                if (finalSuccess) {
-                    Toast.makeText(JellyarrActivity.this, I18n.tr("Cache cleared successfully."), Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(JellyarrActivity.this, I18n.tr("Cache partially cleared. Some temporary files could not be removed."), Toast.LENGTH_LONG).show();
-                }
-            });
-        }).start();
-    }
-
-    private boolean deleteDirectoryRecursively(File fileOrDir) {
-        if (fileOrDir == null || !fileOrDir.exists()) return true;
-        boolean success = true;
-        if (fileOrDir.isDirectory()) {
-            File[] children = fileOrDir.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    if (!deleteDirectoryRecursively(child)) {
-                        success = false;
-                    }
-                }
-            }
-        }
-        return fileOrDir.delete() && success;
-    }
-
-    private long getFolderSizeMB(File dir) {
-        if (dir == null || !dir.exists()) return 0;
-        long bytes = calculateDirSize(dir);
-        return bytes / (1024 * 1024);
+        com.jellyarr.app.settings.CacheCleaner.confirm(this, () -> {
+            updateStorageInfoText();
+            refreshStorageBar();
+        });
     }
 
     private long calculateDirSize(File dir) {
@@ -9269,8 +8841,8 @@ public final class JellyarrActivity extends AppCompatActivity
         }
 
         // Real-Time Server Error Diagnosis Card
-        updateErrorDiagnosticCard(state);
-        checkAndShowErrorPopup(state, controller.getLastError());
+        errorDiagnosis().update(state);
+        errorDiagnosis().maybePopup(state, controller.getLastError());
 
         // State of the power / restart circles on Home
         boolean busy = (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING || state == JellyfinController.State.STOPPING);
@@ -9533,21 +9105,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private void baseButtonMetrics(Button b, float sizeSp, float letterSpacing) {
         com.jellyarr.app.ui.Widgets.baseMetrics(b, sizeSp, letterSpacing);
-    }
-
-    private Button createPillCopyButton() {
-        Button btn = new Button(this);
-        btn.setText("COPY");
-        btn.setAllCaps(true);
-        baseButtonMetrics(btn, 10f, 0.06f);
-        applyM3Colors(btn, AppTheme.inner(), AppTheme.text());
-        // Tonal-neutral: filled with the inner surface, no outline.
-        btn.setBackground(buttonBackground(AppTheme.inner(), 0, 0, colorWithAlpha(AppTheme.accent(), 60)));
-        btn.setPadding(dp(12), 0, dp(12), 0);
-        btn.setMinWidth(dp(56));
-        btn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
-        attachPressMotion(btn);
-        return btn;
     }
 
     private static String buttonLabel(String label) {
