@@ -1450,236 +1450,66 @@ public final class MediaStorageManager {
         }
     }
 
-    private String cachedTransmissionSessionId = null;
-
     /** True when the last torrent-get call reached Transmission and returned a valid answer. */
     public volatile boolean lastTransmissionQueryOk = false;
 
     public List<TorrentInfo> queryTransmissionTorrents() {
         lastTransmissionQueryOk = false;
         List<TorrentInfo> result = new ArrayList<>();
-        HttpURLConnection conn = null;
         try {
-            URL url = new URL("http://127.0.0.1:9091/transmission/rpc");
-            JSONObject rpcReq = new JSONObject();
-            rpcReq.put("method", "torrent-get");
-            JSONObject args = new JSONObject();
             JSONArray fields = new JSONArray();
-            fields.put("id");
-            fields.put("name");
-            fields.put("status");
-            fields.put("percentDone");
-            fields.put("downloadDir");
-            fields.put("files");
-            fields.put("isFinished");
-            fields.put("doneDate");
-            fields.put("rateDownload");
-            fields.put("rateUpload");
-            fields.put("eta");
-            fields.put("leftUntilDone");
-            fields.put("sizeWhenDone");
-            fields.put("errorString");
-            args.put("fields", fields);
-            rpcReq.put("arguments", args);
-
-            String payload = rpcReq.toString();
-            conn = (HttpURLConnection) url.openConnection();
-            UnifiedAccount.authorize(conn, appContext);
-            conn.setRequestMethod("POST");
-            conn.setConnectTimeout(2500);
-            conn.setReadTimeout(2500);
-            conn.setRequestProperty("Content-Type", "application/json");
-            if (cachedTransmissionSessionId != null) {
-                conn.setRequestProperty("X-Transmission-Session-Id", cachedTransmissionSessionId);
+            for (String f : new String[]{"id", "name", "status", "percentDone", "downloadDir", "files", "isFinished",
+                    "doneDate", "rateDownload", "rateUpload", "eta", "leftUntilDone", "sizeWhenDone", "errorString"}) {
+                fields.put(f);
             }
-            conn.setDoOutput(true);
-            try (OutputStream os = conn.getOutputStream()) {
-                os.write(payload.getBytes(StandardCharsets.UTF_8));
-            }
+            com.jellyarr.app.services.TransmissionRpc.Reply reply = com.jellyarr.app.services.TransmissionRpc.call(
+                    appContext, "torrent-get", new JSONObject().put("fields", fields), true, 2500, 2500);
+            if (reply.getCode() != 200 || reply.getBody() == null) return result;
 
-            int code = conn.getResponseCode();
-            if (code == 409) {
-                // CSRF Protection: Retrieve X-Transmission-Session-Id and retry
-                String newSessionId = conn.getHeaderField("X-Transmission-Session-Id");
-                conn.disconnect();
-                if (newSessionId != null && !newSessionId.isEmpty()) {
-                    cachedTransmissionSessionId = newSessionId;
-                    conn = (HttpURLConnection) url.openConnection();
-            UnifiedAccount.authorize(conn, appContext);
-                    conn.setRequestMethod("POST");
-                    conn.setConnectTimeout(2500);
-                    conn.setReadTimeout(2500);
-                    conn.setRequestProperty("Content-Type", "application/json");
-                    conn.setRequestProperty("X-Transmission-Session-Id", cachedTransmissionSessionId);
-                    conn.setDoOutput(true);
-                    try (OutputStream os = conn.getOutputStream()) {
-                        os.write(payload.getBytes(StandardCharsets.UTF_8));
-                    }
-                    code = conn.getResponseCode();
+            JSONObject resObj = new JSONObject(reply.getBody());
+            JSONObject argsObj = resObj.optJSONObject("arguments");
+            lastTransmissionQueryOk = "success".equals(resObj.optString("result")) && argsObj != null;
+            JSONArray torrents = argsObj != null ? argsObj.optJSONArray("torrents") : null;
+            if (torrents == null) return result;
+            for (int i = 0; i < torrents.length(); i++) {
+                JSONObject t = torrents.getJSONObject(i);
+                List<String> files = new ArrayList<>();
+                JSONArray filesArr = t.optJSONArray("files");
+                if (filesArr != null) {
+                    for (int j = 0; j < filesArr.length(); j++) files.add(filesArr.getJSONObject(j).optString("name"));
                 }
-            }
-
-            if (code == 200) {
-                StringBuilder sb = new StringBuilder();
-                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
-                }
-                JSONObject resObj = new JSONObject(sb.toString());
-                JSONObject argsObj = resObj.optJSONObject("arguments");
-                lastTransmissionQueryOk = "success".equals(resObj.optString("result")) && argsObj != null;
-                if (argsObj != null) {
-                    JSONArray torrents = argsObj.optJSONArray("torrents");
-                    if (torrents != null) {
-                        for (int i = 0; i < torrents.length(); i++) {
-                            JSONObject t = torrents.getJSONObject(i);
-                            int id = t.optInt("id");
-                            String name = t.optString("name");
-                            int status = t.optInt("status");
-                            double pct = t.optDouble("percentDone");
-                            String dlDir = t.optString("downloadDir");
-                            boolean finished = t.optBoolean("isFinished");
-                            long doneDate = t.optLong("doneDate");
-                            long rateDl = t.optLong("rateDownload");
-                            long rateUl = t.optLong("rateUpload");
-                            long eta = t.optLong("eta");
-                            long leftUntilDone = t.optLong("leftUntilDone");
-                            long sizeWhenDone = t.optLong("sizeWhenDone");
-                            String errStr = t.optString("errorString", "");
-
-                            List<String> files = new ArrayList<>();
-                            JSONArray filesArr = t.optJSONArray("files");
-                            if (filesArr != null) {
-                                for (int j = 0; j < filesArr.length(); j++) {
-                                    JSONObject f = filesArr.getJSONObject(j);
-                                    files.add(f.optString("name"));
-                                }
-                            }
-                            result.add(new TorrentInfo(id, name, status, pct, dlDir, files, finished, doneDate,
-                                    rateDl, rateUl, eta, leftUntilDone, sizeWhenDone, errStr));
-                        }
-                    }
-                }
+                result.add(new TorrentInfo(t.optInt("id"), t.optString("name"), t.optInt("status"),
+                        t.optDouble("percentDone"), t.optString("downloadDir"), files, t.optBoolean("isFinished"),
+                        t.optLong("doneDate"), t.optLong("rateDownload"), t.optLong("rateUpload"), t.optLong("eta"),
+                        t.optLong("leftUntilDone"), t.optLong("sizeWhenDone"), t.optString("errorString", "")));
             }
         } catch (Throwable t) {
             Log.d(TAG, "queryTransmissionTorrents skipped or unavailable: " + t.getMessage());
-        } finally {
-            if (conn != null) conn.disconnect();
         }
         return result;
     }
 
     public boolean removeTransmissionTorrent(int torrentId, boolean deleteData) {
         com.jellyarr.app.services.TransmissionHistoryTracker.noteRemoval(torrentId, deleteData, "manual");
-        HttpURLConnection conn = null;
         try {
-            URL url = new URL("http://127.0.0.1:9091/transmission/rpc");
-            JSONObject rpcReq = new JSONObject();
-            rpcReq.put("method", "torrent-remove");
-            JSONObject args = new JSONObject();
-            JSONArray ids = new JSONArray();
-            ids.put(torrentId);
-            args.put("ids", ids);
-            args.put("delete-local-data", deleteData);
-            rpcReq.put("arguments", args);
-
-            String payload = rpcReq.toString();
-            conn = (HttpURLConnection) url.openConnection();
-            UnifiedAccount.authorize(conn, appContext);
-            conn.setRequestMethod("POST");
-            conn.setConnectTimeout(2500);
-            conn.setReadTimeout(2500);
-            conn.setRequestProperty("Content-Type", "application/json");
-            if (cachedTransmissionSessionId != null) {
-                conn.setRequestProperty("X-Transmission-Session-Id", cachedTransmissionSessionId);
-            }
-            conn.setDoOutput(true);
-            try (OutputStream os = conn.getOutputStream()) {
-                os.write(payload.getBytes(StandardCharsets.UTF_8));
-            }
-
-            int code = conn.getResponseCode();
-            if (code == 409) {
-                String newSessionId = conn.getHeaderField("X-Transmission-Session-Id");
-                conn.disconnect();
-                if (newSessionId != null && !newSessionId.isEmpty()) {
-                    cachedTransmissionSessionId = newSessionId;
-                    conn = (HttpURLConnection) url.openConnection();
-            UnifiedAccount.authorize(conn, appContext);
-                    conn.setRequestMethod("POST");
-                    conn.setConnectTimeout(2500);
-                    conn.setReadTimeout(2500);
-                    conn.setRequestProperty("Content-Type", "application/json");
-                    conn.setRequestProperty("X-Transmission-Session-Id", cachedTransmissionSessionId);
-                    conn.setDoOutput(true);
-                    try (OutputStream os = conn.getOutputStream()) {
-                        os.write(payload.getBytes(StandardCharsets.UTF_8));
-                    }
-                    code = conn.getResponseCode();
-                }
-            }
-            return code == 200;
+            JSONObject args = new JSONObject().put("ids", new JSONArray().put(torrentId)).put("delete-local-data", deleteData);
+            return com.jellyarr.app.services.TransmissionRpc.call(appContext, "torrent-remove", args).getCode() == 200;
         } catch (Throwable t) {
             Log.d(TAG, "removeTransmissionTorrent failed: " + t.getMessage());
             return false;
-        } finally {
-            if (conn != null) conn.disconnect();
         }
     }
 
     /** Generic single-torrent Transmission RPC action (torrent-stop / -start / -start-now / -verify...). */
     private boolean transmissionTorrentAction(String method, int torrentId) {
-        HttpURLConnection conn = null;
         try {
-            URL url = new URL("http://127.0.0.1:9091/transmission/rpc");
-            JSONObject rpcReq = new JSONObject();
-            rpcReq.put("method", method);
-            JSONObject args = new JSONObject();
-            JSONArray ids = new JSONArray();
-            ids.put(torrentId);
-            args.put("ids", ids);
-            rpcReq.put("arguments", args);
-            String payload = rpcReq.toString();
-
-            for (int attempt = 0; attempt < 2; attempt++) {
-                conn = (HttpURLConnection) url.openConnection();
-            UnifiedAccount.authorize(conn, appContext);
-                conn.setRequestMethod("POST");
-                conn.setConnectTimeout(2500);
-                conn.setReadTimeout(5000);
-                conn.setRequestProperty("Content-Type", "application/json");
-                if (cachedTransmissionSessionId != null) {
-                    conn.setRequestProperty("X-Transmission-Session-Id", cachedTransmissionSessionId);
-                }
-                conn.setDoOutput(true);
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write(payload.getBytes(StandardCharsets.UTF_8));
-                }
-                int code = conn.getResponseCode();
-                if (code == 409) {
-                    String sid = conn.getHeaderField("X-Transmission-Session-Id");
-                    conn.disconnect();
-                    conn = null;
-                    if (sid == null || sid.isEmpty()) return false;
-                    cachedTransmissionSessionId = sid;
-                    continue;
-                }
-                if (code != 200) return false;
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                try (java.io.InputStream in = conn.getInputStream()) {
-                    byte[] buf = new byte[2048];
-                    int n;
-                    while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
-                }
-                String body = new String(bos.toByteArray(), StandardCharsets.UTF_8);
-                return "success".equals(new JSONObject(body).optString("result"));
-            }
-            return false;
+            com.jellyarr.app.services.TransmissionRpc.Reply reply = com.jellyarr.app.services.TransmissionRpc.call(
+                    appContext, method, new JSONObject().put("ids", new JSONArray().put(torrentId)), true, 2500, 5000);
+            return reply.getCode() == 200 && reply.getBody() != null
+                    && "success".equals(new JSONObject(reply.getBody()).optString("result"));
         } catch (Throwable t) {
             Log.d(TAG, method + " failed: " + t.getMessage());
             return false;
-        } finally {
-            if (conn != null) conn.disconnect();
         }
     }
 
@@ -1723,59 +1553,16 @@ public final class MediaStorageManager {
     }
 
     public boolean setTransmissionSessionLimits(boolean ratioLimited, double ratioLimit) {
-        HttpURLConnection conn = null;
         try {
-            URL url = new URL("http://127.0.0.1:9091/transmission/rpc");
-            JSONObject rpcReq = new JSONObject();
-            rpcReq.put("method", "session-set");
             JSONObject args = new JSONObject();
             args.put("seedRatioLimited", ratioLimited);
             args.put("seedRatioLimit", ratioLimit);
             args.put("idle-seeding-limit-enabled", true);
             args.put("idle-seeding-limit", 0);
-            rpcReq.put("arguments", args);
-
-            String payload = rpcReq.toString();
-            conn = (HttpURLConnection) url.openConnection();
-            UnifiedAccount.authorize(conn, appContext);
-            conn.setRequestMethod("POST");
-            conn.setConnectTimeout(2500);
-            conn.setReadTimeout(2500);
-            conn.setRequestProperty("Content-Type", "application/json");
-            if (cachedTransmissionSessionId != null) {
-                conn.setRequestProperty("X-Transmission-Session-Id", cachedTransmissionSessionId);
-            }
-            conn.setDoOutput(true);
-            try (OutputStream os = conn.getOutputStream()) {
-                os.write(payload.getBytes(StandardCharsets.UTF_8));
-            }
-
-            int code = conn.getResponseCode();
-            if (code == 409) {
-                String newSessionId = conn.getHeaderField("X-Transmission-Session-Id");
-                conn.disconnect();
-                if (newSessionId != null && !newSessionId.isEmpty()) {
-                    cachedTransmissionSessionId = newSessionId;
-                    conn = (HttpURLConnection) url.openConnection();
-            UnifiedAccount.authorize(conn, appContext);
-                    conn.setRequestMethod("POST");
-                    conn.setConnectTimeout(2500);
-                    conn.setReadTimeout(2500);
-                    conn.setRequestProperty("Content-Type", "application/json");
-                    conn.setRequestProperty("X-Transmission-Session-Id", cachedTransmissionSessionId);
-                    conn.setDoOutput(true);
-                    try (OutputStream os = conn.getOutputStream()) {
-                        os.write(payload.getBytes(StandardCharsets.UTF_8));
-                    }
-                    code = conn.getResponseCode();
-                }
-            }
-            return code == 200;
+            return com.jellyarr.app.services.TransmissionRpc.call(appContext, "session-set", args).getCode() == 200;
         } catch (Throwable t) {
             Log.d(TAG, "setTransmissionSessionLimits failed: " + t.getMessage());
             return false;
-        } finally {
-            if (conn != null) conn.disconnect();
         }
     }
 
