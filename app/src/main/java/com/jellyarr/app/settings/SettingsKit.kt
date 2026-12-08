@@ -234,6 +234,30 @@ class SettingsKit(@JvmField val act: Activity) {
         AlertDialog.Builder(act).setTitle(title).setView(sv).setPositiveButton(I18n.tr("OK"), null).show()
     }
 
+
+    /** "Label ........ value" on one line. */
+    fun specRow(label: String, value: String): View {
+        val row = UiKit.row(act)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(0, dp(4), 0, dp(4))
+        row.addView(UiKit.text(act, label, 13f, AppTheme.textSecondary(), null), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(UiKit.text(act, value, 13f, AppTheme.text(), UiKit.BOLD))
+        return row
+    }
+
+    /** Title and hint on the start side, [action] on the end side. */
+    fun actionRow(title: String, hint: String, action: View, actionWidthDp: Int): View {
+        val row = UiKit.row(act)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(0, dp(4), 0, dp(2))
+        val texts = UiKit.column(act)
+        texts.addView(UiKit.text(act, title, 13f, AppTheme.text(), UiKit.BOLD))
+        texts.addView(UiKit.text(act, hint, 10.5f, AppTheme.textMuted(), null).apply { setPadding(0, dp(1), 0, 0) })
+        row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(action, LinearLayout.LayoutParams(dp(actionWidthDp), dp(32)))
+        return row
+    }
+
     companion object {
         private val BG = Executors.newCachedThreadPool()
 
