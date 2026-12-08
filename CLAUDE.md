@@ -23,11 +23,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `index.html` at the new app release, push, and check the "Deploy site to GitHub Pages" run succeeded.
 
 ## Working here
+- `JellyarrActivity` is being split into Kotlin feature files. Settings sections live in `settings/` (shared widgets in
+  `SettingsKit`: section header/card, switch row, text setting with SAVE/TEST, copy row); the companion-service installer
+  (downloads, archives, Termux .deb packages, progress dialog) lives in `install/`. Put new code there, not in the activity.
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
 - The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
 - Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/jellyarr-addons** and are
-  installed, updated and removed from Settings > Addons (`JellyarrActivity.buildAddonsSection`). The Stremio addon is a
+  installed, updated and removed from Settings > Addons (`settings/AddonsSettings.kt`). The Stremio addon is a
   code addon: a jar with classes.dex that `services/AddonManager` loads with a DexClassLoader and drives through
   `com.jellyarr.addons.api.Addon` / `Host` (the same two files as in the addons repo: change both together). It draws its
   own settings from `Addon.describe()`, so a new setting needs no app release. `services/AddonUpdater` reads the latest
