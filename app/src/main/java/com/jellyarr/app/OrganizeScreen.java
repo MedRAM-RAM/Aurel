@@ -64,6 +64,7 @@ public final class OrganizeScreen {
         File file;
         long size;
         String parentName;
+        File root;
         MediaNameParser.Parsed override;
         OrganizePlanner.Plan plan;
         boolean selected;
@@ -256,7 +257,7 @@ public final class OrganizeScreen {
                     items.clear();
                     items.addAll(found);
                     replan();
-                    for (Item it : items) it.selected = it.plan != null && !it.plan.exists;
+                    for (Item it : items) it.selected = it.plan != null && !it.plan.exists && !it.plan.needsReview();
                     render();
                 });
             });
@@ -305,6 +306,7 @@ public final class OrganizeScreen {
             it.size = f.length();
             File parent = f.getParentFile();
             it.parentName = parent != null && !parent.equals(root) ? parent.getName() : null;
+            it.root = root;
             out.add(it);
         }
     }
@@ -313,7 +315,7 @@ public final class OrganizeScreen {
     private void replan() {
         MediaStorageManager sm = MediaStorageManager.getInstance(act);
         List<OrganizePlanner.Input> in = new ArrayList<>();
-        for (Item it : items) in.add(new OrganizePlanner.Input(it.file, it.parentName, it.override));
+        for (Item it : items) in.add(new OrganizePlanner.Input(it.file, it.parentName, it.override, it.root));
         List<OrganizePlanner.Plan> plans = OrganizePlanner.plan(in, sm.getMoviesDir(), sm.getTvDir());
         for (int i = 0; i < items.size(); i++) items.get(i).plan = plans.get(i);
     }
@@ -393,14 +395,18 @@ public final class OrganizeScreen {
         col.addView(dest);
         String state;
         int color;
-        if (p.sameFile) {
+        if (p.needsReview()) {
+            state = tr(p.doubt) + " · " + tr("Check the match");
+            color = AppTheme.warning();
+        } else if (p.sameFile) {
             state = tr("The same file is already in the library");
             color = AppTheme.warning();
         } else if (p.exists) {
             state = tr("A file with that name is in the library");
             color = AppTheme.warning();
         } else {
-            state = tr(p.episode ? "Episode" : "Movie") + " · " + com.jellyarr.app.util.Fmt.bytes(it.size) + " · " + tr("Ready");
+            state = tr(p.episode ? "Episode" : "Movie") + " · " + com.jellyarr.app.util.Fmt.bytes(it.size) + " · " + tr("Ready")
+                    + (p.sidecars.isEmpty() ? "" : " · " + p.sidecars.size() + " " + tr("subtitles"));
             color = AppTheme.accent();
         }
         TextView st = UiKit.caption(act, state);
