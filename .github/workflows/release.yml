@@ -169,6 +169,11 @@ jobs:
         run: chmod +x gradlew
 
 
+      - name: Publish the Jellyfin runtime release (once)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash runtime/publish.sh
+
       - name: Build Jellyfin subtitles plugin
         continue-on-error: true
         uses: ./.github/actions/build-jellyfin-plugin

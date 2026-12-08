@@ -471,6 +471,14 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     Log.w(TAG, "[AutoImport] pass failed: " + t.getMessage());
                 }
             }, 3, 10, java.util.concurrent.TimeUnit.MINUTES);
+            // Trakt: watched history every minute, lists when each one is due
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try { if (appContext != null) TraktSync.tick(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] sync: " + t.getMessage()); }
+            }, 1, 1, java.util.concurrent.TimeUnit.MINUTES);
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try { if (appContext != null) TraktLists.tick(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] lists: " + t.getMessage()); }
+            }, 4, 5, java.util.concurrent.TimeUnit.MINUTES);
+            try { if (appContext != null) TraktScrobble.start(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] scrobble: " + t.getMessage()); }
             NetworkPolicyEnforcer.start(appContext, this);
             NetworkRecovery.start(appContext, this);
             ExitDiagnostics.install(appContext, this);

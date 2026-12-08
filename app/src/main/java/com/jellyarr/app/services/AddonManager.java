@@ -114,7 +114,7 @@ public final class AddonManager {
 
     private final Host host = new Host() {
         @Override public String lanIp() { return NetworkUtils.getRawLanIp(); }
-        @Override public String jellyfinToken(Context c) throws Exception { return JellyfinLibraryClient.getToken(c); }
+        @Override public String jellyfinToken(Context c) throws Exception { return JellyfinLibraryClient.adminToken(c); }
         @Override public String tr(String english) { return I18n.tr(english); }
     };
 

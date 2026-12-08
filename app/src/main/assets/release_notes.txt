@@ -1,4 +1,4 @@
-What's new in 4.1.1
+What's new in 4.10.2
 - Transmission now downloads into Downloads/torrents by default, and a folder you set in Transmission (web interface or app) is kept instead of being reset at every start.
 - Radarr / Sonarr: copy only, never move (the download stays for seeding). The Organizer always copies when "Radarr / Sonarr first" is selected, and hard links are switched off.
 - Finished movies and episodes that sit directly in Downloads or Downloads/torrents are now found by the automatic import and by the Organizer.
