@@ -175,9 +175,12 @@ public class JellyarrQuickSettingsTileTest {
         AtomicReference<JellyarrQuickSettingsTileService.TilePresentation> currentTile = new AtomicReference<>();
         AtomicBoolean wasNotified = new AtomicBoolean(false);
 
-        JellyfinController.Listener listener = state -> {
-            wasNotified.set(true);
-            currentTile.set(JellyarrQuickSettingsTileService.computePresentation(state));
+        JellyfinController.Listener listener = new JellyfinController.Listener() {
+            @Override public void onServerChanged(JellyfinController.State state) {
+                wasNotified.set(true);
+                currentTile.set(JellyarrQuickSettingsTileService.computePresentation(state));
+            }
+            @Override public void onBootstrapProgress(String message, int percent) {}
         };
 
         // 1. Initial State: Stopped

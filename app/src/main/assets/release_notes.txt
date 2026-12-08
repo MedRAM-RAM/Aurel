@@ -1,2 +1,2 @@
-What's new in 4.30.0
-- Under the hood: more of the app is now Kotlin (UiKit, storage screen, Sonarr missing-episode search, network policy, keystore crypto, Trakt scrobbling, services widget, addon manager and updater). No change in how the app looks or works.
+What's new in 4.31.0
+- Under the hood: the Jellyfin server controller and the main screen are now Kotlin. No change in how the app looks or works.
