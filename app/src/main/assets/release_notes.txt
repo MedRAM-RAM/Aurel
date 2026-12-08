@@ -1,4 +1,4 @@
-What's new in 4.21.0
+What's new in 4.22.0
 
-- Under the hood: the download history log, the crash and exit diagnostics, and the switch / check box styling moved to Kotlin.
+- Under the hood: the on/off switch control, the download-history tracker and the process-exit supervisor moved to Kotlin.
 - No visible change.
