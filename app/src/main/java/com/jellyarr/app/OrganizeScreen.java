@@ -270,7 +270,12 @@ public final class OrganizeScreen {
         List<File> roots = new ArrayList<>();
         roots.add(sm.getRadarrDownloadsDir());
         roots.add(sm.getSonarrDownloadsDir());
-        roots.add(new File(sm.getDownloadsDir(), "torrents"));
+        roots.add(new File(sm.getDownloadsDir(), "torrents/radarr"));
+        roots.add(new File(sm.getDownloadsDir(), "torrents/sonarr"));
+        roots.add(sm.getTorrents());
+        // Transmission's own download folder (whatever was set in its settings) and the old default: Downloads itself
+        roots.add(sm.getTransmissionDownloadsDir());
+        roots.add(sm.getDownloadsDir());
         String extra = prefs.getString(K_SOURCE, "");
         if (!extra.isEmpty()) roots.add(new File(extra));
         List<String> busyPaths = AutoImport.unfinishedPaths(act);
@@ -495,14 +500,15 @@ public final class OrganizeScreen {
 
     // ------------------------------------------------------------------ running
 
-    private void run(final boolean move) {
+    private void run(final boolean moveRequested) {
         final List<Item> chosen = new ArrayList<>();
         for (Item it : items) if (it.selected) chosen.add(it);
         if (chosen.isEmpty() || busy) return;
-        boolean managers = engine().equals("managers");
+        final boolean managers = engine().equals("managers");
+        // Radarr / Sonarr never move a download (it stays for seeding): with them it is always a copy.
+        final boolean move = moveRequested && !managers;
         String how = managers
-                ? (move ? "Radarr / Sonarr import each file (and are told about it). When they cannot, the file is moved directly."
-                        : "Radarr / Sonarr import each file (and are told about it). When they cannot, the file is copied directly.")
+                ? "Radarr / Sonarr copy each file (and are told about it). When they cannot, the file is copied directly."
                 : (move ? "Each file is moved into the Movies / TV folders and the libraries are scanned. Radarr / Sonarr do not track files placed this way."
                         : "Each file is copied into the Movies / TV folders and the libraries are scanned. Radarr / Sonarr do not track files placed this way.");
         new AlertDialog.Builder(act)
@@ -548,7 +554,7 @@ public final class OrganizeScreen {
                     String error = null;
                     boolean done = false;
                     if (managers) {
-                        error = AutoImport.organizeOne(act, it.file, it.plan.episode, move);
+                        error = AutoImport.organizeOne(act, it.file, it.plan.episode);
                         done = error == null;
                     }
                     if (!done && (!managers || fallback)) {

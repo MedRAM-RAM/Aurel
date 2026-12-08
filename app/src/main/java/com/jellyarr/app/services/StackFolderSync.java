@@ -160,6 +160,8 @@ public final class StackFolderSync {
         try {
             JSONObject dc = new JSONObject(http("GET", port, "/api/v3/config/downloadclient", key, null));
             boolean change = false;
+            // hard links do not work on phone storage: always a plain copy
+            if (dc.optBoolean("copyUsingHardlinks", false)) { dc.put("copyUsingHardlinks", false); change = true; }
             if (!dc.optBoolean("enableCompletedDownloadHandling", false)) { dc.put("enableCompletedDownloadHandling", true); change = true; }
             if (dc.has("autoRedownloadFailed") && !dc.optBoolean("autoRedownloadFailed", false)) { dc.put("autoRedownloadFailed", true); change = true; }
             if (change) {
