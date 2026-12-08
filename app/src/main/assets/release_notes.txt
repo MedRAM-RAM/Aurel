@@ -1,4 +1,2 @@
-What's new in 4.29.0
-
-Under the hood
-- Kotlin conversion continues: the Jellyfin web screen, the background service and its notification, the Quick Settings tile, language and network helpers, update checks and notifications, the parallel downloader, media folder mover, transcoding settings file and the subtitles plugin installer (about 3,700 lines). No change in behaviour is intended.
+What's new in 4.30.0
+- Under the hood: more of the app is now Kotlin (UiKit, storage screen, Sonarr missing-episode search, network policy, keystore crypto, Trakt scrobbling, services widget, addon manager and updater). No change in how the app looks or works.
