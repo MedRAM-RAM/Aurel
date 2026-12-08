@@ -204,7 +204,6 @@ public final class JellyarrActivity extends AppCompatActivity
     // Error Diagnosis Card References
 
     // Permissions Card References
-    private Button setupBtnGrantAll;
 
     // Password Reset In-App Notification Banner (Dynamic: 5-minute auto removal)
     private View homePasswordResetBanner;
@@ -224,14 +223,6 @@ public final class JellyarrActivity extends AppCompatActivity
     // Dynamic Multi-LAN Endpoints Container
     private LinearLayout clientEndpointsContainer;
 
-    // Setup Permissions Card References
-    private TextView setupPermStorageBadge;
-    private TextView setupPermBatteryBadge;
-    private Button setupBtnSkipPerms;
-    /** The user chose to start the download without the background / battery permissions. */
-    private boolean setupSkipPermissions = false;
-    private TextView setupPermNotifBadge;
-    private TextView setupPermOemBadge;
 
     // Security Section References
 
@@ -343,14 +334,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     // Dedicated Full-Screen Setup / Loading Overlay
     private View setupOverlayView;
-    private LinearLayout setupOverlayContainer;
-    private ProgressBar setupProgressBar;
-    private TextView setupProgressText;
-    private TextView setupDetailText;
-    private Button setupRetryBtn;
-    private Button setupDismissBtn;
-    private TextView setupLogSummaryText;
-    private boolean isSetupOverlayManuallyOpened = false;
 
     // Throttled Log Handler (Section 4 UI Thread Protection)
     private final android.os.Handler logUpdateHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -773,15 +756,8 @@ public final class JellyarrActivity extends AppCompatActivity
             renderActiveTab();
             return;
         }
-        if (setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE) {
-            if (isSetupOverlayManuallyOpened || JellyfinBootstrapper.isInitialized(this)) {
-                isSetupOverlayManuallyOpened = false;
-                setupOverlayView.setVisibility(View.GONE);
-                setChromeVisibilityForSetup(false);
-                if (setupDismissBtn != null) setupDismissBtn.setVisibility(View.GONE);
-                renderActiveTab();
-                return;
-            }
+        if (isSetupShowing()) {
+            if (setupOverlay().closeIfAllowed()) return;
             Toast.makeText(this, I18n.tr("Setup in progress. Please keep Jellyarr open."), Toast.LENGTH_SHORT).show();
             moveTaskToBack(true);
             return;
@@ -817,9 +793,7 @@ public final class JellyarrActivity extends AppCompatActivity
                     bottomNavLayout.setLayoutParams(blp);
                 }
             }
-            if (setupOverlayContainer != null) {
-                setupOverlayContainer.setPadding(dp(24), statusBarInset.top + dp(28), dp(24), navBarInset.bottom + dp(24));
-            }
+            if (setupOverlay != null) setupOverlay.applyInsets();
             updateContentInsetsForTab();
             return insets;
         });
@@ -961,7 +935,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Dedicated Full-Screen Setup / Loading Overlay (placed on top of tabs)
-        setupOverlayView = buildSetupOverlay();
+        setupOverlayView = setupOverlay().build();
         contentContainer.addView(setupOverlayView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -1283,7 +1257,7 @@ public final class JellyarrActivity extends AppCompatActivity
         mainHandler.removeCallbacks(serviceGatePoll);
         if (contentContainer == null) return;
         String sid = serviceIdForTab(activeTab);
-        boolean overlay = setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE;
+        boolean overlay = isSetupShowing();
         int state = (sid == null || overlay) ? 0 : serviceGateState(sid);
         View tabView = serviceTabViewFor(activeTab);
         if (state == 0) {
@@ -1397,7 +1371,7 @@ public final class JellyarrActivity extends AppCompatActivity
         ensureServiceTab(activeTab);
         updateBottomNavSelection();
 
-        if (setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE) {
+        if (isSetupShowing()) {
             setChromeVisibilityForSetup(true);
         } else {
             if (headerBar != null) {
@@ -1469,7 +1443,7 @@ public final class JellyarrActivity extends AppCompatActivity
             if (consoleTab != null) consoleTab.onShown();
         }
 
-        if (activeTab == 2 || activeTab == 4 || (setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE)) {
+        if (activeTab == 2 || activeTab == 4 || (isSetupShowing())) {
             controller.addLogListener(this);
         } else {
             controller.removeLogListener(this);
@@ -1504,575 +1478,32 @@ public final class JellyarrActivity extends AppCompatActivity
         }
     }
 
-    private View buildSetupOverlay() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setSmoothScrollingEnabled(true);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(getBgColor());
-        scroll.setVisibility(JellyfinBootstrapper.isInitialized(this) ? View.GONE : View.VISIBLE);
+    // -- First-run setup screen: ui/setup/SetupOverlay.kt ---------------------------------------------
 
-        setupOverlayContainer = new LinearLayout(this);
-        setupOverlayContainer.setOrientation(LinearLayout.VERTICAL);
-        setupOverlayContainer.setGravity(Gravity.CENTER_HORIZONTAL);
-        int topPad = statusBarInsetTop > 0 ? statusBarInsetTop + dp(28) : dp(48);
-        int btmPad = statusBarInsetBottom > 0 ? statusBarInsetBottom + dp(24) : dp(32);
-        setupOverlayContainer.setPadding(dp(24), topPad, dp(24), btmPad);
-        LinearLayout container = setupOverlayContainer;
+    private com.jellyarr.app.ui.setup.SetupOverlay setupOverlay;
 
-        // Setup Brand Logo with subtle glow / accent tint
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_jellyarr_logo);
-        logo.setColorFilter(AppTheme.text());
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(58), dp(58));
-        logoParams.bottomMargin = dp(14);
-        container.addView(logo, logoParams);
-
-        // Setup Title
-        TextView title = new TextView(this);
-        title.setText("Jellyarr System Setup");
-        title.setTextSize(20);
-        title.setTypeface(UiKit.BOLD);
-        title.setTextColor(getPrimaryTextColor());
-        title.setGravity(Gravity.CENTER);
-        container.addView(title);
-
-        // Subtitle & Status Details
-        setupDetailText = new TextView(this);
-        setupDetailText.setText("Preparing runtime environment...");
-        setupDetailText.setTextSize(12.5f);
-        setupDetailText.setTextColor(getSecondaryTextColor());
-        setupDetailText.setGravity(Gravity.CENTER);
-        setupDetailText.setPadding(0, dp(6), 0, dp(18));
-        container.addView(setupDetailText);
-
-        // Progress Card Container
-        LinearLayout progressCard = new LinearLayout(this);
-        progressCard.setOrientation(LinearLayout.VERTICAL);
-        progressCard.setPadding(dp(16), dp(14), dp(16), dp(14));
-        progressCard.setBackground(createBorderedRoundedDrawable(getSurfaceColor(), getBorderColor(), dp(1), dp(12)));
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
-        cardParams.bottomMargin = dp(12);
-        progressCard.setLayoutParams(cardParams);
-
-        // Top Row with Stage Label & Percentage
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView lblProgress = new TextView(this);
-        lblProgress.setText("INSTALLATION & RUNTIME SETUP");
-        lblProgress.setTextSize(11);
-        lblProgress.setTypeface(UiKit.BOLD);
-        lblProgress.setTextColor(getSecondaryTextColor());
-        topRow.addView(lblProgress, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        setupProgressText = new TextView(this);
-        setupProgressText.setText("0%");
-        setupProgressText.setTextSize(15);
-        setupProgressText.setTypeface(UiKit.BOLD);
-        setupProgressText.setTextColor(getAccentColor());
-        topRow.addView(setupProgressText);
-
-        progressCard.addView(topRow);
-
-        // Dynamic Setup Progress Bar
-        setupProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        setupProgressBar.setMax(100);
-        setupProgressBar.setProgress(0);
-        setupProgressBar.setIndeterminate(false);
-        LinearLayout.LayoutParams pbParams = new LinearLayout.LayoutParams(-1, dp(8));
-        pbParams.topMargin = dp(10);
-        pbParams.bottomMargin = dp(14);
-        progressCard.addView(setupProgressBar, pbParams);
-
-        // Granular Element Stage Rows
-        TextView row1 = createSetupCheckItem("1. Downloading the Jellyfin runtime (about 130 MB)");
-        row1.setTag("setup_step_1");
-        progressCard.addView(row1);
-
-        TextView row2 = createSetupCheckItem("2. Extracting Jellyarr & Jellyfin Core 12.4.0 ARM64 runtime");
-        row2.setTag("setup_step_2");
-        progressCard.addView(row2);
-
-        TextView row3 = createSetupCheckItem("3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder");
-        row3.setTag("setup_step_3");
-        progressCard.addView(row3);
-
-        TextView row4 = createSetupCheckItem("4. Configuring POSIX permissions & system libraries");
-        row4.setTag("setup_step_4");
-        progressCard.addView(row4);
-
-        TextView row5 = createSetupCheckItem("5. Verifying server binaries & service readiness");
-        row5.setTag("setup_step_5");
-        progressCard.addView(row5);
-
-        container.addView(progressCard);
-
-        // Pre-Flight Diagnostics Card (Shown on first install)
-        LinearLayout setupDiagCard = new LinearLayout(this);
-        setupDiagCard.setOrientation(LinearLayout.VERTICAL);
-        setupDiagCard.setPadding(dp(16), dp(12), dp(16), dp(12));
-        setupDiagCard.setBackground(createBorderedRoundedDrawable(AppTheme.card(), AppTheme.outline(), dp(1), dp(12)));
-        LinearLayout.LayoutParams sdcParams = new LinearLayout.LayoutParams(-1, -2);
-        sdcParams.bottomMargin = dp(12);
-        setupDiagCard.setLayoutParams(sdcParams);
-
-        TextView sdcTitle = new TextView(this);
-        sdcTitle.setText("SYSTEM & PORT PRE-FLIGHT CHECK");
-        sdcTitle.setTextSize(11);
-        sdcTitle.setTypeface(UiKit.BOLD);
-        sdcTitle.setTextColor(AppTheme.accent());
-        setupDiagCard.addView(sdcTitle);
-
-        TextView sdcDetails = new TextView(this);
-        String abiStr = Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "arm64-v8a";
-        sdcDetails.setText("• Architecture: " + abiStr + " (64-bit)\n• Core Port 8096: Probing...\n• Companion Ports: Probing...");
-        sdcDetails.setTextSize(11);
-        sdcDetails.setTypeface(Typeface.MONOSPACE);
-        sdcDetails.setTextColor(AppTheme.text());
-        sdcDetails.setPadding(0, dp(4), 0, 0);
-        setupDiagCard.addView(sdcDetails);
-
-        new Thread(() -> {
-            boolean coreFree = false;
-            try (java.net.ServerSocket ss = new java.net.ServerSocket()) {
-                ss.setReuseAddress(true);
-                ss.bind(new java.net.InetSocketAddress("127.0.0.1", 8096));
-                coreFree = true;
-            } catch (Throwable t) {
-                coreFree = (controller != null && controller.isRunning());
-            }
-            int freeCount = 0;
-            int conflictCount = 0;
-            for (int p : new int[]{7878, 8989, 9696, 9117, 9091, 5055}) {
-                try (java.net.ServerSocket ss = new java.net.ServerSocket()) {
-                    ss.setReuseAddress(true);
-                    ss.bind(new java.net.InetSocketAddress("127.0.0.1", p));
-                    freeCount++;
-                } catch (Throwable t) {
-                    conflictCount++;
-                }
-            }
-            final String coreStatus = coreFree ? "Available" : "Port Conflict (In Use)";
-            final String compStatus = conflictCount == 0 ? "All 6 Ready (" + freeCount + " Free)" : conflictCount + " Conflict, " + freeCount + " Free";
-            runOnUiThread(() -> {
-                sdcDetails.setText("• Architecture: " + abiStr + " (64-bit)\n• Core Port 8096: " + coreStatus + "\n• Companion Ports: " + compStatus);
+    private com.jellyarr.app.ui.setup.SetupOverlay setupOverlay() {
+        if (setupOverlay == null) {
+            setupOverlay = new com.jellyarr.app.ui.setup.SetupOverlay(this, new com.jellyarr.app.ui.setup.SetupOverlay.Host() {
+                @Override public JellyfinController controller() { return controller; }
+                @Override public int statusBarInsetTop() { return statusBarInsetTop; }
+                @Override public int statusBarInsetBottom() { return statusBarInsetBottom; }
+                @Override public void setChromeForSetup(boolean active) { setChromeVisibilityForSetup(active); }
+                @Override public void renderActiveTab() { JellyarrActivity.this.renderActiveTab(); }
+                @Override public void triggerServerAction(String action) { JellyarrActivity.this.triggerServerAction(action); }
+                @Override public void showReinstallConfirmation() { JellyarrActivity.this.showReinstallConfirmation(); }
             });
-        }).start();
-
-        container.addView(setupDiagCard);
-
-        // Required Permissions Onboarding Card
-        container.addView(buildSetupPermissionsCard());
-
-
-        // Live Log Preview Box
-        LinearLayout logCard = new LinearLayout(this);
-        logCard.setOrientation(LinearLayout.VERTICAL);
-        logCard.setPadding(dp(16), dp(12), dp(16), dp(12));
-        logCard.setBackground(createBorderedRoundedDrawable(AppTheme.card(), getBorderColor(), dp(1), dp(10)));
-        LinearLayout.LayoutParams logCardParams = new LinearLayout.LayoutParams(-1, -2);
-        logCardParams.bottomMargin = dp(12);
-        logCard.setLayoutParams(logCardParams);
-
-        TextView logTitle = new TextView(this);
-        logTitle.setText("LIVE EXTRACTION LOG");
-        logTitle.setTextSize(11);
-        logTitle.setTypeface(UiKit.BOLD);
-        logTitle.setTextColor(getSecondaryTextColor());
-        logTitle.setPadding(0, 0, 0, dp(4));
-        logCard.addView(logTitle);
-
-        setupLogSummaryText = new TextView(this);
-        setupLogSummaryText.setText("Initializing unpacker engine...");
-        setupLogSummaryText.setTextSize(11);
-        setupLogSummaryText.setTypeface(Typeface.MONOSPACE);
-        setupLogSummaryText.setTextColor(AppTheme.success());
-        setupLogSummaryText.setMaxLines(4);
-        setupLogSummaryText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        logCard.addView(setupLogSummaryText);
-
-        container.addView(logCard);
-
-        // Advisory Note
-        TextView note = new TextView(this);
-        note.setText("Please keep Jellyarr open while runtime extraction completes.\nThis setup process only runs once.");
-        note.setTextSize(11.5f);
-        note.setTextColor(getSecondaryTextColor());
-        note.setGravity(Gravity.CENTER);
-        note.setPadding(dp(8), 0, dp(8), dp(14));
-        container.addView(note);
-
-        // Continue to Jellyarr button (Shown when setup is completed or previewed)
-        setupDismissBtn = createPixelButton("CONTINUE TO JELLYARR", getAccentColor(), AppTheme.onAccent());
-        setupDismissBtn.setFocusable(true);
-        setupDismissBtn.setFocusableInTouchMode(true);
-        setupDismissBtn.setOnClickListener(v -> {
-            isSetupOverlayManuallyOpened = false;
-            if (setupDismissBtn != null) {
-                setupDismissBtn.setVisibility(View.GONE);
-            }
-            setupOverlayView.setVisibility(View.GONE);
-            setChromeVisibilityForSetup(false);
-            renderActiveTab();
-        });
-        setupDismissBtn.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pDismiss = new LinearLayout.LayoutParams(-1, dp(40));
-        pDismiss.bottomMargin = dp(8);
-        container.addView(setupDismissBtn, pDismiss);
-
-        // Retry & Reinstall Buttons (Shown only if failure occurs)
-        setupRetryBtn = createPixelButton("RETRY SETUP", getAccentColor(), AppTheme.onAccent());
-        setupRetryBtn.setOnClickListener(v -> {
-            setupRetryBtn.setVisibility(View.GONE);
-            triggerServerAction(JellyfinServerService.ACTION_START);
-            controller.reinstallRuntime(this);
-        });
-        setupRetryBtn.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pRetry = new LinearLayout.LayoutParams(-1, dp(40));
-        pRetry.bottomMargin = dp(8);
-        container.addView(setupRetryBtn, pRetry);
-
-        Button setupReinstallBtn = createPixelButton("CLEAN REINSTALL", AppTheme.inner(), Color.WHITE);
-        setupReinstallBtn.setOnClickListener(v -> showReinstallConfirmation());
-        setupReinstallBtn.setTag("setup_reinstall_btn");
-        setupReinstallBtn.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pReinst = new LinearLayout.LayoutParams(-1, dp(40));
-        pReinst.bottomMargin = dp(8);
-        container.addView(setupReinstallBtn, pReinst);
-
-        scroll.addView(container);
-        return scroll;
-    }
-
-    private View buildSetupPermissionsCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(12), dp(16), dp(12));
-        card.setBackground(createBorderedRoundedDrawable(
-                AppTheme.card(), AppTheme.outline(), dp(1), dp(12)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(12);
-        card.setLayoutParams(lp);
-
-        TextView title = new TextView(this);
-        title.setText("REQUIRED PERMISSIONS ONBOARDING");
-        title.setTextSize(11);
-        title.setTypeface(UiKit.BOLD);
-        title.setTextColor(AppTheme.accent());
-        card.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("Allow notifications and unrestricted battery use first. The Jellyfin download starts as soon as both are granted, and keeps going with the screen off.");
-        sub.setTextSize(10.5f);
-        sub.setTextColor(AppTheme.textMuted());
-        sub.setPadding(0, dp(2), 0, dp(8));
-        card.addView(sub);
-
-        // Row 1: Storage
-        setupPermStorageBadge = new TextView(this);
-        card.addView(buildSetupPermItem(
-                "All Files & Media Access",
-                "Internal & external media drives",
-                setupPermStorageBadge,
-                v -> com.jellyarr.app.permissions.AppPermissionManager.requestStorage(this)
-        ));
-        card.addView(createSettingsDivider());
-
-        // Row 2: Battery Optimization
-        setupPermBatteryBadge = new TextView(this);
-        card.addView(buildSetupPermItem(
-                "Battery Optimization Exemption",
-                "Continuous playback when screen is off",
-                setupPermBatteryBadge,
-                v -> com.jellyarr.app.permissions.AppPermissionManager.requestBatteryOptimizationExemption(this)
-        ));
-        card.addView(createSettingsDivider());
-
-        // Row 3: Notifications
-        setupPermNotifBadge = new TextView(this);
-        card.addView(buildSetupPermItem(
-                "Foreground Notifications",
-                "System service protection & status",
-                setupPermNotifBadge,
-                v -> com.jellyarr.app.permissions.AppPermissionManager.requestNotification(this)
-        ));
-        card.addView(createSettingsDivider());
-
-        // Row 4: OEM Autostart
-        setupPermOemBadge = new TextView(this);
-        setupPermOemBadge.setText("CONFIGURE");
-        setupPermOemBadge.setTextColor(AppTheme.warning());
-        setupPermOemBadge.setBackground(createRoundedDrawable(AppTheme.warningContainer(), dp(6)));
-        setupPermOemBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
-        setupPermOemBadge.setTextSize(9f);
-        setupPermOemBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        card.addView(buildSetupPermItem(
-                "OEM Autostart & Background Survival",
-                "Power manager settings (Vivo, Xiaomi, Samsung)",
-                setupPermOemBadge,
-                v -> com.jellyarr.app.permissions.AppPermissionManager.openOemBackgroundSettings(this)
-        ));
-
-        // Grant All Button
-        setupBtnGrantAll = createPixelButton("GRANT ALL PERMISSIONS", getAccentColor(), AppTheme.onAccent());
-        setupBtnGrantAll.setTextSize(10.5f);
-        setupBtnGrantAll.setOnClickListener(v -> com.jellyarr.app.permissions.AppPermissionManager.grantNextUngrantedPermission(this));
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(36));
-        btnLp.topMargin = dp(10);
-        card.addView(setupBtnGrantAll, btnLp);
-
-        setupBtnSkipPerms = createOutlinePixelButton("SKIP (NOT RECOMMENDED)", AppTheme.textMuted(), AppTheme.textMuted());
-        setupBtnSkipPerms.setTextSize(9.5f);
-        setupBtnSkipPerms.setOnClickListener(v -> {
-            setupSkipPermissions = true;
-            ensureBootstrapStartedIfNeeded();
-            renderSetupOverlayState();
-        });
-        LinearLayout.LayoutParams skipLp = new LinearLayout.LayoutParams(-1, dp(32));
-        skipLp.topMargin = dp(6);
-        card.addView(setupBtnSkipPerms, skipLp);
-
-        refreshPermissionsUI();
-        return card;
-    }
-
-    private View buildSetupPermItem(String title, String desc, TextView badge, View.OnClickListener onClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(6), 0, dp(6));
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setOnClickListener(onClick);
-
-        LinearLayout textCol = new LinearLayout(this);
-        textCol.setOrientation(LinearLayout.VERTICAL);
-
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(12f);
-        t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        t.setTextColor(AppTheme.text());
-        textCol.addView(t);
-
-        TextView d = new TextView(this);
-        d.setText(desc);
-        d.setTextSize(10f);
-        d.setTextColor(AppTheme.textMuted());
-        textCol.addView(d);
-
-        row.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        badge.setTextSize(9f);
-        badge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        badge.setPadding(dp(6), dp(2), dp(6), dp(2));
-        row.addView(badge, new LinearLayout.LayoutParams(-2, -2));
-
-        return row;
-    }
-
-    private TextView createSetupCheckItem(String text) {
-        TextView tv = new TextView(this);
-        tv.setText("○  " + text);
-        tv.setTextSize(12);
-        tv.setTextColor(getSecondaryTextColor());
-        tv.setPadding(0, dp(4), 0, dp(4));
-        return tv;
-    }
-
-    /** Notifications (keeps the setup service alive) and no battery restriction, or the user chose to skip them. */
-    private boolean setupPermissionsReady() {
-        if (setupSkipPermissions) return true;
-        return com.jellyarr.app.permissions.AppPermissionManager.isNotificationGranted(this)
-                && com.jellyarr.app.permissions.AppPermissionManager.isBatteryOptimizationExempted(this);
-    }
-
-    private void ensureBootstrapStartedIfNeeded() {
-        if (controller == null) return;
-        boolean initialized = JellyfinBootstrapper.isInitialized(this);
-        if (!initialized) {
-            JellyfinController.State state = controller.getState();
-            String lastErr = JellyfinBootstrapper.getLastError();
-            boolean hasFailed = (state == JellyfinController.State.FAILED || state == JellyfinController.State.CRASHED)
-                    || (lastErr != null && !lastErr.isEmpty() && state != JellyfinController.State.INITIALIZING && state != JellyfinController.State.STARTING);
-            if (!hasFailed && state != JellyfinController.State.INITIALIZING && state != JellyfinController.State.STARTING) {
-                if (!setupPermissionsReady()) {
-                    // The first setup downloads ~130 MB and unpacks ~430 MB: Android must not stop it in the background.
-                    Log.i(TAG, "ensureBootstrapStartedIfNeeded: waiting for background / battery permissions");
-                    return;
-                }
-                Log.i(TAG, "ensureBootstrapStartedIfNeeded: initiating automatic Jellyfin runtime extraction & stack start");
-                triggerServerAction(JellyfinServerService.ACTION_START);
-                controller.start(getApplicationContext());
-            }
         }
+        return setupOverlay;
     }
 
-    public void showSetupOverlay(boolean allowDismiss) {
-        if (setupOverlayView == null) return;
-        isSetupOverlayManuallyOpened = allowDismiss;
-        setChromeVisibilityForSetup(true);
-        if (setupDismissBtn != null) {
-            boolean showDismiss = (allowDismiss || JellyfinBootstrapper.isInitialized(this));
-            setupDismissBtn.setVisibility(showDismiss ? View.VISIBLE : View.GONE);
-            if (showDismiss) {
-                setupDismissBtn.post(() -> setupDismissBtn.requestFocus());
-            }
-        }
-        setupOverlayView.setVisibility(View.VISIBLE);
-        setupOverlayView.bringToFront();
-        refreshPermissionsUI();
-        renderSetupOverlayState();
-    }
+    private boolean isSetupShowing() { return setupOverlay != null && setupOverlay.isShowing(); }
 
-    private void renderSetupOverlayState() {
-        if (setupOverlayView == null || controller == null) return;
+    private void ensureBootstrapStartedIfNeeded() { setupOverlay().ensureBootstrapStarted(); }
 
-        JellyfinController.State state = controller.getState();
-        boolean initialized = JellyfinBootstrapper.isInitialized(this);
-        boolean isInitializing = (state == JellyfinController.State.INITIALIZING);
-        boolean isStarting = (state == JellyfinController.State.STARTING);
-        boolean isRunning = (state == JellyfinController.State.RUNNING);
-        boolean isFailed = (state == JellyfinController.State.FAILED || state == JellyfinController.State.CRASHED);
+    public void showSetupOverlay(boolean allowDismiss) { setupOverlay().show(allowDismiss); }
 
-        // Overlay is visible ONLY when uninitialized, or manually opened from settings
-        boolean showOverlay = (!initialized && (isInitializing || !isRunning)) || isSetupOverlayManuallyOpened;
-
-        if (!initialized && !isFailed && !isInitializing && !isStarting && !isRunning) {
-            ensureBootstrapStartedIfNeeded();
-        }
-
-        if (!showOverlay) {
-            setupOverlayView.setVisibility(View.GONE);
-            setChromeVisibilityForSetup(false);
-            if (setupDismissBtn != null) {
-                setupDismissBtn.setVisibility(View.GONE);
-            }
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            return;
-        }
-
-        setupOverlayView.setVisibility(View.VISIBLE);
-        setChromeVisibilityForSetup(true);
-
-        if (isInitializing || isStarting) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
-
-        setupOverlayView.bringToFront();
-
-        int pct = controller.getBootstrapProgressPercent();
-        String msg = controller.getBootstrapProgressMessage();
-        String lastErr = JellyfinBootstrapper.getLastError();
-
-        boolean hasFailed = isFailed || (lastErr != null && !lastErr.isEmpty() && !isInitializing && !isStarting);
-
-        if (hasFailed) {
-            // Setup failed state
-            if (setupDetailText != null) {
-                String errSummary = (lastErr != null && !lastErr.isEmpty()) ? lastErr : "Installation failed or incomplete.";
-                setupDetailText.setText(errSummary + "\nTap RETRY SETUP or CLEAN REINSTALL to unpack fresh binaries.");
-                setupDetailText.setTextColor(AppTheme.danger());
-            }
-            if (setupProgressText != null) {
-                setupProgressText.setText("FAILED");
-                setupProgressText.setTextColor(AppTheme.danger());
-            }
-            if (setupRetryBtn != null) {
-                setupRetryBtn.setVisibility(View.VISIBLE);
-                setupRetryBtn.setEnabled(true);
-            }
-            View reinstallBtn = setupOverlayView.findViewWithTag("setup_reinstall_btn");
-            if (reinstallBtn != null) {
-                reinstallBtn.setVisibility(View.VISIBLE);
-                reinstallBtn.setEnabled(true);
-            }
-            if (setupDismissBtn != null) {
-                setupDismissBtn.setVisibility(View.GONE);
-            }
-        } else {
-            // Active extraction / verification state
-            boolean waitingForPerms = !initialized && !isInitializing && !isStarting && !setupPermissionsReady();
-            if (setupBtnSkipPerms != null) setupBtnSkipPerms.setVisibility(waitingForPerms ? View.VISIBLE : View.GONE);
-            int displayPct = Math.max(isInitializing ? 5 : 0, pct);
-            if (setupProgressBar != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    setupProgressBar.setProgress(displayPct, true);
-                } else {
-                    setupProgressBar.setProgress(displayPct);
-                }
-            }
-            if (setupProgressText != null) {
-                setupProgressText.setText(waitingForPerms ? "WAITING" : displayPct + "%");
-                setupProgressText.setTextColor(getAccentColor());
-            }
-            if (setupDetailText != null) {
-                String detail = waitingForPerms
-                        ? "Waiting for permissions: allow notifications and unrestricted battery use, then the download starts by itself."
-                        : (msg != null && !msg.isEmpty()) ? msg : (initialized ? "Runtime components fully verified & ready." : "Configuring runtime files...");
-                setupDetailText.setText(detail);
-                setupDetailText.setTextColor(initialized ? AppTheme.success() : getSecondaryTextColor());
-            }
-            if (setupRetryBtn != null) {
-                setupRetryBtn.setVisibility(View.GONE);
-            }
-            View reinstallBtn = setupOverlayView.findViewWithTag("setup_reinstall_btn");
-            if (reinstallBtn != null) {
-                reinstallBtn.setVisibility(View.GONE);
-            }
-            if (setupDismissBtn != null) {
-                boolean showDismiss = (initialized || isSetupOverlayManuallyOpened);
-                setupDismissBtn.setVisibility(showDismiss ? View.VISIBLE : View.GONE);
-                if (showDismiss) {
-                    setupDismissBtn.post(() -> setupDismissBtn.requestFocus());
-                }
-            }
-
-            // Update stage rows
-            updateSetupStageItem("setup_step_1", "1. Downloading the Jellyfin runtime (about 130 MB)", pct >= 40 || initialized, pct > 0 && pct < 40);
-            updateSetupStageItem("setup_step_2", "2. Extracting Jellyarr & Jellyfin Core 12.4.0 ARM64 runtime", pct >= 65 || initialized, pct >= 40 && pct < 65);
-            updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", pct >= 88 || initialized, pct >= 65 && pct < 88);
-            updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", pct >= 95 || initialized, pct >= 88 && pct < 95);
-            updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", initialized || pct == 100, pct >= 95 && !initialized);
-        }
-
-        if (setupLogSummaryText != null) {
-            String logs = controller.getLogs();
-            if (logs != null && !logs.isEmpty()) {
-                String[] lines = logs.split("\n");
-                int start = Math.max(0, lines.length - 4);
-                StringBuilder lastFew = new StringBuilder();
-                for (int i = start; i < lines.length; i++) {
-                    if (lines[i].trim().isEmpty()) continue;
-                    if (lastFew.length() > 0) lastFew.append("\n");
-                    lastFew.append(lines[i].trim());
-                }
-                setupLogSummaryText.setText(lastFew.toString());
-            }
-        }
-    }
-
-    private void updateSetupStageItem(String tag, String label, boolean completed, boolean active) {
-        if (setupOverlayView == null) return;
-        TextView tv = setupOverlayView.findViewWithTag(tag);
-        if (tv == null) return;
-        if (completed) {
-            tv.setText("✓  " + label);
-            tv.setTextColor(AppTheme.success());
-        } else if (active) {
-            tv.setText("●  " + label);
-            tv.setTextColor(getWarningColor());
-        } else {
-            tv.setText("○  " + label);
-            tv.setTextColor(getSecondaryTextColor());
-        }
-    }
+    private void renderSetupOverlayState() { setupOverlay().render(); }
 
     // -- Tab 0: Home (Dashboard & Server Controls) ------------------------------
 
@@ -3543,7 +2974,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 boolean rtl = isRtlLayout();
                 switch (action) {
                     case android.view.MotionEvent.ACTION_DOWN: {
-                        boolean setupShowing = setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE;
+                        boolean setupShowing = isSetupShowing();
                         edgeDownX = ev.getRawX();
                         edgeDownY = ev.getRawY();
                         edgeDownTime = ev.getEventTime();
@@ -3749,28 +3180,11 @@ public final class JellyarrActivity extends AppCompatActivity
         logUpdateHandler.postDelayed(() -> {
             logUpdatePending = false;
             if (isFinishing() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed())) return;
-            if (setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE) {
-                updateSetupLogSummary();
-            }
+            if (isSetupShowing()) setupOverlay().updateLogSummary();
             if ((activeTab == 2 || activeTab == 4) && consoleTab != null) consoleTab.onLogAppended();
         }, 150);
     }
 
-    private void updateSetupLogSummary() {
-        if (setupLogSummaryText == null || controller == null) return;
-        String logs = controller.getLogs();
-        if (logs != null && !logs.isEmpty()) {
-            String[] lines = logs.split("\n");
-            int start = Math.max(0, lines.length - 4);
-            StringBuilder lastFew = new StringBuilder();
-            for (int i = start; i < lines.length; i++) {
-                if (lines[i].trim().isEmpty()) continue;
-                if (lastFew.length() > 0) lastFew.append("\n");
-                lastFew.append(lines[i].trim());
-            }
-            setupLogSummaryText.setText(lastFew.toString());
-        }
-    }
 
 
     // -- Tab 3: Settings View (Integrated Settings & Media Storage) ------------
@@ -4272,16 +3686,8 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private void refreshPermissionsUI() {
-        if (controller != null && !JellyfinBootstrapper.isInitialized(this) && setupPermissionsReady()) {
-            ensureBootstrapStartedIfNeeded();   // the last permission was just granted
-        }
+        setupOverlay().refreshPermissions();
         if (permissionsSettings != null) permissionsSettings.refresh();
-        com.jellyarr.app.permissions.AppPermissionManager.PermissionStatus s =
-                com.jellyarr.app.permissions.AppPermissionManager.getStatus(this);
-        com.jellyarr.app.settings.PermissionsSettings.paintBadge(this, setupPermStorageBadge, s.getStorageGranted(), "GRANTED", AppTheme.danger(), 6);
-        com.jellyarr.app.settings.PermissionsSettings.paintBadge(this, setupPermBatteryBadge, s.getBatteryExempted(), "EXEMPT", AppTheme.warning(), 6);
-        com.jellyarr.app.settings.PermissionsSettings.paintBadge(this, setupPermNotifBadge, s.getNotificationGranted(), "GRANTED", AppTheme.danger(), 6);
-        com.jellyarr.app.settings.PermissionsSettings.paintGrantAll(this, setupBtnGrantAll, s);
     }
 
     @Override
@@ -4470,56 +3876,10 @@ public final class JellyarrActivity extends AppCompatActivity
 
     @Override
     public void onBootstrapProgress(final String message, final int percent) {
-        runOnUiThread(() -> updateSetupProgressUI(message, percent));
-    }
-
-    private void updateSetupProgressUI(final String message, final int percent) {
-        if (setupOverlayView == null) return;
-        if (setupOverlayView.getVisibility() != View.VISIBLE && !JellyfinBootstrapper.isInitialized(this)) {
-            setupOverlayView.setVisibility(View.VISIBLE);
-            setChromeVisibilityForSetup(true);
-            setupOverlayView.bringToFront();
-        }
-
-        if (setupProgressBar != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                setupProgressBar.setProgress(percent, true);
-            } else {
-                setupProgressBar.setProgress(percent);
-            }
-        }
-        if (setupProgressText != null) {
-            setupProgressText.setText(percent + "%");
-            setupProgressText.setTextColor(getAccentColor());
-        }
-        if (setupDetailText != null) {
-            setupDetailText.setText(message);
-            setupDetailText.setTextColor(getSecondaryTextColor());
-        }
-        if (setupLogSummaryText != null) {
-            setupLogSummaryText.setText(message);
-        }
-
-        updateSetupStageItem("setup_step_1", "1. Downloading the Jellyfin runtime (about 130 MB)", percent >= 40, percent > 0 && percent < 40);
-        updateSetupStageItem("setup_step_2", "2. Extracting Jellyarr & Jellyfin Core 12.4.0 ARM64 runtime", percent >= 65, percent >= 40 && percent < 65);
-        updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", percent >= 88, percent >= 65 && percent < 88);
-        updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", percent >= 95, percent >= 88 && percent < 95);
-        updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", percent >= 100, percent >= 95 && percent < 100);
-
-        if (percent >= 100) {
-            setupOverlayView.postDelayed(() -> {
-                if (setupOverlayView != null && JellyfinBootstrapper.isInitialized(this)) {
-                    isSetupOverlayManuallyOpened = false;
-                    if (setupDismissBtn != null) {
-                        setupDismissBtn.setVisibility(View.GONE);
-                    }
-                    setupOverlayView.setVisibility(View.GONE);
-                    setChromeVisibilityForSetup(false);
-                    renderActiveTab();
-                }
-                renderCurrentState();
-            }, 600);
-        }
+        runOnUiThread(() -> {
+            setupOverlay().onProgress(message, percent);
+            if (percent >= 100) mainHandler.postDelayed(this::renderCurrentState, 700);
+        });
     }
 
     private void renderCurrentState() {
@@ -4575,7 +3935,7 @@ public final class JellyarrActivity extends AppCompatActivity
 
         // Render Slim Header Progress Bar & Notification Banner (Small progress bar not full screen)
         if (headerProgressBar != null) {
-            boolean isSetupActive = (setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE);
+            boolean isSetupActive = (isSetupShowing());
             if (isSetupActive) {
                 setChromeVisibilityForSetup(true);
             }
