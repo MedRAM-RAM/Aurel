@@ -22,7 +22,7 @@ import java.util.Set;
  * (qualities and size per movie / episode); indexers can be filtered by category and selected in bulk; a summary at
  * the top follows every change. The caller reads the result from {@link #selection()} when the user taps APPLY.
  */
-final class StackPresetsView {
+public final class StackPresetsView {
     private final Context ctx;
     private final StackPresets presets;
     private final StackPresets.Selection sel = new StackPresets.Selection();
@@ -40,16 +40,16 @@ final class StackPresetsView {
         CheckBox cb;
     }
 
-    StackPresetsView(Context ctx, StackPresets presets) {
+    public StackPresetsView(Context ctx, StackPresets presets) {
         this.ctx = ctx;
         this.presets = presets;
         this.root = UiKit.column(ctx);
         build();
     }
 
-    View view() { return root; }
+    public View view() { return root; }
 
-    StackPresets.Selection selection() { return sel; }
+    public StackPresets.Selection selection() { return sel; }
 
     private int dp(float v) { return UiKit.dp(ctx, v); }
 
