@@ -1,9 +1,4 @@
-What's new in 4.11.0
-- New look: a navy "control center" theme. Home is now a dashboard with storage, the state of every service, downloads in progress and finished downloads waiting for you. The side menu is grouped (Media, Services, System), and Settings is split into General, Services, Addons (with Trakt) and System.
-- Organize files: replacing a file in the library no longer deletes the old one at once. It goes to a hidden trash folder for 7 days and comes back with Undo.
-- Subtitles next to a video (and in a Subs folder) now move with it, and empty release folders are removed after a move.
-- A movie without a year in its folder name goes into the existing folder instead of a second one. Season folders that already exist ("Season 1" or "Season 01", "Specials") are reused, and Sonarr's own season folder naming is followed.
-- Files from a season pack without an episode number are flagged for review instead of being guessed as episode 0.
-- Import, Ignore and Change match in the finished downloads card no longer wait for an automatic import pass to end.
-- Download cleanup also removes downloads imported before Radarr / Sonarr's history was kept, and the leftover release folders.
-- The organizer and automatic import are rewritten in Kotlin.
+What's new in 4.12.0
+- Settings > Addons and Settings > Trakt are rebuilt as their own screens in Kotlin. Text settings now show SAVE and TEST side by side.
+- The installer for Radarr, Sonarr, Prowlarr and Transmission (downloads, unpacking, Termux packages and its progress window) is rewritten in Kotlin. The progress window now reads "Cancelling..." for any task, not only installs.
+- The app's main screen code is about 2,500 lines smaller: these parts now live in separate feature files, so later fixes are quicker and safer.

@@ -1,0 +1,326 @@
+package com.jellyarr.app.install
+
+import android.app.Activity
+import android.content.Context
+import android.system.Os
+import android.util.Log
+import android.widget.Toast
+import com.jellyarr.app.BackupRestoreManager
+import com.jellyarr.app.I18n
+import com.jellyarr.app.model.ManagedService
+import com.jellyarr.app.services.MediaServiceManager
+import com.jellyarr.app.util.Files
+import com.termux.shared.termux.TermuxConstants
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Installs the companion services: Transmission from Termux packages, Radarr / Sonarr / Prowlarr from their
+ * linux-arm64 builds, adapted to run on the bundled .NET runtime.
+ */
+object ServiceInstaller {
+    private const val TAG = "ServiceInstaller"
+
+    /** Native libraries in the Servarr builds that are linked against glibc: the bundled runtime's own are used. */
+    private val GLIBC_LIBS = listOf(
+        "libcoreclr.so", "libhostpolicy.so", "libhostfxr.so",
+        "libclrjit.so", "libclrgc.so", "libclrgcexp.so", "libcoreclrtraceptprovider.so",
+        "libmscordaccore.so", "libmscordbi.so", "libMono.Unix.so",
+        "libSystem.Native.so", "libSystem.Globalization.Native.so",
+        "libSystem.IO.Compression.Native.so", "libSystem.Net.Security.Native.so",
+        "libSystem.Security.Cryptography.Native.OpenSsl.so",
+    )
+
+    private val TRANSMISSION_DEPS = listOf("libc++", "libpsl", "libidn2", "libevent", "miniupnpc", "natpmpc", "transmission")
+
+    private val MINIMAL_RUNTIME_CONFIG = """
+        {
+          "runtimeOptions": {
+            "tfm": "net10.0",
+            "rollForward": "Major",
+            "frameworks": [
+              {
+                "name": "Microsoft.NETCore.App",
+                "version": "10.0.0"
+              },
+              {
+                "name": "Microsoft.AspNetCore.App",
+                "version": "10.0.0"
+              }
+            ],
+            "configProperties": {
+              "System.GC.Server": false,
+              "System.Reflection.Metadata.MetadataUpdater.IsSupported": false,
+              "System.Reflection.NullabilityInfoContext.IsSupported": true,
+              "System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization": false
+            }
+          }
+        }
+    """.trimIndent() + "\n"
+
+    private fun downloadUrl(id: String): String? = when (id) {
+        "sonarr" -> "https://services.sonarr.tv/v1/download/main/latest?version=4&os=linux&arch=arm64"
+        "prowlarr" -> "https://prowlarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=arm64"
+        "radarr" -> "https://radarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=arm64"
+        else -> null
+    }
+
+    /** The same build from GitHub, when the project's own update server does not answer. */
+    private fun gitHubFallbackUrl(id: String): String? = when (id) {
+        "radarr" -> Downloader.gitHubAssetUrl("Radarr/Radarr", "linux-core-arm64.tar.gz")
+        "sonarr" -> Downloader.gitHubAssetUrl("Sonarr/Sonarr", "linux-arm64.tar.gz")
+        "prowlarr" -> Downloader.gitHubAssetUrl("Prowlarr/Prowlarr", "linux-core-arm64.tar.gz")
+        else -> null
+    }
+
+    private fun checkCancel(progress: InstallProgress?) {
+        if (progress?.isCancelled == true) throw InterruptedException("Installation cancelled")
+    }
+
+    private fun executable(f: File) {
+        if (!f.exists()) return
+        f.setReadable(true, false)
+        f.setExecutable(true, false)
+        runCatching { Os.chmod(f.absolutePath, "755".toInt(8)) }
+    }
+
+    /** Installs one service on the calling (background) thread. */
+    @JvmStatic
+    @Throws(Exception::class)
+    fun install(context: Context, svc: ManagedService, progress: InstallProgress?) {
+        checkCancel(progress)
+        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
+        val servicesDir = File(TermuxConstants.TERMUX_HOME_DIR, "services").apply { mkdirs() }
+        val id = svc.id.lowercase(Locale.ROOT)
+        val msm = MediaServiceManager.getInstance(context)
+
+        if (id == "transmission") {
+            for (dep in TRANSMISSION_DEPS) {
+                checkCancel(progress)
+                TermuxPackages.install(context, dep, prefix, progress, "Installing Transmission ($dep)...")
+            }
+            executable(File(prefix, "bin/transmission-daemon"))
+            msm.ensureServiceConfigSanitized("transmission")
+            msm.autoWireStack(null)
+            svc.reconcileInstalledState()
+            return
+        }
+
+        // Servarr applications (.NET ARM64): Radarr, Sonarr, Prowlarr
+        val url = downloadUrl(id) ?: return
+        checkCancel(progress)
+        val step = "Downloading " + svc.displayName + "..."
+        progress?.setMessage(I18n.tr(step))
+        val tar = File(context.cacheDir, "$id.tar.gz")
+        val cb = object : Downloader.Callback {
+            override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
+                progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
+            }
+            override fun isCancelled() = progress?.isCancelled == true
+        }
+        try {
+            Downloader.download(url, tar, cb)
+        } catch (e: Exception) {
+            if (progress?.isCancelled == true) throw e
+            val fallback = gitHubFallbackUrl(id)
+            if (fallback.isNullOrEmpty() || fallback == url) throw e
+            Log.i(TAG, "Direct download failed for $id, trying GitHub: $fallback")
+            progress?.setMessage(I18n.tr("Resolving direct asset stream for " + svc.displayName + "..."))
+            Downloader.download(fallback, tar, cb)
+        }
+        if (progress?.isCancelled == true) {
+            tar.delete()
+            throw InterruptedException("Installation cancelled")
+        }
+
+        progress?.setStep("Extracting " + svc.displayName + " binaries...", "")
+        val targetDir = File(servicesDir, id)
+        val capName = id.replaceFirstChar { it.uppercaseChar() }
+        Files.deleteRecursively(targetDir)
+        Files.deleteRecursively(File(servicesDir, capName))
+        servicesDir.listFiles()?.filter { it.isDirectory && it.name.equals(id, ignoreCase = true) }?.forEach { Files.deleteRecursively(it) }
+
+        Archives.extractTarGz(tar, servicesDir)
+        tar.delete()
+
+        // the archive's folder is "Radarr" (or similar): rename it to the lower-case id
+        servicesDir.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(id, ignoreCase = true) && it != targetDir }?.let { f ->
+            if (!f.renameTo(targetDir)) {
+                try {
+                    BackupRestoreManager.copyDirectory(f, targetDir)
+                    Files.deleteRecursively(f)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Directory fallback copy failed: " + t.message)
+                }
+            }
+        }
+
+        val expected = svc.manifest.executableOrDllPath
+        val dll = listOf(File(expected), File(targetDir, "$capName.dll"), File(targetDir, "$id.dll")).firstOrNull { it.exists() }
+            ?: findDll(targetDir, id)
+            ?: throw IllegalStateException("Service binary not found after extraction: $expected")
+        prepareForBundledRuntime(context, dll, prefix)
+
+        msm.ensureServiceConfigSanitized(id)
+        msm.autoWireStack(null)
+        svc.reconcileInstalledState()
+    }
+
+    /** Makes a Servarr build run on the bundled runtime instead of its own glibc one. */
+    private fun prepareForBundledRuntime(context: Context, dll: File, prefix: File) {
+        val dir = dll.parentFile ?: return
+        val base = dll.name.substringBeforeLast('.')
+
+        // without deps.json the host does not insist on the app's own native assets
+        val deps = File(dir, "$base.deps.json")
+        val depsBak = File(dir, "$base.deps.json.bak")
+        if (deps.exists()) {
+            if (!depsBak.exists()) deps.renameTo(depsBak) else deps.delete()
+        }
+        GLIBC_LIBS.forEach { File(dir, it).delete() }
+
+        val prefixSqlite = File(prefix, "lib/libe_sqlite3.so")
+        val sqlite = File(dir, "libe_sqlite3.so")
+        if (prefixSqlite.exists()) runCatching { Files.copy(prefixSqlite, sqlite) }
+        executable(sqlite)
+
+        val prefixMono = File(prefix, "lib/libMonoPosixHelper.so")
+        if (!prefixMono.exists()) {
+            runCatching {
+                context.assets.open("libMonoPosixHelper.so").use { input -> FileOutputStream(prefixMono).use { input.copyTo(it) } }
+            }
+            if (prefixMono.exists()) runCatching { Os.chmod(prefixMono.absolutePath, "755".toInt(8)) }
+        }
+        val mono = File(dir, "libMonoPosixHelper.so")
+        if (prefixMono.exists()) runCatching { Files.copy(prefixMono, mono) }
+        executable(mono)
+
+        val jfConfig = File(prefix, "lib/jellyfin/jellyfin.runtimeconfig.json")
+        val cfg = File(dir, "$base.runtimeconfig.json")
+        if (jfConfig.exists()) {
+            runCatching { Files.copy(jfConfig, cfg) }
+        } else if (!cfg.exists() || cfg.length() == 0L) {
+            cfg.writeText(MINIMAL_RUNTIME_CONFIG)
+        }
+    }
+
+    private fun findDll(dir: File, id: String): File? {
+        val files = dir.listFiles() ?: return null
+        val cap = id.replaceFirstChar { it.uppercaseChar() }
+        files.firstOrNull { it.isFile && (it.name.equals("$id.dll", true) || it.name.equals("$cap.dll", true)) }?.let { return it }
+        return files.filter { it.isDirectory }.firstNotNullOfOrNull { findDll(it, id) }
+    }
+
+    /** Removes what a failed or cancelled install left behind. */
+    @JvmStatic
+    fun cleanupPartial(context: Context, id: String) {
+        runCatching {
+            File(context.cacheDir, "$id.tar.gz").delete()
+            File(context.cacheDir, "$id.zip").delete()
+            Files.deleteRecursively(File(File(TermuxConstants.TERMUX_HOME_DIR, "services"), id))
+        }
+    }
+
+    // ------------------------------------------------------------------ with a progress dialog
+
+    private fun toast(act: Activity, text: String, long: Boolean = true) =
+        Toast.makeText(act, I18n.tr(text), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+
+    /** Installs one service behind a progress dialog; [onChanged] runs on the UI thread afterwards. */
+    @JvmStatic
+    fun installWithDialog(act: Activity, svc: ManagedService, onChanged: Runnable) {
+        val progress = TaskProgressDialog.show(
+            act, "INSTALLING " + svc.displayName.uppercase(Locale.ROOT), "Preparing runtime environment...", true,
+        )
+        Thread {
+            try {
+                install(act, svc, progress)
+                act.runOnUiThread {
+                    progress.dismiss()
+                    svc.reconcileInstalledState()
+                    onChanged.run()
+                    toast(act, svc.displayName + " installed successfully!")
+                }
+            } catch (t: Throwable) {
+                cleanupPartial(act, svc.id)
+                val cancelled = progress.isCancelled || t is InterruptedException
+                if (!cancelled) Log.e(TAG, "Failed to install " + svc.id, t)
+                act.runOnUiThread {
+                    progress.dismiss()
+                    svc.reconcileInstalledState()
+                    onChanged.run()
+                    if (cancelled) toast(act, "Installation cancelled.", false)
+                    else toast(act, "Installation failed: " + t.message)
+                }
+            }
+        }.start()
+    }
+
+    /** Installs several services one after the other behind one progress dialog. */
+    @JvmStatic
+    fun installAllWithDialog(act: Activity, services: List<ManagedService>, onChanged: Runnable) {
+        if (services.isEmpty()) return
+        val progress = TaskProgressDialog.show(act, "INSTALLING SERVICES", "Preparing batch setup...", true)
+        Thread {
+            var ok = 0
+            var cancelled = false
+            for ((i, svc) in services.withIndex()) {
+                if (progress.isCancelled) {
+                    cancelled = true
+                    break
+                }
+                progress.setTitle(I18n.tr("INSTALLING (" + (i + 1) + "/" + services.size + ") " + svc.displayName.uppercase(Locale.ROOT)))
+                progress.setMessage(I18n.tr("Preparing runtime environment..."))
+                progress.setProgress(0)
+                try {
+                    install(act, svc, progress)
+                    ok++
+                } catch (ie: InterruptedException) {
+                    cancelled = true
+                    cleanupPartial(act, svc.id)
+                    break
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Batch installation error for " + svc.id, t)
+                    cleanupPartial(act, svc.id)
+                }
+            }
+            act.runOnUiThread {
+                progress.dismiss()
+                services.forEach { it.reconcileInstalledState() }
+                onChanged.run()
+                if (cancelled) toast(act, "Installation cancelled ($ok installed).")
+                else toast(act, "Batch installation complete ($ok installed)!")
+            }
+        }.start()
+    }
+
+    /** Uninstalls several services one after the other behind one progress dialog. */
+    @JvmStatic
+    fun uninstallAllWithDialog(act: Activity, services: List<ManagedService>, purge: Boolean, onChanged: Runnable) {
+        val progress = TaskProgressDialog.show(act, "UNINSTALLING SERVICES", "Stopping processes and removing packages...", false)
+        Thread {
+            var count = 0
+            val mgr = MediaServiceManager.getInstance(act)
+            for ((i, s) in services.withIndex()) {
+                progress.setTitle(I18n.tr("UNINSTALLING (" + (i + 1) + "/" + services.size + ") " + s.displayName.uppercase(Locale.ROOT)))
+                progress.setMessage(I18n.tr("Reclaiming binaries..."))
+                progress.setProgress((i + 1) * 100 / services.size)
+                val latch = CountDownLatch(1)
+                mgr.uninstallService(s.id, purge) { latch.countDown() }
+                try {
+                    latch.await(30, TimeUnit.SECONDS)
+                    count++
+                } catch (_: InterruptedException) {
+                }
+            }
+            act.runOnUiThread {
+                progress.dismiss()
+                onChanged.run()
+                toast(act, "Uninstalled $count service(s).")
+            }
+        }.start()
+    }
+}
