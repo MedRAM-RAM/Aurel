@@ -56,9 +56,11 @@ public final class UpdateManager {
     private static final String KEY_BANNER_CLOSED_CODE = "banner_closed_code";
     private static final String KEY_AUTO_DOWNLOAD = "auto_download";
     private static final String KEY_AUTO_WIFI_ONLY = "auto_download_wifi_only";
-    /** Updates always come from the stable releases; there is no other channel. */
+    private static final String KEY_BETA = "beta_updates";
+    private static final String RELEASES_LIST_URL = "https://api.github.com/repos/" + REPO_OWNER + "/" + REPO_NAME + "/releases?per_page=30";
+    /** Stable releases always update the app; beta (pre-release) builds are followed only while the beta switch is on. */
     public static final String CHANNEL_STABLE = "stable";
-    private static final long CACHE_DURATION_MS = 24 * 60 * 60 * 1000L; // 24 hours
+    private static final long CACHE_DURATION_MS = 60 * 60 * 1000L; // 1 hour
 
     public enum State {
         IDLE,
@@ -127,8 +129,15 @@ public final class UpdateManager {
 
     // ------------------------------------------------------------------ settings
 
-    public boolean isAutoDownloadEnabled() { return prefs.getBoolean(KEY_AUTO_DOWNLOAD, false); }
-    public void setAutoDownloadEnabled(boolean v) { prefs.edit().putBoolean(KEY_AUTO_DOWNLOAD, v).apply(); }
+    /** Stable updates always download by themselves (the only way to stop them is "Stop over-the-air updates"). */
+    public boolean isAutoDownloadEnabled() { return true; }
+
+    /** Beta builds: off by default. On = they are checked for and downloaded automatically like stable ones. */
+    public boolean isBetaEnabled() { return prefs.getBoolean(KEY_BETA, false); }
+    public void setBetaEnabled(boolean v) {
+        // forget the cached "latest" so the next check looks at the right channel
+        prefs.edit().putBoolean(KEY_BETA, v).remove(KEY_LAST_CHECK).apply();
+    }
     public boolean isAutoDownloadWifiOnly() { return prefs.getBoolean(KEY_AUTO_WIFI_ONLY, true); }
     public void setAutoDownloadWifiOnly(boolean v) { prefs.edit().putBoolean(KEY_AUTO_WIFI_ONLY, v).apply(); }
 
@@ -392,7 +401,8 @@ public final class UpdateManager {
             HttpURLConnection conn = null;
             try {
                 // "latest" is the newest published (non pre-release) release: the stable one
-                URL url = new URL(LATEST_RELEASE_URL);
+                final boolean beta = isBetaEnabled();
+                URL url = new URL(beta ? RELEASES_LIST_URL : LATEST_RELEASE_URL);
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(10000);
@@ -418,7 +428,8 @@ public final class UpdateManager {
                         JSONArray releases = new JSONArray(rawJson);
                         for (int i = 0; i < releases.length(); i++) {
                             JSONObject rel = releases.getJSONObject(i);
-                            if (rel.optBoolean("prerelease", false) || rel.optBoolean("draft", false)) continue;
+                            if ((rel.optBoolean("prerelease", false) && !beta) || rel.optBoolean("draft", false)
+                                    || rel.optString("tag_name", "").startsWith("runtime-")) continue;
                             int code = extractVersionCode(rel);
                             if (code > highestVerCode) {
                                 highestVerCode = code;
@@ -540,6 +551,8 @@ public final class UpdateManager {
 
     static int extractVersionCode(JSONObject releaseJson) {
         if (releaseJson == null) return -1;
+        // "runtime-*" releases only hold the Jellyfin runtime archive: never an app update
+        if (releaseJson.optString("tag_name", "").startsWith("runtime-")) return -1;
         String body = releaseJson.optString("body", "");
         if (!body.isEmpty()) {
             for (String bLine : body.split("\n")) {
