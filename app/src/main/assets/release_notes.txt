@@ -1,8 +1,4 @@
-What's new in 4.28.0
-
-Discover: newest digital releases
-- The "Latest releases" list now shows movies that came out digitally (streaming, digital or home release), not cinema premieres.
-- Dates come from Radarr's digital release date for each film; the card shows that date. If Radarr is not running, the last saved list is shown.
+What's new in 4.29.0
 
 Under the hood
-- Kotlin conversion continues: organize files screen, media tools, stack presets, import notice, stack folder sync, network recovery, Trakt sign-in and calls, media folder migration and the home-screen widget (about 3,800 lines).
+- Kotlin conversion continues: the Jellyfin web screen, the background service and its notification, the Quick Settings tile, language and network helpers, update checks and notifications, the parallel downloader, media folder mover, transcoding settings file and the subtitles plugin installer (about 3,700 lines). No change in behaviour is intended.
