@@ -106,7 +106,7 @@ class NetworkRecovery private constructor(c: Context, private val manager: Media
 
     private fun isActiveAndWanted(id: String): Boolean {
         val ms = manager.getService(id)
-        if (ms == null || ms.isUserStopped() || !ms.isInstalled()) return false
+        if (ms == null || ms.isUserStopped || !ms.isInstalled) return false
         val s = ms.state
         return s == ServiceState.STARTING || s == ServiceState.PROCESS_READY || s == ServiceState.SOCKET_READY ||
             s == ServiceState.API_READY || s == ServiceState.RUNNING || s == ServiceState.UNHEALTHY || s == ServiceState.RECOVERING
@@ -229,7 +229,7 @@ class NetworkRecovery private constructor(c: Context, private val manager: Media
 
     private fun restartAndWait(id: String, why: String) {
         val ms = manager.getService(id)
-        if (ms == null || ms.isUserStopped()) return
+        if (ms == null || ms.isUserStopped) return
         Log.i(TAG, "$id: $why")
         ms.appendLog("[Network] $why")
         lastRestart[id] = System.currentTimeMillis()
@@ -273,7 +273,7 @@ class NetworkRecovery private constructor(c: Context, private val manager: Media
                 }
                 if (lanOk || !portOpen("127.0.0.1", 8096)) return@execute
                 val ms = manager.getService("jellyfin")
-                if (ms == null || ms.isUserStopped()) return@execute
+                if (ms == null || ms.isUserStopped) return@execute
                 lastJellyfinRestart = System.currentTimeMillis()
                 Log.i(TAG, "Jellyfin does not answer on $ip - restarting it so it listens on the network")
                 ms.appendLog("[Network] Jellyfin was not listening on the new network address - restarting it.")

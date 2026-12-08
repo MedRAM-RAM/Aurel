@@ -25,7 +25,7 @@ object UiStyle {
         intArrayOf(checked, unchecked)
     )
 
-    private fun pill(fill: Int, stroke: Int, widthPx: Int, heightPx: Int, strokePx: Int) = GradientDrawable().apply {
+    private fun pill(fill: Int, stroke: Int, widthPx: Int, heightPx: Int, strokePx: Int) = ThemedGradient().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = heightPx.toFloat()
         setColor(fill)
@@ -33,7 +33,7 @@ object UiStyle {
         setSize(widthPx, heightPx)
     }
 
-    private fun circle(fill: Int, sizePx: Int) = GradientDrawable().apply {
+    private fun circle(fill: Int, sizePx: Int) = ThemedGradient().apply {
         shape = GradientDrawable.OVAL
         setColor(fill)
         setSize(sizePx, sizePx)

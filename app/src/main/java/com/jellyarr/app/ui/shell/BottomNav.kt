@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.shell
 
+import com.jellyarr.app.Retheme
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -149,7 +150,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
                     pill.alpha = 1f
                 }
             }
-            icon?.setColorFilter(if (selected) AppTheme.onAccentContainer() else AppTheme.textSecondary())
+            icon?.let { Retheme.tint(it) { if (selected) AppTheme.onAccentContainer() else AppTheme.textSecondary() } }
             label?.let {
                 it.setTextColor(if (selected) AppTheme.text() else AppTheme.textMuted())
                 it.typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
@@ -174,7 +175,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
 
             val logo = ImageView(act)
             logo.setImageResource(R.drawable.ic_menu)
-            logo.setColorFilter(AppTheme.text())
+            Retheme.tint(logo) { AppTheme.text() }
             logo.scaleType = ImageView.ScaleType.CENTER
             logo.contentDescription = I18n.tr("Menu")
             logo.isClickable = true

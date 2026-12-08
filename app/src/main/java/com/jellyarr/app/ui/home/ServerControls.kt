@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.home
 
+import com.jellyarr.app.ThemedGradient
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
@@ -58,7 +59,7 @@ class ServerControls(
     }
 
     private fun paint(b: ImageButton, fill: Int, iconColor: Int, enabled: Boolean, label: String) {
-        val shape = GradientDrawable().apply {
+        val shape = ThemedGradient().apply {
             shape = GradientDrawable.OVAL
             setColor(fill)
             setStroke(dp(1), AppTheme.outline())

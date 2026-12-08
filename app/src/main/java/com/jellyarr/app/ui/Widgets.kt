@@ -1,5 +1,7 @@
 package com.jellyarr.app.ui
 
+import com.jellyarr.app.Retheme
+import com.jellyarr.app.ThemedGradient
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
@@ -69,12 +71,12 @@ object Widgets {
     @JvmStatic
     fun buttonBackground(c: Context, fill: Int, stroke: Int, strokeWidthPx: Int, rippleColor: Int): Drawable {
         val r = dp(c, UiKit.R_INNER).toFloat()
-        val shape = GradientDrawable().apply {
+        val shape = ThemedGradient().apply {
             setColor(fill)
             cornerRadius = r
             if (strokeWidthPx > 0) setStroke(strokeWidthPx, stroke)
         }
-        val mask = GradientDrawable().apply {
+        val mask = ThemedGradient().apply {
             setColor(AppTheme.text())
             cornerRadius = r
         }
@@ -162,14 +164,14 @@ object Widgets {
     }
 
     @JvmStatic
-    fun rounded(c: Context, color: Int, radius: Int): GradientDrawable = GradientDrawable().apply {
+    fun rounded(c: Context, color: Int, radius: Int): GradientDrawable = ThemedGradient().apply {
         setColor(UiTheme.normalizeFill(color))
         cornerRadius = UiTheme.normalizeRadius(radius, c.resources.displayMetrics.density)
     }
 
     @JvmStatic
     fun roundedBordered(c: Context, bg: Int, border: Int, strokeWidthPx: Int, radius: Int): GradientDrawable =
-        GradientDrawable().apply {
+        ThemedGradient().apply {
             setColor(UiTheme.normalizeFill(bg))
             setStroke(strokeWidthPx, UiTheme.normalizeBorder(border))
             cornerRadius = UiTheme.normalizeRadius(radius, c.resources.displayMetrics.density)
@@ -311,7 +313,7 @@ object Widgets {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(android.widget.ImageView(c).apply {
             setImageResource(com.termux.R.drawable.ic_copy)
-            setColorFilter(AppTheme.textSecondary())
+            Retheme.tint(this) { AppTheme.textSecondary() }
             setPadding(dp(c, 9), dp(c, 9), dp(c, 9), dp(c, 9))
             background = UiKit.rowRipple(c)
             contentDescription = "Copy"

@@ -579,6 +579,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(AppTheme.bg())
+        Retheme.markShown()
         rootLayout = root
 
         // Persistent update bar (download progress / install): stays until the user closes it
@@ -1076,10 +1077,23 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun confirmAndRestoreFromFile(file: File) = settingsTab().restoreFromFile(file)
     private fun confirmAndRestoreFromUri(uri: Uri) = settingsTab().restoreFromUri(uri)
 
-    /** Colours are baked into the programmatic views, so a theme change rebuilds the activity. */
+    /**
+     * Theme change: the colours of the views on screen are swapped in place (instant). The activity is rebuilt only
+     * when that cannot be done safely (two colours that were equal now differ).
+     */
     private fun restartForTheme() {
         themeRestarting = true
         AppTheme.applyNightMode()
+        val root = rootLayout
+        if (root != null && Retheme.applyTo(root)) {
+            val bars = WindowInsetsControllerCompat(window, window.decorView)
+            bars.isAppearanceLightStatusBars = !AppTheme.isDark()
+            bars.isAppearanceLightNavigationBars = !AppTheme.isDark()
+            window.statusBarColor = AppTheme.bg()
+            window.navigationBarColor = AppTheme.card()
+            root.postDelayed({ themeRestarting = false }, 800)
+            return
+        }
         recreate()
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
