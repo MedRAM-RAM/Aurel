@@ -1,5 +1,4 @@
-What's new in 4.15.0
+What's new in 4.16.0
 
-- More of the app moved to Kotlin: the Media tab (service cards, details, logs, diagnostic report), the install / uninstall dialogs, setup presets, full sync, the one-account sign-in and first-run flow, the System Console, the download center and the Diagnostics centre.
-- First run: the optional services list no longer shows every service ticked while nothing is selected.
-- Install list: "Port • size" and "Running • Port" lines show a proper dot instead of garbled characters.
+- More of the app moved to Kotlin: the whole Settings tab (menu, section pages, companion services, diagnostics, runtime status and reinstall), the setup overlay, the server status card with the startup progress, the password-reset banner and the Connect card on Home.
+- No visible change to the screens; this release only reorganises the code (about 6,800 fewer lines in the main activity).
