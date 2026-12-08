@@ -2770,81 +2770,23 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
     private String extractApiKey(String urlStr) { return ArrHttp.extractApiKey(urlStr); }
 
-    private String getApiPrefix(int port) {
-        return (port == 8686 || port == 9696) ? "/api/v1" : "/api/v3";
-    }
+    // Local API calls of the auto-wire engine: ArrApi.kt (HTTP helpers: ArrHttp.kt)
 
-    private boolean verifyApiKey(int port, String apiKey) {
-        if (apiKey == null || apiKey.trim().isEmpty()) return false;
-        try {
-            String path = getApiPrefix(port) + "/system/status";
-            URL url = new URL("http://127.0.0.1:" + port + path + "?apiKey=" + apiKey.trim());
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(3000);
-            conn.setReadTimeout(3000);
-            conn.setRequestMethod("GET");
-            conn.setRequestProperty("X-Api-Key", apiKey.trim());
-            int code = conn.getResponseCode();
-            conn.disconnect();
-            return code == 200;
-        } catch (Exception e) {
-            return false;
-        }
-    }
+    private String getApiPrefix(int port) { return ArrApi.prefix(port); }
 
-    private boolean verifyIndexersSynced(int port, String apiKey) {
-        try {
-            String resp = httpGet("http://127.0.0.1:" + port + getApiPrefix(port) + "/indexer?apiKey=" + apiKey);
-            return resp != null && resp.trim().startsWith("[") && resp.length() > 5;
-        } catch (Exception e) {
-            return false;
-        }
-    }
+    private boolean verifyApiKey(int port, String apiKey) { return ArrApi.verifyApiKey(port, apiKey); }
 
-    public String readApiKey(File configXml) {
-        if (!configXml.exists()) return null;
-        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(configXml), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = br.readLine()) != null) {
-                line = line.trim();
-                if (line.startsWith("<ApiKey>") && line.endsWith("</ApiKey>")) {
-                    return line.replace("<ApiKey>", "").replace("</ApiKey>", "").trim();
-                }
-            }
-        } catch (Exception e) { Log.w(TAG, "readApiKey error: " + configXml, e); }
-        return null;
-    }
+    private boolean verifyIndexersSynced(int port, String apiKey) { return ArrApi.verifyIndexersSynced(port, apiKey); }
 
-    public String getServiceApiKey(String serviceId) {
-        if (serviceId == null) return null;
-        File home = TermuxConstants.TERMUX_HOME_DIR;
-        String id = serviceId.toLowerCase(Locale.ROOT);
-        if ("radarr".equals(id)) return readApiKey(new File(home, ".config/Radarr/config.xml"));
-        if ("sonarr".equals(id)) return readApiKey(new File(home, ".config/Sonarr/config.xml"));
-        if ("prowlarr".equals(id)) return readApiKey(new File(home, ".config/Prowlarr/config.xml"));
-        return null;
-    }
+    public String readApiKey(File configXml) { return ArrApi.readApiKey(configXml); }
 
-    private boolean hasDownloadClient(int port, String apiKey, String name) {
-        try {
-            String resp = httpGet("http://127.0.0.1:" + port + getApiPrefix(port) + "/downloadclient?apiKey=" + apiKey);
-            return resp != null && resp.contains("\"" + name + "\"");
-        } catch (Exception e) { return false; }
-    }
+    public String getServiceApiKey(String serviceId) { return ArrApi.serviceApiKey(serviceId); }
 
-    private boolean hasProwlarrApp(String apiKey, String name) {
-        try {
-            String resp = httpGet("http://127.0.0.1:9696/api/v1/applications?apiKey=" + apiKey);
-            return resp != null && resp.contains("\"" + name + "\"");
-        } catch (Exception e) { return false; }
-    }
+    private boolean hasDownloadClient(int port, String apiKey, String name) { return ArrApi.hasDownloadClient(port, apiKey, name); }
 
-    private boolean hasRootFolder(int port, String apiKey, String path) {
-        try {
-            String resp = httpGet("http://127.0.0.1:" + port + getApiPrefix(port) + "/rootfolder?apiKey=" + apiKey);
-            return resp != null && resp.contains(path);
-        } catch (Exception e) { return false; }
-    }
+    private boolean hasProwlarrApp(String apiKey, String name) { return ArrApi.hasProwlarrApp(apiKey, name); }
+
+    private boolean hasRootFolder(int port, String apiKey, String path) { return ArrApi.hasRootFolder(port, apiKey, path); }
 
     private String httpGet(String urlStr) throws Exception { return ArrHttp.get(urlStr); }
 
@@ -2856,328 +2798,35 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
     private boolean httpDelete(String urlStr) { return ArrHttp.delete(urlStr); }
 
-    private String readStreamSafe(InputStream is) { return ArrHttp.readStreamSafe(is); }
-
     private boolean configureMediaManagement(int port, String apiKey, boolean copyUsingHardlinks) {
-        try {
-            String apiPrefix = getApiPrefix(port);
-            String url = "http://127.0.0.1:" + port + apiPrefix + "/config/mediamanagement?apiKey=" + apiKey;
-            String resp = httpGet(url);
-            if (resp == null || !resp.trim().startsWith("{")) return false;
-            org.json.JSONObject json = new org.json.JSONObject(resp);
-            int id = json.optInt("id", 1);
-            json.put("copyUsingHardlinks", copyUsingHardlinks);
-            json.put("skipFreeSpaceCheckWhenImporting", true);
-            json.put("minimumFreeSpaceWhenImporting", 100);
-            json.put("deleteEmptyFolders", true);
-            json.put("importExtraFiles", true);
-            if (port == 7878) {
-                json.put("autoUnmonitorPreviouslyDownloadedMovies", true);
-            } else if (port == 8989) {
-                json.put("autoUnmonitorPreviouslyDownloadedEpisodes", true);
-            }
-            if (port != 8686) {
-                json.put("extraFileExtensions", "srt");
-            }
-            String putUrl = "http://127.0.0.1:" + port + apiPrefix + "/config/mediamanagement/" + id + "?apiKey=" + apiKey;
-            return putJson(putUrl, json.toString());
-        } catch (Exception e) {
-            Log.w(TAG, "configureMediaManagement failed for port " + port + ": " + e.getMessage());
-            return false;
-        }
+        return ArrApi.configureMediaManagement(port, apiKey, copyUsingHardlinks);
     }
 
-    private String transmissionAuthFields() {
-        if (!com.jellyarr.app.UnifiedAccount.isConfigured(appContext)) return "";
-        return ",{\"name\":\"username\",\"value\":" + org.json.JSONObject.quote(com.jellyarr.app.UnifiedAccount.getUsername(appContext)) + "}"
-             + ",{\"name\":\"password\",\"value\":" + org.json.JSONObject.quote(com.jellyarr.app.UnifiedAccount.getPassword(appContext)) + "}";
-    }
-
-    private String buildTransmissionClientJson(String forService) {
-        boolean isRadarr = "radarr".equalsIgnoreCase(forService);
-        String categoryField = isRadarr ? "movieCategory" : "tvCategory";
-        String dirField = isRadarr ? "movieDirectory" : "tvDirectory";
-        // Transmission's download folder + category "radarr" / "sonarr" (Transmission puts a category in a sub-folder:
-        // Downloads/radarr, Downloads/sonarr). With a category, Radarr / Sonarr also import finished torrents they did
-        // not grab when they sit in that folder; the services rename and move them into their root folders.
-        String dirVal = MediaStorageManager.getInstance(appContext).getTransmissionDownloadsDir().getAbsolutePath();
-        String categoryVal = isRadarr ? "radarr" : "sonarr";
-        return "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
-               "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
-               "\"name\":\"Transmission\",\"implementation\":\"Transmission\"," +
-               "\"configContract\":\"TransmissionSettings\"," +
-               "\"fields\":[" +
-               "{\"name\":\"host\",\"value\":\"127.0.0.1\"}," +
-               "{\"name\":\"port\",\"value\":9091}," +
-               "{\"name\":\"urlBase\",\"value\":\"/transmission/\"}," +
-               "{\"name\":\"" + categoryField + "\",\"value\":\"" + categoryVal + "\"}," +
-               "{\"name\":\"" + dirField + "\",\"value\":\"" + dirVal + "\"}," +
-               "{\"name\":\"useSsl\",\"value\":false}" + transmissionAuthFields() + "]," +
-               "\"tags\":[]}";
-    }
-
-    /**
-     * Indexers in Radarr / Sonarr can name a download client by id. When the Transmission client is re-created it
-     * gets a new id and those indexers point to a client that no longer exists; Prowlarr then cannot update them
-     * ("DownloadClientId: Download Client does not exist", HTTP 400 on every indexer sync). Clear such references
-     * (0 = any client).
-     */
-    private void repairIndexerDownloadClients(int port, String apiKey, StringBuilder log) {
-        try {
-            String base = "http://127.0.0.1:" + port + getApiPrefix(port);
-            String dc = httpGet(base + "/downloadclient?apiKey=" + apiKey);
-            String ix = httpGet(base + "/indexer?apiKey=" + apiKey);
-            if (dc == null || ix == null || !dc.trim().startsWith("[") || !ix.trim().startsWith("[")) return;
-            java.util.Set<Integer> clients = new java.util.HashSet<>();
-            org.json.JSONArray dca = new org.json.JSONArray(dc);
-            for (int i = 0; i < dca.length(); i++) clients.add(dca.getJSONObject(i).optInt("id"));
-            org.json.JSONArray ixa = new org.json.JSONArray(ix);
-            int fixed = 0;
-            for (int i = 0; i < ixa.length(); i++) {
-                org.json.JSONObject o = ixa.getJSONObject(i);
-                int ref = o.optInt("downloadClientId", 0);
-                if (ref <= 0 || clients.contains(ref)) continue;
-                o.put("downloadClientId", 0);
-                if (putJson(base + "/indexer/" + o.optInt("id") + "?forceSave=true&apiKey=" + apiKey, o.toString())) fixed++;
-            }
-            if (fixed > 0 && log != null) {
-                log.append("[OK] ").append(port == 7878 ? "Radarr" : "Sonarr").append(": ").append(fixed)
-                        .append(" indexer(s) pointed to a removed download client, fixed\n");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "repairIndexerDownloadClients(" + port + "): " + t.getMessage());
-        }
-    }
+    private void repairIndexerDownloadClients(int port, String apiKey, StringBuilder log) { ArrApi.repairIndexerDownloadClients(port, apiKey, log); }
 
     private void ensureTransmissionClient(int port, String apiKey, String forService, StringBuilder log) {
-        try {
-            String apiPrefix = getApiPrefix(port);
-            String url = "http://127.0.0.1:" + port + apiPrefix + "/downloadclient?apiKey=" + apiKey;
-            String resp = httpGet(url);
-            int existingId = -1;
-            boolean needsUpdate = false;
-            if (resp != null && resp.trim().startsWith("[")) {
-                JSONArray arr = new JSONArray(resp);
-                for (int i = 0; i < arr.length(); i++) {
-                    JSONObject client = arr.optJSONObject(i);
-                    if (client != null && "Transmission".equalsIgnoreCase(client.optString("name"))) {
-                        existingId = client.optInt("id", -1);
-                        JSONArray fields = client.optJSONArray("fields");
-                        boolean hasDir = false;
-                        if (fields != null) {
-                            String dirField = "radarr".equalsIgnoreCase(forService) ? "movieDirectory" : "tvDirectory";
-                            for (int j = 0; j < fields.length(); j++) {
-                                JSONObject f = fields.optJSONObject(j);
-                                if (f != null && dirField.equalsIgnoreCase(f.optString("name"))) {
-                                    String val = f.optString("value", "");
-                                    if (val != null && !val.trim().isEmpty()) {
-                                        hasDir = true;
-                                    }
-                                }
-                            }
-                        }
-                        if (!hasDir) {
-                            needsUpdate = true;
-                        }
-                        break;
-                    }
-                }
-            }
-            String body = buildTransmissionClientJson(forService);
-            if (existingId > 0 && needsUpdate) {
-                httpDelete("http://127.0.0.1:" + port + apiPrefix + "/downloadclient/" + existingId + "?apiKey=" + apiKey);
-                if (postJson("http://127.0.0.1:" + port + apiPrefix + "/downloadclient?apiKey=" + apiKey, body)) {
-                    if (log != null) log.append("[OK] Transmission updated in ").append(forService).append("\n");
-                }
-            } else if (existingId <= 0) {
-                if (postJson("http://127.0.0.1:" + port + apiPrefix + "/downloadclient?apiKey=" + apiKey, body)) {
-                    if (log != null) log.append("[OK] Transmission linked into ").append(forService).append("\n");
-                }
-            } else {
-                if (log != null) log.append("[OK] Transmission verified in ").append(forService).append("\n");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "ensureTransmissionClient failed for " + forService + ": " + t.getMessage());
-        }
+        ArrApi.ensureTransmissionClient(appContext, port, apiKey, forService, log);
     }
 
     private String buildProwlarrAppJson(String name, String baseUrl, String apiKey, String configContract) {
-        String syncCategories;
-        if ("RadarrSettings".equals(configContract)) {
-            syncCategories = "[2000,2010,2020,2030,2040,2045,2050,2060,2070,2080,8000]";
-        } else {
-            syncCategories = "[5000,5010,5020,5030,5040,5045,5050,5060,5070,5080,8000]";
-        }
-        return "{\"syncLevel\":\"fullSync\",\"animeSyncLevel\":\"fullSync\"," +
-               "\"name\":\"" + name + "\"," +
-               "\"implementation\":\"" + name + "\"," +
-               "\"implementationName\":\"" + name + "\"," +
-               "\"configContract\":\"" + configContract + "\"," +
-               "\"fields\":[" +
-               "{\"name\":\"prowlarrUrl\",\"value\":\"http://127.0.0.1:9696\"}," +
-               "{\"name\":\"baseUrl\",\"value\":\"" + baseUrl + "\"}," +
-               "{\"name\":\"apiKey\",\"value\":\"" + apiKey + "\"}," +
-               "{\"name\":\"syncCategories\",\"value\":" + syncCategories + "}]," +
-               "\"tags\":[]}";
+        return ArrApi.prowlarrAppJson(name, baseUrl, apiKey, configContract);
     }
 
     private void ensureProwlarrApp(String prowlarrKey, String name, String baseUrl, String appKey, String configContract) {
-        try {
-            String resp = httpGet("http://127.0.0.1:9696/api/v1/applications?apiKey=" + prowlarrKey);
-            int existingId = -1;
-            if (resp != null && resp.trim().startsWith("[")) {
-                org.json.JSONArray arr = new org.json.JSONArray(resp);
-                for (int i = 0; i < arr.length(); i++) {
-                    org.json.JSONObject app = arr.optJSONObject(i);
-                    if (app != null && name.equalsIgnoreCase(app.optString("name", ""))) {
-                        existingId = app.optInt("id", -1);
-                        break;
-                    }
-                }
-            }
-            String body = buildProwlarrAppJson(name, baseUrl, appKey, configContract);
-            if (existingId > 0) {
-                org.json.JSONObject obj = new org.json.JSONObject(body);
-                obj.put("id", existingId);
-                putJson("http://127.0.0.1:9696/api/v1/applications/" + existingId + "?apiKey=" + prowlarrKey, obj.toString());
-            } else {
-                postJson("http://127.0.0.1:9696/api/v1/applications?apiKey=" + prowlarrKey, body);
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "ensureProwlarrApp error for " + name + ": " + t.getMessage());
-        }
+        ArrApi.ensureProwlarrApp(prowlarrKey, name, baseUrl, appKey, configContract);
     }
 
-    private void cleanupRadarrCorruptIndexers(String radarrKey) {
-        if (radarrKey == null) return;
-        try {
-            String resp = httpGet("http://127.0.0.1:7878/api/v3/indexer?apiKey=" + radarrKey);
-            if (resp == null || !resp.trim().startsWith("[")) return;
-            org.json.JSONArray arr = new org.json.JSONArray(resp);
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject idx = arr.optJSONObject(i);
-                if (idx == null) continue;
-                int id = idx.optInt("id", -1);
-                String name = idx.optString("name", "");
-                String raw = idx.toString();
-                if (name.contains("The Pirate Bay") && raw.contains("/9696/1/")) {
-                    httpDelete("http://127.0.0.1:7878/api/v3/indexer/" + id + "?apiKey=" + radarrKey);
-                    Log.i(TAG, "[AutoWire] Cleaned up mis-mapped Radarr indexer id " + id);
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
+    private void cleanupRadarrCorruptIndexers(String radarrKey) { ArrApi.cleanupRadarrCorruptIndexers(radarrKey); }
 
     private String buildFlareSolverrProxyJson(String name, String hostUrl, int timeoutSec, int tagId) {
-        String tagJson = tagId > 0 ? "[" + tagId + "]" : "[]";
-        return "{\"name\":\"" + name + "\"," +
-               "\"implementation\":\"FlareSolverr\"," +
-               "\"implementationName\":\"FlareSolverr\"," +
-               "\"configContract\":\"FlareSolverrSettings\"," +
-               "\"fields\":[" +
-               "{\"name\":\"host\",\"value\":\"" + hostUrl + "\"}," +
-               "{\"name\":\"requestTimeout\",\"value\":" + timeoutSec + "}]," +
-               "\"tags\":" + tagJson + "}";
+        return ArrApi.flareSolverrProxyJson(name, hostUrl, timeoutSec, tagId);
     }
 
-    private int ensureProwlarrTag(String apiKey, String tagLabel) {
-        try {
-            String resp = httpGet("http://127.0.0.1:9696/api/v1/tag?apiKey=" + apiKey);
-            if (resp != null && resp.trim().startsWith("[")) {
-                org.json.JSONArray arr = new org.json.JSONArray(resp);
-                for (int i = 0; i < arr.length(); i++) {
-                    org.json.JSONObject t = arr.optJSONObject(i);
-                    if (t != null && tagLabel.equalsIgnoreCase(t.optString("label"))) {
-                        return t.optInt("id", -1);
-                    }
-                }
-            }
-            postJson("http://127.0.0.1:9696/api/v1/tag?apiKey=" + apiKey, "{\"label\":\"" + tagLabel + "\"}");
-            String checkResp = httpGet("http://127.0.0.1:9696/api/v1/tag?apiKey=" + apiKey);
-            if (checkResp != null && checkResp.trim().startsWith("[")) {
-                org.json.JSONArray arr = new org.json.JSONArray(checkResp);
-                for (int i = 0; i < arr.length(); i++) {
-                    org.json.JSONObject t = arr.optJSONObject(i);
-                    if (t != null && tagLabel.equalsIgnoreCase(t.optString("label"))) {
-                        return t.optInt("id", -1);
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-        return -1;
-    }
+    private int ensureProwlarrTag(String apiKey, String tagLabel) { return ArrApi.ensureProwlarrTag(apiKey, tagLabel); }
 
-    private void ensureProxyTagged(String apiKey, String name, int tagId) {
-        if (tagId <= 0) return;
-        try {
-            String resp = httpGet("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=" + apiKey);
-            if (resp == null || !resp.trim().startsWith("[")) return;
-            org.json.JSONArray arr = new org.json.JSONArray(resp);
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject p = arr.optJSONObject(i);
-                if (p != null && name.equalsIgnoreCase(p.optString("name"))) {
-                    org.json.JSONArray tags = p.optJSONArray("tags");
-                    boolean hasTag = false;
-                    if (tags != null) {
-                        for (int j = 0; j < tags.length(); j++) {
-                            if (tags.optInt(j) == tagId) { hasTag = true; break; }
-                        }
-                    } else {
-                        tags = new org.json.JSONArray();
-                        p.put("tags", tags);
-                    }
-                    if (!hasTag) {
-                        tags.put(tagId);
-                        int id = p.optInt("id", -1);
-                        if (id > 0) {
-                            putJson("http://127.0.0.1:9696/api/v1/indexerproxy/" + id + "?apiKey=" + apiKey, p.toString());
-                        }
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
+    private void ensureProxyTagged(String apiKey, String name, int tagId) { ArrApi.ensureProxyTagged(apiKey, name, tagId); }
 
-    private void ensureIndexersTagged(String apiKey, int tagId) {
-        if (tagId <= 0) return;
-        try {
-            String resp = httpGet("http://127.0.0.1:9696/api/v1/indexer?apiKey=" + apiKey);
-            if (resp == null || !resp.trim().startsWith("[")) return;
-            org.json.JSONArray arr = new org.json.JSONArray(resp);
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject idx = arr.optJSONObject(i);
-                if (idx == null) continue;
-                String name = idx.optString("name", "").toLowerCase(Locale.ROOT);
-                String def = idx.optString("definitionName", "").toLowerCase(Locale.ROOT);
-                String raw = idx.toString().toLowerCase(Locale.ROOT);
-                boolean needsSolver = name.contains("1337x") || def.contains("1337x") ||
-                                      name.contains("uindex") || def.contains("uindex") ||
-                                      name.contains("52bt") || def.contains("52bt") ||
-                                      name.contains("kickass") || def.contains("kickass") ||
-                                      name.contains("torrentdownload") || def.contains("torrentdownload") ||
-                                      raw.contains("flaresolverr") || raw.contains("cloudflare");
-                if (needsSolver) {
-                    org.json.JSONArray tags = idx.optJSONArray("tags");
-                    boolean hasTag = false;
-                    if (tags != null) {
-                        for (int j = 0; j < tags.length(); j++) {
-                            if (tags.optInt(j) == tagId) { hasTag = true; break; }
-                        }
-                    } else {
-                        tags = new org.json.JSONArray();
-                        idx.put("tags", tags);
-                    }
-                    if (!hasTag) {
-                        tags.put(tagId);
-                        int id = idx.optInt("id", -1);
-                        if (id > 0) {
-                            putJson("http://127.0.0.1:9696/api/v1/indexer/" + id + "?apiKey=" + apiKey, idx.toString());
-                        }
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
+    private void ensureIndexersTagged(String apiKey, int tagId) { ArrApi.ensureIndexersTagged(apiKey, tagId); }
 
     private static File findExecutableOrDll(File dir, String id) {
         if (dir == null || !dir.exists() || !dir.isDirectory()) return null;
