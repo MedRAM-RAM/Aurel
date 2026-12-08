@@ -1,4 +1,2 @@
-What's new in 4.24.0
-
-- Under the hood: freeing busy ports, stopping Transmission cleanly, uninstalling a service's files and finding its executable moved out of the services manager into Kotlin.
-- Fix: uninstalling a service without "delete settings" no longer removes its data folder when that folder is the same as its settings folder.
+What's new in 4.25.0
+- Internal: the Sonarr, Radarr, Prowlarr, Transmission, Trakt lists, Trakt sync and Jellyfin library clients are now Kotlin (about 4,000 lines). No change in behavior.
