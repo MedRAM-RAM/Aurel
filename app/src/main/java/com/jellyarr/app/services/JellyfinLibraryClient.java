@@ -197,6 +197,26 @@ public final class JellyfinLibraryClient {
         throw new AuthException("Could not sign in to Jellyfin automatically." + detail);
     }
 
+    private static volatile String adminKey;
+    private static volatile long adminKeyCheckedAt;
+
+    /**
+     * A token that can administer Jellyfin (plugins, settings, restart): the app's own API key when it works,
+     * else the normal sign-in. The unified account may be a plain user, which Jellyfin refuses for those calls.
+     */
+    public static String adminToken(Context ctx) throws ApiException {
+        Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+        String k = adminKey;
+        // the Stremio addon asks for every request it makes: re-check the key at most once a minute
+        if (k != null && System.currentTimeMillis() - adminKeyCheckedAt < 60_000) return k;
+        if (k != null && check(k) == 200) { adminKeyCheckedAt = System.currentTimeMillis(); return k; }
+        if (!isReachable()) throw unreachable();
+        k = createApiKeyInDb(app);
+        if (k != null && check(k) == 200) { adminKey = k; adminKeyCheckedAt = System.currentTimeMillis(); return k; }
+        adminKey = null;
+        return getToken(ctx);
+    }
+
     /**
      * Signs in with the given credentials, remembers the password and caches the token.
      * Returns null on success, otherwise a readable error.
@@ -473,15 +493,22 @@ public final class JellyfinLibraryClient {
 
     // ------------------------------------------------------------------ HTTP helpers
 
+    /**
+     * Signs a request to Jellyfin. The Authorization header is the one Jellyfin 10.11+ / 12 always accepts; the old
+     * X-Emby-Token header is refused there unless legacy authorization is switched on, so it is only sent as well.
+     */
+    public static void authorize(HttpURLConnection c, String t) {
+        if (t == null) return;
+        c.setRequestProperty("Authorization", "MediaBrowser " + CLIENT + ", Token=\"" + t + "\"");
+        c.setRequestProperty("X-Emby-Token", t);
+    }
+
     private static HttpURLConnection open(String pathAndQuery, String method, String t) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(BASE + pathAndQuery).openConnection();
         c.setRequestMethod(method);
         c.setConnectTimeout(3000);
         c.setReadTimeout(30000);
-        if (t != null) {
-            c.setRequestProperty("Authorization", "MediaBrowser " + CLIENT + ", Token=\"" + t + "\"");
-            c.setRequestProperty("X-Emby-Token", t);
-        }
+        authorize(c, t);
         c.setRequestProperty("Accept", "application/json");
         return c;
     }

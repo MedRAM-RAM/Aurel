@@ -471,6 +471,14 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     Log.w(TAG, "[AutoImport] pass failed: " + t.getMessage());
                 }
             }, 3, 10, java.util.concurrent.TimeUnit.MINUTES);
+            // Trakt: watched history every minute, lists when each one is due
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try { if (appContext != null) TraktSync.tick(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] sync: " + t.getMessage()); }
+            }, 1, 1, java.util.concurrent.TimeUnit.MINUTES);
+            automationScheduler.scheduleWithFixedDelay(() -> {
+                try { if (appContext != null) TraktLists.tick(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] lists: " + t.getMessage()); }
+            }, 4, 5, java.util.concurrent.TimeUnit.MINUTES);
+            try { if (appContext != null) TraktScrobble.start(appContext); } catch (Throwable t) { Log.w(TAG, "[Trakt] scrobble: " + t.getMessage()); }
             NetworkPolicyEnforcer.start(appContext, this);
             NetworkRecovery.start(appContext, this);
             ExitDiagnostics.install(appContext, this);
@@ -2447,9 +2455,19 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 conf.put("lpd-enabled", false);
                 conf.put("utp-enabled", true);
                 conf.put("port-forwarding-enabled", false);
-                conf.put("download-dir", torrentsDir);
-                conf.put("incomplete-dir", torrentsDir);
-                conf.put("incomplete-dir-enabled", false);
+                // The user's folder (set in the web interface or the app) is kept. Only the old default
+                // (Downloads itself) is changed, once, to Downloads/torrents.
+                MediaStorageManager sms = MediaStorageManager.getInstance(appContext);
+                String curDir = conf.optString("download-dir", "").trim();
+                if (curDir.isEmpty() || (!sms.isTransmissionDirMigrated() && sms.isLegacyTransmissionDir(curDir))) {
+                    conf.put("download-dir", torrentsDir);
+                    new File(torrentsDir).mkdirs();
+                } else {
+                    new File(curDir).mkdirs();
+                }
+                sms.markTransmissionDirMigrated();
+                if (!conf.has("incomplete-dir")) conf.put("incomplete-dir", conf.optString("download-dir", torrentsDir));
+                if (!conf.has("incomplete-dir-enabled")) conf.put("incomplete-dir-enabled", false);
                 conf.put("ratio-limit", 0.0);
                 conf.put("ratio-limit-enabled", true);
                 conf.put("idle-seeding-limit", 0);
@@ -2492,15 +2510,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     }
                     if (line.contains("\"idle-seeding-limit-enabled\": false")) {
                         line = line.replace("\"idle-seeding-limit-enabled\": false", "\"idle-seeding-limit-enabled\": true");
-                    }
-                    if (line.contains("\"download-dir\":")) {
-                        line = "    \"download-dir\": \"" + torrentsDir + "\",";
-                    }
-                    if (line.contains("\"incomplete-dir\":")) {
-                        line = "    \"incomplete-dir\": \"" + torrentsDir + "\",";
-                    }
-                    if (line.contains("\"incomplete-dir-enabled\": true")) {
-                        line = line.replace("\"incomplete-dir-enabled\": true", "\"incomplete-dir-enabled\": false");
                     }
                     for (String pkg : new String[]{"com.fishbowl.app", "com.jellyarr.app"}) {
                         if (line.contains("/" + pkg + "/files/home/FishbowlMedia/Downloads") || line.contains("/" + pkg + "/Downloads")) {

@@ -47,6 +47,14 @@ public final class UpdateNotifier {
 
     public static final class Result {
         public final Latest stable = new Latest();
+        /** The newest pre-release (beta) build. */
+        public final Latest beta = new Latest();
+    }
+
+    /** What the app follows: the stable release, or a newer beta build while the beta switch is on. */
+    public static Latest pick(Context ctx, Result r) {
+        if (r.beta.found() && r.beta.code > r.stable.code && UpdateManager.getInstance(ctx).isBetaEnabled()) return r.beta;
+        return r.stable;
     }
 
     private static SharedPreferences p(Context c) {
@@ -79,13 +87,14 @@ public final class UpdateNotifier {
             Result r = new Result();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject rel = arr.getJSONObject(i);
-                if (rel.optBoolean("draft", false) || rel.optBoolean("prerelease", false)) continue;
+                if (rel.optBoolean("draft", false)) continue;
                 int code = UpdateManager.extractVersionCode(rel);
                 if (code <= 0) continue;
                 String tag = rel.optString("tag_name", "").replaceFirst("^build-\\d+-", "");
                 String notes = cleanNotes(rel.optString("body", ""));
                 String[] asset = pickAsset(rel.optJSONArray("assets"));
-                if (code > r.stable.code) { fill(r.stable, code, tag, notes); r.stable.apkUrl = asset[0]; r.stable.shaUrl = asset[1]; }
+                Latest target = rel.optBoolean("prerelease", false) ? r.beta : r.stable;
+                if (code > target.code) { fill(target, code, tag, notes); target.apkUrl = asset[0]; target.shaUrl = asset[1]; }
             }
             return r;
         } finally {
@@ -141,15 +150,15 @@ public final class UpdateNotifier {
             Result r = fetchLatest();
             int cur = um.getCurrentVersionCode(ctx);
             um.restoreSavedState(ctx);   // drops installed APKs, restores a finished download
-            if (um.isAutoDownloadEnabled() && um.isNetworkAllowedForAuto(ctx)) {
-                Latest sel = r.stable;
+            Latest sel = pick(ctx, r);
+            if (um.isNetworkAllowedForAuto(ctx)) {
                 if (sel.found() && sel.code > cur && !sel.apkUrl.isEmpty() && !um.isReadyToInstall(sel.code)) {
                     if (um.downloadBlocking(ctx, sel.code, sel.name, sel.apkUrl, sel.shaUrl)) {
                         notifyDownloaded(ctx, sel);
                     }
                 }
             }
-            Latest l = r.stable;
+            Latest l = sel;
             if (l.found() && l.code > cur && p(ctx).getInt("notified_stable", 0) < l.code) {
                 if (notify(ctx, l)) p(ctx).edit().putInt("notified_stable", l.code).apply();
             }

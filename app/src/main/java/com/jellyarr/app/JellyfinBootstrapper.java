@@ -35,6 +35,12 @@ public class JellyfinBootstrapper {
             "jellyfin-bootstrap.tar.xz.part_ac"
     };
     private static final long MIN_REQUIRED_BYTES = 1000L * 1024L * 1024L; // ~1.0 GB minimum required free space
+    /** The runtime archive (.NET + Jellyfin + FFmpeg) is a release asset, not part of the APK. */
+    static final String RUNTIME_URL =
+            "https://github.com/MedRAM-RAM/Jellyarr/releases/download/runtime-12.4.0/jellyfin-bootstrap.tar.xz";
+    static final String RUNTIME_SHA256 = "b46a06d949ee20c7c49d2a21c7da1259d026c9e55715f2efcabc10edf7230444";
+    private static final long RUNTIME_SIZE = 137019436L;
+    private static final String RUNTIME_DIR = "runtime-download";
     private static volatile String lastError = null;
 
     /** Concatenates the split asset parts lazily so the archive is never copied to disk. */
@@ -50,6 +56,108 @@ public class JellyfinBootstrapper {
                 }
             }
         });
+    }
+
+
+    /** True when this build still carries the archive inside the APK (older builds); newer ones download it. */
+    private static boolean hasBundledParts(Context context) {
+        try {
+            String[] all = context.getAssets().list("");
+            if (all != null) for (String a : all) if (a.startsWith("jellyfin-bootstrap.tar.xz.part_")) return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    static String sha256(File f) throws Exception {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[1 << 16];
+            int r;
+            while ((r = in.read(b)) != -1) md.update(b, 0, r);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (byte x : md.digest()) sb.append(String.format("%02x", x));
+        return sb.toString();
+    }
+
+    /**
+     * Downloads the runtime archive into {@code archive}: several connections when the server allows ranges, one
+     * resumable connection otherwise; up to 5 tries, each continuing where the last stopped. Checks the SHA-256.
+     */
+    private static void downloadRuntime(File archive, ProgressCallback callback) throws Exception {
+        File dir = archive.getParentFile();
+        if (dir != null && !dir.exists()) dir.mkdirs();
+        if (archive.exists() && archive.length() == RUNTIME_SIZE && !ParallelDownloader.segFile(archive).exists()
+                && RUNTIME_SHA256.equals(sha256(archive))) {
+            return;   // a complete, checked copy from an earlier try
+        }
+        final long[] last = {0};
+        ParallelDownloader.Progress prog = (done, total) -> {
+            long now = System.currentTimeMillis();
+            if (callback == null || (now - last[0] < 500 && done < total)) return;
+            last[0] = now;
+            int pct = 12 + (int) (26L * done / Math.max(1, total));
+            callback.onProgress("Downloading Jellyfin runtime: " + formatSize(done) + " / " + formatSize(total), pct);
+        };
+        Exception failure = null;
+        boolean parallel = true;
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            try {
+                if (parallel) {
+                    ParallelDownloader.Probe pr = ParallelDownloader.probe(RUNTIME_URL);
+                    if (pr != null) {
+                        ParallelDownloader.download(pr.url, archive, pr.total, () -> false, prog);
+                        break;
+                    }
+                    parallel = false;
+                }
+                singleDownload(archive, prog);
+                break;
+            } catch (Exception e) {
+                failure = e;
+                Log.w(TAG, "Runtime download try " + attempt + " failed: " + e);
+                if (attempt >= 3) parallel = false;
+                if (attempt == 5) throw e;
+                Thread.sleep(2000L * attempt);
+            }
+        }
+        if (archive.length() != RUNTIME_SIZE || !RUNTIME_SHA256.equals(sha256(archive))) {
+            archive.delete();
+            ParallelDownloader.segFile(archive).delete();
+            throw new java.io.IOException("The downloaded runtime failed its checksum; try again");
+        }
+    }
+
+    /** One connection, continuing a partial file with a Range request. */
+    private static void singleDownload(File archive, ParallelDownloader.Progress prog) throws Exception {
+        ParallelDownloader.segFile(archive).delete();
+        long have = archive.exists() ? archive.length() : 0;
+        if (have > RUNTIME_SIZE) { archive.delete(); have = 0; }
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(RUNTIME_URL).openConnection();
+        try {
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "Jellyarr-Setup");
+            if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
+            int rc = c.getResponseCode();
+            if (rc == 416) { archive.delete(); throw new java.io.IOException("HTTP 416"); }
+            if (rc != 200 && rc != 206) throw new java.io.IOException("HTTP " + rc);
+            boolean append = rc == 206;
+            if (!append) have = 0;
+            try (InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 18);
+                 FileOutputStream out = new FileOutputStream(archive, append)) {
+                byte[] b = new byte[1 << 16];
+                int r;
+                long done = have;
+                while ((r = in.read(b)) != -1) {
+                    out.write(b, 0, r);
+                    done += r;
+                    prog.onProgress(done, RUNTIME_SIZE);
+                }
+            }
+        } finally {
+            c.disconnect();
+        }
     }
 
     public interface ProgressCallback {
@@ -350,7 +458,7 @@ public class JellyfinBootstrapper {
         if (pm != null) {
             try {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jellyarr:BootstrapWakeLock");
-                wakeLock.acquire(10 * 60 * 1000L);
+                wakeLock.acquire(40 * 60 * 1000L);
             } catch (Exception e) {
                 Log.w(TAG, "Failed to acquire bootstrap WakeLock: " + e.getMessage());
             }
@@ -414,29 +522,41 @@ public class JellyfinBootstrapper {
                 prefixDir.setExecutable(true, false);
             } catch (Exception ignored) {}
 
-            Log.i(TAG, "Locating split bootstrap asset parts...");
             List<String> partFiles = new ArrayList<>();
-            try {
-                String[] allAssets = context.getAssets().list("");
-                if (allAssets != null) {
-                    for (String asset : allAssets) {
-                        if (asset.startsWith("jellyfin-bootstrap.tar.xz.part_")) {
-                            partFiles.add(asset);
+            File archive = null;
+            if (hasBundledParts(context)) {
+                Log.i(TAG, "Locating split bootstrap asset parts...");
+                try {
+                    String[] allAssets = context.getAssets().list("");
+                    if (allAssets != null) {
+                        for (String asset : allAssets) {
+                            if (asset.startsWith("jellyfin-bootstrap.tar.xz.part_")) partFiles.add(asset);
                         }
+                        Collections.sort(partFiles);
                     }
-                    Collections.sort(partFiles);
+                } catch (Exception ignored) {}
+                if (partFiles.isEmpty()) Collections.addAll(partFiles, ASSET_PARTS);
+                Log.i(TAG, "Found bootstrap asset parts: " + partFiles);
+            } else {
+                archive = new File(context.getFilesDir(), RUNTIME_DIR + "/jellyfin-bootstrap.tar.xz");
+                if (callback != null) callback.onProgress("Downloading Jellyfin runtime...", 12);
+                try {
+                    downloadRuntime(archive, callback);
+                } catch (Exception e) {
+                    String err = "Could not download the Jellyfin runtime: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())
+                            + ". Check the internet connection and try again.";
+                    Log.e(TAG, err, e);
+                    setLastError(err);
+                    if (callback != null) callback.onProgress(err, 0);
+                    return false;
                 }
-            } catch (Exception ignored) {}
-            if (partFiles.isEmpty()) {
-                Collections.addAll(partFiles, ASSET_PARTS);
             }
-            Log.i(TAG, "Found bootstrap asset parts: " + partFiles);
 
             if (callback != null) {
                 callback.onProgress("Extracting Jellyfin runtime & FFmpeg...", 40);
             }
             Log.i(TAG, "Streaming bootstrap archive parts through XZ + tar (no intermediate cache copy)...");
-            try (InputStream fileIn = new BufferedInputStream(openPartsStream(context, partFiles), 1 << 16);
+            try (InputStream fileIn = new BufferedInputStream(archive != null ? new java.io.FileInputStream(archive) : openPartsStream(context, partFiles), 1 << 16);
                  XZCompressorInputStream xzIn = new XZCompressorInputStream(fileIn);
                  TarArchiveInputStream tarIn = new TarArchiveInputStream(xzIn)) {
 
@@ -505,6 +625,10 @@ public class JellyfinBootstrapper {
                     }
                 }
                 Log.i(TAG, "Extracted " + extractedCount + " entries from tar.xz!");
+            }
+            if (archive != null) {
+                archive.delete();   // 130 MB no longer needed
+                ParallelDownloader.segFile(archive).delete();
             }
 
 

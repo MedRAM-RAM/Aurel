@@ -216,13 +216,21 @@ object AutoImport {
                 if (radarrUp) {
                     val importing = importingDownloads(c, false)
                     for (dir in listOf(sm.radarrDownloadsDir, File(sm.downloadsDir, "torrents/radarr"))) {
-                        scanFolder(c, "radarr", dir, busy, imported, importing, stillThere, sum)
+                        scanFolder(c, "radarr", dir, null, busy, imported, importing, stillThere, sum)
+                    }
+                    for (dir in looseRoots(sm)) {
+                        scanFolder(c, "radarr", dir, { !inCategoryFolder(sm, it) && !looksLikeEpisode(it, dir) },
+                            busy, imported, importing, stillThere, sum)
                     }
                 }
                 if (sonarrUp) {
                     val importing = importingDownloads(c, true)
                     for (dir in listOf(sm.sonarrDownloadsDir, File(sm.downloadsDir, "torrents/sonarr"))) {
-                        scanFolder(c, "sonarr", dir, busy, imported, importing, stillThere, sum)
+                        scanFolder(c, "sonarr", dir, null, busy, imported, importing, stillThere, sum)
+                    }
+                    for (dir in looseRoots(sm)) {
+                        scanFolder(c, "sonarr", dir, { !inCategoryFolder(sm, it) && looksLikeEpisode(it, dir) },
+                            busy, imported, importing, stillThere, sum)
                     }
                 }
             } catch (t: Throwable) {
@@ -301,8 +309,37 @@ object AutoImport {
         return out
     }
 
+    /** Folders where Transmission puts torrents without a Radarr / Sonarr category (and the old default, Downloads). */
+    private fun looseRoots(sm: MediaStorageManager): List<File> =
+        listOf(sm.transmissionDownloadsDir, sm.torrents, sm.downloadsDir).distinctBy { it.absolutePath }
+
+    /** Inside a category folder (those are scanned on their own). */
+    private fun inCategoryFolder(sm: MediaStorageManager, path: String): Boolean {
+        val dl = sm.downloadsDir
+        return listOf(sm.radarrDownloadsDir, sm.sonarrDownloadsDir, File(dl, "torrents/radarr"), File(dl, "torrents/sonarr"))
+            .any { path.startsWith(it.absolutePath + "/") }
+    }
+
+    private fun looksLikeEpisode(path: String, root: File): Boolean {
+        val f = File(path)
+        val parent = f.parentFile
+        return MediaNameParser.parse(f.name, if (parent != null && parent != root) parent.name else null).episode
+    }
+
+    /**
+     * Radarr / Sonarr know this file's movie / episodes, yet they have no file: an import that was recorded but
+     * did not leave a file in the library (an empty movie folder). It is tried again.
+     */
+    private fun knownButEmpty(cand: JSONObject, sonarr: Boolean): Boolean {
+        val matched = cand.optJSONObject(if (sonarr) "series" else "movie") ?: return false
+        val eps = cand.optJSONArray("episodes")
+        if (matched.optInt("id") <= 0) return false
+        if (sonarr && (eps == null || eps.length() == 0)) return false
+        return !ImportMatching.alreadyHasFile(sonarr, matched, eps)
+    }
+
     private fun scanFolder(
-        c: Context, svc: String, dir: File?, busy: List<String>, imported: Map<String, Long>,
+        c: Context, svc: String, dir: File?, accept: ((String) -> Boolean)?, busy: List<String>, imported: Map<String, Long>,
         importing: Set<String>, stillThere: MutableSet<String>, sum: Summary,
     ) {
         if (dir == null || !dir.isDirectory || dir.list().isNullOrEmpty()) return
@@ -321,9 +358,10 @@ object AutoImport {
             if (path.isEmpty()) continue
             val f = File(path)
             val size = if (f.length() > 0) f.length() else cand.optLong("size", 0)
+            if (accept != null && !accept(path)) continue
             if (path.lowercase(Locale.ROOT).endsWith(".part") || isUnder(path, busy)) continue
             if (size < MIN_VIDEO_BYTES || ImportMatching.isSample(cand)) continue
-            if (imported.containsKey(path)) continue // already in the library; the download is kept for seeding
+            if (imported.containsKey(path) && !knownButEmpty(cand, sonarr)) continue // already in the library; the download is kept for seeding
             val dl = cand.optString("downloadId", "").uppercase(Locale.ROOT)
             if (dl.isNotEmpty() && dl in importing) continue // Radarr / Sonarr are on it right now
             stillThere.add(path)
@@ -439,11 +477,11 @@ object AutoImport {
 
     /**
      * The organizer's "Radarr / Sonarr" engine for one file: the same identification, adding and checked import as
-     * the automatic pass, but with the file's own move / copy choice. Returns null when the file is in the library,
-     * otherwise why not (Radarr / Sonarr's own words).
+     * the automatic pass. Always a copy: Radarr / Sonarr never move a download (it stays for seeding).
+     * Returns null when the file is in the library, otherwise why not (Radarr / Sonarr's own words).
      */
     @JvmStatic
-    fun organizeOne(ctx: Context, file: File, episode: Boolean, move: Boolean): String? {
+    fun organizeOne(ctx: Context, file: File, episode: Boolean): String? {
         val c = ctx.applicationContext
         val svc = if (episode) "sonarr" else "radarr"
         val name = if (episode) "Sonarr" else "Radarr"
@@ -456,9 +494,9 @@ object AutoImport {
                 .lastOrNull { it.optString("path") == file.absolutePath }
                 ?: return@withFile "$name did not list this file."
             val sm = MediaStorageManager.getInstance(c)
-            val root = listOf(sm.radarrDownloadsDir, sm.sonarrDownloadsDir, sm.downloadsDir)
+            val root = listOf(sm.radarrDownloadsDir, sm.sonarrDownloadsDir, sm.transmissionDownloadsDir, sm.downloadsDir)
                 .firstOrNull { file.absolutePath.startsWith(it.absolutePath + "/") } ?: dir
-            val waiting = handle(c, svc, root, cand, file.absolutePath, file.length(), Summary(), if (move) "move" else "copy")
+            val waiting = handle(c, svc, root, cand, file.absolutePath, file.length(), Summary(), "copy")
                 ?: return@withFile null
             waiting.optString("reason", "").ifEmpty { "Not imported." }
         }

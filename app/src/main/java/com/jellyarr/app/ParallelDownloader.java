@@ -78,7 +78,7 @@ public final class ParallelDownloader {
      * (progress kept for the next call) or CancellationException.
      */
     public static void download(String url, File part, long total, BooleanSupplier cancelled, Progress progress) throws Exception {
-        download(url, part, total, cancelled, progress, total >= 64L * 1024 * 1024 ? 8 : 4);
+        download(url, part, total, cancelled, progress, total >= 64L * 1024 * 1024 ? 12 : 6);
     }
 
     static void download(String url, File part, long total, BooleanSupplier cancelled, Progress progress, int n) throws Exception {

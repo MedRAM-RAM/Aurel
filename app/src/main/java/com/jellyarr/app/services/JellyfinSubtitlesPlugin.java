@@ -211,7 +211,7 @@ public final class JellyfinSubtitlesPlugin {
             HttpURLConnection conn = (HttpURLConnection) new URL("http://127.0.0.1:8096/Plugins").openConnection();
             conn.setConnectTimeout(3000);
             conn.setReadTimeout(8000);
-            conn.setRequestProperty("X-Emby-Token", token);
+            JellyfinLibraryClient.authorize(conn, token);
             conn.setRequestProperty("Accept", "application/json");
             if (conn.getResponseCode() != 200) return null;
             try (InputStream in = conn.getInputStream()) {
