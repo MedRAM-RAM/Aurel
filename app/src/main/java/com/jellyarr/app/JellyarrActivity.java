@@ -171,22 +171,8 @@ public final class JellyarrActivity extends AppCompatActivity
     private int statusBarInsetBottom = 0;
 
     // Dynamic UI References for Dashboard
-    private TextView healthRamText;
-    private TextView healthStorageText;
-    private TextView defaultIpValueText;
-    private TextView localIpValueText;
-    private TextView lanIpValueText;
-    private ImageView btnCopyDefaultIp;
-    private ImageView btnCopyLocalIp;
-    private ImageView btnCopyLanIp;
-    private View rowDefaultView;
-    private View rowLanView;
-    private View rowLocalView;
-    private final java.util.Map<String, ImageView> serviceTileMap = new java.util.HashMap<>();
 
     // Activity Timeline References
-    private LinearLayout timelineContainer;
-    private String selectedTimelineFilter = "ALL";
 
     private View homeActionDock;
     private com.jellyarr.app.ui.home.ServerControls serverControls;
@@ -201,25 +187,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     // Permissions Card References
 
-    // Password Reset In-App Notification Banner (Dynamic: 5-minute auto removal)
-    private View homePasswordResetBanner;
-    private TextView resetBannerUserText;
-    private TextView resetBannerPinText;
-    private TextView resetBannerTimerText;
-    private final Handler resetBannerCountdownHandler = new Handler(Looper.getMainLooper());
-    private Runnable resetBannerCountdownRunnable;
-    private PasswordResetManager.ResetStateListener passwordResetListener;
-
-    // Home Linked Account References
-    private TextView homeLinkedAccountValueText;
-    private ImageView btnCopyLinkedAccount;
-    private View rowAccountView;
-    private volatile String cachedCleanAccountUsername = null;
-
-    // Dynamic Multi-LAN Endpoints Container
-    private LinearLayout clientEndpointsContainer;
-
-
     // Security Section References
 
     // Real Startup Progress Card References
@@ -233,8 +200,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private TextView headerStatusBanner;
 
     // Logs & Settings/Storage References
-    private TextView storageInfoText;
-    private volatile boolean isCalculatingStorage = false;
     private TextView runtimeStatusText;
     private Button btnSettingsReinstall;
     private Button btnSettingsRetry;
@@ -275,18 +240,6 @@ public final class JellyarrActivity extends AppCompatActivity
         return !isFinishing() && !isDestroyed();
     }
 
-    /** Shows a dialog unless the activity is finishing (avoids WindowManager$BadTokenException). */
-    private boolean safeShow(Dialog d) {
-        if (d == null || !isUiAlive()) return false;
-        try {
-            d.show();
-            return true;
-        } catch (Throwable t) {
-            Log.w(TAG, "dialog show failed: " + t.getMessage());
-            return false;
-        }
-    }
-
     /** True between onStart and onStop (pollers only run while the activity is visible). */
     private boolean uiStarted = false;
 
@@ -307,11 +260,8 @@ public final class JellyarrActivity extends AppCompatActivity
     // Services Manager UI References
     private Button companionInstallBtn;
     private Button companionUninstallBtn;
-    private TextView homeServicesCountBadge;
-    private LinearLayout homeServicesRow;
 
     // Server Kill & Crash History Tracker Container
-    private LinearLayout killTrackerContentContainer;
 
     // Dedicated Full-Screen Setup / Loading Overlay
     private View setupOverlayView;
@@ -319,7 +269,6 @@ public final class JellyarrActivity extends AppCompatActivity
     // Throttled Log Handler (Section 4 UI Thread Protection)
     private final android.os.Handler logUpdateHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean logUpdatePending = false;
-    private static final long LOG_REFRESH_THROTTLE_MS = 500;
 
     // Server Health Poller
     private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -341,10 +290,6 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private final Runnable firstRunFlowRunnable = this::maybeRunFirstRunFlow;
-
-    // Network Callback & Receiver
-    private ConnectivityManager.NetworkCallback networkCallback;
-    private BroadcastReceiver connectivityReceiver;
 
     // USB-OTG Receiver for Live Hot-Plug Detection
     private BroadcastReceiver usbReceiver;
@@ -421,7 +366,6 @@ public final class JellyarrActivity extends AppCompatActivity
             android.system.Os.chmod(getApplicationInfo().dataDir, 0700);
         } catch (Throwable ignored) {}
 
-
         // Request Android 13+ Notification Permission if needed (non-blocking)
         requestNotificationPermissionIfNeeded();
 
@@ -433,22 +377,14 @@ public final class JellyarrActivity extends AppCompatActivity
 
         // Start watching for Jellyfin password reset token files and notify user
         PasswordResetManager.getInstance(getApplicationContext()).startMonitoring();
-        passwordResetListener = new PasswordResetManager.ResetStateListener() {
-            @Override
-            public void onResetStateChanged(PasswordResetManager.ActiveResetInfo info) {
-                runOnUiThread(() -> {
-                    if (isUiAlive()) updatePasswordResetBanner(info);
-                });
-            }
-        };
-        PasswordResetManager.registerListener(passwordResetListener);
+        resetBanner().start();
 
         setContentView(I18n.attach(buildMainPixelShell()));
         schedulePrebuildServiceTabs();
         // Initialize native Chromium in-app Cloudflare solver (headless WebView on port 8191)
         com.jellyarr.app.services.NativeFlareSolver.getInstance().init(this);
         setupSystemBarsAndInsets();
-        setupNetworkMonitor();
+        connectCard().startMonitor();
         registerUsbReceiver();
 
         if (savedInstanceState == null && isMediaStackEnabled()) {
@@ -608,7 +544,7 @@ public final class JellyarrActivity extends AppCompatActivity
         refreshHomeServicesBadge();
         restartHealthPolling();
         refreshPermissionsUI();
-        updatePasswordResetBanner(PasswordResetManager.getActiveResetInfo());
+        resetBanner().update(PasswordResetManager.getActiveResetInfo());
         refreshHomeAccountsUI();
 
         // Background automatic cleanup for orphan media folders (e.g. movies deleted in Jellyfin leaving only .nfo or empty folders)
@@ -642,15 +578,15 @@ public final class JellyarrActivity extends AppCompatActivity
         healthHandler.removeCallbacks(healthPollRunnable);
         downloadAutoRefreshHandler.removeCallbacksAndMessages(null);
         serverStatus().stopPolling();
-        // the reset-PIN countdown is restarted by updatePasswordResetBanner() in onResume()
-        resetBannerCountdownHandler.removeCallbacksAndMessages(null);
+        // the reset-PIN countdown is restarted by the banner's update() in onResume()
+        resetBanner().stop();
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
         unregisterUsbReceiver();
-        teardownNetworkMonitor();
+        connectCard().stopMonitor();
         controller.removeLogListener(this);
         controller.removeListener(this);
         logUpdateHandler.removeCallbacksAndMessages(null);
@@ -658,13 +594,9 @@ public final class JellyarrActivity extends AppCompatActivity
         // Nothing scheduled on the UI handlers may run against a destroyed activity.
         mainHandler.removeCallbacksAndMessages(null);
         healthHandler.removeCallbacksAndMessages(null);
-        resetBannerCountdownHandler.removeCallbacksAndMessages(null);
         serviceUiThrottleHandler.removeCallbacksAndMessages(null);
         updateUi().dispose();
-        if (passwordResetListener != null) {
-            PasswordResetManager.unregisterListener(passwordResetListener);
-            passwordResetListener = null;
-        }
+        resetBanner().destroy();
         com.jellyarr.app.services.NativeFlareSolver.getInstance().stop();
         bgExecutor.shutdown();
         super.onDestroy();
@@ -818,10 +750,6 @@ public final class JellyarrActivity extends AppCompatActivity
         AppTheme.applyNightMode();
     }
 
-    private boolean isDarkTheme() {
-        return AppTheme.isDark();
-    }
-
     // -- Colors & Design Tokens (Material 3 colour roles via AppTheme) ---------
 
     private int getBgColor() { return AppTheme.bg(); }
@@ -831,15 +759,7 @@ public final class JellyarrActivity extends AppCompatActivity
     private int getPrimaryTextColor() { return AppTheme.text(); }
     private int getSecondaryTextColor() { return AppTheme.textSecondary(); }
     private int getAccentColor() { return AppTheme.accent(); }
-    private int getSuccessColor() { return AppTheme.success(); }
-    private int getWarningColor() { return AppTheme.warning(); }
     private int getDangerColor() { return AppTheme.danger(); }
-
-    private GradientDrawable createCardDrawable(int bgColor, int radiusDp) {
-        int r = radiusDp > 0 ? radiusDp : dp(14);
-        return createBorderedRoundedDrawable(bgColor, getBorderColor(), dp(1), r);
-    }
-
 
     // -- Root UI Shell Construction ---------------------------------------------
 
@@ -1523,8 +1443,7 @@ public final class JellyarrActivity extends AppCompatActivity
         layout.setOrientation(LinearLayout.VERTICAL);
 
         // 0. Dynamic Emergency Password Reset Banner (Appears only during active reset, auto-hides after 5m)
-        homePasswordResetBanner = buildHomePasswordResetBanner();
-        layout.addView(homePasswordResetBanner);
+        layout.addView(resetBanner().build());
 
         // 1. Hero Status Section (Clean, Unboxed)
         layout.addView(serverStatus().buildHero());
@@ -1556,20 +1475,10 @@ public final class JellyarrActivity extends AppCompatActivity
         // startup progress, on its own card while the server starts (it hides itself when idle)
         layout.addView(serverStatus().buildStartupCard());
 
-        layout.addView(createSectionSpacer(dp(12)));
+        layout.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(12)));
 
         // 3. Client Streaming IPs & Linked Account (rows inside one card)
-        LinearLayout connectCard = UiKit.card(this);
-        connectCard.setPadding(dp(8), dp(12), dp(8), dp(6));
-        TextView connectTitle = UiKit.overline(this, "Connect");
-        connectTitle.setPadding(dp(8), 0, dp(8), dp(2));
-        connectCard.addView(connectTitle);
-        connectCard.addView(buildClientStreamingIpsSection());
-        layout.addView(connectCard);
-
-        // 4. The old services icon row is replaced by the dashboard's service tiles; it is still built (its
-        //    views are kept up to date by the health refresh) but not shown.
-        buildServicesControlPlaneSection();
+        layout.addView(connectCard().build());
 
         scroll.addView(layout);
         root.addView(scroll, new FrameLayout.LayoutParams(
@@ -1611,213 +1520,6 @@ public final class JellyarrActivity extends AppCompatActivity
             case "transmission": return isMediaStackEnabled() ? TAB_TRANSMISSION : 0;
             default: return 1;
         }
-    }
-
-    private View buildHomePasswordResetBanner() {
-        LinearLayout banner = new LinearLayout(this);
-        banner.setOrientation(LinearLayout.VERTICAL);
-        banner.setPadding(dp(16), dp(14), dp(16), dp(14));
-        banner.setBackground(createBorderedRoundedDrawable(
-                AppTheme.inner(),
-                AppTheme.danger(),
-                dp(1),
-                dp(12)
-        ));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(14);
-        banner.setLayoutParams(lp);
-        banner.setVisibility(View.GONE); // ONLY visible when reset is active
-
-        // Top Header Row
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = new TextView(this);
-        title.setText("EMERGENCY PASSWORD RESET ACTIVE");
-        title.setTextSize(11f);
-        title.setTypeface(UiKit.BOLD);
-        title.setTextColor(AppTheme.danger());
-        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        resetBannerTimerText = new TextView(this);
-        resetBannerTimerText.setText("Expires in 05:00");
-        resetBannerTimerText.setTextSize(10f);
-        resetBannerTimerText.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        resetBannerTimerText.setTextColor(AppTheme.danger());
-        resetBannerTimerText.setPadding(dp(6), dp(2), dp(6), dp(2));
-        resetBannerTimerText.setBackground(createBorderedRoundedDrawable(
-                AppTheme.dangerContainer(), AppTheme.danger(), dp(1), dp(4)));
-        top.addView(resetBannerTimerText);
-
-        banner.addView(top);
-
-        // Target user row
-        resetBannerUserText = new TextView(this);
-        resetBannerUserText.setText("Password reset requested on Jellyfin Web client.");
-        resetBannerUserText.setTextSize(11.5f);
-        resetBannerUserText.setTextColor(AppTheme.text());
-        resetBannerUserText.setPadding(0, dp(6), 0, dp(6));
-        banner.addView(resetBannerUserText);
-
-        // PIN display box
-        LinearLayout pinBox = new LinearLayout(this);
-        pinBox.setOrientation(LinearLayout.VERTICAL);
-        pinBox.setGravity(Gravity.CENTER);
-        pinBox.setPadding(dp(12), dp(8), dp(12), dp(8));
-        pinBox.setBackground(createBorderedRoundedDrawable(
-                AppTheme.card(), AppTheme.danger(), dp(1), dp(8)));
-        LinearLayout.LayoutParams pinBoxLp = new LinearLayout.LayoutParams(-1, -2);
-        pinBoxLp.topMargin = dp(4);
-        pinBoxLp.bottomMargin = dp(10);
-        pinBox.setLayoutParams(pinBoxLp);
-
-        TextView lblPin = new TextView(this);
-        lblPin.setText("ONE-TIME RESET PIN CODE");
-        lblPin.setTextSize(9f);
-        lblPin.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        lblPin.setTextColor(AppTheme.textSecondary());
-        lblPin.setLetterSpacing(0.08f);
-        pinBox.addView(lblPin);
-
-        resetBannerPinText = new TextView(this);
-        resetBannerPinText.setText("----");
-        resetBannerPinText.setTextSize(24f);
-        resetBannerPinText.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        resetBannerPinText.setTextColor(AppTheme.danger());
-        resetBannerPinText.setLetterSpacing(0.2f);
-        resetBannerPinText.setPadding(0, dp(4), 0, dp(2));
-        pinBox.addView(resetBannerPinText);
-
-        banner.addView(pinBox);
-
-        // Action Buttons Row
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        Button btnCopyPin = createPixelButton("COPY PIN", AppTheme.danger(), Color.WHITE);
-        btnCopyPin.setTextSize(10f);
-        btnCopyPin.setOnClickListener(v -> {
-            CharSequence pin = resetBannerPinText.getText();
-            if (pin != null && !pin.toString().contains("-")) {
-                copyUrlToClipboard("Reset PIN", pin.toString().trim());
-            }
-        });
-        btnRow.addView(btnCopyPin, new LinearLayout.LayoutParams(0, dp(34), 1.0f));
-
-        View gap = new View(this);
-        btnRow.addView(gap, new LinearLayout.LayoutParams(dp(8), 1));
-
-        Button btnOpenReset = createPixelButton("OPEN RESET PAGE", AppTheme.outline(), Color.WHITE);
-        btnOpenReset.setTextSize(10f);
-        btnOpenReset.setOnClickListener(v -> {
-            String resetUrl = "http://127.0.0.1:8096/web/index.html#!/forgotpasswordpin.html";
-            try {
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(resetUrl));
-                startActivity(i);
-            } catch (Throwable t) {
-                copyUrlToClipboard("Reset URL", resetUrl);
-            }
-        });
-        btnRow.addView(btnOpenReset, new LinearLayout.LayoutParams(0, dp(34), 1.0f));
-
-        View gap2 = new View(this);
-        btnRow.addView(gap2, new LinearLayout.LayoutParams(dp(8), 1));
-
-        Button btnDismiss = createPixelButton("DISMISS", AppTheme.inner(), AppTheme.textSecondary());
-        btnDismiss.setTextSize(10f);
-        btnDismiss.setOnClickListener(v -> {
-            PasswordResetManager.clearActiveResetInfo();
-            updatePasswordResetBanner(null);
-        });
-        btnRow.addView(btnDismiss, new LinearLayout.LayoutParams(0, dp(34), 0.8f));
-
-        banner.addView(btnRow);
-        return banner;
-    }
-
-    private void updatePasswordResetBanner(PasswordResetManager.ActiveResetInfo info) {
-        if (homePasswordResetBanner == null) return;
-        if (resetBannerCountdownRunnable != null) {
-            resetBannerCountdownHandler.removeCallbacks(resetBannerCountdownRunnable);
-            resetBannerCountdownRunnable = null;
-        }
-
-        if (info == null || info.isExpired()) {
-            homePasswordResetBanner.setVisibility(View.GONE);
-            return;
-        }
-
-        homePasswordResetBanner.setVisibility(View.VISIBLE);
-        if (resetBannerUserText != null) {
-            String u = info.userName != null && !info.userName.isEmpty() ? info.userName : "Administrator";
-            resetBannerUserText.setText("Password reset requested for user: " + u);
-        }
-        if (resetBannerPinText != null) {
-            resetBannerPinText.setText(info.pin != null ? info.pin : "----");
-        }
-
-        resetBannerCountdownRunnable = new Runnable() {
-            @Override
-            public void run() {
-                PasswordResetManager.ActiveResetInfo current = PasswordResetManager.getActiveResetInfo();
-                if (current == null || current.isExpired()) {
-                    homePasswordResetBanner.setVisibility(View.GONE);
-                    return;
-                }
-                long remSec = current.getRemainingSeconds();
-                long mins = remSec / 60;
-                long secs = remSec % 60;
-                if (resetBannerTimerText != null) {
-                    resetBannerTimerText.setText(String.format(Locale.ROOT, "Expires in %02d:%02d", mins, secs));
-                }
-                if (remSec > 0) {
-                    resetBannerCountdownHandler.postDelayed(this, 1000);
-                } else {
-                    homePasswordResetBanner.setVisibility(View.GONE);
-                }
-            }
-        };
-        resetBannerCountdownRunnable.run();
-    }
-
-    private void refreshHomeAccountsUI() {
-        updateHomeLinkedAccountStatus();
-    }
-
-    private void updateHomeLinkedAccountStatus() {
-        if (homeLinkedAccountValueText == null) return;
-        runBg(() -> {
-            List<com.jellyarr.app.security.JellyarrSecurityManager.JellyfinUserRecord> users =
-                    com.jellyarr.app.security.JellyarrSecurityManager.getRegisteredUsers(this);
-            runOnUiThread(() -> {
-                if (homeLinkedAccountValueText == null) return;
-                View dotAccount = (rowAccountView != null) ? rowAccountView.findViewWithTag("dot_account") : null;
-                if (users == null || users.isEmpty()) {
-                    cachedCleanAccountUsername = null;
-                    homeLinkedAccountValueText.setText("No account configured");
-                    homeLinkedAccountValueText.setTextColor(AppTheme.textMuted());
-                    setEndpointCopyState(btnCopyLinkedAccount, rowAccountView, dotAccount, false);
-                } else {
-                    StringBuilder sb = new StringBuilder();
-                    StringBuilder cleanSb = new StringBuilder();
-                    for (int i = 0; i < users.size(); i++) {
-                        if (i > 0) {
-                            sb.append(", ");
-                            cleanSb.append(", ");
-                        }
-                        sb.append(users.get(i).getUsername());
-                        cleanSb.append(users.get(i).getUsername());
-                        if (users.get(i).isAdmin()) sb.append(" (Admin)");
-                    }
-                    cachedCleanAccountUsername = cleanSb.toString();
-                    homeLinkedAccountValueText.setText(sb.toString());
-                    homeLinkedAccountValueText.setTextColor(AppTheme.text());
-                    setEndpointCopyState(btnCopyLinkedAccount, rowAccountView, dotAccount, true);
-                }
-            });
-        });
     }
 
     private View buildHomeActionDock() {
@@ -1880,203 +1582,6 @@ public final class JellyarrActivity extends AppCompatActivity
         return true;
     }
 
-    private View buildClientStreamingIpsSection() {
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-
-        clientEndpointsContainer = new LinearLayout(this);
-        clientEndpointsContainer.setOrientation(LinearLayout.VERTICAL);
-        section.addView(clientEndpointsContainer);
-
-        renderClientStreamingEndpoints(cachedRawLanIp);
-        return section;
-    }
-
-    private void renderClientStreamingEndpoints(String rawLan) {
-        if (clientEndpointsContainer == null) return;
-        clientEndpointsContainer.removeAllViews();
-
-        // Interface enumeration happens off the UI thread in refreshLanAddress(); use its cached results.
-        final String defaultIp = cachedDefaultIp != null ? cachedDefaultIp : "192.0.0.2";
-        lastRenderedNetworkSignature = networkSignature(rawLan);
-
-        // 1. DEFAULT Endpoint (192.0.0.2:8096) - Fixed / Carrier Default
-        defaultIpValueText = new TextView(this);
-        defaultIpValueText.setText(defaultIp + ":8096");
-        ImageView copyDefault = new ImageView(this);
-        btnCopyDefaultIp = copyDefault;
-        rowDefaultView = buildEndpointRow("default", "DEFAULT", defaultIpValueText, copyDefault, () -> {
-            copyUrlToClipboard("Default Endpoint", "http://" + defaultIp + ":8096");
-        });
-        View dotDefault = rowDefaultView.findViewWithTag("dot_default");
-        setEndpointCopyState(copyDefault, rowDefaultView, dotDefault, true);
-        clientEndpointsContainer.addView(rowDefaultView);
-        clientEndpointsContainer.addView(createHairlineDivider());
-
-        // 2. Active Mobile / Wi-Fi / LAN Endpoint (Current dynamic connection)
-        NetworkUtils.LanEndpoint activeLan = cachedActiveLan;
-        lanIpValueText = new TextView(this);
-        ImageView copyLan = new ImageView(this);
-        btnCopyLanIp = copyLan;
-        final String lanLabel;
-        final String lanVal;
-        final boolean lanOperable;
-        if (activeLan != null) {
-            lanLabel = activeLan.label.toUpperCase(Locale.ROOT);
-            lanVal = activeLan.ip + ":8096";
-            lanOperable = true;
-        } else if (rawLan != null && !rawLan.isEmpty()) {
-            lanLabel = "LAN";
-            lanVal = rawLan + ":8096";
-            lanOperable = true;
-        } else {
-            lanLabel = "LAN";
-            lanVal = "Wi-Fi not connected";
-            lanOperable = false;
-        }
-        lanIpValueText.setText(lanVal);
-        rowLanView = buildEndpointRow("lan", lanLabel, lanIpValueText, copyLan, () -> {
-            // Decide from state, not from the displayed (possibly translated) text.
-            if (lanOperable) copyUrlToClipboard(lanLabel + " Endpoint", "http://" + lanVal);
-        });
-        View dotLan = rowLanView.findViewWithTag("dot_lan");
-        setEndpointCopyState(copyLan, rowLanView, dotLan, lanOperable);
-        clientEndpointsContainer.addView(rowLanView);
-
-        // 3. LINKED ACCOUNT (Minimal, seamless integration)
-        clientEndpointsContainer.addView(createHairlineDivider());
-        homeLinkedAccountValueText = new TextView(this);
-        homeLinkedAccountValueText.setText("Checking...");
-        ImageView copyAccount = new ImageView(this);
-        btnCopyLinkedAccount = copyAccount;
-        rowAccountView = buildEndpointRow("account", "ACCOUNT", homeLinkedAccountValueText, copyAccount, () -> {
-            // Only the loaded user list is copied; the label may be "Checking..." or translated.
-            String names = cachedCleanAccountUsername;
-            if (names != null && !names.isEmpty()) copyUrlToClipboard("Linked Account", names);
-        });
-        View dotAccount = rowAccountView.findViewWithTag("dot_account");
-        setEndpointCopyState(copyAccount, rowAccountView, dotAccount, false);
-        clientEndpointsContainer.addView(rowAccountView);
-
-        updateHomeLinkedAccountStatus();
-    }
-
-    private View buildEndpointRow(String tag, String typeLabel, TextView valueView, ImageView copyBtn, Runnable onCopy) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8), dp(12), dp(8), dp(12));
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setBackground(UiKit.rowRipple(this));
-
-        View dot = new View(this);
-        dot.setTag("dot_" + tag);
-        dot.setBackground(createCircleDrawable(AppTheme.textMuted()));
-        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(6), dp(6));
-        dotParams.setMarginEnd(dp(12));
-        row.addView(dot, dotParams);
-
-        TextView lbl = new TextView(this);
-        lbl.setText(typeLabel);
-        lbl.setTextSize(11.5f);
-        lbl.setTypeface(UiKit.BOLD);
-        lbl.setLetterSpacing(0.06f);
-        lbl.setAllCaps(true);
-        lbl.setSingleLine(true);
-        lbl.setTextColor(AppTheme.textSecondary());
-        LinearLayout.LayoutParams lblParams = new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT);
-        row.addView(lbl, lblParams);
-
-        valueView.setTextSize(13f);
-        // addresses are monospace; the account row shows names, so it uses the UI font
-        valueView.setTypeface("account".equals(tag) ? UiKit.MEDIUM : Typeface.MONOSPACE);
-        valueView.setTextColor(AppTheme.text());
-        valueView.setSingleLine(true);
-        valueView.setEllipsize(TextUtils.TruncateAt.END);
-        valueView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-        LinearLayout.LayoutParams valParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-        valParams.setMarginEnd(dp(8));
-        row.addView(valueView, valParams);
-
-        copyBtn.setImageResource(R.drawable.ic_copy);
-        copyBtn.setColorFilter(AppTheme.textMuted());
-        copyBtn.setEnabled(false);
-        copyBtn.setAlpha(0.45f);
-        LinearLayout.LayoutParams cpParams = new LinearLayout.LayoutParams(dp(32), dp(32));
-        copyBtn.setPadding(dp(7), dp(7), dp(7), dp(7));
-        copyBtn.setBackground(UiKit.rowRipple(this));
-        copyBtn.setContentDescription("Copy");
-        row.addView(copyBtn, cpParams);
-
-        row.setOnClickListener(v -> {
-            if (copyBtn.isEnabled()) onCopy.run();
-        });
-        copyBtn.setOnClickListener(v -> {
-            if (copyBtn.isEnabled()) onCopy.run();
-        });
-
-        return row;
-    }
-
-    private void setEndpointCopyState(ImageView icon, View row, View dot, boolean operable) {
-        if (icon != null) {
-            icon.setEnabled(operable);
-            icon.setColorFilter(operable ? AppTheme.text() : AppTheme.textMuted());
-            icon.setAlpha(operable ? 1.0f : 0.45f);
-        }
-        if (row != null) {
-            row.setEnabled(operable);
-        }
-        if (dot != null) {
-            dot.setBackground(createCircleDrawable(operable ? getSuccessColor() : AppTheme.textMuted()));
-        }
-    }
-
-    private View createHairlineDivider() {
-        View v = new View(this);
-        v.setBackgroundColor(AppTheme.outline());
-        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
-        return v;
-    }
-
-    private View createSectionSpacer() {
-        return createSectionSpacer(dp(28));
-    }
-
-    private View createSectionSpacer(int heightPx) {
-        View v = new View(this);
-        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx));
-        return v;
-    }
-
-    private GradientDrawable createCircleDrawable(int color) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(color);
-        return gd;
-    }
-
-    private Drawable createRowRippleDrawable() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            return new android.graphics.drawable.RippleDrawable(
-                    ColorStateList.valueOf(AppTheme.outline()),
-                    null,
-                    createBorderedRoundedDrawable(Color.TRANSPARENT, Color.TRANSPARENT, 0, dp(6)));
-        }
-        return null;
-    }
-
-
-
-    private void copyUrlToClipboard(String label, String url) {
-        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText(label, url));
-            Toast.makeText(this, I18n.tr("Copied " + label + " to clipboard"), Toast.LENGTH_SHORT).show();
-        }
-    }
-
     private void triggerServerAction(String action) {
         if (JellyfinServerService.ACTION_STOP_JELLYFIN.equals(action)
                 || JellyfinServerService.ACTION_STOP_ALL.equals(action)) {
@@ -2099,240 +1604,13 @@ public final class JellyarrActivity extends AppCompatActivity
 
     // -- Tab 0 Components: Home Services -------------------------------------
 
-    private View buildServicesControlPlaneSection() {
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-
-        // Header Row: SERVICES on left, 7 / 7 Active on right
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        headerRow.setPadding(0, 0, 0, dp(12));
-
-        TextView title = new TextView(this);
-        title.setText("SERVICES");
-        styleSectionLabel(title);
-        headerRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-
-        homeServicesCountBadge = UiKit.caption(this, "7 / 7 Active");
-        homeServicesCountBadge.setTypeface(UiKit.MEDIUM);
-        headerRow.addView(homeServicesCountBadge);
-
-        section.addView(headerRow);
-
-        // Multi-row Vertical Container of Installed Icon Tiles (5 per row)
-        LinearLayout tilesContainer = new LinearLayout(this);
-        tilesContainer.setOrientation(LinearLayout.VERTICAL);
-        tilesContainer.setPadding(0, dp(2), 0, 0);
-
-        homeServicesRow = tilesContainer;
-        rebuildHomeServiceTiles();
-
-        section.addView(tilesContainer);
-
-        refreshHomeServicesBadge();
-        return section;
-    }
-
-    private static class HomeServiceTileSpec {
-        final String id;
-        final String name;
-        final int iconRes;
-        final int brandColor;
-        HomeServiceTileSpec(String id, String name, int iconRes, int brandColor) {
-            this.id = id;
-            this.name = name;
-            this.iconRes = iconRes;
-            this.brandColor = brandColor;
-        }
-    }
-
-    private boolean isMovieStreamerModeEnabled() {
-        return getJellyarrPrefs().getBoolean("movie_streamer_mode", false);
-    }
-
-    private void rebuildHomeServiceTiles() {
-        if (homeServicesRow == null) return;
-        homeServicesRow.removeAllViews();
-        serviceTileMap.clear();
-
-        List<HomeServiceTileSpec> tiles = new ArrayList<>();
-        // 1. Core Jellyfin tile (always present), then 2. installed companions in a fixed order
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        for (String sid : homeTileIds()) {
-            if ("jellyfin".equals(sid)) {
-                tiles.add(new HomeServiceTileSpec("jellyfin", "Jellyfin", R.drawable.logo_jellyfin, AppTheme.text()));
-            } else {
-                ManagedService s = mgr.getService(sid);
-                String nm = s != null ? s.getDisplayName() : sid;
-                tiles.add(new HomeServiceTileSpec(sid, nm, getServiceIconRes(sid), AppTheme.text()));
-            }
-        }
-
-        // Row 1: Top 5 service logos
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        row1.setGravity(Gravity.CENTER_VERTICAL);
-        int row1Count = Math.min(5, tiles.size());
-        for (int i = 0; i < row1Count; i++) {
-            HomeServiceTileSpec spec = tiles.get(i);
-            addServiceIconTile(row1, spec.id, spec.name, spec.iconRes, spec.brandColor);
-        }
-        homeServicesRow.addView(row1);
-
-        // Row 2: Remaining service logos below Row 1
-        if (tiles.size() > 5) {
-            LinearLayout row2 = new LinearLayout(this);
-            row2.setOrientation(LinearLayout.HORIZONTAL);
-            row2.setGravity(Gravity.CENTER_VERTICAL);
-            row2.setPadding(0, dp(6), 0, 0);
-
-            int row2Count = tiles.size() - 5;
-            for (int i = 5; i < tiles.size(); i++) {
-                HomeServiceTileSpec spec = tiles.get(i);
-                addServiceIconTile(row2, spec.id, spec.name, spec.iconRes, spec.brandColor);
-            }
-            // Add spacers so Row 2 items align perfectly with Row 1's 5 columns
-            for (int s = 0; s < (5 - row2Count); s++) {
-                FrameLayout spacer = new FrameLayout(this);
-                spacer.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-                row2.addView(spacer);
-            }
-            homeServicesRow.addView(row2);
-        }
-    }
-
-    private void addServiceIconTile(LinearLayout parent, String id, String name, int iconRes, int brandColor) {
-        FrameLayout slot = new FrameLayout(this);
-        slot.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-
-        FrameLayout tile = new FrameLayout(this);
-        FrameLayout.LayoutParams tileParams = new FrameLayout.LayoutParams(dp(44), dp(44));
-        tileParams.gravity = Gravity.CENTER;
-        tile.setLayoutParams(tileParams);
-        // Clean unboxed presentation: no background container box on service logos (state ring is the background)
-        tile.setClickable(true);
-        tile.setFocusable(true);
-        tile.setContentDescription(name);
-        if (Build.VERSION.SDK_INT >= 23) tile.setForeground(UiKit.rowRipple(this));
-
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(iconRes);
-        if (isColorLogoRes(iconRes)) {
-            icon.setTag("logo");
-        } else {
-            icon.setColorFilter(brandColor);
-        }
-        int iconSize = dp(26);
-        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(iconSize, iconSize);
-        iconParams.gravity = Gravity.CENTER;
-        tile.addView(icon, iconParams);
-
-        serviceTileMap.put(id, icon);
-
-        tile.setOnClickListener(v -> {
-            ManagedService svc = MediaServiceManager.getInstance(this).getService(id);
-            if (svc != null) {
-                showServiceDetailsModal(svc);
-            }
-        });
-
-        slot.addView(tile);
-        parent.addView(slot);
-    }
-
-    /** Ids of the Home tiles, in display order: always Jellyfin, then the installed core companions. */
-    private List<String> homeTileIds() {
-        List<String> ids = new ArrayList<>();
-        ids.add("jellyfin");
-        if (!isMovieStreamerModeEnabled() && isMediaStackEnabled()) {
-            MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            for (String sid : new String[]{"radarr", "sonarr", "prowlarr", "transmission"}) {
-                ManagedService s = mgr.getService(sid);
-                if (s != null && s.isInstalled()) ids.add(s.getId());
-            }
-        }
-        return ids;
-    }
-
+    /** The Home dashboard follows the service states by itself; this makes it re-read them now. */
     private void refreshHomeServicesBadge() {
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        List<ManagedService> services = mgr.getAllServices();
-        // Count exactly what the Home row shows (other installed services have no tile).
-        final List<String> tileIds = homeTileIds();
-        int running = 0;
-        for (String id : tileIds) {
-            if ("jellyfin".equals(id)) {
-                if (controller != null && controller.getState() == JellyfinController.State.RUNNING) running++;
-            } else {
-                ManagedService s = mgr.getService(id);
-                if (s != null && s.isRunning()) running++;
-            }
-        }
-
-        final int fRunning = running;
-        final int fInstalled = tileIds.size();
-        final List<ManagedService> fServices = services;
-
-        runOnUiThread(() -> {
-            // Rebuild only when the set of tiles changed (the old size check never matched with extra services
-            // installed or in streamer mode, so the row was rebuilt on every state change).
-            if (homeServicesRow != null && !new HashSet<>(tileIds).equals(serviceTileMap.keySet())) {
-                rebuildHomeServiceTiles();
-            }
-
-            if (homeServicesCountBadge != null) {
-                homeServicesCountBadge.setText(fRunning + " / " + fInstalled + " Active");
-                homeServicesCountBadge.setTextColor(fRunning > 0 ? AppTheme.success() : AppTheme.textMuted());
-            }
-
-            // Jellyfin Service Tile (Jfn glyph)
-            ImageView jIcon = serviceTileMap.get("jellyfin");
-            if (jIcon != null) {
-                JellyfinController.State js = controller != null ? controller.getState() : JellyfinController.State.STOPPED;
-                int jCat;
-                switch (js) {
-                    case RUNNING:
-                        jCat = 2;
-                        break;
-                    case STARTING:
-                    case INITIALIZING:
-                        jCat = 1;
-                        break;
-                    case CRASHED:
-                    case FAILED:
-                    case CRASH_LOOP:
-                        jCat = 3;
-                        break;
-                    default:
-                        jCat = 0;
-                        break;
-                }
-                applyTileState(jIcon, jCat, getServiceBrandColor("jellyfin"));
-            }
-
-            // Other Services Tiles (Brand-colored typography glyphs)
-            for (ManagedService s : fServices) {
-                if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-                ImageView icon = serviceTileMap.get(s.getId());
-                if (icon != null) {
-                    applyTileState(icon, tileCategory(s.getState()), getServiceBrandColor(s.getId()));
-                }
-            }
-        });
-    }
-
-    // Service logos and colours: ui/ServiceLooks.kt
-    private int tileCategory(com.jellyarr.app.model.ServiceState state) {
-        return com.jellyarr.app.ui.ServiceLooks.category(state);
+        runOnUiThread(() -> { if (homeDashboard != null) homeDashboard.refresh(); });
     }
 
     private void applyTileState(ImageView icon, int category, int brand) {
         com.jellyarr.app.ui.ServiceLooks.applyTileState(icon, category, brand);
-    }
-
-    private int getServiceBrandColor(String serviceId) {
-        return com.jellyarr.app.ui.ServiceLooks.brandColor(serviceId);
     }
 
     private int getServiceIconRes(String serviceId) {
@@ -2354,10 +1632,6 @@ public final class JellyarrActivity extends AppCompatActivity
         return downloadCenter;
     }
 
-    private void refreshUnifiedLogsDisplay() {
-        if (consoleTab != null) consoleTab.refresh();
-    }
-
     public boolean isMediaStackEnabled() {
         return getJellyarrPrefs().getBoolean("media_stack_enabled", true);
     }
@@ -2374,8 +1648,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 runOnUiThread(() -> {
                     if (!isUiAlive()) return;
                     if (servicesTab != null) servicesTab.invalidate();
-                    rebuildHomeServiceTiles();
-                    refreshHomeServicesBadge();
+                                refreshHomeServicesBadge();
                     refreshServicesTabUI();
                 });
             });
@@ -2384,7 +1657,6 @@ public final class JellyarrActivity extends AppCompatActivity
             }
         }
         refreshBottomNavBar();
-        rebuildHomeServiceTiles();
         renderActiveTab();
     }
 
@@ -2407,10 +1679,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private static final String[] PLACEHOLDER_NAMES = {"Radarr", "Prowlarr", "Transmission"};
     private static final int[] PLACEHOLDER_ICONS = {R.drawable.logo_radarr, R.drawable.logo_prowlarr,
             R.drawable.logo_transmission};
-
-    private static boolean isColorLogoRes(int res) {
-        return com.jellyarr.app.ui.ServiceLooks.isColorLogo(res);
-    }
 
     private static void applyColorLogoState(ImageView iv, boolean active) {
         com.jellyarr.app.ui.ServiceLooks.applyColorLogoState(iv, active);
@@ -2709,7 +1977,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 @Override public void syncAccounts() { unifiedAccount().syncOrAsk(); }
                 @Override public void showInstall(ManagedService svc) { showServiceInstallCompatibilityDialog(svc); }
                 @Override public void confirmUninstall(ManagedService svc) { confirmUninstallService(svc); }
-                @Override public String lanIp() { return cachedRawLanIp; }
+                @Override public String lanIp() { return lanIp(); }
             });
         }
         return servicesTab;
@@ -2724,20 +1992,8 @@ public final class JellyarrActivity extends AppCompatActivity
         else refreshCompanionButtons();
     }
 
-    private void showServiceDetailsModal(ManagedService svc) {
-        servicesTab().showDetails(svc);
-    }
-
     private void openServiceWeb(ManagedService svc) {
         servicesTab().openWeb(svc);
-    }
-
-    private View dialogCloseButton(Dialog d) {
-        return com.jellyarr.app.ui.Widgets.closeButton(d);
-    }
-
-    private TextView addDetailKv(LinearLayout parent, String key, String value, boolean mono) {
-        return com.jellyarr.app.ui.Widgets.kv(parent, key, value, mono);
     }
 
     private void applyDialogWindow(Dialog d, float widthFraction) {
@@ -2794,7 +2050,6 @@ public final class JellyarrActivity extends AppCompatActivity
         return new View(this);
     }
 
-
     @Override
     public void onLogAppended() {
         scheduleThrottledLogUpdate();
@@ -2810,8 +2065,6 @@ public final class JellyarrActivity extends AppCompatActivity
             if ((activeTab == 2 || activeTab == 4) && consoleTab != null) consoleTab.onLogAppended();
         }, 150);
     }
-
-
 
     // -- Tab 3: Settings View (Integrated Settings & Media Storage) ------------
 
@@ -2928,14 +2181,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private String settingsOpenName = null;
 
-    private void addSettingsGroupHeader(String title) {
-        TextView tv = new TextView(this);
-        tv.setText(title);
-        styleSectionLabel(tv);
-        tv.setPadding(dp(4), dp(16), dp(4), dp(8));
-        settingsMenu.addView(tv);
-    }
-
     private void addSettingsMenuRow(final String name, String subtitle, final View sectionView) {
         settingsSectionViews.put(name, sectionView);
         UiStyle.styleAllSwitches(this, sectionView);
@@ -3010,48 +2255,6 @@ public final class JellyarrActivity extends AppCompatActivity
         lp.bottomMargin = dp(10);
         v.setLayoutParams(lp);
         return v;
-    }
-
-    private LinearLayout createSettingsNavRow(String title, String subtitle, View.OnClickListener onClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(4), dp(8), dp(4), dp(8));
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setBackground(UiKit.rowRipple(this));
-        if (onClick != null) row.setOnClickListener(onClick);
-
-        LinearLayout textCol = new LinearLayout(this);
-        textCol.setOrientation(LinearLayout.VERTICAL);
-
-        TextView tView = new TextView(this);
-        tView.setText(title);
-        tView.setTextSize(13.5f);
-        tView.setTypeface(UiKit.BOLD);
-        tView.setTextColor(AppTheme.text());
-        textCol.addView(tView);
-
-        if (subtitle != null && !subtitle.isEmpty()) {
-            TextView sView = new TextView(this);
-            sView.setText(subtitle);
-            sView.setTextSize(11f);
-            sView.setTextColor(AppTheme.textMuted());
-            sView.setPadding(0, dp(2), 0, 0);
-            textCol.addView(sView);
-        }
-
-        row.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        TextView chevron = new TextView(this);
-        chevron.setText("›");   // bidi-mirrored glyph: renders as ‹ in RTL automatically
-        chevron.setTextSize(18f);
-        chevron.setTypeface(Typeface.DEFAULT_BOLD);
-        chevron.setTextColor(AppTheme.textMuted());
-        chevron.setPaddingRelative(dp(8), 0, dp(4), 0);
-        row.addView(chevron);
-
-        return row;
     }
 
     private com.jellyarr.app.settings.StorageSettings storageSettings;
@@ -3158,27 +2361,6 @@ public final class JellyarrActivity extends AppCompatActivity
         companionInstallBtn.setAlpha(canInstall ? 1f : 0.38f);
         companionUninstallBtn.setEnabled(canUninstall);
         companionUninstallBtn.setAlpha(canUninstall ? 1f : 0.38f);
-    }
-
-    /** One settings row: title + hint on the start side, switch on the end side (correct in LTR and RTL). */
-    private LinearLayout settingsSwitchRow(String title, String hint, boolean checked,
-                                           android.widget.CompoundButton.OnCheckedChangeListener l) {
-        LinearLayout row = UiKit.row(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(8), 0, dp(8));
-        LinearLayout text = UiKit.column(this);
-        text.addView(UiKit.text(this, I18n.tr(title), 13.5f, AppTheme.text(), UiKit.BOLD));
-        if (hint != null && !hint.isEmpty()) {
-            TextView h = UiKit.caption(this, I18n.tr(hint));
-            h.setPaddingRelative(0, dp(2), dp(8), 0);
-            text.addView(h);
-        }
-        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        Switch sw = UiStyle.newSwitch(this);
-        sw.setChecked(checked);
-        sw.setOnCheckedChangeListener(l);
-        row.addView(sw);
-        return row;
     }
 
     /** Settings > Automation: settings/AutomationSettings. */
@@ -3362,10 +2544,6 @@ public final class JellyarrActivity extends AppCompatActivity
             updateStorageInfoText();
             refreshStorageBar();
         });
-    }
-
-    private long calculateDirSize(File dir) {
-        return com.jellyarr.app.ui.Widgets.dirSize(dir);
     }
 
     private View buildRuntimeStatusItem() {
@@ -3593,124 +2771,26 @@ public final class JellyarrActivity extends AppCompatActivity
         });
     }
 
-    // -- Storage & Network Helpers ----------------------------------------------
+    // -- Network and addresses: ui/home/ConnectCard.kt ------------------------------------------------
 
-    private volatile String cachedRawLanIp = null;
-    private volatile boolean isScanningNetwork = false;
+    private com.jellyarr.app.ui.home.ConnectCard connectCard;
+    private com.jellyarr.app.ui.home.PasswordResetBanner resetBanner;
 
-    private void updateLanAddressViews(String rawLan) {
-        if (clientEndpointsContainer != null) {
-            renderClientStreamingEndpoints(rawLan);
-            return;
-        }
-        if (lanIpValueText != null) {
-            View dotLan = (rowLanView != null) ? rowLanView.findViewWithTag("dot_lan") : null;
-            if (rawLan == null) {
-                lanIpValueText.setText("Wi-Fi not connected");
-                lanIpValueText.setTextColor(AppTheme.textMuted());
-                setEndpointCopyState(btnCopyLanIp, rowLanView, dotLan, false);
-            } else {
-                lanIpValueText.setText(rawLan + ":8096");
-                lanIpValueText.setTextColor(AppTheme.text());
-                setEndpointCopyState(btnCopyLanIp, rowLanView, dotLan, true);
-            }
-        }
-        if (localIpValueText != null) {
-            View dotLocal = (rowLocalView != null) ? rowLocalView.findViewWithTag("dot_local") : null;
-            localIpValueText.setText("127.0.0.1:8096");
-            localIpValueText.setTextColor(AppTheme.text());
-            setEndpointCopyState(btnCopyLocalIp, rowLocalView, dotLocal, true);
-        }
+    private com.jellyarr.app.ui.home.ConnectCard connectCard() {
+        if (connectCard == null) connectCard = new com.jellyarr.app.ui.home.ConnectCard(this);
+        return connectCard;
     }
 
-    private volatile String cachedDefaultIp = null;
-    private volatile NetworkUtils.LanEndpoint cachedActiveLan = null;
-    private String lastRenderedNetworkSignature = null;
-
-    private String networkSignature(String rawLan) {
-        NetworkUtils.LanEndpoint a = cachedActiveLan;
-        return cachedDefaultIp + "|" + rawLan + "|" + (a != null ? a.label + "/" + a.ip : "-");
+    private com.jellyarr.app.ui.home.PasswordResetBanner resetBanner() {
+        if (resetBanner == null) resetBanner = new com.jellyarr.app.ui.home.PasswordResetBanner(this);
+        return resetBanner;
     }
 
-    private void refreshLanAddress() {
-        // Fast path: render from the in-memory cache (skipped when nothing changed since the last render)
-        if (clientEndpointsContainer == null || clientEndpointsContainer.getChildCount() == 0
-                || !networkSignature(cachedRawLanIp).equals(lastRenderedNetworkSignature)) {
-            updateLanAddressViews(cachedRawLanIp);
-        }
+    private String lanIp() { return connectCard == null ? null : connectCard.getRawLanIp(); }
 
-        // Background interface traversal (network callbacks fire often; one scan at a time)
-        if (!isScanningNetwork) {
-            isScanningNetwork = true;
-            runBg(() -> {
-                try {
-                    String rawLan = getRawLanIp();
-                    cachedDefaultIp = NetworkUtils.getDefaultIp();
-                    cachedActiveLan = NetworkUtils.getActiveLanEndpoint();
-                    cachedRawLanIp = rawLan;
-                    runOnUiThread(() -> {
-                        if (!isUiAlive()) return;
-                        if (networkSignature(rawLan).equals(lastRenderedNetworkSignature)
-                                && clientEndpointsContainer != null && clientEndpointsContainer.getChildCount() > 0) {
-                            return;   // unchanged: avoid rebuilding the rows (and re-reading the user list)
-                        }
-                        updateLanAddressViews(rawLan);
-                    });
-                } finally {
-                    isScanningNetwork = false;
-                }
-            });
-        }
-    }
+    private void refreshLanAddress() { connectCard().refreshLan(); }
 
-    public String getRawLanIp() {
-        return NetworkUtils.getRawLanIp();
-    }
-
-    private String getLanAddress() {
-        return NetworkUtils.getLanAddress();
-    }
-
-    private void setupNetworkMonitor() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-            if (cm != null) {
-                networkCallback = new ConnectivityManager.NetworkCallback() {
-                    @Override public void onAvailable(@NonNull Network n) { runOnUiThread(() -> refreshLanAddress()); }
-                    @Override public void onLost(@NonNull Network n) { runOnUiThread(() -> refreshLanAddress()); }
-                    @Override public void onCapabilitiesChanged(@NonNull Network n, @NonNull NetworkCapabilities c) { runOnUiThread(() -> refreshLanAddress()); }
-                };
-                try {
-                    NetworkRequest req = new NetworkRequest.Builder()
-                            .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
-                            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                            .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-                            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-                            .build();
-                    cm.registerNetworkCallback(req, networkCallback);
-                } catch (Exception ignored) {}
-            }
-        } else {
-            connectivityReceiver = new BroadcastReceiver() {
-                @Override public void onReceive(Context ctx, Intent intent) { refreshLanAddress(); }
-            };
-            registerReceiver(connectivityReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
-        }
-    }
-
-    private void teardownNetworkMonitor() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-            if (cm != null) {
-                try { cm.unregisterNetworkCallback(networkCallback); } catch (Exception ignored) {}
-            }
-            networkCallback = null;
-        }
-        if (connectivityReceiver != null) {
-            try { unregisterReceiver(connectivityReceiver); } catch (Exception ignored) {}
-            connectivityReceiver = null;
-        }
-    }
+    private void refreshHomeAccountsUI() { connectCard().refreshAccounts(); }
 
     private void requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -3752,16 +2832,8 @@ public final class JellyarrActivity extends AppCompatActivity
         return com.jellyarr.app.ui.Widgets.buttonBackground(this, fill, stroke, strokeWidthPx, rippleColor);
     }
 
-    private void applyM3Colors(Button b, int bg, int fg) {
-        com.jellyarr.app.ui.Widgets.applyColors(b, bg, fg);
-    }
-
     private void attachPressMotion(Button b) {
         com.jellyarr.app.ui.Widgets.attachPressMotion(b);
-    }
-
-    private void baseButtonMetrics(Button b, float sizeSp, float letterSpacing) {
-        com.jellyarr.app.ui.Widgets.baseMetrics(b, sizeSp, letterSpacing);
     }
 
     private static String buttonLabel(String label) {
@@ -3770,18 +2842,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private Button createPixelButton(String text, int bgColor, int textColor) {
         return com.jellyarr.app.ui.Widgets.button(this, text, bgColor, textColor);
-    }
-
-    private Button createOutlinePixelButton(String text, int outlineColor, int textColor) {
-        return com.jellyarr.app.ui.Widgets.outlineButton(this, text, outlineColor, textColor);
-    }
-
-    private void applyOutlineButtonStyle(Button b, int outlineColor, int textColor) {
-        if (b != null) com.jellyarr.app.ui.Widgets.applyOutline(b, outlineColor, textColor);
-    }
-
-    private void applyButtonStyle(Button btn, String text, int bgColor, int textColor, boolean enabled) {
-        com.jellyarr.app.ui.Widgets.applyStyle(btn, text, bgColor, textColor, enabled);
     }
 
     private static class CenteredImageSpan extends ImageSpan {
@@ -3816,10 +2876,6 @@ public final class JellyarrActivity extends AppCompatActivity
         tv.setTypeface(UiKit.BOLD);
         tv.setLetterSpacing(0.08f);
         tv.setTextColor(AppTheme.textMuted());
-    }
-
-    private int colorWithAlpha(int color, int alpha) {
-        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
     }
 
     private int dp(int value) {
