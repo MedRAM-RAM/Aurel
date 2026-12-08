@@ -138,8 +138,51 @@ public final class MediaStorageManager {
         return new File(getMediaRoot(), SUB_DOWNLOADS);
     }
 
+    public static final String PREF_TM_DIR_MIGRATED = "transmission_dir_torrents_v1";
+
+    /**
+     * Transmission's download folder: what is set in its settings (web interface or the app), else
+     * Downloads/torrents. The old default (Downloads itself) is replaced once by Downloads/torrents; after that
+     * the user's choice is kept.
+     */
     public File getTransmissionDownloadsDir() {
-        return getDownloadsDir();
+        File def = getTorrents();
+        String cur = readTransmissionSetting("download-dir");
+        if (cur.isEmpty()) return def;
+        if (!prefs.getBoolean(PREF_TM_DIR_MIGRATED, false) && isLegacyTransmissionDir(cur)) return def;
+        return new File(cur);
+    }
+
+    /** The old default (Downloads) or a path of the old app. */
+    public boolean isLegacyTransmissionDir(String dir) {
+        String d = dir.replace('\\', '/');
+        while (d.length() > 1 && d.endsWith("/")) d = d.substring(0, d.length() - 1);
+        String root = getDownloadsDir().getAbsolutePath();
+        return d.equals(root) || d.contains("/com.fishbowl.app/");
+    }
+
+    public void markTransmissionDirMigrated() {
+        prefs.edit().putBoolean(PREF_TM_DIR_MIGRATED, true).apply();
+    }
+
+    public boolean isTransmissionDirMigrated() {
+        return prefs.getBoolean(PREF_TM_DIR_MIGRATED, false);
+    }
+
+    /** A string value of Transmission's settings.json, "" when missing. */
+    public String readTransmissionSetting(String key) {
+        try {
+            File f = new File(TermuxConstants.TERMUX_HOME_DIR, ".config/transmission-daemon/settings.json");
+            if (!f.isFile()) return "";
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new java.io.FileReader(f))) {
+                String l;
+                while ((l = r.readLine()) != null) sb.append(l).append('\n');
+            }
+            return new JSONObject(sb.toString()).optString(key, "").trim();
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     public File getRadarrDownloadsDir() {

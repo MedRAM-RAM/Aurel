@@ -288,13 +288,19 @@ public final class AutoImport {
                 if (radarrUp) {
                     Set<String> importing = importingDownloads(c, false);
                     for (File dir : new File[]{sm.getRadarrDownloadsDir(), new File(sm.getDownloadsDir(), "torrents/radarr")}) {
-                        scanFolder(c, "radarr", dir, busy, imported, importing, pend, stillThere, sum);
+                        scanFolder(c, "radarr", dir, null, busy, imported, importing, pend, stillThere, sum);
+                    }
+                    for (File dir : looseRoots(sm)) {
+                        scanFolder(c, "radarr", dir, p -> !inCategoryFolder(sm, p) && !looksLikeEpisode(p, dir), busy, imported, importing, pend, stillThere, sum);
                     }
                 }
                 if (sonarrUp) {
                     Set<String> importing = importingDownloads(c, true);
                     for (File dir : new File[]{sm.getSonarrDownloadsDir(), new File(sm.getDownloadsDir(), "torrents/sonarr")}) {
-                        scanFolder(c, "sonarr", dir, busy, imported, importing, pend, stillThere, sum);
+                        scanFolder(c, "sonarr", dir, null, busy, imported, importing, pend, stillThere, sum);
+                    }
+                    for (File dir : looseRoots(sm)) {
+                        scanFolder(c, "sonarr", dir, p -> !inCategoryFolder(sm, p) && looksLikeEpisode(p, dir), busy, imported, importing, pend, stillThere, sum);
                     }
                 }
             } catch (Throwable t) {
@@ -406,7 +412,35 @@ public final class AutoImport {
         }
     }
 
-    private static void scanFolder(Context c, String svc, File dir, List<String> busy, Map<String, Long> imported,
+    /** Folders where Transmission puts torrents that have no Radarr / Sonarr category (and the old default, Downloads). */
+    private static List<File> looseRoots(MediaStorageManager sm) {
+        List<File> out = new ArrayList<>();
+        for (File f : new File[]{sm.getTransmissionDownloadsDir(), sm.getTorrents(), sm.getDownloadsDir()}) {
+            boolean dup = false;
+            for (File o : out) if (o.getAbsolutePath().equals(f.getAbsolutePath())) dup = true;
+            if (!dup) out.add(f);
+        }
+        return out;
+    }
+
+    /** Inside a category folder (they are scanned on their own). */
+    private static boolean inCategoryFolder(MediaStorageManager sm, String path) {
+        File dl = sm.getDownloadsDir();
+        for (File f : new File[]{sm.getRadarrDownloadsDir(), sm.getSonarrDownloadsDir(),
+                new File(dl, "torrents/radarr"), new File(dl, "torrents/sonarr")}) {
+            if (path.startsWith(f.getAbsolutePath() + "/")) return true;
+        }
+        return false;
+    }
+
+    private static boolean looksLikeEpisode(String path, File root) {
+        File f = new File(path);
+        File parent = f.getParentFile();
+        String parentName = parent != null && !parent.equals(root) ? parent.getName() : null;
+        return MediaNameParser.parse(f.getName(), parentName).episode;
+    }
+
+    private static void scanFolder(Context c, String svc, File dir, java.util.function.Predicate<String> accept, List<String> busy, Map<String, Long> imported,
                                    Set<String> importing, Map<String, JSONObject> pend, Set<String> stillThere, Summary sum) {
         if (dir == null || !dir.isDirectory()) return;
         String[] list = dir.list();
@@ -429,9 +463,10 @@ public final class AutoImport {
             if (path.isEmpty()) continue;
             File f = new File(path);
             long size = f.length() > 0 ? f.length() : cand.optLong("size", 0);
+            if (accept != null && !accept.test(path)) continue;
             if (path.toLowerCase(Locale.ROOT).endsWith(".part") || isUnder(path, busy)) continue;
             if (size < MIN_VIDEO_BYTES || isSample(cand)) continue;
-            if (imported.containsKey(path)) continue; // already in the library; the download is kept for seeding
+            if (imported.containsKey(path) && !knownButEmpty(cand, sonarr)) continue; // already in the library; the download is kept for seeding
             String dl = cand.optString("downloadId", "").toUpperCase(Locale.ROOT);
             if (!dl.isEmpty() && importing.contains(dl)) continue; // Radarr / Sonarr are on it right now
             stillThere.add(path);
@@ -445,6 +480,18 @@ public final class AutoImport {
                 Log.w(TAG, svc + " " + f.getName() + ": " + t.getMessage());
             }
         }
+    }
+
+    /**
+     * Radarr / Sonarr know this file's movie / episodes, yet they have no file: an import that was recorded but
+     * did not leave a file in the library (an empty movie folder). It is tried again.
+     */
+    private static boolean knownButEmpty(JSONObject cand, boolean sonarr) {
+        JSONObject matched = cand.optJSONObject(sonarr ? "series" : "movie");
+        JSONArray eps = cand.optJSONArray("episodes");
+        if (matched == null || matched.optInt("id") <= 0) return false;
+        if (sonarr && (eps == null || eps.length() == 0)) return false;
+        return !alreadyHasFile(sonarr, matched, eps);
     }
 
     private static void handle(Context c, String svc, File scanRoot, JSONObject cand, String path, long size,
@@ -674,8 +721,6 @@ public final class AutoImport {
     // ------------------------------------------------------------------ importing
 
     private static final String RETRY = "retry-later";
-    /** Set (under {@link #LOCK}) while the organizer imports one file: "move" instead of the usual "copy". */
-    private static volatile String modeOverride;
 
     /** Folders of torrents that are not finished yet (for the organizer's list). */
     public static List<String> unfinishedPaths(Context ctx) {
@@ -687,10 +732,9 @@ public final class AutoImport {
      * the automatic pass, but with the file's own move / copy choice. Returns null when the file is in the library,
      * otherwise why not (Radarr / Sonarr's own words).
      */
-    public static String organizeOne(Context ctx, File file, boolean episode, boolean move) {
+    public static String organizeOne(Context ctx, File file, boolean episode) {
         Context c = ctx.getApplicationContext();
         synchronized (LOCK) {
-            modeOverride = move ? "move" : "copy";
             try {
                 String svc = episode ? "sonarr" : "radarr";
                 if (episode ? !isPortOpen(8989) : !RadarrApi.isPortOpen()) {
@@ -720,8 +764,6 @@ public final class AutoImport {
                 return why.isEmpty() ? "Not imported." : why;
             } catch (Throwable t) {
                 return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-            } finally {
-                modeOverride = null;
             }
         }
     }
@@ -773,7 +815,7 @@ public final class AutoImport {
         setStatus((sonarr ? "Sonarr" : "Radarr") + " → " + g.optString("label"));
         String arrError = null;
         try {
-            JSONObject cmd = new JSONObject().put("name", "ManualImport").put("files", new JSONArray().put(file)).put("importMode", modeOverride == null ? "copy" : modeOverride);
+            JSONObject cmd = new JSONObject().put("name", "ManualImport").put("files", new JSONArray().put(file)).put("importMode", "copy");
             JSONObject started = sonarr ? SonarrApi.get(c).startCommand(cmd) : RadarrApi.get(c).startCommand(cmd);
             arrError = waitForCommand(c, sonarr, started.optInt("id", 0));
         } catch (Throwable t) {
@@ -797,7 +839,6 @@ public final class AutoImport {
         setStatus("Copying → " + g.optString("label"));
         String copyError = copyIntoLibrary(c, sonarr, id, g, path);
         if (copyError == null && imported(c, sonarr, id, epIds, before)) {
-            if ("move".equals(modeOverride)) new File(path).delete();
             recordImported(c, path);
             removeFromQueue(c, sonarr, entry.optString("downloadId"));
             Log.i(TAG, "copied by the app: " + name + " -> " + g.optString("label"));
