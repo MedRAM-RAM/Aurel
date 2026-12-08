@@ -1,6 +1,5 @@
-What's new in 4.14.0
-- About 4,000 more lines of the app moved to Kotlin. These Settings pages now have their own files and the new look: Storage, General & Startup, Appearance, Security & Identity, Backup & Restore, About, Playback & Codecs, Software Updates and Permissions.
-- The update bar, the update dialogs and the update check at startup moved to Kotlin. They work as before.
-- The Home card that explains a server error, and the cache cleaner, moved to Kotlin.
-- Backup & Restore and the update dialogs now use the app's standard dialog style.
-- Removed some code that was never used: the old architecture details page, an unused "zombie process" card and an empty "kill tracker".
+What's new in 4.15.0
+
+- More of the app moved to Kotlin: the Media tab (service cards, details, logs, diagnostic report), the install / uninstall dialogs, setup presets, full sync, the one-account sign-in and first-run flow, the System Console, the download center and the Diagnostics centre.
+- First run: the optional services list no longer shows every service ticked while nothing is selected.
+- Install list: "Port • size" and "Running • Port" lines show a proper dot instead of garbled characters.
