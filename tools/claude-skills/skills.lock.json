@@ -1,0 +1,221 @@
+{
+  "comment": "Pinned third-party Claude Code skills. Change a pin here, then run python3 tools/claude-skills/sync_skills.py. See docs/CLAUDE_SKILLS.md.",
+  "skills": [
+    {
+      "name": "scrolltide-ai-studio",
+      "repo": "scrolltide/ai-studio-skill",
+      "commit": "c8f31ea93ee21ffc1531f7acdcc9a76d9775f062",
+      "path": "skills/scrolltide-ai-studio",
+      "license": "MIT (skill) + Scrolltide library terms (library/*.md)",
+      "why": "Scroll-driven websites (project site, landing pages), checked with checkpoint screenshots.",
+      "git_ignored": [
+        "library/[a-z]*.md"
+      ]
+    },
+    {
+      "name": "anr-audit-and-fix",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "performance/anr-audit-and-fix",
+      "license": "Apache-2.0",
+      "why": "Official. Main-thread blocking and ANR dumps; the app runs long-lived services and blocking RPC."
+    },
+    {
+      "name": "r8-analyzer",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "performance/r8-analyzer",
+      "license": "Apache-2.0",
+      "why": "Official. Keep-rule and shrinker review for the APK."
+    },
+    {
+      "name": "agp-9-upgrade",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "build-system/agp/agp-9-upgrade",
+      "license": "Apache-2.0",
+      "why": "Official. Planned AGP 8.13 -> 9 move (Gradle 9.5 already); review Dependabot AGP bumps."
+    },
+    {
+      "name": "testing-setup",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "testing/testing-setup",
+      "license": "Apache-2.0",
+      "why": "Official. Testing strategy and setup for Android apps."
+    },
+    {
+      "name": "android-intent-security",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "security/android-intent-security",
+      "license": "Apache-2.0",
+      "why": "Official. Exported components, PendingIntents, receivers, quick-settings tile."
+    },
+    {
+      "name": "android-permissions-security",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "security/android-permissions-security",
+      "license": "Apache-2.0",
+      "why": "Official. Runtime permissions, foreground services, IPC exposure."
+    },
+    {
+      "name": "android-jni-security",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "security/android-jni-security",
+      "license": "Apache-2.0",
+      "why": "Official. JNI boundary of terminal-emulator (termux.c)."
+    },
+    {
+      "name": "kotlin-concurrency-and-flow",
+      "repo": "chrisbanes/skills",
+      "commit": "179a4a5f89c7f67d1bf065d92e5773847d155cc8",
+      "path": "skills/kotlin-concurrency-and-flow",
+      "license": "Apache-2.0",
+      "why": "Coroutine scope ownership, raw Thread/Executor work, Flow review."
+    },
+    {
+      "name": "kotlin-control-flow",
+      "repo": "chrisbanes/skills",
+      "commit": "179a4a5f89c7f67d1bf065d92e5773847d155cc8",
+      "path": "skills/kotlin-control-flow",
+      "license": "Apache-2.0",
+      "why": "Kotlin when/sealed/null branching review."
+    },
+    {
+      "name": "kotlin-api-design",
+      "repo": "chrisbanes/skills",
+      "commit": "179a4a5f89c7f67d1bf065d92e5773847d155cc8",
+      "path": "skills/kotlin-api-design",
+      "license": "Apache-2.0",
+      "why": "Kotlin function, value and data class design for new Kotlin code."
+    },
+    {
+      "name": "android-ux",
+      "repo": "rcosteira79/android-skills",
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "path": "plugins/android-skills/skills/android-ux",
+      "license": "MIT",
+      "why": "Material 3 UX rules and the 10-category M3 audit (applies to Views and Compose)."
+    },
+    {
+      "name": "android-debugging",
+      "repo": "rcosteira79/android-skills",
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "path": "plugins/android-skills/skills/android-debugging",
+      "license": "MIT",
+      "why": "Root-cause-first debugging: crashes, ANRs, R8 traces, UI state."
+    },
+    {
+      "name": "gradle-build-performance",
+      "repo": "rcosteira79/android-skills",
+      "commit": "fa39ae26f224fac45b32280f66ac839ae57b4c64",
+      "path": "plugins/android-skills/skills/gradle-build-performance",
+      "license": "MIT",
+      "why": "Configuration cache, build cache, CI build time."
+    },
+    {
+      "name": "configuring-junit4-on-android",
+      "repo": "skydoves/android-testing-skills",
+      "commit": "8665ed59643c90eb1056a256a6ddec161aa1cfa1",
+      "path": "jvm-tests/runner/configuring-junit4-on-android",
+      "license": "Apache-2.0",
+      "why": "The JUnit4 JVM suite this repo uses."
+    },
+    {
+      "name": "using-robolectric-correctly",
+      "repo": "skydoves/android-testing-skills",
+      "commit": "8665ed59643c90eb1056a256a6ddec161aa1cfa1",
+      "path": "jvm-tests/robolectric/using-robolectric-correctly",
+      "license": "Apache-2.0",
+      "why": "Robolectric 4.17 is the repo's Android-on-JVM test runner."
+    },
+    {
+      "name": "choosing-what-to-test",
+      "repo": "skydoves/android-testing-skills",
+      "commit": "8665ed59643c90eb1056a256a6ddec161aa1cfa1",
+      "path": "fundamentals/concepts/choosing-what-to-test",
+      "license": "Apache-2.0",
+      "why": "Picking behaviours worth a test."
+    },
+    {
+      "name": "picking-test-doubles",
+      "repo": "skydoves/android-testing-skills",
+      "commit": "8665ed59643c90eb1056a256a6ddec161aa1cfa1",
+      "path": "fundamentals/doubles/picking-test-doubles",
+      "license": "Apache-2.0",
+      "why": "Fakes over mocks; shadows; no new mocking library by default."
+    },
+    {
+      "name": "jetpack-compose-performance",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "jetpack-compose/jetpack-compose-performance",
+      "license": "Apache-2.0",
+      "why": "Official. Compose performance diagnosis for discover/."
+    },
+    {
+      "name": "edge-to-edge",
+      "repo": "android/skills",
+      "commit": "34c494c3338b336e14c8b7af7f64da7c119a7884",
+      "path": "system/edge-to-edge",
+      "license": "Apache-2.0",
+      "why": "Official. Insets and edge-to-edge for Compose screens."
+    },
+    {
+      "name": "compose-state-and-effects",
+      "repo": "chrisbanes/skills",
+      "commit": "179a4a5f89c7f67d1bf065d92e5773847d155cc8",
+      "path": "skills/compose-state-and-effects",
+      "license": "Apache-2.0",
+      "why": "State ownership, hoisting, effects, Flow collection in Compose."
+    },
+    {
+      "name": "compose-component-design",
+      "repo": "chrisbanes/skills",
+      "commit": "179a4a5f89c7f67d1bf065d92e5773847d155cc8",
+      "path": "skills/compose-component-design",
+      "license": "Apache-2.0",
+      "why": "Reusable composable API shape (modifier, slots)."
+    },
+    {
+      "name": "compose-animations",
+      "repo": "chrisbanes/skills",
+      "commit": "179a4a5f89c7f67d1bf065d92e5773847d155cc8",
+      "path": "skills/compose-animations",
+      "license": "Apache-2.0",
+      "why": "Picking the right Compose animation API."
+    },
+    {
+      "name": "compose-ui-testing-patterns",
+      "repo": "chrisbanes/skills",
+      "commit": "179a4a5f89c7f67d1bf065d92e5773847d155cc8",
+      "path": "skills/compose-ui-testing-patterns",
+      "license": "Apache-2.0",
+      "why": "Compose UI tests and semantics assertions."
+    },
+    {
+      "name": "optimizing-lazy-layouts",
+      "repo": "skydoves/compose-performance-skills",
+      "commit": "1b32f81724c0d71fe9ef093ca44697f559fdab6e",
+      "path": "lists/optimizing-lazy-layouts",
+      "license": "Apache-2.0",
+      "why": "Poster grids and lists in Discover: keys, contentType, prefetch."
+    },
+    {
+      "name": "testing-coroutines-with-runtest",
+      "repo": "skydoves/android-testing-skills",
+      "commit": "8665ed59643c90eb1056a256a6ddec161aa1cfa1",
+      "path": "jvm-tests/coroutines/testing-coroutines-with-runtest",
+      "license": "Apache-2.0",
+      "why": "kotlinx-coroutines-test for repository/ViewModel code."
+    }
+  ],
+  "local": [
+    "android-dev-standards",
+    "ui-ux-pro-max",
+    "unslop-anything"
+  ]
+}

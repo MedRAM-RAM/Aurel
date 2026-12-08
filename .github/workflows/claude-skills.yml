@@ -1,0 +1,22 @@
+name: Claude skills pins
+
+on:
+  pull_request:
+    paths: ['.claude/skills/**', 'tools/claude-skills/**']
+  push:
+    paths: ['.claude/skills/**', 'tools/claude-skills/**']
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installed skills match skills.lock.json
+        run: python3 tools/claude-skills/sync_skills.py --check
