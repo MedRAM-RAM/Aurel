@@ -162,14 +162,7 @@ public final class JellyarrActivity extends AppCompatActivity
 
     // Activity Timeline References
 
-    private View homeActionDock;
-    private com.jellyarr.app.ui.home.ServerControls serverControls;
-    private Button btnResetCrash;
-    private Button btnReinstallRuntime;
-
     // Button Debounce & Immediate In-Progress States
-    private long lastButtonActionTimestamp = 0;
-    private static final long BUTTON_DEBOUNCE_MS = 1500;
 
     // Error Diagnosis Card References
 
@@ -726,7 +719,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private int getSurfaceColor() { return AppTheme.bg(); }
     private int getSurfaceElevatedColor() { return AppTheme.card(); }
     private int getSecondaryTextColor() { return AppTheme.textSecondary(); }
-    private int getDangerColor() { return AppTheme.danger(); }
 
     // -- Root UI Shell Construction ---------------------------------------------
 
@@ -923,7 +915,7 @@ public final class JellyarrActivity extends AppCompatActivity
         screens().applyVisibility(activeTab);
 
         if (activeTab == 0) {
-            if (homeDashboard != null) homeDashboard.refresh();
+            if (homeTab != null && homeTab.getDashboard() != null) homeTab.getDashboard().refresh();
             refreshLanAddress();
             refreshHomeServicesBadge();
             refreshHomeAccountsUI();
@@ -1030,77 +1022,30 @@ public final class JellyarrActivity extends AppCompatActivity
 
     // -- Tab 0: Home (Dashboard & Server Controls) ------------------------------
 
-    private View buildHomeTab() {
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(getBgColor());
+    private com.jellyarr.app.ui.home.HomeTab homeTab;
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setSmoothScrollingEnabled(true);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(getBgColor());
-        // Bottom padding ensures content scrolls completely clear of the docked action bar
-        scroll.setPadding(dp(16), dp(12), dp(16), dp(96));
-        scroll.setClipToPadding(false);
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-
-        // 0. Dynamic Emergency Password Reset Banner (Appears only during active reset, auto-hides after 5m)
-        layout.addView(resetBanner().build());
-
-        // 1. Hero Status Section (Clean, Unboxed)
-        layout.addView(serverStatus().buildHero());
-
-        // 1b. Control-center dashboard (Kotlin / Compose): storage, services, downloads, waiting imports
-        homeDashboard = new com.jellyarr.app.ui.home.HomeDashboard(this, new com.jellyarr.app.ui.home.HomeDashboard.Host() {
-            @Override public int jellyfinState() {
-                JellyfinController.State st = controller != null ? controller.getState() : JellyfinController.State.STOPPED;
-                switch (st) {
-                    case RUNNING: return 2;
-                    case INITIALIZING: case STARTING: case STOPPING: return 1;
-                    case FAILED: case CRASHED: case CRASH_LOOP: return 3;
-                    default: return 0;
-                }
-            }
-            @Override public void openService(String id) { runOnUiThread(() -> selectTab(tabForService(id))); }
-            @Override public void openDownloads() { runOnUiThread(() -> selectTab(isMediaStackEnabled() ? TAB_TRANSMISSION : 2)); }
-            @Override public void openMedia() { runOnUiThread(() -> selectTab(isMediaStackEnabled() ? 1 : 0)); }
-        });
-        LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
-        dashLp.topMargin = dp(8);
-        layout.addView(homeDashboard.getView(), dashLp);
-
-        // 2. Error diagnostics right under the server status (the startup progress sits at the bottom of the
-        //    Services card). Cards hide themselves when idle.
-
-        layout.addView(errorDiagnosis().build());
-
-        // startup progress, on its own card while the server starts (it hides itself when idle)
-        layout.addView(serverStatus().buildStartupCard());
-
-        layout.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(12)));
-
-        // 3. Client Streaming IPs & Linked Account (rows inside one card)
-        layout.addView(connectCard().build());
-
-        scroll.addView(layout);
-        root.addView(scroll, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        // Docked Server Controls at Bottom
-        homeActionDock = buildHomeActionDock();
-        FrameLayout.LayoutParams dockParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dockParams.gravity = Gravity.BOTTOM;
-        root.addView(homeActionDock, dockParams);
-
-        return root;
+    private com.jellyarr.app.ui.home.HomeTab homeTab() {
+        if (homeTab == null) {
+            homeTab = new com.jellyarr.app.ui.home.HomeTab(this, new com.jellyarr.app.ui.home.HomeTab.Host() {
+                @Override public JellyfinController controller() { return controller; }
+                @Override public boolean isMediaStackEnabled() { return JellyarrActivity.this.isMediaStackEnabled(); }
+                @Override public void selectTab(int tab) { JellyarrActivity.this.selectTab(tab); }
+                @Override public void startServer() { startFullServer(); }
+                @Override public void stopServer() { stopFullServer(); }
+                @Override public void showReinstall() { showReinstallConfirmation(); }
+                @Override public void runBg(Runnable r) { JellyarrActivity.this.runBg(r); }
+                @Override public View resetBannerView() { return resetBanner().build(); }
+                @Override public View heroView() { return serverStatus().buildHero(); }
+                @Override public View errorView() { return errorDiagnosis().build(); }
+                @Override public View startupView() { return serverStatus().buildStartupCard(); }
+                @Override public View connectView() { return connectCard().build(); }
+                @Override public void clearErrorDismissed() { errorDiagnosis().dismissed = false; }
+            });
+        }
+        return homeTab;
     }
 
-    private com.jellyarr.app.ui.home.HomeDashboard homeDashboard;
+    private View buildHomeTab() { return homeTab().build(); }
 
     /** Shows one tab (drawer, dashboard tiles). */
     private void selectTab(int tab) {
@@ -1110,78 +1055,6 @@ public final class JellyarrActivity extends AppCompatActivity
         activeTab = tab;
         updateBottomNavSelection();
         renderActiveTab();
-    }
-
-    private int tabForService(String id) {
-        if (id == null) return 0;
-        switch (id) {
-            case "jellyfin": return 5;
-            case "sonarr": return isMediaStackEnabled() ? 6 : 0;
-            case "radarr": return isMediaStackEnabled() ? TAB_RADARR : 0;
-            case "prowlarr": return isMediaStackEnabled() ? TAB_PROWLARR : 0;
-            case "transmission": return isMediaStackEnabled() ? TAB_TRANSMISSION : 0;
-            default: return 1;
-        }
-    }
-
-    private View buildHomeActionDock() {
-        // Floats over the page: only its buttons take touches, the rest scrolls underneath.
-        LinearLayout inner = new LinearLayout(this);
-        inner.setOrientation(LinearLayout.VERTICAL);
-        inner.setPadding(dp(16), 0, dp(16), dp(16));
-
-        serverControls = new com.jellyarr.app.ui.home.ServerControls(this,
-                () -> {
-                    if (!debounceServerButton()) return;
-                    errorDiagnosis().dismissed = false;
-                    serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
-                    startFullServer();
-                },
-                () -> {
-                    if (!debounceServerButton()) return;
-                    serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
-                    stopFullServer();
-                },
-                () -> {
-                    if (!debounceServerButton()) return;
-                    errorDiagnosis().dismissed = false;
-                    serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
-                    stopFullServer();
-                    mainHandler.postDelayed(this::startFullServer, 3500);
-                });
-
-        // Emergency action buttons (hidden by default)
-        btnResetCrash = createPixelButton("RESET CRASH LOOP", getDangerColor(), Color.WHITE);
-        btnResetCrash.setOnClickListener(v -> {
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastButtonActionTimestamp < BUTTON_DEBOUNCE_MS) return;
-            lastButtonActionTimestamp = now;
-            controller.resetCrashLoop(this);
-        });
-        btnResetCrash.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pCrash = new LinearLayout.LayoutParams(-1, dp(42));
-        pCrash.topMargin = dp(6);
-        inner.addView(btnResetCrash, pCrash);
-
-        btnReinstallRuntime = createPixelButton("REINSTALL RUNTIME", AppTheme.inner(), Color.WHITE);
-        btnReinstallRuntime.setOnClickListener(v -> showReinstallConfirmation());
-        btnReinstallRuntime.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pReinstall = new LinearLayout.LayoutParams(-1, dp(42));
-        pReinstall.topMargin = dp(6);
-        inner.addView(btnReinstallRuntime, pReinstall);
-
-        LinearLayout.LayoutParams circlesLp = new LinearLayout.LayoutParams(-2, -2);
-        circlesLp.gravity = Gravity.END;
-        circlesLp.topMargin = dp(10);
-        inner.addView(serverControls.view, circlesLp);
-        return inner;
-    }
-
-    private boolean debounceServerButton() {
-        long now = SystemClock.elapsedRealtime();
-        if (now - lastButtonActionTimestamp < BUTTON_DEBOUNCE_MS) return false;
-        lastButtonActionTimestamp = now;
-        return true;
     }
 
     private void triggerServerAction(String action) {
@@ -1208,7 +1081,7 @@ public final class JellyarrActivity extends AppCompatActivity
 
     /** The Home dashboard follows the service states by itself; this makes it re-read them now. */
     private void refreshHomeServicesBadge() {
-        runOnUiThread(() -> { if (homeDashboard != null) homeDashboard.refresh(); });
+        runOnUiThread(() -> { if (homeTab != null && homeTab.getDashboard() != null) homeTab.getDashboard().refresh(); });
     }
 
     private void applyTileState(ImageView icon, int category, int brand) {
@@ -1524,36 +1397,8 @@ public final class JellyarrActivity extends AppCompatActivity
         errorDiagnosis().update(state);
         errorDiagnosis().maybePopup(state, controller.getLastError());
 
-        // State of the power / restart circles on Home
-        boolean busy = (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING || state == JellyfinController.State.STOPPING);
-        boolean crashLoop = (state == JellyfinController.State.CRASH_LOOP);
-        boolean failed = (state == JellyfinController.State.FAILED || state == JellyfinController.State.CRASHED);
-
-        if (serverControls != null) {
-            serverControls.render(state == JellyfinController.State.RUNNING ? com.jellyarr.app.ui.home.ServerControls.RUNNING
-                    : busy ? com.jellyarr.app.ui.home.ServerControls.BUSY
-                    : crashLoop ? com.jellyarr.app.ui.home.ServerControls.CRASH_LOOP
-                    : failed ? com.jellyarr.app.ui.home.ServerControls.FAILED
-                    : com.jellyarr.app.ui.home.ServerControls.STOPPED);
-        }
-
-        if (btnResetCrash != null) {
-            if (crashLoop) {
-                btnResetCrash.setVisibility(View.VISIBLE);
-                // PRAGMA quick_check on a large jellyfin.db must not run on the UI thread.
-                refreshCrashLoopDbHealthAsync();
-                btnResetCrash.setText(crashLoopLabel());
-            } else {
-                btnResetCrash.setVisibility(View.GONE);
-            }
-        }
-
-        // Show REINSTALL RUNTIME button on Home dashboard when installation/startup failed or user wants to re-bootstrap
-        if (btnReinstallRuntime != null) {
-            boolean showReinstall = failed || !JellyfinBootstrapper.isInitialized(this);
-            btnReinstallRuntime.setVisibility(showReinstall ? View.VISIBLE : View.GONE);
-            btnReinstallRuntime.setEnabled(!busy);
-        }
+        // Power / restart circles and emergency buttons on Home
+        homeTab().render(state);
 
         // Refresh Settings Runtime Status if visible
         refreshRuntimeStatusUI();
@@ -1568,36 +1413,6 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private String lastWidgetBroadcastKey = null;
-
-    private volatile boolean crashLoopDbCorrupt = false;
-    private volatile boolean crashLoopDbCheckRunning = false;
-    private long crashLoopDbCheckedAt = 0;
-
-    private String crashLoopLabel() {
-        return buttonLabel(crashLoopDbCorrupt ? "AUTO-HEAL DATABASE & RESTART" : "RESET CRASH LOOP & RESTART");
-    }
-
-    private void refreshCrashLoopDbHealthAsync() {
-        if (crashLoopDbCheckRunning
-                || (crashLoopDbCheckedAt > 0 && SystemClock.elapsedRealtime() - crashLoopDbCheckedAt < 30000L)) return;
-        crashLoopDbCheckRunning = true;
-        runBg(() -> {
-            boolean corrupt;
-            try {
-                corrupt = !BackupRestoreManager.isDatabaseHealthy(
-                        new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR, ".local/share/jellyfin/data/jellyfin.db"));
-            } catch (Throwable t) {
-                corrupt = false;
-            }
-            final boolean result = corrupt;
-            runOnUiThread(() -> {
-                crashLoopDbCheckRunning = false;
-                crashLoopDbCheckedAt = SystemClock.elapsedRealtime();
-                crashLoopDbCorrupt = result;
-                if (btnResetCrash != null && btnResetCrash.getVisibility() == View.VISIBLE) btnResetCrash.setText(crashLoopLabel());
-            });
-        });
-    }
 
     // -- Network and addresses: ui/home/ConnectCard.kt ------------------------------------------------
 
@@ -1666,10 +1481,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private static String buttonLabel(String label) {
         return com.jellyarr.app.settings.SettingsKit.buttonLabel(label);
-    }
-
-    private Button createPixelButton(String text, int bgColor, int textColor) {
-        return com.jellyarr.app.ui.Widgets.button(this, text, bgColor, textColor);
     }
 
     private static class CenteredImageSpan extends ImageSpan {
