@@ -1,11 +1,8 @@
-What's new in 4.27.0
+What's new in 4.28.0
 
-Discover is lighter and scrolls smoothly
-- Posters and backdrops are decoded at a fixed small size, with no fade-in, so rows no longer stutter while you scroll.
-- One tuned image cache for the whole app (bigger memory and disk cache, lighter colour format).
-- The hero shows one backdrop instead of two stacked ones and no longer turns by itself.
-- Fewer lists load at the same time while you scroll.
-- The installable build is no longer marked debuggable, which makes the whole app faster.
+Discover: newest digital releases
+- The "Latest releases" list now shows movies that came out digitally (streaming, digital or home release), not cinema premieres.
+- Dates come from Radarr's digital release date for each film; the card shows that date. If Radarr is not running, the last saved list is shown.
 
 Under the hood
-- Kotlin conversion continues: backup and restore, the update manager, transcoding diagnostics and the Jellyfin account manager (about 3,700 lines).
+- Kotlin conversion continues: organize files screen, media tools, stack presets, import notice, stack folder sync, network recovery, Trakt sign-in and calls, media folder migration and the home-screen widget (about 3,800 lines).

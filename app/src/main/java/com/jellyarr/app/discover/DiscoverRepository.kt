@@ -150,7 +150,7 @@ class DiscoverRepository(private val ctx: Context) {
         val f = diskFile("latest")
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         val today = fmt.format(java.util.Date(now))
-        val oldest = fmt.format(java.util.Date(now - LATEST_DAYS * 86_400_000L))
+        val oldest = fmt.format(java.util.Date(now - CINEMA_DAYS * 86_400_000L))
         val year = today.take(4).toInt()
         val slim = JSONArray()
         var fetched = false
@@ -179,7 +179,16 @@ class DiscoverRepository(private val ctx: Context) {
         if (!fetched) {
             return try { parse("movie", JSONArray(f.readText())).also { latestCache = now - FRESH_MS + 60_000L to it } } catch (_: Throwable) { emptyList() }
         }
-        val out = parse("movie", slim).distinctBy { it.imdb }.sortedByDescending { it.released }.take(LATEST_COUNT)
+        // Cinemeta only knows the cinema date. The digital (streaming / home) release comes from Radarr's own metadata:
+        // keep the films whose digital release is today or earlier and recent, dated by that day.
+        val cand = parse("movie", slim).distinctBy { it.imdb }.sortedByDescending { it.released }.take(LATEST_CANDIDATES)
+        val digital = digitalDates(cand.map { it.imdb })
+        if (digital == null) {
+            return try { parse("movie", JSONArray(f.readText())).also { latestCache = now - FRESH_MS + 60_000L to it } } catch (_: Throwable) { emptyList() }
+        }
+        val digitalOldest = fmt.format(java.util.Date(now - LATEST_DAYS * 86_400_000L))
+        val out = cand.mapNotNull { t -> digital[t.imdb]?.let { d -> if (d <= today && d >= digitalOldest) t.copy(released = d) else null } }
+            .sortedByDescending { it.released }.take(LATEST_COUNT)
         latestCache = now to out
         try {
             diskDir.mkdirs()
@@ -192,6 +201,30 @@ class DiscoverRepository(private val ctx: Context) {
             f.writeText(arr.toString())
         } catch (_: Throwable) {}
         return out
+    }
+
+    private val digitalCache = ConcurrentHashMap<String, String>()
+
+    /** IMDb id -> digital release day (yyyy-MM-dd) from Radarr's lookup; null when Radarr cannot be reached at all. */
+    private fun digitalDates(ids: List<String>): Map<String, String>? {
+        val api = try { RadarrApi.get(ctx) } catch (_: Throwable) { return null }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        var answered = 0
+        try {
+            val jobs = ids.map { id ->
+                pool.submit<Boolean> {
+                    if (digitalCache.containsKey(id)) return@submit true
+                    try {
+                        val hit = api.lookup("imdb:$id").optJSONObject(0)
+                        digitalCache[id] = hit?.optString("digitalRelease", "")?.take(10) ?: ""
+                        true
+                    } catch (_: Throwable) { false }
+                }
+            }
+            jobs.forEach { if (runCatching { it.get(60, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)) answered++ }
+        } finally { pool.shutdownNow() }
+        if (answered == 0) return null
+        return ids.mapNotNull { id -> digitalCache[id]?.takeIf { it.length == 10 }?.let { id to it } }.toMap()
     }
 
     @Volatile private var latestCache: Pair<Long, List<Title>>? = null
@@ -351,7 +384,9 @@ class DiscoverRepository(private val ctx: Context) {
         const val CINEMETA = "https://v3-cinemeta.strem.io"
         private const val FRESH_MS = 30 * 60_000L
         private const val MAX_PER_LIST = 24
-        private const val LATEST_DAYS = 150
+        private const val LATEST_DAYS = 120
         private const val LATEST_COUNT = 20
+        private const val LATEST_CANDIDATES = 60
+        private const val CINEMA_DAYS = 300
     }
 }
