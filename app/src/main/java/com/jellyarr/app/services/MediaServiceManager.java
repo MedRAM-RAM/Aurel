@@ -2922,7 +2922,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         }
 
         // 2. Discover and auto-import existing movies from disk
-        scanAndImportExistingMovies(7878, radarrKey, movies, log);
+        ArrLibraryImport.movies(7878, radarrKey, movies, log);
 
         // 3. Configure Media Management (Atomic move / Hardlinks)
         configureMediaManagement(7878, radarrKey, MediaStorageManager.getInstance(appContext).isHardlinkSupported());
@@ -2986,7 +2986,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         }
 
         // 2. Discover and auto-import existing series from disk
-        scanAndImportExistingSeries(8989, sonarrKey, tv, log);
+        ArrLibraryImport.series(8989, sonarrKey, tv, log);
 
         // 3. Configure Media Management
         configureMediaManagement(8989, sonarrKey, MediaStorageManager.getInstance(appContext).isHardlinkSupported());
@@ -3131,141 +3131,6 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 }
             }
         } catch (Throwable ignored) {}
-    }
-
-    private boolean isVideoFile(String filename) {
-        if (filename == null) return false;
-        String f = filename.toLowerCase(Locale.ROOT);
-        return f.endsWith(".mp4") || f.endsWith(".mkv") || f.endsWith(".avi")
-                || f.endsWith(".mov") || f.endsWith(".wmv") || f.endsWith(".m4v")
-                || f.endsWith(".webm") || f.endsWith(".ts");
-    }
-
-    private void scanAndImportExistingMovies(int port, String apiKey, File moviesDir, StringBuilder log) {
-        try {
-            postJson("http://127.0.0.1:" + port + "/api/v3/command?apiKey=" + apiKey,
-                    "{\"name\":\"DownloadedMoviesScan\",\"path\":\"" + moviesDir.getAbsolutePath() + "\"}");
-            postJson("http://127.0.0.1:" + port + "/api/v3/command?apiKey=" + apiKey,
-                    "{\"name\":\"RescanMovie\"}");
-
-            File[] items = moviesDir.listFiles(f -> f.isDirectory() || isVideoFile(f.getName()));
-            if (items == null || items.length == 0) return;
-
-            String existingMoviesJson = httpGet("http://127.0.0.1:" + port + "/api/v3/movie?apiKey=" + apiKey);
-            Set<String> trackedTitles = new HashSet<>();
-            if (existingMoviesJson != null && existingMoviesJson.startsWith("[")) {
-                JSONArray exArr = new JSONArray(existingMoviesJson);
-                for (int i = 0; i < exArr.length(); i++) {
-                    JSONObject m = exArr.getJSONObject(i);
-                    String t = m.optString("title", "").toLowerCase(Locale.ROOT);
-                    if (!t.isEmpty()) trackedTitles.add(t);
-                    String folder = m.optString("folderName", "").toLowerCase(Locale.ROOT);
-                    if (!folder.isEmpty()) trackedTitles.add(folder);
-                }
-            }
-
-            int imported = 0;
-            for (File item : items) {
-                String itemName = item.getName();
-                if (item.isFile()) {
-                    int dot = itemName.lastIndexOf('.');
-                    if (dot > 0) itemName = itemName.substring(0, dot);
-                }
-                String folderNameClean = itemName.replaceAll("\\s*\\(\\d{4}\\).*", "").replaceAll("[\\[\\]\\._-]", " ").trim().toLowerCase(Locale.ROOT);
-                if (trackedTitles.contains(itemName.toLowerCase(Locale.ROOT)) || trackedTitles.contains(folderNameClean)) {
-                    continue;
-                }
-
-                String query = URLEncoder.encode(folderNameClean.isEmpty() ? itemName : folderNameClean, "UTF-8");
-                String lookupJson = httpGet("http://127.0.0.1:" + port + "/api/v3/movie/lookup?term=" + query + "&apiKey=" + apiKey);
-                if (lookupJson != null && lookupJson.startsWith("[")) {
-                    JSONArray results = new JSONArray(lookupJson);
-                    if (results.length() > 0) {
-                        JSONObject movie = results.getJSONObject(0);
-                        movie.put("rootFolderPath", moviesDir.getAbsolutePath());
-                        String moviePath = item.isDirectory() ? item.getAbsolutePath() : new File(moviesDir, movie.optString("title", itemName)).getAbsolutePath();
-                        movie.put("path", moviePath);
-                        movie.put("monitored", true);
-                        movie.put("minimumAvailability", "announced");
-                        JSONObject addOpts = new JSONObject();
-                        addOpts.put("searchForMovie", false);
-                        addOpts.put("monitor", "movieOnly");
-                        movie.put("addOptions", addOpts);
-
-                        if (postJson("http://127.0.0.1:" + port + "/api/v3/movie?apiKey=" + apiKey, movie.toString())) {
-                            imported++;
-                            log.append("[OK] Imported movie: ").append(movie.optString("title")).append("\n");
-                            trackedTitles.add(movie.optString("title", "").toLowerCase(Locale.ROOT));
-                        }
-                    }
-                }
-            }
-            if (imported > 0) {
-                log.append("[OK] Auto-imported ").append(imported).append(" existing movie(s) into Radarr\n");
-                postJson("http://127.0.0.1:" + port + "/api/v3/command?apiKey=" + apiKey, "{\"name\":\"RescanMovie\"}");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "[AutoWire] scanAndImportExistingMovies warning: " + t.getMessage());
-        }
-    }
-
-    private void scanAndImportExistingSeries(int port, String apiKey, File tvDir, StringBuilder log) {
-        try {
-            postJson("http://127.0.0.1:" + port + "/api/v3/command?apiKey=" + apiKey,
-                    "{\"name\":\"DownloadedEpisodesScan\",\"path\":\"" + tvDir.getAbsolutePath() + "\"}");
-            postJson("http://127.0.0.1:" + port + "/api/v3/command?apiKey=" + apiKey,
-                    "{\"name\":\"RescanSeries\"}");
-
-            File[] seriesFolders = tvDir.listFiles(File::isDirectory);
-            if (seriesFolders == null || seriesFolders.length == 0) return;
-
-            String existingSeriesJson = httpGet("http://127.0.0.1:" + port + "/api/v3/series?apiKey=" + apiKey);
-            Set<String> trackedTitles = new HashSet<>();
-            if (existingSeriesJson != null && existingSeriesJson.startsWith("[")) {
-                JSONArray exArr = new JSONArray(existingSeriesJson);
-                for (int i = 0; i < exArr.length(); i++) {
-                    JSONObject s = exArr.getJSONObject(i);
-                    String t = s.optString("title", "").toLowerCase(Locale.ROOT);
-                    if (!t.isEmpty()) trackedTitles.add(t);
-                }
-            }
-
-            int imported = 0;
-            for (File folder : seriesFolders) {
-                String folderName = folder.getName();
-                String folderNameClean = folderName.replaceAll("\\s*\\(\\d{4}\\).*", "").trim().toLowerCase(Locale.ROOT);
-                if (trackedTitles.contains(folderName.toLowerCase(Locale.ROOT)) || trackedTitles.contains(folderNameClean)) {
-                    continue;
-                }
-
-                String query = URLEncoder.encode(folderName, "UTF-8");
-                String lookupJson = httpGet("http://127.0.0.1:" + port + "/api/v3/series/lookup?term=" + query + "&apiKey=" + apiKey);
-                if (lookupJson != null && lookupJson.startsWith("[")) {
-                    JSONArray results = new JSONArray(lookupJson);
-                    if (results.length() > 0) {
-                        JSONObject series = results.getJSONObject(0);
-                        series.put("rootFolderPath", tvDir.getAbsolutePath());
-                        series.put("path", folder.getAbsolutePath());
-                        series.put("monitored", true);
-                        JSONObject addOpts = new JSONObject();
-                        addOpts.put("searchForMissingEpisodes", false);
-                        series.put("addOptions", addOpts);
-
-                        if (postJson("http://127.0.0.1:" + port + "/api/v3/series?apiKey=" + apiKey, series.toString())) {
-                            imported++;
-                            log.append("[OK] Imported TV series: ").append(series.optString("title")).append("\n");
-                            trackedTitles.add(series.optString("title", "").toLowerCase(Locale.ROOT));
-                        }
-                    }
-                }
-            }
-            if (imported > 0) {
-                log.append("[OK] Auto-imported ").append(imported).append(" existing series into Sonarr\n");
-                postJson("http://127.0.0.1:" + port + "/api/v3/command?apiKey=" + apiKey, "{\"name\":\"RescanSeries\"}");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "[AutoWire] scanAndImportExistingSeries warning: " + t.getMessage());
-        }
     }
 
     public interface AutoWireProgress { void onStep(String line); }
