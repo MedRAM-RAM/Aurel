@@ -522,7 +522,7 @@ private fun LatestRow(items: List<Title>, library: Library, posterW: androidx.co
             modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
         )
         Text(
-            tr("Newest movies out now"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            tr("Newest digital releases"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
         Spacer(Modifier.height(8.dp))
