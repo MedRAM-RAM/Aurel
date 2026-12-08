@@ -1062,28 +1062,31 @@ public final class JellyarrActivity extends AppCompatActivity
         LinearLayout rootHeader = new LinearLayout(this);
         rootHeader.setOrientation(LinearLayout.VERTICAL);
         rootHeader.setBackgroundColor(getBgColor());
-        rootHeader.setPadding(dp(20), dp(10), dp(20), dp(10));
+        rootHeader.setPadding(dp(8), dp(4), dp(20), dp(4));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(0, dp(2), 0, dp(2));
 
-        // Logo Mark (Jellyarr Logo, White)
+        // Menu button (opens the drawer) and the screen title: the control-center header
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_jellyarr_logo);
+        logo.setImageResource(R.drawable.ic_menu);
         logo.setColorFilter(AppTheme.text());
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(28), dp(28));
-        logoParams.setMarginEnd(dp(10));
+        logo.setScaleType(ImageView.ScaleType.CENTER);
+        logo.setContentDescription(I18n.tr("Menu"));
+        logo.setClickable(true);
+        logo.setFocusable(true);
+        logo.setBackground(UiKit.rowRipple(this));
+        logo.setOnClickListener(v -> toggleSideDrawer());
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        logoParams.setMarginEnd(dp(6));
         header.addView(logo, logoParams);
 
-        // App Branding Name: JELLYARR (Uppercase, tracking-widest)
         TextView title = new TextView(this);
-        title.setText("JELLYARR");
-        title.setTextSize(14f);
-        title.setLetterSpacing(0.14f);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title.setText(I18n.tr("Dashboard"));
+        title.setTextSize(20f);
+        title.setTypeface(UiKit.BOLD);
         title.setTextColor(AppTheme.text());
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
 
@@ -1095,11 +1098,6 @@ public final class JellyarrActivity extends AppCompatActivity
         header.addView(verBadge);
 
         rootHeader.addView(header);
-
-        // Hairline divider
-        View border = new View(this);
-        border.setBackgroundColor(AppTheme.outline());
-        rootHeader.addView(border, new LinearLayout.LayoutParams(-1, dp(1)));
 
         return rootHeader;
     }
@@ -1510,6 +1508,7 @@ public final class JellyarrActivity extends AppCompatActivity
         updateServiceGate();
 
         if (activeTab == 0) {
+            if (homeDashboard != null) homeDashboard.refresh();
             refreshLanAddress();
             refreshHomeServicesBadge();
             refreshHomeAccountsUI();
@@ -2159,12 +2158,34 @@ public final class JellyarrActivity extends AppCompatActivity
         // 1. Hero Status Section (Clean, Unboxed)
         layout.addView(buildServerHeroSection());
 
+        // 1b. Control-center dashboard (Kotlin / Compose): storage, services, downloads, waiting imports
+        homeDashboard = new com.jellyarr.app.ui.home.HomeDashboard(this, new com.jellyarr.app.ui.home.HomeDashboard.Host() {
+            @Override public int jellyfinState() {
+                JellyfinController.State st = controller != null ? controller.getState() : JellyfinController.State.STOPPED;
+                switch (st) {
+                    case RUNNING: return 2;
+                    case INITIALIZING: case STARTING: case STOPPING: return 1;
+                    case FAILED: case CRASHED: case CRASH_LOOP: return 3;
+                    default: return 0;
+                }
+            }
+            @Override public void openService(String id) { runOnUiThread(() -> selectTab(tabForService(id))); }
+            @Override public void openDownloads() { runOnUiThread(() -> selectTab(isMediaStackEnabled() ? TAB_TRANSMISSION : 2)); }
+            @Override public void openMedia() { runOnUiThread(() -> selectTab(isMediaStackEnabled() ? 1 : 0)); }
+        });
+        LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
+        dashLp.topMargin = dp(8);
+        layout.addView(homeDashboard.getView(), dashLp);
+
         // 2. Error diagnostics right under the server status (the startup progress sits at the bottom of the
         //    Services card). Cards hide themselves when idle.
         startupProgressCard = buildRealStartupProgressCard();   // shown at the bottom of the Services card
 
         errorDiagnosticCard = buildErrorDiagnosticCard();
         layout.addView(errorDiagnosticCard);
+
+        // startup progress, on its own card while the server starts (it hides itself when idle)
+        layout.addView(startupProgressCard);
 
         layout.addView(createSectionSpacer(dp(12)));
 
@@ -2177,11 +2198,9 @@ public final class JellyarrActivity extends AppCompatActivity
         connectCard.addView(buildClientStreamingIpsSection());
         layout.addView(connectCard);
 
-        // 4. Services Control Plane (Horizontal Icon Row)
-        LinearLayout servicesCard = UiKit.card(this);
-        servicesCard.addView(buildServicesControlPlaneSection());
-        servicesCard.addView(startupProgressCard);
-        layout.addView(servicesCard);
+        // 4. The old services icon row is replaced by the dashboard's service tiles; it is still built (its
+        //    views are kept up to date by the health refresh) but not shown.
+        buildServicesControlPlaneSection();
 
         scroll.addView(layout);
         root.addView(scroll, new FrameLayout.LayoutParams(
@@ -2195,6 +2214,34 @@ public final class JellyarrActivity extends AppCompatActivity
         root.addView(homeActionDock, dockParams);
 
         return root;
+    }
+
+    private com.jellyarr.app.ui.home.HomeDashboard homeDashboard;
+    private com.jellyarr.app.ui.shell.DrawerMenu drawerMenu;
+    private com.jellyarr.app.ui.settings.SettingsMenu settingsMenuUi;
+    private final java.util.List<com.jellyarr.app.ui.settings.SettingsMenu.Entry> settingsEntries = new java.util.ArrayList<>();
+    private static final int DRAWER_W = 296;
+
+    /** Shows one tab (drawer, dashboard tiles). */
+    private void selectTab(int tab) {
+        closeSideDrawer();
+        if (activeTab == tab) return;
+        returnToDiscover = false;
+        activeTab = tab;
+        updateBottomNavSelection();
+        renderActiveTab();
+    }
+
+    private int tabForService(String id) {
+        if (id == null) return 0;
+        switch (id) {
+            case "jellyfin": return 5;
+            case "sonarr": return isMediaStackEnabled() ? 6 : 0;
+            case "radarr": return isMediaStackEnabled() ? TAB_RADARR : 0;
+            case "prowlarr": return isMediaStackEnabled() ? TAB_PROWLARR : 0;
+            case "transmission": return isMediaStackEnabled() ? TAB_TRANSMISSION : 0;
+            default: return 1;
+        }
     }
 
     private View buildHomePasswordResetBanner() {
@@ -4706,7 +4753,7 @@ public final class JellyarrActivity extends AppCompatActivity
         sideDrawerPanel.setOrientation(LinearLayout.VERTICAL);
         sideDrawerPanel.setGravity(Gravity.CENTER_HORIZONTAL);
         sideDrawerPanel.setBackground(drawerBackground());
-        sideDrawerPanel.setPadding(0, dp(24), 0, dp(24));
+        sideDrawerPanel.setPadding(0, dp(20), 0, dp(12));
         sideDrawerPanel.setVisibility(View.GONE);
         sideDrawerPanel.setClickable(true);
         sideDrawerPanel.setElevation(dp(12));
@@ -4720,15 +4767,14 @@ public final class JellyarrActivity extends AppCompatActivity
             }
             return false;
         });
-        ScrollView drawerScroll = new ScrollView(this);
-        drawerScroll.setVerticalScrollBarEnabled(false);
-        drawerScroll.setFillViewport(false);
-        sideDrawerItems = new LinearLayout(this);
-        sideDrawerItems.setOrientation(LinearLayout.VERTICAL);
-        sideDrawerItems.setGravity(Gravity.CENTER_HORIZONTAL);
-        drawerScroll.addView(sideDrawerItems, new ViewGroup.LayoutParams(-1, -2));
-        sideDrawerPanel.addView(drawerScroll, new LinearLayout.LayoutParams(-1, -1));
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(68), -1);
+        drawerMenu = new com.jellyarr.app.ui.shell.DrawerMenu(this, tab -> {
+            selectTab(tab);
+            return kotlin.Unit.INSTANCE;
+        });
+        drawerMenu.setFooter("Jellyarr v" + com.termux.BuildConfig.VERSION_NAME);
+        sideDrawerItems = new LinearLayout(this);   // kept for older code paths; the list is drawn by DrawerMenu
+        sideDrawerPanel.addView(drawerMenu.getView(), new LinearLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(DRAWER_W), -1);
         plp.gravity = Gravity.START;
         shell.addView(sideDrawerPanel, plp);
         rebuildDrawerItems();
@@ -4790,65 +4836,31 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private void applyDrawerInsets(int top, int bottom) {
-        if (sideDrawerPanel != null) sideDrawerPanel.setPadding(0, top + dp(24), 0, dp(24));
+        if (sideDrawerPanel != null) sideDrawerPanel.setPadding(0, top + dp(20), 0, dp(12));
     }
 
     private void rebuildDrawerItems() {
-        if (sideDrawerPanel == null) return;
-        if (sideDrawerItems == null) return;
-        sideDrawerItems.removeAllViews();
-        addDrawerItem(5, R.drawable.logo_jellyfin, "Jellyfin Library");
-        if (isMediaStackEnabled()) {
-            addDrawerItem(2, R.drawable.ic_activity, "Activity");
-            addDrawerItem(6, R.drawable.logo_sonarr, "Sonarr");
-            View sep = new View(this);
-            sep.setBackgroundColor(AppTheme.outline());
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(28), dp(1));
-            slp.topMargin = dp(2);
-            slp.bottomMargin = dp(12);
-            sideDrawerItems.addView(sep, slp);
-            for (int i = 0; i < PLACEHOLDER_NAMES.length; i++) {
-                addDrawerItem(PLACEHOLDER_TAB_BASE + i, PLACEHOLDER_ICONS[i], PLACEHOLDER_NAMES[i]);
-            }
+        if (drawerMenu == null) return;
+        java.util.List<com.jellyarr.app.ui.shell.DrawerMenu.Item> items = new java.util.ArrayList<>();
+        boolean stack = isMediaStackEnabled();
+        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(0, R.drawable.ic_home, "Dashboard", "Media"));
+        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(5, R.drawable.logo_jellyfin, "Jellyfin Library", "Media", true));
+        if (stack) {
+            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_DISCOVER, R.drawable.ic_discover, "Discover", "Media"));
+            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(1, R.drawable.ic_services, "Media", "Media"));
+            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(6, R.drawable.logo_sonarr, "Sonarr", "Services", true));
+            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_RADARR, R.drawable.logo_radarr, "Radarr", "Services", true));
+            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_PROWLARR, R.drawable.logo_prowlarr, "Prowlarr", "Services", true));
+            items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(TAB_TRANSMISSION, R.drawable.logo_transmission, "Transmission", "Services", true));
         }
+        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(2, R.drawable.ic_activity, "Activity", "System"));
+        items.add(new com.jellyarr.app.ui.shell.DrawerMenu.Item(3, R.drawable.ic_settings, "Settings", "System"));
+        drawerMenu.setItems(items);
         updateDrawerSelection();
     }
 
-    private void addDrawerItem(final int tabIndex, int iconRes, String description) {
-        FrameLayout item = new FrameLayout(this);
-        item.setTag(tabIndex);
-        item.setClickable(true);
-        item.setFocusable(true);
-        item.setContentDescription(description);
-        ImageView icon = new ImageView(this);
-        icon.setTag(isColorLogoRes(iconRes) ? "logo" : "icon");
-        icon.setImageResource(iconRes);
-        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(26), dp(26));
-        ilp.gravity = Gravity.CENTER;
-        item.addView(icon, ilp);
-        item.setOnClickListener(v -> {
-            closeSideDrawer();
-            if (activeTab != tabIndex) {
-                returnToDiscover = false;
-                activeTab = tabIndex;
-                updateBottomNavSelection();
-                renderActiveTab();
-            }
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(52), dp(52));
-        lp.bottomMargin = dp(10);
-        sideDrawerItems.addView(item, lp);
-    }
-
     private void updateDrawerSelection() {
-        if (sideDrawerItems == null) return;
-        for (int i = 0; i < sideDrawerItems.getChildCount(); i++) {
-            View c = sideDrawerItems.getChildAt(i);
-            boolean sel = c.getTag() instanceof Integer && (Integer) c.getTag() == activeTab;
-            c.setBackground(UiKit.pressable(this, sel ? AppTheme.accentContainer() : Color.TRANSPARENT, 0, UiKit.R_CARD));
-            ImageView ic = c.findViewWithTag("icon");
-            if (ic != null) ic.setColorFilter(sel ? AppTheme.onAccentContainer() : AppTheme.textSecondary());
-        }
+        if (drawerMenu != null) drawerMenu.setSelected(activeTab);
     }
 
     private float edgeDownX, edgeDownY;
@@ -4982,7 +4994,7 @@ public final class JellyarrActivity extends AppCompatActivity
         updateDrawerSelection();
         sideDrawerScrim.setVisibility(View.VISIBLE);
         sideDrawerPanel.setVisibility(View.VISIBLE);
-        sideDrawerPanel.setTranslationX(drawerOffscreenSign() * dp(68));
+        sideDrawerPanel.setTranslationX(drawerOffscreenSign() * dp(DRAWER_W));
         sideDrawerScrim.animate().alpha(1f).setDuration(200).start();
         sideDrawerPanel.animate().translationX(0f).setDuration(220)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
@@ -4994,7 +5006,7 @@ public final class JellyarrActivity extends AppCompatActivity
         sideDrawerScrim.animate().alpha(0f).setDuration(180).withEndAction(() -> {
             if (!sideDrawerOpen) sideDrawerScrim.setVisibility(View.GONE);
         }).start();
-        sideDrawerPanel.animate().translationX(drawerOffscreenSign() * dp(68)).setDuration(180).withEndAction(() -> {
+        sideDrawerPanel.animate().translationX(drawerOffscreenSign() * dp(DRAWER_W)).setDuration(180).withEndAction(() -> {
             if (!sideDrawerOpen) sideDrawerPanel.setVisibility(View.GONE);
         }).start();
     }
@@ -9381,51 +9393,39 @@ public final class JellyarrActivity extends AppCompatActivity
         settingsMenu.setOrientation(LinearLayout.VERTICAL);
         settingsMenu.setPadding(dp(16), dp(12), dp(16), dp(24));
 
-        settingsMenu.addView(UiKit.header(this, "Settings", "Tap a section to open it.", null));
-
-        addSettingsGroupHeader("PERSONALIZE");
+        settingsEntries.clear();
         addSettingsMenuRow("Appearance", appearanceSummary(), buildAppearanceSection());
-
-        addSettingsGroupHeader("SERVER");
         addSettingsMenuRow("General & Startup", "Auto-start, keep screen on, media stack", buildGeneralSection());
-        addSettingsMenuRow("Automation", "Transmission cleanup, auto-recheck, Wi-Fi only", buildAutomationSection());
+        addSettingsMenuRow("Storage", "Jellyarr footprint and disk usage", buildStorageSection());
+        addSettingsMenuRow("Automation", "Import, cleanup after import, auto-recheck, Wi-Fi only", buildAutomationSection());
         addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", buildCompanionServicesSection());
         addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
         addSettingsMenuRow("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", buildAddonsSection());
-
-        addSettingsGroupHeader("DEVICE & SECURITY");
-        addSettingsMenuRow("Storage", "Jellyarr footprint and disk usage", buildStorageSection());
         addSettingsMenuRow("Permissions & Health", "Background survival and system permissions", buildPermissionsSection());
         addSettingsMenuRow("Security & Identity", "Jellyfin users and service identity", buildSecuritySection());
         addSettingsMenuRow("Diagnostics", "Health checks and crash reports", buildDiagnosticsSection());
-
-        addSettingsGroupHeader("MAINTENANCE");
         addSettingsMenuRow("Software Updates", "Check for new versions", buildUpdatesSection());
         addSettingsMenuRow("Backup & Restore", "Save and restore your configuration", buildBackupRestoreSection());
         addSettingsMenuRow("About Jellyarr", "Specs, architecture and licenses", buildAboutSection());
 
-        // Community actions
-        LinearLayout communityRow = new LinearLayout(this);
-        communityRow.setOrientation(LinearLayout.HORIZONTAL);
-        communityRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams cParams = new LinearLayout.LayoutParams(-1, -2);
-        cParams.topMargin = dp(8);
-        communityRow.setLayoutParams(cParams);
-
-        Button btnGithub = UiKit.outline(this, "GitHub", null);
-        btnGithub.setOnClickListener(v -> {
+        settingsMenuUi = new com.jellyarr.app.ui.settings.SettingsMenu(this, name -> {
+            View sv = settingsSectionViews.get(name);
+            if (sv != null) openSettingsSection(name, sv);
+            return kotlin.Unit.INSTANCE;
+        });
+        settingsMenuUi.setEntries(settingsEntries);
+        java.util.List<com.jellyarr.app.ui.settings.SettingsMenu.Action> actions = new java.util.ArrayList<>();
+        actions.add(new com.jellyarr.app.ui.settings.SettingsMenu.Action("GitHub", () -> {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MedRAM-RAM/Jellyarr")));
             } catch (Throwable t) {
                 Toast.makeText(this, I18n.tr("Could not open browser: https://github.com/MedRAM-RAM/Jellyarr"), Toast.LENGTH_LONG).show();
             }
-        });
-        communityRow.addView(btnGithub, new LinearLayout.LayoutParams(0, dp(42), 1.0f));
-        communityRow.addView(new View(this), new LinearLayout.LayoutParams(dp(12), 1));
-        Button btnReport = UiKit.tonal(this, buttonLabel("REPORT A BUG"), null);
-        btnReport.setOnClickListener(v -> com.jellyarr.app.diagnostics.BugReportHelper.openBugReportFlow(this, null, null));
-        communityRow.addView(btnReport, new LinearLayout.LayoutParams(0, dp(42), 1.0f));
-        settingsMenu.addView(communityRow);
+        }));
+        actions.add(new com.jellyarr.app.ui.settings.SettingsMenu.Action("Report a bug",
+                () -> com.jellyarr.app.diagnostics.BugReportHelper.openBugReportFlow(this, null, null)));
+        settingsMenuUi.setActions(actions);
+        settingsMenu.addView(settingsMenuUi.getView(), new LinearLayout.LayoutParams(-1, -2));
 
         menuScroll.addView(settingsMenu);
         settingsRoot.addView(menuScroll, new FrameLayout.LayoutParams(-1, -1));
@@ -9494,32 +9494,24 @@ public final class JellyarrActivity extends AppCompatActivity
     private void addSettingsMenuRow(final String name, String subtitle, final View sectionView) {
         settingsSectionViews.put(name, sectionView);
         UiStyle.styleAllSwitches(this, sectionView);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPaddingRelative(dp(16), dp(14), dp(12), dp(14));
-        row.setBackground(UiKit.pressable(this, AppTheme.card(), AppTheme.outline(), UiKit.R_CARD));
-        row.setClickable(true);
-        row.setFocusable(true);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView t = UiKit.subtitle(this, name);
-        t.setTextSize(15f);
-        t.setTypeface(UiKit.BOLD);
-        col.addView(t);
-        TextView st = UiKit.caption(this, subtitle);
-        st.setPadding(0, dp(2), 0, 0);
-        col.addView(st);
-        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        ImageView arrow = new ImageView(this);
-        arrow.setImageResource(R.drawable.ic_chevron_down);
-        arrow.setColorFilter(AppTheme.textMuted());
-        arrow.setRotation(isRtlLayout() ? 90f : -90f);   // points toward the reading end in LTR and RTL
-        row.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        row.setOnClickListener(v -> openSettingsSection(name, sectionView));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(8);
-        settingsMenu.addView(row, lp);
+        int tab;
+        int icon;
+        switch (name) {
+            case "Appearance": tab = 0; icon = R.drawable.ic_palette; break;
+            case "General & Startup": tab = 0; icon = R.drawable.ic_settings; break;
+            case "Storage": tab = 0; icon = R.drawable.ic_storage; break;
+            case "Automation": tab = 1; icon = R.drawable.ic_bolt; break;
+            case "Companion services": tab = 1; icon = R.drawable.ic_services; break;
+            case "Playback & Streaming": tab = 1; icon = R.drawable.ic_play; break;
+            case "Addons": tab = 2; icon = R.drawable.ic_puzzle; break;
+            case "Permissions & Health": tab = 3; icon = R.drawable.ic_shield; break;
+            case "Security & Identity": tab = 3; icon = R.drawable.ic_key; break;
+            case "Diagnostics": tab = 3; icon = R.drawable.ic_activity; break;
+            case "Software Updates": tab = 3; icon = R.drawable.ic_refresh; break;
+            case "Backup & Restore": tab = 3; icon = R.drawable.ic_backup; break;
+            default: tab = 3; icon = R.drawable.ic_info; break;
+        }
+        settingsEntries.add(new com.jellyarr.app.ui.settings.SettingsMenu.Entry(tab, name, subtitle, icon));
     }
 
     private void openSettingsSection(String name, View sectionView) {
