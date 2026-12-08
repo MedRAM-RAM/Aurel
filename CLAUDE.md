@@ -40,13 +40,13 @@ The owner wants every app build published as a GitHub **release**, not left as a
   serves subtitles. The Jellyfin token and API keys (SubDL) must never appear in a URL or a log line. Its tests
   (`StremioBridgeTest`, ...) run in the addons repo.
 - The addon plays the Jellyfin library and serves subtitles, nothing else: no torrent streaming (TorrServer and the Prowlarr
-  search were removed in 3.7.0, `MediaServiceManager.removeLegacyTorrServer` cleans old installs) and no catalog lists.
+  search were removed in 3.7.0, `LegacyCleanup.removeTorrServer` cleans old installs) and no catalog lists.
   Titles not in the library are shown by their own addons; ours only adds subtitles to them.
 - Discover (`discover/`, Compose): adding a series asks which episodes (`Monitor`: whole, latest, future, missing, first,
   or picked seasons). Picked seasons are added with Sonarr's monitor "none" and then switched on with a PUT, because
   Sonarr's add options overwrite the seasons' flags. Choices live in `DiscoverPrefs`.
 - No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
-  `MediaServiceManager.removeLegacyTunnel` deletes old cloudflared installs). Do not bring a public address back.
+  `LegacyCleanup.removeTunnel` deletes old cloudflared installs). Do not bring a public address back.
 - Finished downloads: `services/AutoImport.java` (every 10 min and CHECK in the Media tab card `ImportNoticeView`)
   looks at files in Downloads/radarr|sonarr that are not in an unfinished torrent and not in Radarr/Sonarr's import
   history; imports with importMode "copy", waits for the command and checks the movie/episode got a file, else the app
