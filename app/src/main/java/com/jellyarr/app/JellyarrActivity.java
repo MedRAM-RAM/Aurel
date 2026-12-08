@@ -200,9 +200,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private TextView headerStatusBanner;
 
     // Logs & Settings/Storage References
-    private TextView runtimeStatusText;
-    private Button btnSettingsReinstall;
-    private Button btnSettingsRetry;
 
     // Backup & Restore References
     private ActivityResultLauncher<Intent> restoreFilePickerLauncher;
@@ -258,8 +255,6 @@ public final class JellyarrActivity extends AppCompatActivity
     };
 
     // Services Manager UI References
-    private Button companionInstallBtn;
-    private Button companionUninstallBtn;
 
     // Server Kill & Crash History Tracker Container
 
@@ -525,7 +520,7 @@ public final class JellyarrActivity extends AppCompatActivity
     protected void onResume() {
         super.onResume();
         PasswordResetManager.getInstance(getApplicationContext()).checkOnce();
-        if (traktSettings != null) mainHandler.postDelayed(() -> { if (traktSettings != null && isUiAlive()) traktSettings.refresh(); }, 600);
+        if (settingsTab != null) mainHandler.postDelayed(() -> { if (settingsTab != null && isUiAlive()) settingsTab.refreshTrakt(); }, 600);
         mainHandler.removeCallbacks(firstRunFlowRunnable);
         mainHandler.postDelayed(firstRunFlowRunnable, 1500);
         if (controller != null) {
@@ -606,7 +601,7 @@ public final class JellyarrActivity extends AppCompatActivity
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("activeTab", activeTab);
-        if (settingsOpenName != null) outState.putString("settingsSection", settingsOpenName);
+        if (settingsTab != null && settingsTab.getOpenName() != null) outState.putString("settingsSection", settingsTab.getOpenName());
     }
 
     @Override
@@ -755,10 +750,7 @@ public final class JellyarrActivity extends AppCompatActivity
     private int getBgColor() { return AppTheme.bg(); }
     private int getSurfaceColor() { return AppTheme.bg(); }
     private int getSurfaceElevatedColor() { return AppTheme.card(); }
-    private int getBorderColor() { return AppTheme.outline(); }
-    private int getPrimaryTextColor() { return AppTheme.text(); }
     private int getSecondaryTextColor() { return AppTheme.textSecondary(); }
-    private int getAccentColor() { return AppTheme.accent(); }
     private int getDangerColor() { return AppTheme.danger(); }
 
     // -- Root UI Shell Construction ---------------------------------------------
@@ -1002,14 +994,7 @@ public final class JellyarrActivity extends AppCompatActivity
      */
     private void onNavTabReselected(int tabIndex) {
         if (tabIndex != 3) return;
-        if (settingsSectionOpen && settingsDetailScroll != null) {
-            if (settingsDetailScroll.getScrollY() > 0) settingsDetailScroll.smoothScrollTo(0, 0);
-            else closeSettingsSection();
-            return;
-        }
-        if (settingsMenu != null && settingsMenu.getParent() instanceof ScrollView) {
-            ((ScrollView) settingsMenu.getParent()).smoothScrollTo(0, 0);
-        }
+        settingsTab().backOrScrollTop();
     }
 
     private void updateBottomNavSelection() {
@@ -1496,8 +1481,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private com.jellyarr.app.ui.home.HomeDashboard homeDashboard;
     private com.jellyarr.app.ui.shell.DrawerMenu drawerMenu;
-    private com.jellyarr.app.ui.settings.SettingsMenu settingsMenuUi;
-    private final java.util.List<com.jellyarr.app.ui.settings.SettingsMenu.Entry> settingsEntries = new java.util.ArrayList<>();
     private static final int DRAWER_W = 296;
 
     /** Shows one tab (drawer, dashboard tiles). */
@@ -2018,10 +2001,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private void maybeRunFirstRunFlow() { unifiedAccount().maybeRunFirstRunFlow(); }
 
-    private Dialog showOledDialog(String title, String subtitle, View contentView, String posText, int posColor, Runnable onPos, String negText, Runnable onNeg) {
-        return com.jellyarr.app.ui.Widgets.dialog(this, title, subtitle, contentView, posText, posColor, onPos, negText, onNeg);
-    }
-
     private com.jellyarr.app.install.InstallDialogs installDialogs;
 
     private com.jellyarr.app.install.InstallDialogs installDialogs() {
@@ -2066,221 +2045,50 @@ public final class JellyarrActivity extends AppCompatActivity
         }, 150);
     }
 
-    // -- Tab 3: Settings View (Integrated Settings & Media Storage) ------------
+    // -- Settings tab: ui/settings/SettingsTab.kt ---------------------------------------------------
 
-    // -- Tab 3: Settings View (Professional Grouped Architecture & Storage Bar) ------------
+    private com.jellyarr.app.ui.settings.SettingsTab settingsTab;
 
-    private FrameLayout settingsRoot;
-    private LinearLayout settingsMenu;
-    private LinearLayout settingsDetail;
-    private LinearLayout settingsDetailBody;
-    private ScrollView settingsDetailScroll;
-    private TextView settingsDetailTitle;
-    private boolean settingsSectionOpen = false;
-
-    private View buildSettingsTab() {
-        settingsRoot = new FrameLayout(this);
-        settingsRoot.setBackgroundColor(getBgColor());
-
-        // ---- Menu page: one row per section ----
-        ScrollView menuScroll = new ScrollView(this);
-        menuScroll.setVerticalScrollBarEnabled(false);
-        menuScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        settingsMenu = new LinearLayout(this);
-        settingsMenu.setOrientation(LinearLayout.VERTICAL);
-        settingsMenu.setPadding(dp(16), dp(12), dp(16), dp(24));
-
-        settingsEntries.clear();
-        addSettingsMenuRow("Appearance", appearanceSummary(), buildAppearanceSection());
-        addSettingsMenuRow("General & Startup", "Auto-start, keep screen on, media stack", buildGeneralSection());
-        addSettingsMenuRow("Storage", "Jellyarr footprint and disk usage", buildStorageSection());
-        addSettingsMenuRow("Automation", "Import, cleanup after import, auto-recheck, Wi-Fi only", buildAutomationSection());
-        addSettingsMenuRow("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", buildCompanionServicesSection());
-        addSettingsMenuRow("Playback & Streaming", "Codecs and transcoding", buildStreamingSection());
-        addSettingsMenuRow("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", buildAddonsSection());
-        addSettingsMenuRow("Trakt", "Account, watched history with Jellyfin and the Stremio addon, lists for Radarr / Sonarr", buildTraktSection());
-        addSettingsMenuRow("Permissions & Health", "Background survival and system permissions", buildPermissionsSection());
-        addSettingsMenuRow("Security & Identity", "Jellyfin users and service identity", buildSecuritySection());
-        addSettingsMenuRow("Diagnostics", "Health checks and crash reports", buildDiagnosticsSection());
-        addSettingsMenuRow("Software Updates", "Check for new versions", buildUpdatesSection());
-        addSettingsMenuRow("Backup & Restore", "Save and restore your configuration", buildBackupRestoreSection());
-        addSettingsMenuRow("About Jellyarr", "Specs, architecture and licenses", buildAboutSection());
-
-        settingsMenuUi = new com.jellyarr.app.ui.settings.SettingsMenu(this, name -> {
-            View sv = settingsSectionViews.get(name);
-            if (sv != null) openSettingsSection(name, sv);
-            return kotlin.Unit.INSTANCE;
-        });
-        settingsMenuUi.setEntries(settingsEntries);
-        java.util.List<com.jellyarr.app.ui.settings.SettingsMenu.Action> actions = new java.util.ArrayList<>();
-        actions.add(new com.jellyarr.app.ui.settings.SettingsMenu.Action("GitHub", () -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MedRAM-RAM/Jellyarr")));
-            } catch (Throwable t) {
-                Toast.makeText(this, I18n.tr("Could not open browser: https://github.com/MedRAM-RAM/Jellyarr"), Toast.LENGTH_LONG).show();
-            }
-        }));
-        actions.add(new com.jellyarr.app.ui.settings.SettingsMenu.Action("Report a bug",
-                () -> com.jellyarr.app.diagnostics.BugReportHelper.openBugReportFlow(this, null, null)));
-        settingsMenuUi.setActions(actions);
-        settingsMenu.addView(settingsMenuUi.getView(), new LinearLayout.LayoutParams(-1, -2));
-
-        menuScroll.addView(settingsMenu);
-        settingsRoot.addView(menuScroll, new FrameLayout.LayoutParams(-1, -1));
-
-        // ---- Detail page: back bar + one section ----
-        settingsDetail = new LinearLayout(this);
-        settingsDetail.setOrientation(LinearLayout.VERTICAL);
-        settingsDetail.setBackgroundColor(getBgColor());
-        settingsDetail.setVisibility(View.GONE);
-
-        // Compact top bar: back-arrow icon button (mirrored in RTL) + section title
-        LinearLayout bar = UiKit.row(this);
-        bar.setPaddingRelative(dp(8), dp(6), dp(16), dp(6));
-        ImageView back = new ImageView(this);
-        back.setImageResource(R.drawable.ic_back);
-        back.setColorFilter(AppTheme.text());
-        back.setScaleType(ImageView.ScaleType.CENTER);
-        back.setContentDescription("Back");
-        back.setClickable(true);
-        back.setFocusable(true);
-        back.setBackground(UiKit.rowRipple(this));
-        if (isRtlLayout()) back.setScaleX(-1f);   // ic_back is not auto-mirrored
-        back.setOnClickListener(v -> closeSettingsSection());
-        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        settingsDetailTitle = UiKit.singleLine(UiKit.title(this, ""));
-        settingsDetailTitle.setTextSize(18f);
-        settingsDetailTitle.setPaddingRelative(dp(8), 0, 0, 0);
-        bar.addView(settingsDetailTitle, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        settingsDetail.addView(bar);
-
-        settingsDetailScroll = new ScrollView(this);
-        settingsDetailScroll.setVerticalScrollBarEnabled(false);
-        settingsDetailScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        settingsDetailBody = new LinearLayout(this);
-        settingsDetailBody.setOrientation(LinearLayout.VERTICAL);
-        settingsDetailBody.setPadding(dp(16), dp(8), dp(16), dp(24));
-        settingsDetailScroll.addView(settingsDetailBody);
-        settingsDetail.addView(settingsDetailScroll, new LinearLayout.LayoutParams(-1, 0, 1.0f));
-        settingsRoot.addView(settingsDetail, new FrameLayout.LayoutParams(-1, -1));
-
-        refreshStorageBar();
-        return settingsRoot;
-    }
-
-    private final java.util.HashMap<String, View> settingsSectionViews = new java.util.HashMap<>();
-
-    private void openSettingsSectionByName(String name) {
-        View v = settingsSectionViews.get(name);
-        if (v == null) return;
-        activeTab = 3;
-        updateBottomNavSelection();
-        renderActiveTab();
-        openSettingsSection(name, v);
-    }
-
-    private String settingsOpenName = null;
-
-    private void addSettingsMenuRow(final String name, String subtitle, final View sectionView) {
-        settingsSectionViews.put(name, sectionView);
-        UiStyle.styleAllSwitches(this, sectionView);
-        int tab;
-        int icon;
-        switch (name) {
-            case "Appearance": tab = 0; icon = R.drawable.ic_palette; break;
-            case "General & Startup": tab = 0; icon = R.drawable.ic_settings; break;
-            case "Storage": tab = 0; icon = R.drawable.ic_storage; break;
-            case "Automation": tab = 1; icon = R.drawable.ic_bolt; break;
-            case "Companion services": tab = 1; icon = R.drawable.ic_services; break;
-            case "Playback & Streaming": tab = 1; icon = R.drawable.ic_play; break;
-            case "Addons": tab = 2; icon = R.drawable.ic_puzzle; break;
-            case "Trakt": tab = 2; icon = R.drawable.ic_refresh; break;
-            case "Permissions & Health": tab = 3; icon = R.drawable.ic_shield; break;
-            case "Security & Identity": tab = 3; icon = R.drawable.ic_key; break;
-            case "Diagnostics": tab = 3; icon = R.drawable.ic_activity; break;
-            case "Software Updates": tab = 3; icon = R.drawable.ic_refresh; break;
-            case "Backup & Restore": tab = 3; icon = R.drawable.ic_backup; break;
-            default: tab = 3; icon = R.drawable.ic_info; break;
+    private com.jellyarr.app.ui.settings.SettingsTab settingsTab() {
+        if (settingsTab == null) {
+            settingsTab = new com.jellyarr.app.ui.settings.SettingsTab(this, new com.jellyarr.app.ui.settings.SettingsTab.Host() {
+                @Override public JellyfinController controller() { return controller; }
+                @Override public void autoStartIfEnabled() { triggerAutoStartOnAppLaunchIfEnabled(); }
+                @Override public boolean isMediaStackEnabled() { return JellyarrActivity.this.isMediaStackEnabled(); }
+                @Override public void setMediaStackEnabled(boolean enabled) { JellyarrActivity.this.setMediaStackEnabled(enabled); }
+                @Override public void restartForTheme() { JellyarrActivity.this.restartForTheme(); }
+                @Override public void showInstallServices() { showSelectiveInstallDialog(); }
+                @Override public void showUninstallServices() { showSelectiveUninstallDialog(); }
+                @Override public void pickBackupFile() { launchFilePickerForRestore(); }
+                @Override public void requestBatteryExemption() { requestIgnoreBatteryOptimizationsIfNeeded(); }
+                @Override public void applyUnifiedAccount() { unifiedAccount().applyNow(); }
+                @Override public void refreshHomeAccounts() { refreshHomeAccountsUI(); }
+                @Override public View updatesSection(com.jellyarr.app.settings.SettingsKit kit) { return updateUi().buildSettingsSection(kit); }
+                @Override public void showSetupOverlay() { JellyarrActivity.this.showSetupOverlay(true); }
+                @Override public void refreshSetupPermissions() { setupOverlay().refreshPermissions(); }
+                @Override public void showSettingsTab() {
+                    activeTab = 3;
+                    updateBottomNavSelection();
+                    renderActiveTab();
+                }
+                @Override public boolean isRtl() { return isRtlLayout(); }
+            });
         }
-        settingsEntries.add(new com.jellyarr.app.ui.settings.SettingsMenu.Entry(tab, name, subtitle, icon));
+        return settingsTab;
     }
 
-    private void openSettingsSection(String name, View sectionView) {
-        if (settingsDetailBody == null) return;
-        settingsDetailBody.removeAllViews();
-        if (sectionView.getParent() instanceof ViewGroup) ((ViewGroup) sectionView.getParent()).removeView(sectionView);
-        settingsDetailBody.addView(sectionView);
-        settingsDetailTitle.setText(name);
-        settingsOpenName = name;
-        settingsDetailScroll.scrollTo(0, 0);
-        try {
-            if ("Permissions & Health".equals(name)) refreshPermissionsUI();
-            else if ("Security & Identity".equals(name)) refreshSecurityUsersUI();
-            else if ("Backup & Restore".equals(name)) updateBackupStatusUI();
-            else if ("Addons".equals(name) && addonsSettings != null) addonsSettings.refresh();
-        } catch (Throwable ignored) {}
-        settingsMenu.getParent();
-        ((View) settingsMenu.getParent()).setVisibility(View.GONE);
-        settingsDetail.setVisibility(View.VISIBLE);
-        settingsSectionOpen = true;
-    }
-
-    private boolean closeSettingsSection() {
-        if (!settingsSectionOpen || settingsDetail == null) return false;
-        settingsDetail.setVisibility(View.GONE);
-        ((View) settingsMenu.getParent()).setVisibility(View.VISIBLE);
-        settingsDetailBody.removeAllViews();
-        settingsOpenName = null;
-        settingsSectionOpen = false;
-        return true;
-    }
-
-    private LinearLayout createSettingsSectionCard() {
-        return UiKit.card(this);
-    }
-
-    private TextView createSettingsSectionHeader(String title) {
-        TextView tv = new TextView(this);
-        tv.setText(title);
-        styleSectionLabel(tv);
-        tv.setPaddingRelative(dp(4), dp(6), 0, dp(6));
-        return tv;
-    }
-
-    private View createSettingsDivider() {
-        View v = new View(this);
-        v.setBackgroundColor(AppTheme.outline());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(1));
-        lp.topMargin = dp(10);
-        lp.bottomMargin = dp(10);
-        v.setLayoutParams(lp);
-        return v;
-    }
-
-    private com.jellyarr.app.settings.StorageSettings storageSettings;
-
-    private View buildStorageSection() {
-        storageSettings = new com.jellyarr.app.settings.StorageSettings(settingsKit(), this::showClearCacheConfirmation);
-        return storageSettings.build();
-    }
-
-    private void refreshStorageBar() {
-        if (storageSettings != null) storageSettings.refresh();
-    }
-
-    // -- General & Startup / Appearance: settings/GeneralSettings.kt, settings/AppearanceSettings.kt --
-
-    private View buildGeneralSection() {
-        return new com.jellyarr.app.settings.GeneralSettings(settingsKit(), new com.jellyarr.app.settings.GeneralSettings.Host() {
-            @Override public void autoStartIfEnabled() { triggerAutoStartOnAppLaunchIfEnabled(); }
-            @Override public boolean isMediaStackEnabled() { return JellyarrActivity.this.isMediaStackEnabled(); }
-            @Override public void setMediaStackEnabled(boolean enabled) { JellyarrActivity.this.setMediaStackEnabled(enabled); }
-        }).build();
-    }
-
-    private String appearanceSummary() {
-        return com.jellyarr.app.settings.AppearanceSettings.summary(this);
-    }
+    private View buildSettingsTab() { return settingsTab().build(); }
+    private void openSettingsSectionByName(String name) { settingsTab().openByName(name); }
+    private boolean closeSettingsSection() { return settingsTab().closeSection(); }
+    private void updateStorageInfoText() { settingsTab().updateStorageInfo(); }
+    private void showClearCacheConfirmation() { settingsTab().showClearCache(); }
+    private void refreshCompanionButtons() { settingsTab().refreshCompanionButtons(); }
+    private void refreshSecurityUsersUI() { settingsTab().refreshSecurity(); }
+    private void refreshPermissionsUI() { settingsTab().refreshPermissions(); }
+    private void refreshRuntimeStatusUI() { settingsTab().refreshRuntimeStatus(); }
+    private void showReinstallConfirmation() { settingsTab().showReinstallConfirmation(); }
+    private void confirmAndRestoreFromFile(File file) { settingsTab().restoreFromFile(file); }
+    private void confirmAndRestoreFromUri(Uri uri) { settingsTab().restoreFromUri(uri); }
 
     /** Colours are baked into the programmatic views, so a theme change rebuilds the activity. */
     private void restartForTheme() {
@@ -2292,170 +2100,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private boolean themeRestarting = false;
 
-    private View buildAppearanceSection() {
-        return new com.jellyarr.app.settings.AppearanceSettings(settingsKit(), this::restartForTheme).build();
-    }
-
-    // -- AUTOMATION: Transmission auto-cleanup, auto-recheck & per-service Wi-Fi only ----------
-
-    /** Settings > Companion services: install / uninstall, each disabled when there is nothing to do. */
-    private View buildCompanionServicesSection() {
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.addView(createSettingsSectionHeader("COMPANION SERVICES"));
-        LinearLayout card = createSettingsSectionCard();
-
-        card.addView(UiKit.text(this, I18n.tr("Install"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView ih = UiKit.caption(this, I18n.tr("Choose the services to add to your media stack."));
-        ih.setPadding(0, dp(2), 0, dp(8));
-        card.addView(ih);
-        companionInstallBtn = UiKit.primary(this, buttonLabel("INSTALL SERVICES"), v -> showSelectiveInstallDialog());
-        card.addView(companionInstallBtn, new LinearLayout.LayoutParams(-1, dp(42)));
-
-        card.addView(createSettingsDivider());
-
-        card.addView(UiKit.text(this, I18n.tr("Uninstall"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        TextView uh = UiKit.caption(this, I18n.tr("Remove installed services and free their storage. Your settings are kept."));
-        uh.setPadding(0, dp(2), 0, dp(8));
-        card.addView(uh);
-        companionUninstallBtn = UiKit.danger(this, buttonLabel("UNINSTALL SERVICES"), v -> showSelectiveUninstallDialog());
-        card.addView(companionUninstallBtn, new LinearLayout.LayoutParams(-1, dp(42)));
-
-        section.addView(card);
-        refreshCompanionButtons();
-        return section;
-    }
-
-    private com.jellyarr.app.settings.SettingsKit settingsKit;
-    private com.jellyarr.app.settings.AddonsSettings addonsSettings;
-    private com.jellyarr.app.settings.TraktSettings traktSettings;
-
-    private com.jellyarr.app.settings.SettingsKit settingsKit() {
-        if (settingsKit == null) settingsKit = new com.jellyarr.app.settings.SettingsKit(this);
-        return settingsKit;
-    }
-
-    /** Settings > Addons (Stremio & Nuvio, Jellyfin subtitles plugin): settings/AddonsSettings. */
-    private View buildAddonsSection() {
-        addonsSettings = new com.jellyarr.app.settings.AddonsSettings(settingsKit(), () -> controller.restart(this));
-        return addonsSettings.build();
-    }
-
-    /** Settings > Trakt: settings/TraktSettings. */
-    private View buildTraktSection() {
-        traktSettings = new com.jellyarr.app.settings.TraktSettings(settingsKit());
-        return traktSettings.build();
-    }
-
-    private void refreshCompanionButtons() {
-        if (companionInstallBtn == null || companionUninstallBtn == null) return;
-        boolean canInstall = false;
-        boolean canUninstall = false;
-        try {
-            for (ManagedService s : MediaServiceManager.getInstance(this).getAllServices()) {
-                if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-                if (s.isInstalled()) canUninstall = true; else canInstall = true;
-            }
-        } catch (Throwable ignored) {}
-        companionInstallBtn.setEnabled(canInstall);
-        companionInstallBtn.setAlpha(canInstall ? 1f : 0.38f);
-        companionUninstallBtn.setEnabled(canUninstall);
-        companionUninstallBtn.setAlpha(canUninstall ? 1f : 0.38f);
-    }
-
-    /** Settings > Automation: settings/AutomationSettings. */
-    private View buildAutomationSection() {
-        return new com.jellyarr.app.settings.AutomationSettings(settingsKit()).build();
-    }
-
-    // -- Section 3: Permissions & Background Survival (Drawer) -----------------
-
-    
-    private View buildDiagnosticsSection() {
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.addView(createSettingsSectionHeader("DIAGNOSTICS CENTRE"));
-
-        LinearLayout card = createSettingsSectionCard();
-        TextView diagTitle = new TextView(this);
-        diagTitle.setText("System & Port Diagnostics");
-        diagTitle.setTextSize(15f);
-        diagTitle.setTypeface(UiKit.BOLD);
-        diagTitle.setTextColor(AppTheme.text());
-        card.addView(diagTitle);
-
-        TextView diagSub = new TextView(this);
-        diagSub.setText("Audit companion service ports (collisions / zombies), device ABI compatibility, and disk headroom.");
-        diagSub.setTextSize(11f);
-        diagSub.setTextColor(AppTheme.textMuted());
-        diagSub.setPadding(0, dp(2), 0, dp(12));
-        card.addView(diagSub);
-
-        Button btnRunDiag = createPixelButton("RUN DIAGNOSTICS", AppTheme.inner(), AppTheme.accent());
-        btnRunDiag.setTextSize(10.5f);
-        btnRunDiag.setOnClickListener(v -> new com.jellyarr.app.diagnostics.DiagnosticsCentre(this).show());
-        card.addView(btnRunDiag, new LinearLayout.LayoutParams(-1, dp(40)));
-
-        section.addView(card);
-        return section;
-    }
-
-    private View buildPermissionsSection() {
-        return buildCollapsibleCard(
-                "Permissions & Background Survival",
-                "Storage access • Battery optimization • Autostart",
-                buildPermissionsCard(),
-                false
-        );
-    }
-
-    private com.jellyarr.app.settings.SecuritySettings securitySettings;
-
-    private View buildSecuritySection() {
-        securitySettings = new com.jellyarr.app.settings.SecuritySettings(settingsKit(), new com.jellyarr.app.settings.SecuritySettings.Host() {
-            @Override public void applyUnifiedAccount() { unifiedAccount().applyNow(); }
-            @Override public void refreshHomeAccounts() { refreshHomeAccountsUI(); }
-        });
-        return securitySettings.build();
-    }
-
-    private void refreshSecurityUsersUI() {
-        if (securitySettings != null) securitySettings.refresh();
-    }
-
-    // -- Playback & Codecs and About: settings/AboutSettings.kt ---------------------------------
-
-    private com.jellyarr.app.settings.AboutSettings aboutSettings() {
-        return new com.jellyarr.app.settings.AboutSettings(settingsKit(), () -> buildRuntimeStatusItem());
-    }
-
-    private View buildStreamingSection() {
-        return aboutSettings().buildStreaming();
-    }
-
-    private View buildUpdatesSection() {
-        return updateUi().buildSettingsSection(settingsKit());
-    }
-
-    // -- Backup & Restore: settings/BackupSettings.kt ---------------------------------------------
-
-    private com.jellyarr.app.settings.BackupSettings backupSettings;
-
-    private com.jellyarr.app.settings.BackupSettings backupSettings() {
-        if (backupSettings == null) {
-            backupSettings = new com.jellyarr.app.settings.BackupSettings(settingsKit(), this::launchFilePickerForRestore);
-        }
-        return backupSettings;
-    }
-
-    private View buildBackupRestoreSection() {
-        return backupSettings().build();
-    }
-
-    private void updateBackupStatusUI() {
-        if (backupSettings != null) backupSettings.refresh();
-    }
-
     private void launchFilePickerForRestore() {
         try {
             Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
@@ -2465,37 +2109,6 @@ public final class JellyarrActivity extends AppCompatActivity
         } catch (Throwable t) {
             Toast.makeText(this, I18n.tr("Cannot open file picker: " + t.getMessage()), Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private void confirmAndRestoreFromFile(File file) {
-        backupSettings().restoreFromFile(file);
-    }
-
-    private void confirmAndRestoreFromUri(Uri uri) {
-        backupSettings().restoreFromUri(uri);
-    }
-
-    private View buildAboutSection() {
-        return aboutSettings().build();
-    }
-
-    /** Settings sections now live on their own page: a single always-open card (no folded list inside). */
-    private LinearLayout buildCollapsibleCard(String titleText, String subtitleText, View contentContainer, boolean initiallyExpanded) {
-        return com.jellyarr.app.ui.Widgets.card(this, contentContainer);
-    }
-
-    // -- Permissions: settings/PermissionsSettings.kt ----------------------------------------------
-
-    private com.jellyarr.app.settings.PermissionsSettings permissionsSettings;
-
-    private View buildPermissionsCard() {
-        permissionsSettings = new com.jellyarr.app.settings.PermissionsSettings(settingsKit(), this::requestIgnoreBatteryOptimizationsIfNeeded);
-        return permissionsSettings.build();
-    }
-
-    private void refreshPermissionsUI() {
-        setupOverlay().refreshPermissions();
-        if (permissionsSettings != null) permissionsSettings.refresh();
     }
 
     @Override
@@ -2527,148 +2140,6 @@ public final class JellyarrActivity extends AppCompatActivity
             });
         }
         return errorDiagnosis;
-    }
-
-    private long lastStorageScanMs = 0;
-
-    private void updateStorageInfoText() {
-        // Scanning the whole data dir is expensive: do it at most every 30s when merely opening the tab.
-        long now = SystemClock.elapsedRealtime();
-        if (lastStorageScanMs != 0 && now - lastStorageScanMs < 30000) return;
-        lastStorageScanMs = now;
-        refreshStorageBar();
-    }
-
-    private void showClearCacheConfirmation() {
-        com.jellyarr.app.settings.CacheCleaner.confirm(this, () -> {
-            updateStorageInfoText();
-            refreshStorageBar();
-        });
-    }
-
-    private View buildRuntimeStatusItem() {
-        LinearLayout item = new LinearLayout(this);
-        item.setOrientation(LinearLayout.VERTICAL);
-        item.setPadding(dp(14), dp(12), dp(14), dp(12));
-        item.setBackground(createBorderedRoundedDrawable(getSurfaceElevatedColor(), getBorderColor(), dp(1), dp(8)));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(6);
-        params.bottomMargin = dp(8);
-        item.setLayoutParams(params);
-
-        TextView titleTv = new TextView(this);
-        titleTv.setText("Runtime Components Status");
-        titleTv.setTextSize(13);
-        titleTv.setTypeface(UiKit.BOLD);
-        titleTv.setTextColor(getPrimaryTextColor());
-        item.addView(titleTv);
-
-        runtimeStatusText = new TextView(this);
-        runtimeStatusText.setTextSize(12);
-        runtimeStatusText.setTextColor(getSecondaryTextColor());
-        runtimeStatusText.setPadding(0, dp(4), 0, dp(8));
-        item.addView(runtimeStatusText);
-
-        btnSettingsRetry = createPixelButton("RETRY SETUP", getAccentColor(), AppTheme.onAccent());
-        btnSettingsRetry.setOnClickListener(v -> {
-            Toast.makeText(this, I18n.tr("Retrying Jellyarr setup..."), Toast.LENGTH_SHORT).show();
-            controller.reinstallRuntime(this);
-        });
-        btnSettingsRetry.setVisibility(View.GONE);
-        item.addView(btnSettingsRetry);
-
-        Button btnViewSetup = createPixelButton("VIEW SETUP OVERVIEW & LOGS", AppTheme.inner(), AppTheme.text());
-        btnViewSetup.setTextSize(10f);
-        btnViewSetup.setOnClickListener(v -> showSetupOverlay(true));
-        LinearLayout.LayoutParams pViewSetup = new LinearLayout.LayoutParams(-1, dp(36));
-        pViewSetup.bottomMargin = dp(6);
-        item.addView(btnViewSetup, pViewSetup);
-
-        btnSettingsReinstall = createPixelButton("REINSTALL RUNTIME", AppTheme.inner(), Color.WHITE);
-        btnSettingsReinstall.setOnClickListener(v -> showReinstallConfirmation());
-        item.addView(btnSettingsReinstall);
-
-        Button btnAddQsTile = createPixelButton("ADD QUICK SETTINGS TILE", AppTheme.inner(), AppTheme.text());
-        btnAddQsTile.setTextSize(10f);
-        btnAddQsTile.setOnClickListener(v -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                JellyarrQuickSettingsTileService.requestAddTile(this,
-                    () -> Toast.makeText(this, I18n.tr("Jellyarr Quick Settings tile added!"), Toast.LENGTH_SHORT).show(),
-                    () -> Toast.makeText(this, I18n.tr("Quick Settings tile request cancelled or already present."), Toast.LENGTH_SHORT).show()
-                );
-            } else {
-                Toast.makeText(this, I18n.tr("To add the Jellyarr tile: swipe down twice from the top of your screen, tap Edit (pencil icon), and drag the Jellyarr tile into active tiles."), Toast.LENGTH_LONG).show();
-            }
-        });
-        LinearLayout.LayoutParams pAddTile = new LinearLayout.LayoutParams(-1, dp(36));
-        pAddTile.topMargin = dp(6);
-        item.addView(btnAddQsTile, pAddTile);
-
-        refreshRuntimeStatusUI();
-        return item;
-    }
-
-    private void refreshRuntimeStatusUI() {
-        if (runtimeStatusText == null) return;
-        boolean initialized = JellyfinBootstrapper.isInitialized(this);
-        String lastErr = JellyfinBootstrapper.getLastError();
-        JellyfinController.State state = controller != null ? controller.getState() : JellyfinController.State.UNINITIALIZED;
-
-        StringBuilder sb = new StringBuilder();
-        if (state == JellyfinController.State.INITIALIZING) {
-            sb.append("STATUS: EXTRACTING & CONFIGURING...\n");
-            String bMsg = controller.getBootstrapProgressMessage();
-            int bPct = controller.getBootstrapProgressPercent();
-            if (bMsg != null && !bMsg.isEmpty()) {
-                sb.append(bMsg).append(" (").append(bPct).append("%)\n");
-            }
-            sb.append("Please keep the application open until installation finishes.");
-            runtimeStatusText.setTextColor(AppTheme.warning());
-        } else if (initialized) {
-            sb.append("STATUS: INSTALLED & VERIFIED\n");
-            sb.append("- Jellyarr & Jellyfin Core 12.4.0\n");
-            sb.append("- Microsoft .NET 10.0.12 Runtime Engine\n");
-            sb.append("- FFmpeg 7.1.4-Jellyfin Transcoder\n");
-            sb.append("- OpenSSL & SQLite3 System Libraries\n");
-            sb.append("Runtime binaries are fully verified in application storage.");
-            runtimeStatusText.setTextColor(AppTheme.success());
-        } else {
-            sb.append("STATUS: INSTALLATION FAILED / INCOMPLETE\n");
-            if (lastErr != null && !lastErr.isEmpty()) {
-                sb.append("Error detail: ").append(lastErr).append("\n");
-            } else {
-                sb.append("One or more runtime components are missing from storage.\n");
-            }
-            sb.append("Tap RETRY SETUP or REINSTALL RUNTIME to unpack fresh runtime binaries.");
-            runtimeStatusText.setTextColor(AppTheme.danger());
-        }
-
-        runtimeStatusText.setText(sb.toString());
-
-        boolean failed = (!initialized && state != JellyfinController.State.INITIALIZING && state != JellyfinController.State.STARTING);
-        boolean busy = (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING || state == JellyfinController.State.STOPPING);
-
-        if (btnSettingsRetry != null) {
-            btnSettingsRetry.setVisibility(failed ? View.VISIBLE : View.GONE);
-            btnSettingsRetry.setEnabled(!busy);
-        }
-        if (btnSettingsReinstall != null) {
-            btnSettingsReinstall.setEnabled(!busy);
-        }
-    }
-
-    private void showReinstallConfirmation() {
-        TextView tv = new TextView(this);
-        tv.setText("This will extract a fresh copy of Jellyarr and FFmpeg runtime files.\n\nYour existing media libraries, user accounts, database, and configurations will NOT be deleted.");
-        tv.setTextSize(11.5f);
-        tv.setTextColor(AppTheme.textSecondary());
-        tv.setLineSpacing(dp(2), 1.15f);
-
-        showOledDialog("Reinstall Jellyarr Runtime?", "Clean runtime re-extraction", tv,
-                "REINSTALL", getAccentColor(), () -> {
-                    Toast.makeText(this, I18n.tr("Beginning clean runtime extraction..."), Toast.LENGTH_SHORT).show();
-                    controller.reinstallRuntime(this);
-                }, "CANCEL", null);
     }
 
     // -- State Rendering Logic (NO EMOJIS) --------------------------------------
@@ -2864,18 +2335,6 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private GradientDrawable createRoundedDrawable(int color, int radiusDp) {
         return com.jellyarr.app.ui.Widgets.rounded(this, color, radiusDp);
-    }
-
-    private GradientDrawable createBorderedRoundedDrawable(int bgColor, int borderColor, int strokeWidthPx, int radiusDp) {
-        return com.jellyarr.app.ui.Widgets.roundedBordered(this, bgColor, borderColor, strokeWidthPx, radiusDp);
-    }
-
-    /** One look for every section label in every tab. */
-    private void styleSectionLabel(TextView tv) {
-        tv.setTextSize(11f);
-        tv.setTypeface(UiKit.BOLD);
-        tv.setLetterSpacing(0.08f);
-        tv.setTextColor(AppTheme.textMuted());
     }
 
     private int dp(int value) {
