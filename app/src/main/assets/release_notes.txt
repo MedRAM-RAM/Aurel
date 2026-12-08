@@ -1,4 +1,4 @@
-What's new in 4.20.0
+What's new in 4.21.0
 
-- Cleaner code: removed seven unused icons and an unused diagnostics class, and moved the service state list, the service description class and the automatic torrent re-check to Kotlin.
+- Under the hood: the download history log, the crash and exit diagnostics, and the switch / check box styling moved to Kotlin.
 - No visible change.
