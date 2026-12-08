@@ -1,5 +1,5 @@
-What's new in 4.17.0
+What's new in 4.18.0
 
-- More of the app moved to Kotlin: the Home tab (power and restart circles, crash-loop and reinstall buttons), the side drawer with its swipe gesture, the bottom navigation bar and header, and the service screens (Library, Sonarr, Radarr, Transmission, Prowlarr, Discover) with the "not installed / not running" page.
-- Removed an unused placeholder page.
-- No visible change to the screens; this release only reorganises the code (about 3,500 fewer lines in the main activity since 4.15.0).
+- More of the app moved to Kotlin: the Media storage card (drives, Jellyfin libraries and folders, move / add / remove folder) and the helpers behind the services manager (Radarr / Sonarr / Prowlarr / Transmission API calls, quality profiles, library import, config files, process tools).
+- Service API log lines no longer contain the API key in the address.
+- No other visible change; this release reorganises the code (about 2,900 lines moved out of large Java files).
