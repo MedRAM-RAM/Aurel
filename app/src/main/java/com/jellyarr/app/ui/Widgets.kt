@@ -23,6 +23,7 @@ import android.view.animation.OvershootInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import com.jellyarr.app.AppTheme
 import com.jellyarr.app.I18n
 import com.jellyarr.app.UiKit
@@ -271,6 +272,72 @@ object Widgets {
             addView(content)
         }
         dialog(act, title, null, scroll, "CLOSE", AppTheme.accent(), null, null, null)
+    }
+
+    /** Section label inside a dialog sheet (overline with the 16dp section gap above). */
+    @JvmStatic
+    fun sheetLabel(c: Context, text: String): TextView = UiKit.overline(c, text).apply { setPadding(0, dp(c, 16), 0, dp(c, 6)) }
+
+    /** Key / value line inside an inset box; returns the value view so it can be updated later. */
+    @JvmStatic
+    fun kv(parent: LinearLayout, key: String, value: String, mono: Boolean): TextView {
+        val c = parent.context
+        val r = UiKit.row(c)
+        r.setPadding(0, dp(c, 3), 0, dp(c, 3))
+        r.addView(UiKit.caption(c, key), LinearLayout.LayoutParams(0, -2, 1f))
+        val v = UiKit.text(c, value, 13f, AppTheme.text(), if (mono) android.graphics.Typeface.MONOSPACE else UiKit.MEDIUM)
+        r.addView(v)
+        parent.addView(r)
+        return v
+    }
+
+    /** One value (URL, key, login) with an optional small label pill and a copy button. */
+    @JvmStatic
+    fun copyRow(c: Context, label: String?, value: String, mono: Boolean, copyLabel: String, copyValue: String): View {
+        val row = UiKit.row(c)
+        row.setPadding(0, dp(c, 2), 0, dp(c, 2))
+        if (!label.isNullOrEmpty()) {
+            row.addView(UiKit.text(c, label, 10.5f, AppTheme.onAccentContainer(), UiKit.BOLD).apply {
+                isAllCaps = true
+                isSingleLine = true
+                setPadding(dp(c, 8), dp(c, 2), dp(c, 8), dp(c, 2))
+                background = UiKit.shape(c, AppTheme.accentContainer(), 0, UiKit.R_PILL)
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(c, 8) })
+        }
+        row.addView(UiKit.text(c, value, if (mono) 12.5f else 13f, AppTheme.text(), if (mono) android.graphics.Typeface.MONOSPACE else null).apply {
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+            if (mono) textDirection = View.TEXT_DIRECTION_LTR
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(android.widget.ImageView(c).apply {
+            setImageResource(com.termux.R.drawable.ic_copy)
+            setColorFilter(AppTheme.textSecondary())
+            setPadding(dp(c, 9), dp(c, 9), dp(c, 9), dp(c, 9))
+            background = UiKit.rowRipple(c)
+            contentDescription = "Copy"
+            setOnClickListener { copy(c, copyLabel, copyValue) }
+        }, LinearLayout.LayoutParams(dp(c, 36), dp(c, 36)))
+        return row
+    }
+
+    /** Copies [text] and says so. */
+    @JvmStatic
+    fun copy(c: Context, label: String, text: String) {
+        val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+        android.widget.Toast.makeText(c, I18n.tr("Copied $label to clipboard"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    /** Compact "✕" icon button that dismisses [d]. */
+    @JvmStatic
+    fun closeButton(d: Dialog): View = UiKit.text(d.context, "✕", 16f, AppTheme.textSecondary(), UiKit.MEDIUM).apply {
+        gravity = Gravity.CENTER
+        contentDescription = "Close"
+        isClickable = true
+        isFocusable = true
+        background = UiKit.rowRipple(context)
+        setOnClickListener { d.dismiss() }
+        layoutParams = LinearLayout.LayoutParams(dp(context, 36), dp(context, 36))
     }
 
     /** Size of a folder of the app (links and media folders are not followed). */
