@@ -1,2 +1,4 @@
-What's new in 4.25.0
-- Internal: the Sonarr, Radarr, Prowlarr, Transmission, Trakt lists, Trakt sync and Jellyfin library clients are now Kotlin (about 4,000 lines). No change in behavior.
+What's new in 4.26.0
+- Discover: a new top section, "Latest releases", shows the newest movies that came out, newest first, with their release date.
+- Internal: the shared account, Jellyfin runtime installer, storage drive helper, stack presets, password-reset watcher and the built-in Cloudflare solver are now Kotlin (about 4,000 lines). No change in behavior.
+- Developer skills updated from android/skills.
