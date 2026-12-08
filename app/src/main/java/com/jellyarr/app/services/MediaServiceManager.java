@@ -1404,40 +1404,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         }
     }
 
-    public static boolean deleteRecursive(File f) {
-        if (f == null || (!f.exists() && !com.jellyarr.app.util.Files.isSymlink(f))) return true;
-        // A link is removed as a link: never follow it into the folder it points to.
-        if (com.jellyarr.app.util.Files.isSymlink(f)) return f.delete();
-        try {
-            String canonical = f.getCanonicalPath();
-            File home = TermuxConstants.TERMUX_HOME_DIR.getCanonicalFile();
-            File filesDir = TermuxConstants.TERMUX_FILES_DIR.getCanonicalFile();
-            if (canonical.equals(home.getPath()) || canonical.equals(filesDir.getPath())) {
-                Log.e(TAG, "Refusing recursive deletion of app root directory: " + canonical);
-                return false;
-            }
-            boolean isAllowed = canonical.startsWith(home.getPath() + File.separator) ||
-                                canonical.startsWith(filesDir.getPath() + File.separator);
-            if (!isAllowed) {
-                Log.e(TAG, "Refusing recursive deletion outside permitted app directories: " + canonical);
-                return false;
-            }
-        } catch (Throwable t) {
-            Log.e(TAG, "Cannot canonicalize path for deletion check: " + f.getAbsolutePath());
-            return false;
-        }
-
-        if (f.isDirectory()) {
-            File[] children = f.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    deleteRecursive(child);
-                }
-            }
-        }
-        f.setWritable(true, false);
-        return f.delete();
-    }
+    public static boolean deleteRecursive(File f) { return ServiceFiles.INSTANCE.deleteRecursive(f); }
 
     public void uninstallService(String id, Runnable onComplete) {
         uninstallService(id, false, onComplete);
@@ -1492,50 +1459,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             try { Thread.sleep(300); } catch (InterruptedException ignored) {}
 
             // 2. Eradicate installation & configuration directories
-            ServiceManifest manifest = ms.getManifest();
-            File home = TermuxConstants.TERMUX_HOME_DIR;
-            File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
-
-            // Delete specific executable if outside install dir or in prefix/bin
-            if (manifest.getExecutableOrDllPath() != null) {
-                File exe = new File(manifest.getExecutableOrDllPath());
-                if (exe.exists()) {
-                    exe.delete();
-                }
-            }
-
-            // Delete installDir safely (only if not prefix/bin / prefix / lib / home)
-            if (manifest.getInstallDir() != null) {
-                File installDir = new File(manifest.getInstallDir());
-                if (!installDir.equals(prefix) && !installDir.equals(new File(prefix, "bin"))
-                        && !installDir.equals(new File(prefix, "lib")) && !installDir.equals(home)) {
-                    deleteRecursive(installDir);
-                }
-            }
-
-            // Delete configDir if requested
-            if (purgeConfig && manifest.getConfigDir() != null) {
-                File configDir = new File(manifest.getConfigDir());
-                if (!configDir.equals(home)) {
-                    deleteRecursive(configDir);
-                }
-            }
-
-            // Delete dataDir
-            if (manifest.getDataDir() != null) {
-                File dataDir = new File(manifest.getDataDir());
-                if (!dataDir.equals(home) && !dataDir.equals(manifest.getConfigDir()) && !dataDir.equals(manifest.getInstallDir())) {
-                    deleteRecursive(dataDir);
-                }
-            }
-
-            // Delete logDir
-            if (manifest.getLogDir() != null) {
-                File logDir = new File(manifest.getLogDir());
-                if (!logDir.equals(home) && !logDir.equals(manifest.getConfigDir())) {
-                    deleteRecursive(logDir);
-                }
-            }
+            ServiceFiles.INSTANCE.uninstall(ms.getManifest(), purgeConfig);
 
             // 3. Mark state definitively as NOT_INSTALLED
             ms.setState(ServiceState.NOT_INSTALLED);
@@ -1760,22 +1684,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         }
     }
 
-    private long extractPid(Process p) {
-        if (p == null) return 0;
-        try {
-            java.lang.reflect.Field f = p.getClass().getDeclaredField("pid");
-            f.setAccessible(true);
-            return f.getLong(p);
-        } catch (Throwable ignored) {}
-        try {
-            String str = p.toString();
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("pid=(\\d+)").matcher(str);
-            if (m.find()) {
-                return Long.parseLong(m.group(1));
-            }
-        } catch (Throwable ignored) {}
-        return 0;
-    }
+    private long extractPid(Process p) { return ProcessControl.INSTANCE.pidOf(p); }
 
     public void killProcessByPattern(String pattern) { ProcessTools.killByPattern(pattern); }
 
@@ -1783,136 +1692,12 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
     public static int findPidListeningOnPort(int targetPort) { return ProcessTools.findPidListeningOnPort(targetPort); }
 
-    public boolean reclaimPort(int port, String serviceId) {
-        if (!isPortOccupied(port)) return true;
+    public boolean reclaimPort(int port, String serviceId) { return new PortReclaimer(this).reclaim(port, serviceId); }
 
-        Log.w(TAG, "[PortReclaimer] Port " + port + " is occupied. Reclaiming for " + serviceId + "...");
-
-        // 1. Target by known process name / patterns
-        if (serviceId != null) {
-            killProcessByPattern(serviceId);
-            if ("jellyfin".equalsIgnoreCase(serviceId)) {
-                killProcessByPattern("jellyfin.dll");
-                killProcessByPattern("jellyfin");
-            } else if ("radarr".equalsIgnoreCase(serviceId)) {
-                killProcessByPattern("Radarr.dll");
-                killProcessByPattern("radarr");
-            } else if ("sonarr".equalsIgnoreCase(serviceId)) {
-                killProcessByPattern("Sonarr.dll");
-                killProcessByPattern("sonarr");
-            } else if ("prowlarr".equalsIgnoreCase(serviceId)) {
-                killProcessByPattern("Prowlarr.dll");
-                killProcessByPattern("prowlarr");
-            } else if ("transmission".equalsIgnoreCase(serviceId)) {
-                killProcessByPattern("transmission-daemon");
-            }
-        }
-
-        // 2. Target specific listening PID
-        int listeningPid = findPidListeningOnPort(port);
-        if (listeningPid > 0 && listeningPid != android.os.Process.myPid()) {
-            Log.i(TAG, "[PortReclaimer] Identified PID " + listeningPid + " on port " + port + ". Terminating...");
-            ProcessTools.kill(listeningPid);
-        }
-
-        // 3. Poll for port release up to 2500ms
-        for (int i = 0; i < 10; i++) {
-            try {
-                Thread.sleep(250);
-            } catch (InterruptedException ignored) {}
-            if (!isPortOccupied(port)) {
-                Log.i(TAG, "[PortReclaimer] Port " + port + " released successfully after " + ((i + 1) * 250) + "ms.");
-                return true;
-            }
-        }
-
-        return !isPortOccupied(port);
-    }
-
-    public int reclaimAllZombiePorts() {
-        int reclaimedCount = 0;
-        int[] ports = {8096, 7878, 8989, 9696, 9091};
-        String[] ids = {"jellyfin", "radarr", "sonarr", "prowlarr", "transmission"};
-        for (int i = 0; i < ports.length; i++) {
-            int port = ports[i];
-            String id = ids[i];
-            boolean isManagedRunning = false;
-            if ("jellyfin".equalsIgnoreCase(id)) {
-                JellyfinController jc = JellyfinController.getInstance();
-                isManagedRunning = (jc != null && jc.isRunning());
-            } else {
-                ManagedService ms = getService(id);
-                isManagedRunning = (ms != null && ms.isRunning());
-            }
-            if (!isManagedRunning && isPortOccupied(port)) {
-                if (reclaimPort(port, id)) {
-                    reclaimedCount++;
-                }
-            }
-        }
-        return reclaimedCount;
-    }
+    public int reclaimAllZombiePorts() { return new PortReclaimer(this).reclaimAllZombies(); }
 
     private void stopTransmissionGracefully(Process p, ManagedService ms) {
-        if (ms != null) ms.appendLog("Sending Transmission session-close RPC to flush resume data...");
-        try {
-            String rpcUrl = "http://127.0.0.1:9091/transmission/rpc";
-            HttpURLConnection conn = (HttpURLConnection) new URL(rpcUrl).openConnection();
-            com.jellyarr.app.UnifiedAccount.authorize(conn, appContext);
-            conn.setRequestMethod("POST");
-            conn.setConnectTimeout(1500);
-            conn.setReadTimeout(1500);
-            conn.setDoOutput(true);
-            conn.getOutputStream().write("{\"method\":\"session-close\"}".getBytes(StandardCharsets.UTF_8));
-            int code = conn.getResponseCode();
-            if (code == 409) {
-                String sid = conn.getHeaderField("X-Transmission-Session-Id");
-                conn.disconnect();
-                if (sid != null) {
-                    conn = (HttpURLConnection) new URL(rpcUrl).openConnection();
-                    com.jellyarr.app.UnifiedAccount.authorize(conn, appContext);
-                    conn.setRequestMethod("POST");
-                    conn.setRequestProperty("X-Transmission-Session-Id", sid);
-                    conn.setConnectTimeout(1500);
-                    conn.setReadTimeout(1500);
-                    conn.setDoOutput(true);
-                    conn.getOutputStream().write("{\"method\":\"session-close\"}".getBytes(StandardCharsets.UTF_8));
-                    conn.getResponseCode();
-                    conn.disconnect();
-                }
-            } else {
-                conn.disconnect();
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "Transmission session-close RPC error: " + t.getMessage());
-        }
-
-        // Wait up to 4.5 seconds for transmission-daemon to cleanly write .resume files and exit
-        if (p != null) {
-            try {
-                boolean exited = false;
-                for (int i = 0; i < 45; i++) {
-                    if (!p.isAlive()) {
-                        exited = true;
-                        break;
-                    }
-                    Thread.sleep(100);
-                }
-                if (!exited) {
-                    p.destroy();
-                    for (int i = 0; i < 15; i++) {
-                        if (!p.isAlive()) {
-                            exited = true;
-                            break;
-                        }
-                        Thread.sleep(100);
-                    }
-                    if (!exited) {
-                        p.destroyForcibly();
-                    }
-                }
-            } catch (Throwable ignored) {}
-        }
+        ProcessControl.INSTANCE.stopTransmissionGracefully(appContext, p, ms);
     }
 
     // Config files of the companion services: ServiceConfig.kt
@@ -2474,22 +2259,5 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
     public String getServiceApiKey(String serviceId) { return ArrApi.serviceApiKey(serviceId); }
 
 
-    private static File findExecutableOrDll(File dir, String id) {
-        if (dir == null || !dir.exists() || !dir.isDirectory()) return null;
-        String cap = id.substring(0, 1).toUpperCase(Locale.ROOT) + id.substring(1);
-        File[] files = dir.listFiles();
-        if (files == null) return null;
-        for (File f : files) {
-            if (f.isFile()) {
-                String name = f.getName();
-                if (name.equalsIgnoreCase(cap + ".dll") || name.equalsIgnoreCase(id + ".dll") || name.equalsIgnoreCase(id)) {
-                    return f;
-                }
-            } else if (f.isDirectory() && !f.getName().startsWith(".")) {
-                File found = findExecutableOrDll(f, id);
-                if (found != null) return found;
-            }
-        }
-        return null;
-    }
+    private static File findExecutableOrDll(File dir, String id) { return ServiceFiles.INSTANCE.findExecutableOrDll(dir, id); }
 }
