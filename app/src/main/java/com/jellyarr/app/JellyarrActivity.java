@@ -143,23 +143,11 @@ public final class JellyarrActivity extends AppCompatActivity
 
     // Active tab state (0: Home, 1: Logs, 2: Settings)
     private int activeTab = 0;
-    private View cachedLibraryView;
-    private LibraryTabView libraryTabView;
-    private View cachedSonarrView;
-    private SonarrTabView sonarrTabView;
-    private View cachedRadarrView;
-    private RadarrTabView radarrTabView;
-    private View cachedTransmissionView;
-    private TransmissionTabView transmissionTabView;
     private static final int TAB_RADARR = 10;
     private static final int TAB_TRANSMISSION = 12;
-    private View cachedProwlarrView;
-    private ProwlarrTabView prowlarrTabView;
     private static final int TAB_PROWLARR = 11;
     /** Discover (movies and series to add): the main screen when the media stack is on. */
     private static final int TAB_DISCOVER = 7;
-    private View cachedDiscoverView;
-    private com.jellyarr.app.discover.DiscoverView discoverView;
 
     // Containers
     private LinearLayout rootLayout;
@@ -375,7 +363,7 @@ public final class JellyarrActivity extends AppCompatActivity
         resetBanner().start();
 
         setContentView(I18n.attach(buildMainPixelShell()));
-        schedulePrebuildServiceTabs();
+        screens().schedulePrebuild();
         // Initialize native Chromium in-app Cloudflare solver (headless WebView on port 8191)
         com.jellyarr.app.services.NativeFlareSolver.getInstance().init(this);
         setupSystemBarsAndInsets();
@@ -632,26 +620,13 @@ public final class JellyarrActivity extends AppCompatActivity
         // A Radarr / Sonarr page opened from Discover: Back closes it and returns to Discover.
         if (returnToDiscover && (activeTab == 6 || activeTab == TAB_RADARR)) {
             returnToDiscover = false;
-            if (activeTab == 6 && sonarrTabView != null) sonarrTabView.onBack();
-            if (activeTab == TAB_RADARR && radarrTabView != null) radarrTabView.onBack();
+            screens().onBack(activeTab);
             activeTab = TAB_DISCOVER;
             updateBottomNavSelection();
             renderActiveTab();
             return;
         }
-        if (activeTab == 5 && libraryTabView != null && libraryTabView.onBack()) {
-            return;
-        }
-        if (activeTab == 6 && sonarrTabView != null && sonarrTabView.onBack()) {
-            return;
-        }
-        if (activeTab == TAB_RADARR && radarrTabView != null && radarrTabView.onBack()) {
-            return;
-        }
-        if (activeTab == TAB_TRANSMISSION && transmissionTabView != null && transmissionTabView.onBack()) {
-            return;
-        }
-        if (activeTab == TAB_PROWLARR && prowlarrTabView != null && prowlarrTabView.onBack()) {
+        if (screens().onBack(activeTab)) {
             return;
         }
         if (activeTab == 3 && closeSettingsSection()) {
@@ -764,7 +739,7 @@ public final class JellyarrActivity extends AppCompatActivity
         rootLayout.addView(updateUi().buildBanner());
 
         // Header Bar
-        headerBar = buildHeaderBar();
+        headerBar = com.jellyarr.app.ui.shell.BottomNav.buildHeader(this, () -> sideDrawer().toggle());
         rootLayout.addView(headerBar);
 
         // Slim Non-Intrusive Progress Bar (Small loading indicator right under header)
@@ -828,7 +803,7 @@ public final class JellyarrActivity extends AppCompatActivity
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Floating bottom navigation bar (Menu, Home, Media, Activity, Settings): an overlay above the content.
-        bottomNavLayout = buildBottomNavBar();
+        bottomNavLayout = bottomNav().build();
         bottomNavLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
             if (b - t != ob - ot) {
                 sideDrawer().syncBottomMargin();
@@ -848,141 +823,6 @@ public final class JellyarrActivity extends AppCompatActivity
         return shell;
     }
 
-    private View buildHeaderBar() {
-        LinearLayout rootHeader = new LinearLayout(this);
-        rootHeader.setOrientation(LinearLayout.VERTICAL);
-        rootHeader.setBackgroundColor(getBgColor());
-        rootHeader.setPadding(dp(8), dp(4), dp(20), dp(4));
-
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, dp(2), 0, dp(2));
-
-        // Menu button (opens the drawer) and the screen title: the control-center header
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_menu);
-        logo.setColorFilter(AppTheme.text());
-        logo.setScaleType(ImageView.ScaleType.CENTER);
-        logo.setContentDescription(I18n.tr("Menu"));
-        logo.setClickable(true);
-        logo.setFocusable(true);
-        logo.setBackground(UiKit.rowRipple(this));
-        logo.setOnClickListener(v -> sideDrawer().toggle());
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(44), dp(44));
-        logoParams.setMarginEnd(dp(6));
-        header.addView(logo, logoParams);
-
-        TextView title = new TextView(this);
-        title.setText(I18n.tr("Dashboard"));
-        title.setTextSize(20f);
-        title.setTypeface(UiKit.BOLD);
-        title.setTextColor(AppTheme.text());
-        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-
-        TextView verBadge = new TextView(this);
-        verBadge.setText("v" + com.termux.BuildConfig.VERSION_NAME);
-        verBadge.setTextSize(10);
-        verBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        verBadge.setTextColor(AppTheme.textMuted());
-        header.addView(verBadge);
-
-        rootHeader.addView(header);
-
-        return rootHeader;
-    }
-
-    private LinearLayout buildBottomNavBar() {
-        LinearLayout nav = new LinearLayout(this);
-        nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setGravity(Gravity.CENTER_VERTICAL);
-        // Rounded (not fully pill-shaped) floating bar: reads as one surface on every width and keeps the
-        // selected-item pill visually inside it.
-        nav.setBackground(UiKit.shape(this, AppTheme.card(), AppTheme.outline(), 26));
-        nav.setPadding(dp(6), dp(6), dp(6), dp(6));
-        nav.setElevation(dp(8));
-        nav.setClipToOutline(true);
-        nav.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-        nav.setMinimumHeight(dp(64));
-
-        populateNavTabs(nav);
-        return nav;
-    }
-
-    /** Navigation, ordered by what you do: control the server (Home), acquire (Media: services + downloads),
-     *  inspect (Activity), configure (Settings); the Menu item opens the drawer with the service screens. */
-    private void populateNavTabs(LinearLayout nav) {
-        addNavTab(nav, -1, R.drawable.ic_menu, "Menu");
-        addNavTab(nav, 0, R.drawable.ic_home, "Home");
-        if (isMediaStackEnabled()) {
-            addNavTab(nav, TAB_DISCOVER, R.drawable.ic_discover, "Discover");
-            addNavTab(nav, 1, R.drawable.ic_services, "Media");
-        }
-        // Activity lives in the menu so the bar keeps five destinations.
-        if (!isMediaStackEnabled()) addNavTab(nav, 2, R.drawable.ic_activity, "Activity");
-        addNavTab(nav, 3, R.drawable.ic_settings, "Settings");
-    }
-
-    private void addNavTab(LinearLayout parent, int tabIndex, int iconRes, String label) {
-        LinearLayout tab = new LinearLayout(this);
-        tab.setOrientation(LinearLayout.VERTICAL);
-        tab.setGravity(Gravity.CENTER);
-        tab.setTag(tabIndex);
-        tab.setClickable(true);
-        tab.setFocusable(true);
-        tab.setContentDescription(I18n.tr(label));
-        tab.setPadding(0, dp(4), 0, dp(4));
-        tab.setMinimumHeight(dp(52));
-        tab.setBackground(new android.graphics.drawable.RippleDrawable(
-                ColorStateList.valueOf(AppTheme.withAlpha(AppTheme.accent(), 0x30)), null,
-                UiKit.shape(this, 0xFFFFFFFF, 0, 20)));
-        tab.setOnClickListener(v -> {
-            if (tabIndex == -1) {
-                sideDrawer().toggle();
-                return;
-            }
-            if (activeTab == tabIndex) {
-                onNavTabReselected(tabIndex);
-                return;
-            }
-            if (activeTab != tabIndex) {
-                final long t0 = SystemClock.elapsedRealtime();
-                returnToDiscover = false;
-                activeTab = tabIndex;
-                updateBottomNavSelection();
-                renderActiveTab();
-                final int shown = tabIndex;
-                v.post(() -> Log.i("JellyarrPerf", "tab " + shown + " switch+layout ms=" + (SystemClock.elapsedRealtime() - t0)));
-            }
-        });
-
-        // Active indicator ("pill") that holds the icon.
-        FrameLayout pill = new FrameLayout(this);
-        pill.setTag("pill");
-        ImageView icon = new ImageView(this);
-        icon.setTag("icon");
-        icon.setImageResource(iconRes);
-        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(dp(22), dp(22));
-        iconParams.gravity = Gravity.CENTER;
-        pill.addView(icon, iconParams);
-        tab.addView(pill, new LinearLayout.LayoutParams(dp(52), dp(30)));
-
-        TextView labelView = new TextView(this);
-        labelView.setTag("label");
-        labelView.setText(label);
-        labelView.setTextSize(11f);
-        labelView.setGravity(Gravity.CENTER);
-        labelView.setSingleLine(true);
-        labelView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        labelView.setIncludeFontPadding(false);
-        labelView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(4);
-        tab.addView(labelView, lp);
-
-        parent.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-    }
-
     /**
      * Tapping the item of the screen you are on: inside a Settings section the first tap scrolls to the top and the
      * next one goes back to the Settings list; on the list itself it scrolls to the top.
@@ -992,44 +832,30 @@ public final class JellyarrActivity extends AppCompatActivity
         settingsTab().backOrScrollTop();
     }
 
+    private com.jellyarr.app.ui.shell.BottomNav bottomNav;
+
+    private com.jellyarr.app.ui.shell.BottomNav bottomNav() {
+        if (bottomNav == null) {
+            bottomNav = new com.jellyarr.app.ui.shell.BottomNav(this, new com.jellyarr.app.ui.shell.BottomNav.Host() {
+                @Override public int activeTab() { return activeTab; }
+                @Override public boolean isMediaStackEnabled() { return JellyarrActivity.this.isMediaStackEnabled(); }
+                @Override public boolean isDrawerTab(int tab) { return JellyarrActivity.this.isDrawerTab(tab); }
+                @Override public void toggleDrawer() { sideDrawer().toggle(); }
+                @Override public void switchTo(int tab) {
+                    returnToDiscover = false;
+                    activeTab = tab;
+                    updateBottomNavSelection();
+                    renderActiveTab();
+                }
+                @Override public void reselected(int tab) { onNavTabReselected(tab); }
+            });
+        }
+        return bottomNav;
+    }
+
     private void updateBottomNavSelection() {
         sideDrawer().updateSelection();
-        if (bottomNavLayout == null) return;
-        for (int i = 0; i < bottomNavLayout.getChildCount(); i++) {
-            View child = bottomNavLayout.getChildAt(i);
-            if (!(child instanceof LinearLayout)) continue;
-            LinearLayout tab = (LinearLayout) child;
-            View pill = tab.findViewWithTag("pill");
-            ImageView icon = tab.findViewWithTag("icon");
-            TextView label = tab.findViewWithTag("label");
-            Object tagVal = tab.getTag();
-            int tabIndex = (tagVal instanceof Integer) ? (Integer) tagVal : i;
-
-            boolean selected = (tabIndex == activeTab) || (tabIndex == -1 && isDrawerTab(activeTab));
-            boolean wasSelected = Boolean.TRUE.equals(tab.getTag(R.id.nav_selected_state));
-            tab.setTag(R.id.nav_selected_state, selected);
-            tab.setSelected(selected);
-            if (pill != null) {
-                pill.setBackground(selected ? createRoundedDrawable(AppTheme.accentContainer(), dp(15)) : null);
-                // Only the item that just became selected animates; the others stay still.
-                if (selected && !wasSelected) {
-                    pill.setScaleX(0.6f);
-                    pill.setAlpha(0.6f);
-                    pill.animate().scaleX(1f).alpha(1f).setDuration(180).start();
-                } else {
-                    pill.animate().cancel();
-                    pill.setScaleX(1f);
-                    pill.setAlpha(1f);
-                }
-            }
-            if (icon != null) {
-                icon.setColorFilter(selected ? AppTheme.onAccentContainer() : AppTheme.textSecondary());
-            }
-            if (label != null) {
-                label.setTextColor(selected ? AppTheme.text() : AppTheme.textMuted());
-                label.setTypeface(Typeface.create("sans-serif-medium", selected ? Typeface.BOLD : Typeface.NORMAL));
-            }
-        }
+        if (bottomNavLayout != null) bottomNav().updateSelection();
     }
 
     /** True while a Radarr / Sonarr page opened from Discover is shown: Back then returns to Discover. */
@@ -1042,214 +868,36 @@ public final class JellyarrActivity extends AppCompatActivity
     public void openFromDiscover(boolean movie, int id) {
         if (id <= 0) return;
         int tab = movie ? TAB_RADARR : 6;
-        ensureServiceTab(tab);
-        if (movie && radarrTabView != null) radarrTabView.showMovie(id);
-        if (!movie && sonarrTabView != null) sonarrTabView.showSeries(id);
+        screens().showTitle(movie, id);
         returnToDiscover = true;
         activeTab = tab;
         updateBottomNavSelection();
         renderActiveTab();
     }
 
-    // -- Tab View Router (Cached & Zero-Recreation) ---------------------------
+    // -- Service screens and the "not running" gate: ui/shell/ServiceScreens.kt --------------------
 
-    /** Builds a service screen the first time it is needed and adds it under the setup overlay. */
-    private void ensureServiceTab(int tab) {
-        View v = null;
-        if (tab == 5 && libraryTabView == null) {
-            libraryTabView = new LibraryTabView(this);
-            v = cachedLibraryView = libraryTabView.getView();
-        } else if (tab == 6 && sonarrTabView == null) {
-            sonarrTabView = new SonarrTabView(this);
-            v = cachedSonarrView = sonarrTabView.getView();
-        } else if (tab == TAB_RADARR && radarrTabView == null) {
-            radarrTabView = new RadarrTabView(this);
-            v = cachedRadarrView = radarrTabView.getView();
-        } else if (tab == TAB_TRANSMISSION && transmissionTabView == null) {
-            transmissionTabView = new TransmissionTabView(this);
-            transmissionTabView.setCenterView(downloadCenter().build(), downloadCenter()::refresh);
-            v = cachedTransmissionView = transmissionTabView.getView();
-        } else if (tab == TAB_PROWLARR && prowlarrTabView == null) {
-            prowlarrTabView = new ProwlarrTabView(this);
-            v = cachedProwlarrView = prowlarrTabView.getView();
-        } else if (tab == TAB_DISCOVER && discoverView == null) {
-            discoverView = new com.jellyarr.app.discover.DiscoverView(this);
-            v = cachedDiscoverView = discoverView.getView();
+    private com.jellyarr.app.ui.shell.ServiceScreens screens;
+
+    private com.jellyarr.app.ui.shell.ServiceScreens screens() {
+        if (screens == null) {
+            screens = new com.jellyarr.app.ui.shell.ServiceScreens(this, new com.jellyarr.app.ui.shell.ServiceScreens.Host() {
+                @Override public FrameLayout content() { return contentContainer; }
+                @Override public View setupOverlay() { return setupOverlayView; }
+                @Override public boolean isSetupShowing() { return JellyarrActivity.this.isSetupShowing(); }
+                @Override public int bottomInset() { return floatingNavInset(); }
+                @Override public JellyfinController controller() { return controller; }
+                @Override public View buildDownloadCenter() { return downloadCenter().build(); }
+                @Override public void refreshDownloadCenter() { downloadCenter().refresh(); }
+                @Override public void showInstall(ManagedService svc) { showServiceInstallCompatibilityDialog(svc); }
+                @Override public void startJellyfin() { triggerServerAction(JellyfinServerService.ACTION_START); }
+            });
         }
-        if (v == null || contentContainer == null) return;
-        v.setVisibility(View.GONE);
-        int idx = setupOverlayView != null ? contentContainer.indexOfChild(setupOverlayView) : -1;
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        if (idx >= 0) contentContainer.addView(v, idx, lp); else contentContainer.addView(v, lp);
-        I18n.attach(v);
-    }
-
-    // -- Service gate: a service screen opened while its service is missing or stopped -----------------
-
-    private LinearLayout serviceGateView;
-    private String serviceGateKey = "";
-    private final Runnable serviceGatePoll = this::updateServiceGate;
-
-    private static String serviceIdForTab(int tab) {
-        if (tab == 5) return "jellyfin";
-        if (tab == 6) return "sonarr";
-        if (tab == TAB_RADARR) return "radarr";
-        if (tab == TAB_TRANSMISSION) return "transmission";
-        if (tab == TAB_PROWLARR) return "prowlarr";
-        return null;
-    }
-
-    private View serviceTabViewFor(int tab) {
-        if (tab == 5) return cachedLibraryView;
-        if (tab == 6) return cachedSonarrView;
-        if (tab == TAB_RADARR) return cachedRadarrView;
-        if (tab == TAB_TRANSMISSION) return cachedTransmissionView;
-        if (tab == TAB_PROWLARR) return cachedProwlarrView;
-        return null;
-    }
-
-    /** 0 = ready, 1 = not installed, 2 = stopped, 3 = starting, 4 = blocked. */
-    private int serviceGateState(String sid) {
-        try {
-            if ("jellyfin".equals(sid)) {
-                JellyfinController.State js = controller != null ? controller.getState() : JellyfinController.State.STOPPED;
-                if (js == JellyfinController.State.RUNNING) return 0;
-                if (js == JellyfinController.State.STARTING || js == JellyfinController.State.INITIALIZING) return 3;
-                return 2;
-            }
-            ManagedService svc = MediaServiceManager.getInstance(this).getService(sid);
-            if (svc == null) return 1;
-            if (svc.isBlocked()) return 4;
-            if (!svc.isInstalled()) return 1;
-            if (svc.isRunning()) return 0;
-            if (svc.isStarting() || svc.getState() == com.jellyarr.app.model.ServiceState.RECOVERING) return 3;
-            return 2;
-        } catch (Throwable t) {
-            return 0;
-        }
-    }
-
-    /**
-     * A service screen only shows its settings while the service is installed and running. Otherwise it shows one
-     * clear message with the action that fixes it: install, or start. The screen comes back by itself once ready.
-     */
-    private void updateServiceGate() {
-        mainHandler.removeCallbacks(serviceGatePoll);
-        if (contentContainer == null) return;
-        String sid = serviceIdForTab(activeTab);
-        boolean overlay = isSetupShowing();
-        int state = (sid == null || overlay) ? 0 : serviceGateState(sid);
-        View tabView = serviceTabViewFor(activeTab);
-        if (state == 0) {
-            boolean wasGated = serviceGateView != null && serviceGateView.getVisibility() == View.VISIBLE;
-            if (serviceGateView != null) serviceGateView.setVisibility(View.GONE);
-            serviceGateKey = "";
-            if (sid != null && tabView != null && !overlay) {
-                tabView.setVisibility(View.VISIBLE);
-                if (wasGated) {
-                    if (activeTab == 5 && libraryTabView != null) libraryTabView.refresh();
-                    else if (activeTab == 6 && sonarrTabView != null) sonarrTabView.refresh();
-                    else if (activeTab == TAB_RADARR && radarrTabView != null) radarrTabView.refresh();
-                    else if (activeTab == TAB_TRANSMISSION && transmissionTabView != null) transmissionTabView.refresh();
-                    else if (activeTab == TAB_PROWLARR && prowlarrTabView != null) prowlarrTabView.refresh();
-                }
-            }
-            return;
-        }
-        if (tabView != null) tabView.setVisibility(View.GONE);
-        if (serviceGateView == null) {
-            serviceGateView = UiKit.column(this);
-            serviceGateView.setGravity(Gravity.CENTER);
-            serviceGateView.setBackgroundColor(getBgColor());
-            serviceGateView.setClickable(true);
-            int idx = setupOverlayView != null ? contentContainer.indexOfChild(setupOverlayView) : -1;
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
-            if (idx >= 0) contentContainer.addView(serviceGateView, idx, lp); else contentContainer.addView(serviceGateView, lp);
-        }
-        serviceGateView.setVisibility(View.VISIBLE);
-        serviceGateView.bringToFront();
-        if (setupOverlayView != null) setupOverlayView.bringToFront();
-        serviceGateView.setPadding(dp(32), dp(24), dp(32), floatingNavInset() + dp(24));
-
-        String key = sid + ":" + state;
-        if (!key.equals(serviceGateKey)) {
-            serviceGateKey = key;
-            serviceGateView.removeAllViews();
-            ManagedService gs = "jellyfin".equals(sid) ? null : MediaServiceManager.getInstance(this).getService(sid);
-            String name = gs != null ? gs.getDisplayName()
-                    : sid.substring(0, 1).toUpperCase(Locale.ROOT) + sid.substring(1);
-
-            ImageView logo = new ImageView(this);
-            logo.setImageResource(getServiceIconRes(sid));
-            logo.setAlpha(state == 3 ? 1f : 0.55f);
-            serviceGateView.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
-
-            TextView title = UiKit.title(this, name);
-            title.setGravity(Gravity.CENTER);
-            title.setPadding(0, dp(16), 0, dp(6));
-            serviceGateView.addView(title, new LinearLayout.LayoutParams(-2, -2));
-
-            String msg;
-            if (state == 1) msg = I18n.tr("Not installed. Tap to install it.");
-            else if (state == 2) msg = I18n.tr("Not running. Tap to start it.");
-            else if (state == 3) msg = I18n.tr("Starting… this screen opens by itself when it is ready.");
-            else msg = I18n.tr("This service is not compatible with this phone.");
-            TextView body = UiKit.body(this, msg);
-            body.setGravity(Gravity.CENTER);
-            serviceGateView.addView(body, new LinearLayout.LayoutParams(-2, -2));
-
-            if (state == 3) {
-                ProgressBar pb = new ProgressBar(this);
-                pb.setIndeterminate(true);
-                pb.setIndeterminateTintList(ColorStateList.valueOf(AppTheme.accent()));
-                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(28), dp(28));
-                plp.topMargin = dp(20);
-                serviceGateView.addView(pb, plp);
-            } else if (state == 1 || state == 2) {
-                final String id = sid;
-                Button action = UiKit.primary(this, buttonLabel(state == 1 ? "INSTALL" : "START"), v -> {
-                    if (state == 1) {
-                        ManagedService svc = MediaServiceManager.getInstance(this).getService(id);
-                        if (svc != null) showServiceInstallCompatibilityDialog(svc);
-                    } else if ("jellyfin".equals(id)) {
-                        triggerServerAction(JellyfinServerService.ACTION_START);
-                    } else {
-                        MediaServiceManager.getInstance(this).startService(id);
-                    }
-                    mainHandler.postDelayed(this::updateServiceGate, 600);
-                });
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(200), dp(44));
-                blp.topMargin = dp(20);
-                serviceGateView.addView(action, blp);
-                serviceGateView.setOnClickListener(v -> action.performClick());
-            }
-            I18n.attach(serviceGateView);
-        }
-        if (state == 1 || state == 2) {
-            // the whole screen is the button; keep watching in case the service is started elsewhere
-            mainHandler.postDelayed(serviceGatePoll, 2500);
-        } else {
-            serviceGateView.setOnClickListener(null);
-            mainHandler.postDelayed(serviceGatePoll, 1200);
-        }
-    }
-
-    private int prebuildStep = 0;
-
-    /** After start-up, builds the remaining service screens one at a time while the UI is idle. */
-    private void schedulePrebuildServiceTabs() {
-        final int[] order = {6, TAB_RADARR, TAB_TRANSMISSION, TAB_PROWLARR, 5};
-        if (prebuildStep >= order.length) return;
-        mainHandler.postDelayed(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            if (prebuildStep < order.length) ensureServiceTab(order[prebuildStep++]);
-            schedulePrebuildServiceTabs();
-        }, 700);
+        return screens;
     }
 
     private void renderActiveTab() {
-        ensureServiceTab(activeTab);
+        screens().ensure(activeTab);
         updateBottomNavSelection();
 
         if (isSetupShowing()) {
@@ -1272,17 +920,7 @@ public final class JellyarrActivity extends AppCompatActivity
         if (cachedActivityView != null) cachedActivityView.setVisibility(activeTab == 2 ? View.VISIBLE : View.GONE);
         if (cachedSettingsView != null) cachedSettingsView.setVisibility(activeTab == 3 ? View.VISIBLE : View.GONE);
         if (cachedLogsView != null) cachedLogsView.setVisibility(activeTab == 4 ? View.VISIBLE : View.GONE);
-        if (cachedLibraryView != null) cachedLibraryView.setVisibility(activeTab == 5 ? View.VISIBLE : View.GONE);
-        if (cachedSonarrView != null) cachedSonarrView.setVisibility(activeTab == 6 ? View.VISIBLE : View.GONE);
-        if (cachedRadarrView != null) cachedRadarrView.setVisibility(activeTab == TAB_RADARR ? View.VISIBLE : View.GONE);
-        if (cachedTransmissionView != null) cachedTransmissionView.setVisibility(activeTab == TAB_TRANSMISSION ? View.VISIBLE : View.GONE);
-        if (cachedProwlarrView != null) cachedProwlarrView.setVisibility(activeTab == TAB_PROWLARR ? View.VISIBLE : View.GONE);
-        if (cachedDiscoverView != null) {
-            boolean show = activeTab == TAB_DISCOVER;
-            if (show && cachedDiscoverView.getVisibility() != View.VISIBLE && discoverView != null) discoverView.refresh();
-            cachedDiscoverView.setVisibility(show ? View.VISIBLE : View.GONE);
-        }
-        updateServiceGate();
+        screens().applyVisibility(activeTab);
 
         if (activeTab == 0) {
             if (homeDashboard != null) homeDashboard.refresh();
@@ -1303,17 +941,11 @@ public final class JellyarrActivity extends AppCompatActivity
                 uMgr.checkForUpdates(this, false);
             }
             refreshUpdateUI();
-        } else if (activeTab == 5) {
-            if (libraryTabView != null) libraryTabView.refresh();
-        } else if (activeTab == 6) {
-            if (sonarrTabView != null) sonarrTabView.refresh();
-        } else if (activeTab == TAB_RADARR) {
-            if (radarrTabView != null) radarrTabView.refresh();
+        } else if (activeTab == 5 || activeTab == 6 || activeTab == TAB_RADARR || activeTab == TAB_PROWLARR) {
+            screens().onShown(activeTab);
         } else if (activeTab == TAB_TRANSMISSION) {
-            if (transmissionTabView != null) transmissionTabView.refresh();
+            screens().onShown(activeTab);
             // the download-center poller is (re)scheduled once, below
-        } else if (activeTab == TAB_PROWLARR) {
-            if (prowlarrTabView != null) prowlarrTabView.refresh();
         } else if (activeTab == 4) {
             if (consoleTab != null) consoleTab.onShown();
         }
@@ -1583,10 +1215,6 @@ public final class JellyarrActivity extends AppCompatActivity
         com.jellyarr.app.ui.ServiceLooks.applyTileState(icon, category, brand);
     }
 
-    private int getServiceIconRes(String serviceId) {
-        return com.jellyarr.app.ui.ServiceLooks.iconRes(serviceId);
-    }
-
     // -- System console: ui/logs/ConsoleTab.kt; download center: ui/downloads/DownloadCenter.kt ----
 
     private com.jellyarr.app.ui.logs.ConsoleTab consoleTab;
@@ -1632,10 +1260,9 @@ public final class JellyarrActivity extends AppCompatActivity
 
     private void refreshBottomNavBar() {
         if (bottomNavLayout == null) return;
-        bottomNavLayout.removeAllViews();
-        populateNavTabs(bottomNavLayout);
+        bottomNav().rebuild();
         sideDrawer().rebuildItems();
-        updateBottomNavSelection();
+        sideDrawer().updateSelection();
     }
 
     // -- Side drawer and swipe gesture: ui/shell/SideDrawer.kt --------------------------------------
@@ -2061,10 +1688,6 @@ public final class JellyarrActivity extends AppCompatActivity
             b.draw(canvas);
             canvas.restore();
         }
-    }
-
-    private GradientDrawable createRoundedDrawable(int color, int radiusDp) {
-        return com.jellyarr.app.ui.Widgets.rounded(this, color, radiusDp);
     }
 
     private int dp(int value) {
