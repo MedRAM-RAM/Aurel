@@ -1777,154 +1777,11 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         return 0;
     }
 
-    public void killProcessByPattern(String pattern) {
-        if (pattern == null || pattern.isEmpty()) return;
-        try {
-            int myPid = android.os.Process.myPid();
-            File procDir = new File("/proc");
-            File[] files = procDir.listFiles();
-            if (files == null) return;
-            byte[] buf = new byte[2048];
-            for (File file : files) {
-                if (!file.isDirectory()) continue;
-                String name = file.getName();
-                if (!name.matches("\\d+")) continue;
-                int pid;
-                try {
-                    pid = Integer.parseInt(name);
-                } catch (NumberFormatException ignored) {
-                    continue;
-                }
-                if (pid == myPid) continue;
+    public void killProcessByPattern(String pattern) { ProcessTools.killByPattern(pattern); }
 
-                File cmdlineFile = new File(file, "cmdline");
-                if (!cmdlineFile.exists() || !cmdlineFile.canRead()) continue;
+    public long findPidByPattern(String pattern) { return ProcessTools.findPidByPattern(pattern); }
 
-                int read = 0;
-                try (FileInputStream fis = new FileInputStream(cmdlineFile)) {
-                    read = fis.read(buf);
-                } catch (Throwable ignored) {}
-
-                if (read <= 0) continue;
-                String cmdline = new String(buf, 0, read, StandardCharsets.UTF_8).replace('\0', ' ');
-                if (cmdline.toLowerCase(Locale.ROOT).contains(pattern.toLowerCase(Locale.ROOT))) {
-                    Log.i(TAG, "[ProcessTerminator] Terminating matching PID " + pid + " (" + pattern + "): " + cmdline);
-                    try {
-                        android.os.Process.sendSignal(pid, 15);
-                    } catch (Throwable ignored) {}
-                    try {
-                        android.os.Process.killProcess(pid);
-                    } catch (Throwable ignored) {}
-                    try {
-                        android.os.Process.sendSignal(pid, 9);
-                    } catch (Throwable ignored) {}
-                    try {
-                        java.lang.Runtime.getRuntime().exec(new String[]{"/system/bin/kill", "-9", String.valueOf(pid)});
-                    } catch (Throwable ignored) {}
-                }
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "Error in killProcessByPattern for " + pattern + ": " + t.getMessage());
-        }
-    }
-
-    public long findPidByPattern(String pattern) {
-        if (pattern == null || pattern.isEmpty()) return 0;
-        try {
-            int myPid = android.os.Process.myPid();
-            File procDir = new File("/proc");
-            File[] files = procDir.listFiles();
-            if (files == null) return 0;
-            byte[] buf = new byte[2048];
-            for (File file : files) {
-                if (!file.isDirectory()) continue;
-                String name = file.getName();
-                if (!name.matches("\\d+")) continue;
-                int pid;
-                try {
-                    pid = Integer.parseInt(name);
-                } catch (NumberFormatException ignored) {
-                    continue;
-                }
-                if (pid == myPid) continue;
-
-                File cmdlineFile = new File(file, "cmdline");
-                if (!cmdlineFile.exists() || !cmdlineFile.canRead()) continue;
-
-                int read = 0;
-                try (FileInputStream fis = new FileInputStream(cmdlineFile)) {
-                    read = fis.read(buf);
-                } catch (Throwable ignored) {}
-
-                if (read <= 0) continue;
-                String cmdline = new String(buf, 0, read, StandardCharsets.UTF_8).replace('\0', ' ');
-                if (cmdline.toLowerCase(Locale.ROOT).contains(pattern.toLowerCase(Locale.ROOT))) {
-                    return pid;
-                }
-            }
-        } catch (Throwable ignored) {}
-        return 0;
-    }
-
-    public static int findPidListeningOnPort(int targetPort) {
-        String hexPort = String.format(Locale.ROOT, "%04X", targetPort);
-        Set<String> inodes = new HashSet<>();
-
-        for (String tcpPath : new String[]{"/proc/net/tcp", "/proc/net/tcp6"}) {
-            File tcpFile = new File(tcpPath);
-            if (!tcpFile.exists() || !tcpFile.canRead()) continue;
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(tcpFile), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    line = line.trim();
-                    String[] tokens = line.split("\\s+");
-                    if (tokens.length >= 10) {
-                        String localAddr = tokens[1];
-                        String state = tokens[3];
-                        if ("0A".equalsIgnoreCase(state) && localAddr.toUpperCase(Locale.ROOT).endsWith(":" + hexPort)) {
-                            String inode = tokens[9];
-                            if (!"0".equals(inode)) {
-                                inodes.add(inode);
-                            }
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {}
-        }
-
-        if (inodes.isEmpty()) return 0;
-
-        int myPid = android.os.Process.myPid();
-        File procDir = new File("/proc");
-        File[] procFiles = procDir.listFiles();
-        if (procFiles == null) return 0;
-
-        for (File f : procFiles) {
-            if (!f.isDirectory()) continue;
-            String name = f.getName();
-            if (!name.matches("\\d+")) continue;
-            int pid;
-            try {
-                pid = Integer.parseInt(name);
-            } catch (Exception ignored) { continue; }
-            if (pid == myPid) continue;
-
-            File fdDir = new File(f, "fd");
-            File[] fds = fdDir.listFiles();
-            if (fds == null) continue;
-            for (File fd : fds) {
-                try {
-                    String target = Os.readlink(fd.getAbsolutePath());
-                    for (String inode : inodes) {
-                        if (target != null && target.contains("socket:[" + inode + "]")) {
-                            return pid;
-                        }
-                    }
-                } catch (Throwable ignored) {}
-            }
-        }
-        return 0;
-    }
+    public static int findPidListeningOnPort(int targetPort) { return ProcessTools.findPidListeningOnPort(targetPort); }
 
     public boolean reclaimPort(int port, String serviceId) {
         if (!isPortOccupied(port)) return true;
@@ -1955,12 +1812,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
         int listeningPid = findPidListeningOnPort(port);
         if (listeningPid > 0 && listeningPid != android.os.Process.myPid()) {
             Log.i(TAG, "[PortReclaimer] Identified PID " + listeningPid + " on port " + port + ". Terminating...");
-            try {
-                android.os.Process.sendSignal(listeningPid, 15);
-                android.os.Process.killProcess(listeningPid);
-                android.os.Process.sendSignal(listeningPid, 9);
-                java.lang.Runtime.getRuntime().exec(new String[]{"/system/bin/kill", "-9", String.valueOf(listeningPid)});
-            } catch (Throwable ignored) {}
+            ProcessTools.kill(listeningPid);
         }
 
         // 3. Poll for port release up to 2500ms
