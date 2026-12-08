@@ -6152,15 +6152,7 @@ public final class JellyarrActivity extends AppCompatActivity
 
     /** Transparent window (the content draws its own rounded card), themed dim, width fraction of the screen. */
     private void applyDialogWindow(Dialog d, float widthFraction) {
-        Window w = d.getWindow();
-        if (w == null) return;
-        w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        w.setDimAmount(AppTheme.isDark() ? 0.85f : 0.5f);
-        WindowManager.LayoutParams wlp = new WindowManager.LayoutParams();
-        wlp.copyFrom(w.getAttributes());
-        wlp.width = (int) (getResources().getDisplayMetrics().widthPixels * widthFraction);
-        wlp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-        w.setAttributes(wlp);
+        com.jellyarr.app.ui.Widgets.applyDialogWindow(d, widthFraction);
     }
 
     private void openServiceWeb(ManagedService svc) {
@@ -7050,64 +7042,7 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private Dialog showOledDialog(String title, String subtitle, View contentView, String posText, int posColor, Runnable onPos, String negText, Runnable onNeg) {
-        Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-
-        LinearLayout root = UiKit.column(this);
-        root.setPadding(dp(20), dp(20), dp(20), dp(16));
-        root.setBackground(UiKit.shape(this, AppTheme.card(), AppTheme.outline(), UiKit.R_CARD));
-
-        TextView titleTv = UiKit.title(this, title);
-        root.addView(titleTv);
-
-        if (subtitle != null && !subtitle.isEmpty()) {
-            TextView subTv = UiKit.caption(this, subtitle);
-            subTv.setPadding(0, dp(4), 0, 0);
-            root.addView(subTv);
-        }
-
-        if (contentView != null) {
-            ViewGroup.LayoutParams given = contentView.getLayoutParams();
-            LinearLayout.LayoutParams clp = given instanceof LinearLayout.LayoutParams
-                    ? (LinearLayout.LayoutParams) given
-                    : given != null ? new LinearLayout.LayoutParams(given) : new LinearLayout.LayoutParams(-1, -2);
-            clp.topMargin = Math.max(clp.topMargin, dp(14));
-            root.addView(contentView, clp);
-        }
-
-        // Actions aligned to the end: secondary (outlined) then primary (filled in the requested colour)
-        LinearLayout btnRow = UiKit.row(this);
-        btnRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams btnRowLp = new LinearLayout.LayoutParams(-1, -2);
-        btnRowLp.topMargin = dp(18);
-        btnRow.setLayoutParams(btnRowLp);
-
-        if (negText != null) {
-            Button btnNeg = UiKit.outline(this, buttonLabel(negText), v -> {
-                d.dismiss();
-                if (onNeg != null) onNeg.run();
-            });
-            btnNeg.setTextSize(13f);
-            btnRow.addView(btnNeg, new LinearLayout.LayoutParams(-2, dp(40)));
-        }
-
-        if (posText != null) {
-            int fill = posColor == 0 ? AppTheme.accent() : posColor;
-            Button btnPos = UiKit.button(this, buttonLabel(posText), fill, AppTheme.contrastOn(fill), 0, v -> {
-                d.dismiss();
-                if (onPos != null) onPos.run();
-            });
-            btnPos.setTextSize(13f);
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, dp(40));
-            if (negText != null) plp.setMarginStart(dp(8));
-            btnRow.addView(btnPos, plp);
-        }
-
-        if (negText != null || posText != null) root.addView(btnRow);
-        d.setContentView(I18n.attach(root));
-        applyDialogWindow(d, 0.90f);
-        safeShow(d);
-        return d;
+        return com.jellyarr.app.ui.Widgets.dialog(this, title, subtitle, contentView, posText, posColor, onPos, negText, onNeg);
     }
 
     private TaskProgressDialog showOledProgressDialog(String title, String initialMessage) {
@@ -10707,15 +10642,7 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private void showDialogWithView(String title, View content) {
-        if (content.getParent() instanceof ViewGroup) {
-            ((ViewGroup) content.getParent()).removeView(content);
-        }
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setPadding(0, dp(4), 0, 0);
-        scroll.addView(content);
-
-        showOledDialog(title, null, scroll, "CLOSE", getAccentColor(), null, null, null);
+        com.jellyarr.app.ui.Widgets.dialogWithView(this, title, content);
     }
 
     private void showTranscodingBenchmarksDialog() {
@@ -10857,11 +10784,7 @@ public final class JellyarrActivity extends AppCompatActivity
 
     /** Settings sections now live on their own page: a single always-open card (no folded list inside). */
     private LinearLayout buildCollapsibleCard(String titleText, String subtitleText, View contentContainer, boolean initiallyExpanded) {
-        LinearLayout card = UiKit.card(this);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-        contentContainer.setVisibility(View.VISIBLE);
-        card.addView(contentContainer);
-        return card;
+        return com.jellyarr.app.ui.Widgets.card(this, contentContainer);
     }
 
     private View buildSpecRow(String label, String value) {
@@ -11745,37 +11668,7 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private long calculateDirSize(File dir) {
-        if (dir == null || !dir.exists()) return 0;
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && java.nio.file.Files.isSymbolicLink(dir.toPath())) {
-                return 0;
-            }
-        } catch (Throwable ignored) {}
-        if (dir.isFile()) return dir.length();
-        String absPath = dir.getAbsolutePath();
-        if (absPath.startsWith("/storage") || absPath.startsWith("/mnt") || absPath.contains("/JellyarrMedia") || absPath.contains("/FishbowlMedia")) {
-            return 0;
-        }
-        File[] files = dir.listFiles();
-        if (files == null) return 0;
-        long size = 0;
-        for (File f : files) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && java.nio.file.Files.isSymbolicLink(f.toPath())) {
-                    continue;
-                }
-            } catch (Throwable ignored) {}
-            String path = f.getAbsolutePath();
-            if (path.startsWith("/storage") || path.startsWith("/mnt") || path.contains("/JellyarrMedia") || path.contains("/FishbowlMedia") || f.getName().equals("storage") || f.getName().equals("JellyarrMedia")) {
-                continue;
-            }
-            if (f.isFile()) {
-                size += f.length();
-            } else if (f.isDirectory()) {
-                size += calculateDirSize(f);
-            }
-        }
-        return size;
+        return com.jellyarr.app.ui.Widgets.dirSize(dir);
     }
 
     private View buildRuntimeStatusItem() {
@@ -12406,79 +12299,20 @@ public final class JellyarrActivity extends AppCompatActivity
     // tonal (accent container), outlined (neutral) or tinted. Shape: UiKit 12dp button radius.
 
     /** Returns {fill, textColor, strokeColor, strokeWidthPx} for the requested look. */
-    private int[] resolveButtonStyle(int bg, int fg) {
-        if (bg == Color.WHITE) bg = AppTheme.accent();          // legacy "primary" white button
-        if (bg == Color.BLACK) bg = AppTheme.card();
-        if (fg == Color.WHITE) fg = AppTheme.text();
-        if (fg == Color.BLACK) fg = AppTheme.onAccent();
-
-        int card = AppTheme.card(), inner = AppTheme.inner(), page = AppTheme.bg();
-        boolean neutral = bg == card || bg == inner || bg == page || bg == AppTheme.outline() || bg == Color.TRANSPARENT;
-        boolean container = bg == AppTheme.accentContainer() || bg == AppTheme.dangerContainer()
-                || bg == AppTheme.successContainer() || bg == AppTheme.warningContainer();
-
-        if (neutral) {
-            if (fg == AppTheme.accent()) {
-                // Tonal button: accent container with on-container text.
-                return new int[]{AppTheme.accentContainer(), AppTheme.onAccentContainer(), 0, 0};
-            }
-            // Outlined button: transparent fill, 1dp outline.
-            return new int[]{Color.TRANSPARENT, fg, AppTheme.outlineStrong(), Math.max(1, dp(1))};
-        }
-        if (container || Color.alpha(bg) < 255) {
-            // Tonal / tinted: keep the caller's semantic text colour.
-            return new int[]{bg, fg, 0, 0};
-        }
-        // Filled: guarantee a readable label whatever the fill is (accent, danger, brand colour).
-        return new int[]{bg, AppTheme.contrastOn(bg), 0, 0};
-    }
-
-    /** Button shape shared with UiKit: 12dp radius, ripple masked to the full shape (outlined buttons included). */
     private Drawable buttonBackground(int fill, int stroke, int strokeWidthPx, int rippleColor) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(fill);
-        shape.setCornerRadius(dp(UiKit.R_INNER));
-        if (strokeWidthPx > 0) shape.setStroke(strokeWidthPx, stroke);
-        GradientDrawable mask = new GradientDrawable();
-        mask.setColor(AppTheme.text());
-        mask.setCornerRadius(dp(UiKit.R_INNER));
-        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(rippleColor), shape, mask);
+        return com.jellyarr.app.ui.Widgets.buttonBackground(this, fill, stroke, strokeWidthPx, rippleColor);
     }
 
-    /** Applies colours + pill background to a button according to {@link #resolveButtonStyle}. */
     private void applyM3Colors(Button b, int bg, int fg) {
-        int[] st = resolveButtonStyle(bg, fg);
-        b.setTextColor(st[1]);
-        // M3 state layer: 12% of the content colour on press.
-        b.setBackground(buttonBackground(st[0], st[2], st[3], colorWithAlpha(st[1], 40)));
+        com.jellyarr.app.ui.Widgets.applyColors(b, bg, fg);
     }
 
     private void attachPressMotion(Button b) {
-        b.setOnTouchListener((v, event) -> {
-            if (!v.isEnabled()) return false;
-            int action = event.getAction();
-            if (action == android.view.MotionEvent.ACTION_DOWN) {
-                v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(70)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            } else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
-                v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(140)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
-            }
-            return false; // never swallow the click
-        });
+        com.jellyarr.app.ui.Widgets.attachPressMotion(b);
     }
 
     private void baseButtonMetrics(Button b, float sizeSp, float letterSpacing) {
-        b.setTextSize(sizeSp);
-        b.setLetterSpacing(letterSpacing);
-        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setMinHeight(0);
-        b.setMinimumHeight(0);
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setGravity(Gravity.CENTER);
-        b.setIncludeFontPadding(false);
-        b.setStateListAnimator(null);
+        com.jellyarr.app.ui.Widgets.baseMetrics(b, sizeSp, letterSpacing);
     }
 
     private Button createPillCopyButton() {
@@ -12496,90 +12330,24 @@ public final class JellyarrActivity extends AppCompatActivity
         return btn;
     }
 
-    private static final Set<String> LABEL_ACRONYMS = new HashSet<>(java.util.Arrays.asList(
-            "OK", "API", "URL", "URLS", "LAN", "IP", "UI", "PIN", "DB", "TV", "USB", "OTG", "OTA", "SHA", "HTTP",
-            "CPU", "GPU", "RAM", "ID", "AAC", "NEON", "TXT", "VPN", "TMDB", "JF", "SAF", "POSIX",
-            "KB", "MB", "GB", "TB", "SQL", "DNS", "SMB", "NFS", "SSL", "TLS"));
-    private static final Set<String> LABEL_SMALL_WORDS = new HashSet<>(java.util.Arrays.asList(
-            "a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "vs"));
-
-    /**
-     * Text for a button: the translation when one exists (Arabic UI), otherwise an ALL-CAPS English label is
-     * shown in Title Case ("COPY REPORT" -> "Copy Report"); acronyms and mixed-case labels are kept as they are.
-     */
     private static String buttonLabel(String label) {
-        if (label == null) return null;
-        String tr = I18n.tr(label);
-        if (tr != null && !tr.equals(label)) return tr;
-        if (!label.equals(label.toUpperCase(Locale.ROOT)) || !label.matches("(?s).*[A-Z].*")) return label;
-        String[] words = label.split(" ", -1);
-        StringBuilder sb = new StringBuilder(label.length());
-        for (int i = 0; i < words.length; i++) {
-            if (i > 0) sb.append(' ');
-            String w = words[i];
-            String core = w.replaceAll("[^A-Za-z0-9]", "");
-            if (core.isEmpty() || LABEL_ACRONYMS.contains(core) || core.matches(".*[0-9].*") || w.startsWith(".")) {
-                sb.append(w);
-                continue;
-            }
-            String lower = w.toLowerCase(Locale.ROOT);
-            if (i > 0 && LABEL_SMALL_WORDS.contains(lower)) {
-                sb.append(lower);
-                continue;
-            }
-            int k = 0;
-            while (k < lower.length() && !Character.isLetter(lower.charAt(k))) k++;
-            sb.append(lower, 0, k);
-            if (k < lower.length()) sb.append(Character.toUpperCase(lower.charAt(k))).append(lower.substring(k + 1));
-        }
-        return sb.toString();
+        return com.jellyarr.app.settings.SettingsKit.buttonLabel(label);
     }
 
     private Button createPixelButton(String text, int bgColor, int textColor) {
-        Button b = new Button(this);
-        b.setText(buttonLabel(text));
-        b.setAllCaps(false);
-        baseButtonMetrics(b, 12f, 0.02f);
-        b.setPadding(dp(14), 0, dp(14), 0);
-        applyM3Colors(b, bgColor, textColor);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(40));
-        params.topMargin = dp(6);
-        b.setLayoutParams(params);
-        attachPressMotion(b);
-        return b;
+        return com.jellyarr.app.ui.Widgets.button(this, text, bgColor, textColor);
     }
 
     private Button createOutlinePixelButton(String text, int outlineColor, int textColor) {
-        Button b = new Button(this);
-        b.setText(buttonLabel(text));
-        b.setAllCaps(false);
-        baseButtonMetrics(b, 11.5f, 0.02f);
-        b.setPadding(dp(14), 0, dp(14), 0);
-        applyOutlineButtonStyle(b, outlineColor, textColor);
-        b.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(36)));
-        attachPressMotion(b);
-        return b;
+        return com.jellyarr.app.ui.Widgets.outlineButton(this, text, outlineColor, textColor);
     }
 
     private void applyOutlineButtonStyle(Button b, int outlineColor, int textColor) {
-        if (b == null) return;
-        if (outlineColor == Color.WHITE) outlineColor = AppTheme.outlineStrong();
-        if (textColor == Color.WHITE) textColor = AppTheme.text();
-        b.setTextColor(textColor);
-        b.setBackground(buttonBackground(Color.TRANSPARENT, outlineColor, Math.max(1, dp(1)),
-                colorWithAlpha(outlineColor, 60)));
+        if (b != null) com.jellyarr.app.ui.Widgets.applyOutline(b, outlineColor, textColor);
     }
 
     private void applyButtonStyle(Button btn, String text, int bgColor, int textColor, boolean enabled) {
-        if (btn == null) return;
-        btn.setText(buttonLabel(text));
-        btn.setEnabled(enabled);
-        btn.setAlpha(1.0f);
-        btn.setAllCaps(false);
-        baseButtonMetrics(btn, 13.5f, 0.01f);
-        btn.setTypeface(UiKit.BOLD);
-        btn.setPadding(0, 0, 0, 0);
-        applyM3Colors(btn, bgColor, textColor);
+        com.jellyarr.app.ui.Widgets.applyStyle(btn, text, bgColor, textColor, enabled);
     }
 
     private static class CenteredImageSpan extends ImageSpan {
@@ -12601,18 +12369,11 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private GradientDrawable createRoundedDrawable(int color, int radiusDp) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(UiTheme.normalizeFill(color));
-        gd.setCornerRadius(UiTheme.normalizeRadius(radiusDp, getResources().getDisplayMetrics().density));
-        return gd;
+        return com.jellyarr.app.ui.Widgets.rounded(this, color, radiusDp);
     }
 
     private GradientDrawable createBorderedRoundedDrawable(int bgColor, int borderColor, int strokeWidthPx, int radiusDp) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(UiTheme.normalizeFill(bgColor));
-        gd.setStroke(strokeWidthPx, UiTheme.normalizeBorder(borderColor));
-        gd.setCornerRadius(UiTheme.normalizeRadius(radiusDp, getResources().getDisplayMetrics().density));
-        return gd;
+        return com.jellyarr.app.ui.Widgets.roundedBordered(this, bgColor, borderColor, strokeWidthPx, radiusDp);
     }
 
     /** One look for every section label in every tab. */
