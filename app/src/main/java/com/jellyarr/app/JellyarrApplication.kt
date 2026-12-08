@@ -1,0 +1,57 @@
+package com.jellyarr.app
+
+import android.util.Log
+import com.jellyarr.app.services.AddonManager
+import com.jellyarr.app.services.AddonUpdater
+import com.termux.app.TermuxApplication
+
+/**
+ * Native Android Application class for Jellyarr Media Server.
+ *
+ * Coordinates standalone application lifecycle, background runtime preparation,
+ * external media storage initialization (/storage/emulated/0/JellyarrMedia),
+ * and non-root execution environment safety.
+ */
+class JellyarrApplication : TermuxApplication() {
+
+    override fun onCreate() {
+        sInstance = this
+        super.onCreate()
+
+        val context = applicationContext
+        Log.i(TAG, "Initializing Jellyarr standalone media server application")
+
+        try { UpdateNotifier.schedule(context) } catch (ignored: Throwable) {}
+        try { AppStats.start(context) } catch (ignored: Throwable) {}
+        // Addons (Jellyfin plugin, ...) from the jellyarr-addons releases, at most every 12 hours.
+        try { AddonUpdater.checkInBackground(context, false, null) } catch (ignored: Throwable) {}
+        // After a restore every service is checked again with the restored account (statuses in the backup are stale).
+        try { UnifiedAccount.afterRestoreIfNeeded(context) } catch (ignored: Throwable) {}
+        // Must run before the media folders are scaffolded and before any service starts.
+        MediaRootMigration.run(context)
+        try {
+            // Scaffold and ensure core unified external storage paths
+            MediaStorageManager.getInstance(context).initializeOnLaunch(context)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize unified JellyarrMedia storage directories", e)
+        }
+        // Code addons (the Stremio & Nuvio addon): loaded and started in the background.
+        Thread({
+            try { AddonManager.get(context).startAll() } catch (ignored: Throwable) {}
+        }, "addons-start").start()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.jellyarr.app.ui.PosterCache.trim(level)
+    }
+
+    companion object {
+        private const val TAG = "JellyarrApplication"
+
+        private var sInstance: JellyarrApplication? = null
+
+        @JvmStatic
+        fun getInstance(): JellyarrApplication? = sInstance
+    }
+}
