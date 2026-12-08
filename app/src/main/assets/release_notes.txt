@@ -1,5 +1,4 @@
-What's new in 4.18.0
+What's new in 4.19.0
 
-- More of the app moved to Kotlin: the Media storage card (drives, Jellyfin libraries and folders, move / add / remove folder) and the helpers behind the services manager (Radarr / Sonarr / Prowlarr / Transmission API calls, quality profiles, library import, config files, process tools).
-- Service API log lines no longer contain the API key in the address.
-- No other visible change; this release reorganises the code (about 2,900 lines moved out of large Java files).
+- More of the app moved to Kotlin: number and file helpers, theme shapes, the library auto-delete engine and its settings, the anonymous stats sender, the Trakt sign-in return screen, the PIN-copy receiver, the restart screen and the app class.
+- No visible change; this release only reorganises the code.
