@@ -197,10 +197,7 @@ public final class JellyarrActivity extends AppCompatActivity
     private String selectedTimelineFilter = "ALL";
 
     private View homeActionDock;
-    private Button btnOpenJellyfin;
-    private Button btnStartServer;
-    private Button btnStopServer;
-    private Button btnRestartServer;
+    private com.jellyarr.app.ui.home.ServerControls serverControls;
     private Button btnResetCrash;
     private Button btnReinstallRuntime;
 
@@ -2168,7 +2165,7 @@ public final class JellyarrActivity extends AppCompatActivity
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(getBgColor());
         // Bottom padding ensures content scrolls completely clear of the docked action bar
-        scroll.setPadding(dp(16), dp(12), dp(16), dp(130));
+        scroll.setPadding(dp(16), dp(12), dp(16), dp(96));
         scroll.setClipToPadding(false);
 
         LinearLayout layout = new LinearLayout(this);
@@ -2475,87 +2472,30 @@ public final class JellyarrActivity extends AppCompatActivity
     }
 
     private View buildHomeActionDock() {
-        LinearLayout dock = new LinearLayout(this);
-        dock.setOrientation(LinearLayout.VERTICAL);
-        dock.setBackgroundColor(getBgColor());
-
-        // Hairline top border
-        View topBorder = new View(this);
-        topBorder.setBackgroundColor(AppTheme.outline());
-        dock.addView(topBorder, new LinearLayout.LayoutParams(-1, dp(1)));
-
+        // Floats over the page: only its buttons take touches, the rest scrolls underneath.
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
-        inner.setPadding(dp(16), dp(10), dp(16), dp(12));
+        inner.setPadding(dp(16), 0, dp(16), dp(16));
 
-        // Primary Action: OPEN JELLYFIN (White button, black text) or START SERVER
-        btnOpenJellyfin = createPixelButton("OPEN JELLYFIN", AppTheme.accent(), AppTheme.onAccent());
-        LinearLayout.LayoutParams pOpen = new LinearLayout.LayoutParams(-1, dp(44));
-        btnOpenJellyfin.setLayoutParams(pOpen);
-        btnOpenJellyfin.setOnClickListener(v -> startActivity(new Intent(this, JellyfinWebActivity.class)));
-        applyButtonStyle(btnOpenJellyfin, "OPEN JELLYFIN", Color.WHITE, Color.BLACK, true);
-        inner.addView(btnOpenJellyfin);
-
-        btnStartServer = createPixelButton("START SERVER", AppTheme.accent(), AppTheme.onAccent());
-        LinearLayout.LayoutParams pStart = new LinearLayout.LayoutParams(-1, dp(44));
-        btnStartServer.setLayoutParams(pStart);
-        btnStartServer.setOnClickListener(v -> {
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastButtonActionTimestamp < BUTTON_DEBOUNCE_MS) return;
-            lastButtonActionTimestamp = now;
-            errorCardDismissed = false;
-
-            applyButtonStyle(btnStartServer, "STARTING SERVER...", AppTheme.outline(), AppTheme.warning(), false);
-            if (btnStopServer != null) btnStopServer.setEnabled(false);
-            if (btnRestartServer != null) btnRestartServer.setEnabled(false);
-            startFullServer();
-        });
-        applyButtonStyle(btnStartServer, "START SERVER", Color.WHITE, Color.BLACK, true);
-        inner.addView(btnStartServer);
-
-        // Secondary Controls Row: [Restart] and [Stop] side-by-side
-        LinearLayout subControls = new LinearLayout(this);
-        subControls.setOrientation(LinearLayout.HORIZONTAL);
-        subControls.setBaselineAligned(false);
-        LinearLayout.LayoutParams pSub = new LinearLayout.LayoutParams(-1, -2);
-        pSub.topMargin = dp(8);
-        subControls.setLayoutParams(pSub);
-
-        btnRestartServer = createPixelButton("Restart", Color.TRANSPARENT, Color.WHITE);
-        btnRestartServer.setOnClickListener(v -> {
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastButtonActionTimestamp < BUTTON_DEBOUNCE_MS) return;
-            lastButtonActionTimestamp = now;
-            errorCardDismissed = false;
-
-            applyDockButtonStyle(btnRestartServer, "Restarting...", AppTheme.outline(), AppTheme.textSecondary(), R.drawable.ic_restart, false);
-            if (btnStartServer != null) btnStartServer.setEnabled(false);
-            if (btnStopServer != null) btnStopServer.setEnabled(false);
-            stopFullServer();
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> startFullServer(), 3500);
-        });
-        applyDockButtonStyle(btnRestartServer, "Restart", AppTheme.outline(), Color.WHITE, R.drawable.ic_restart, true);
-        LinearLayout.LayoutParams lpRestart = new LinearLayout.LayoutParams(0, dp(44), 1.0f);
-        lpRestart.setMarginEnd(dp(6));
-        subControls.addView(btnRestartServer, lpRestart);
-
-        btnStopServer = createPixelButton("Stop", Color.TRANSPARENT, Color.WHITE);
-        btnStopServer.setOnClickListener(v -> {
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastButtonActionTimestamp < BUTTON_DEBOUNCE_MS) return;
-            lastButtonActionTimestamp = now;
-
-            applyDockButtonStyle(btnStopServer, "Stopping...", AppTheme.dangerContainer(), AppTheme.danger(), R.drawable.ic_stop, false);
-            if (btnStartServer != null) btnStartServer.setEnabled(false);
-            if (btnRestartServer != null) btnRestartServer.setEnabled(false);
-            stopFullServer();
-        });
-        applyDockButtonStyle(btnStopServer, "Stop", AppTheme.danger(), Color.WHITE, R.drawable.ic_stop, true);
-        LinearLayout.LayoutParams lpStop = new LinearLayout.LayoutParams(0, dp(44), 1.0f);
-        lpStop.setMarginStart(dp(6));
-        subControls.addView(btnStopServer, lpStop);
-
-        inner.addView(subControls);
+        serverControls = new com.jellyarr.app.ui.home.ServerControls(this,
+                () -> {
+                    if (!debounceServerButton()) return;
+                    errorCardDismissed = false;
+                    serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
+                    startFullServer();
+                },
+                () -> {
+                    if (!debounceServerButton()) return;
+                    serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
+                    stopFullServer();
+                },
+                () -> {
+                    if (!debounceServerButton()) return;
+                    errorCardDismissed = false;
+                    serverControls.render(com.jellyarr.app.ui.home.ServerControls.BUSY);
+                    stopFullServer();
+                    mainHandler.postDelayed(this::startFullServer, 3500);
+                });
 
         // Emergency action buttons (hidden by default)
         btnResetCrash = createPixelButton("RESET CRASH LOOP", getDangerColor(), Color.WHITE);
@@ -2577,8 +2517,18 @@ public final class JellyarrActivity extends AppCompatActivity
         pReinstall.topMargin = dp(6);
         inner.addView(btnReinstallRuntime, pReinstall);
 
-        dock.addView(inner);
-        return dock;
+        LinearLayout.LayoutParams circlesLp = new LinearLayout.LayoutParams(-2, -2);
+        circlesLp.gravity = Gravity.END;
+        circlesLp.topMargin = dp(10);
+        inner.addView(serverControls.view, circlesLp);
+        return inner;
+    }
+
+    private boolean debounceServerButton() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastButtonActionTimestamp < BUTTON_DEBOUNCE_MS) return false;
+        lastButtonActionTimestamp = now;
+        return true;
     }
 
     private View buildServerHealthCard() {
@@ -9454,150 +9404,9 @@ public final class JellyarrActivity extends AppCompatActivity
         return row;
     }
 
+    /** Settings > Automation: settings/AutomationSettings. */
     private View buildAutomationSection() {
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.addView(createSettingsSectionHeader("AUTOMATION"));
-
-        LinearLayout card = createSettingsSectionCard();
-
-        // --- Finished downloads: one choice for what happens after they are in the library ------
-        card.addView(UiKit.overline(this, I18n.tr("Downloads cleanup")));
-        LinearLayout aiRow = UiKit.row(this);
-        aiRow.setGravity(Gravity.CENTER_VERTICAL);
-        aiRow.setPadding(0, dp(8), 0, dp(4));
-        LinearLayout aiText = UiKit.column(this);
-        aiText.addView(UiKit.text(this, I18n.tr("After a download is in the library"), 13.5f, AppTheme.text(), UiKit.BOLD));
-        aiText.addView(UiKit.caption(this, I18n.tr("Radarr / Sonarr copy each finished download into the library and the download keeps seeding. It is deleted (torrent and files) after the time chosen here. Only downloads that are in the library are deleted.")));
-        final TextView aiValue = UiKit.caption(this, "");
-        aiText.addView(aiValue);
-        aiRow.addView(aiText, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        final Runnable showAi = () -> {
-            aiValue.setText(I18n.tr(com.jellyarr.app.services.AutomationPrefs.afterImportLabel(
-                    com.jellyarr.app.services.AutomationPrefs.getAfterImport(this))));
-            aiValue.setTextColor(AppTheme.accent());
-        };
-        showAi.run();
-        Button aiBtn = UiKit.outline(this, I18n.tr("Change"), v -> {
-            final String[] keys = {
-                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_NOW,
-                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_24H,
-                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_3D,
-                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_7D,
-                    com.jellyarr.app.services.AutomationPrefs.AFTER_IMPORT_KEEP};
-            String[] labels = new String[keys.length];
-            int cur = 0;
-            String now = com.jellyarr.app.services.AutomationPrefs.getAfterImport(this);
-            for (int k = 0; k < keys.length; k++) {
-                labels[k] = I18n.tr(com.jellyarr.app.services.AutomationPrefs.afterImportLabel(keys[k]));
-                if (keys[k].equals(now)) cur = k;
-            }
-            new android.app.AlertDialog.Builder(this)
-                    .setTitle(I18n.tr("After a download is in the library"))
-                    .setSingleChoiceItems(labels, cur, (d, which) -> {
-                        com.jellyarr.app.services.AutomationPrefs.setAfterImport(this, keys[which]);
-                        showAi.run();
-                        d.dismiss();
-                    })
-                    .setNegativeButton(I18n.tr("Cancel"), null)
-                    .show();
-        });
-        aiBtn.setTextSize(12f);
-        LinearLayout.LayoutParams aiLp = new LinearLayout.LayoutParams(-2, dp(34));
-        aiLp.setMarginStart(dp(8));
-        aiRow.addView(aiBtn, aiLp);
-        card.addView(aiRow);
-
-        // Last run + preview / run now
-        final TextView statusText = UiKit.caption(this, "");
-        statusText.setPadding(0, dp(4), 0, dp(6));
-        long lastRun = com.jellyarr.app.services.AutomationPrefs.getCleanupLastRun(this);
-        statusText.setText(lastRun > 0
-                ? I18n.tr("Last run") + ": " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,
-                        I18n.isArabic() ? new java.util.Locale("ar") : java.util.Locale.getDefault()).format(new java.util.Date(lastRun))
-                        + "\n" + com.jellyarr.app.services.AutomationPrefs.getCleanupLastSummary(this)
-                : I18n.tr("Checks every 10 minutes. Not run yet."));
-        card.addView(statusText);
-
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button btnPreview = createPixelButton("PREVIEW", AppTheme.inner(), AppTheme.accent());
-        btnPreview.setTextSize(10.5f);
-        btnPreview.setOnClickListener(v -> runCleanupAsync(true, statusText));
-        Button btnRunNow = createPixelButton("CLEAN NOW", AppTheme.inner(), AppTheme.danger());
-        btnRunNow.setTextSize(10.5f);
-        btnRunNow.setOnClickListener(v -> runCleanupAsync(false, statusText));
-        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, dp(40), 1.0f);
-        b1.setMarginEnd(dp(6));
-        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, dp(40), 1.0f);
-        btnRow.addView(btnPreview, b1);
-        btnRow.addView(btnRunNow, b2);
-        card.addView(btnRow);
-
-        card.addView(createSettingsDivider());
-
-        // --- Transmission auto-recheck on error ----------------------------------------
-        card.addView(settingsSwitchRow("Auto-recheck on download error",
-                "When a torrent reports any error, Jellyarr re-verifies its data and resumes it. Retries back off (5, 10, 20, 40, 80 min) and stop after 5 attempts until the error clears.",
-                com.jellyarr.app.services.AutomationPrefs.isAutoRecheckEnabled(this),
-                (v, checked) -> {
-                    com.jellyarr.app.services.AutomationPrefs.setAutoRecheckEnabled(this, checked);
-                    Toast.makeText(this, I18n.tr(checked ? "Auto-recheck enabled." : "Auto-recheck disabled."), Toast.LENGTH_SHORT).show();
-                }));
-
-        card.addView(createSettingsDivider());
-
-        // --- Finished downloads into the library ------------------------------------------
-        card.addView(settingsSwitchRow("Move finished downloads to the library",
-                "Every 10 minutes (and with CHECK in the Media tab): finished downloads that are not in the library yet are copied there by Radarr / Sonarr, or by the app when they fail. A file they do not recognize is identified from its name and the movie or series is added; when it is already in the library, or cannot be identified, it waits in the Media tab for you to confirm.",
-                com.jellyarr.app.services.AutoImport.isEnabled(this),
-                (v, checked) -> com.jellyarr.app.services.AutoImport.setEnabled(this, checked)));
-
-        card.addView(createSettingsDivider());
-
-        // --- Per-service Wi-Fi only ----------------------------------------------------
-        card.addView(UiKit.overline(this, I18n.tr("Wi-Fi only (per service)")));
-        TextView wifiSub = UiKit.caption(this, I18n.tr("A service switched on here is stopped while the phone uses mobile data and starts again automatically when Wi-Fi/Ethernet returns. Going offline does not stop it."));
-        wifiSub.setPadding(0, dp(4), 0, dp(6));
-        card.addView(wifiSub);
-
-        com.jellyarr.app.services.MediaServiceManager msm = com.jellyarr.app.services.MediaServiceManager.getInstance();
-        if (msm != null) {
-            boolean first = true;
-            for (com.jellyarr.app.model.ManagedService svc : msm.getAllServices()) {
-                boolean isJellyfin = "jellyfin".equalsIgnoreCase(svc.getId());
-                if (!isJellyfin && !svc.isInstalled()) continue;
-                final String svcId = svc.getId();
-                if (!first) card.addView(UiKit.divider(this));
-                first = false;
-                String state = svc.isRunning() ? "Running" : svc.isStarting() ? "Starting" : "Stopped";
-                card.addView(settingsSwitchRow(isJellyfin ? "Jellyfin" : svc.getManifest().getDisplayName(), state,
-                        com.jellyarr.app.services.AutomationPrefs.isWifiOnly(this, svcId),
-                        (v, checked) -> {
-                            com.jellyarr.app.services.AutomationPrefs.setWifiOnly(this, svcId, checked);
-                            com.jellyarr.app.services.NetworkPolicyEnforcer.reevaluate();
-                        }));
-            }
-        } else {
-            card.addView(UiKit.caption(this, I18n.tr("Service manager not ready yet - reopen this tab in a moment.")));
-        }
-
-        section.addView(card);
-        return section;
-    }
-
-    private void runCleanupAsync(final boolean dryRun, final TextView statusText) {
-        statusText.setText(dryRun ? "Checking..." : "Cleaning...");
-        new Thread(() -> {
-            String msg;
-            try {
-                msg = com.jellyarr.app.services.TransmissionAutoCleanup.run(this, dryRun).describe();
-            } catch (Throwable t) {
-                msg = "Failed: " + t.getMessage();
-            }
-            final String out = msg;
-            runOnUiThread(() -> statusText.setText(out));
-        }, "Jellyarr-CleanupNow").start();
+        return new com.jellyarr.app.settings.AutomationSettings(settingsKit()).build();
     }
 
     // -- Section 3: Permissions & Background Survival (Drawer) -----------------
@@ -12350,61 +12159,17 @@ public final class JellyarrActivity extends AppCompatActivity
         updateErrorDiagnosticCard(state);
         checkAndShowErrorPopup(state, controller.getLastError());
 
-        // Authoritative Readiness Guard for OPEN JELLYFIN WEB UI & START SERVER
-        boolean isReady = (state == JellyfinController.State.RUNNING && stage == JellyfinController.StartupStage.READY);
+        // State of the power / restart circles on Home
         boolean busy = (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING || state == JellyfinController.State.STOPPING);
         boolean crashLoop = (state == JellyfinController.State.CRASH_LOOP);
         boolean failed = (state == JellyfinController.State.FAILED || state == JellyfinController.State.CRASHED);
 
-        if (btnOpenJellyfin != null) {
-            if (state == JellyfinController.State.RUNNING) {
-                btnOpenJellyfin.setVisibility(View.VISIBLE);
-                if (isReady) {
-                    applyButtonStyle(btnOpenJellyfin, "OPEN JELLYFIN", Color.WHITE, Color.BLACK, true);
-                } else {
-                    applyButtonStyle(btnOpenJellyfin, "STARTING WEB UI...", AppTheme.outline(), Color.WHITE, false);
-                }
-            } else {
-                btnOpenJellyfin.setVisibility(View.GONE);
-            }
-        }
-
-        if (btnStartServer != null) {
-            if (state == JellyfinController.State.RUNNING) {
-                btnStartServer.setVisibility(View.GONE);
-            } else {
-                btnStartServer.setVisibility(View.VISIBLE);
-                if (state == JellyfinController.State.STARTING || state == JellyfinController.State.INITIALIZING) {
-                    applyButtonStyle(btnStartServer, "STARTING SERVER...", AppTheme.outline(), getWarningColor(), false);
-                } else if (state == JellyfinController.State.STOPPING) {
-                    applyButtonStyle(btnStartServer, "STOPPING SERVER...", AppTheme.outline(), AppTheme.danger(), false);
-                } else if (crashLoop) {
-                    applyButtonStyle(btnStartServer, "SERVER CRASHED", AppTheme.dangerContainer(), getDangerColor(), false);
-                } else if (failed) {
-                    applyButtonStyle(btnStartServer, "RETRY START SERVER", getDangerColor(), Color.WHITE, true);
-                } else if (!JellyfinBootstrapper.isInitialized(this)) {
-                    applyButtonStyle(btnStartServer, "SETUP / RETRY INSTALL", Color.WHITE, Color.BLACK, true);
-                } else {
-                    applyButtonStyle(btnStartServer, "START SERVER", Color.WHITE, Color.BLACK, true);
-                }
-            }
-        }
-
-        if (btnStopServer != null) {
-            if (state == JellyfinController.State.RUNNING) {
-                applyDockButtonStyle(btnStopServer, "Stop", AppTheme.danger(), Color.WHITE, R.drawable.ic_stop, true);
-            } else {
-                applyDockButtonStyle(btnStopServer, "Stop", AppTheme.inner(), AppTheme.textMuted(), R.drawable.ic_stop, false);
-            }
-        }
-
-        if (btnRestartServer != null) {
-            boolean canRestart = !busy && !crashLoop && (state == JellyfinController.State.RUNNING);
-            if (canRestart) {
-                applyDockButtonStyle(btnRestartServer, "Restart", AppTheme.outline(), Color.WHITE, R.drawable.ic_restart, true);
-            } else {
-                applyDockButtonStyle(btnRestartServer, "Restart", AppTheme.inner(), AppTheme.textMuted(), R.drawable.ic_restart, false);
-            }
+        if (serverControls != null) {
+            serverControls.render(state == JellyfinController.State.RUNNING ? com.jellyarr.app.ui.home.ServerControls.RUNNING
+                    : busy ? com.jellyarr.app.ui.home.ServerControls.BUSY
+                    : crashLoop ? com.jellyarr.app.ui.home.ServerControls.CRASH_LOOP
+                    : failed ? com.jellyarr.app.ui.home.ServerControls.FAILED
+                    : com.jellyarr.app.ui.home.ServerControls.STOPPED);
         }
 
         if (btnResetCrash != null) {
@@ -12814,19 +12579,6 @@ public final class JellyarrActivity extends AppCompatActivity
         baseButtonMetrics(btn, 13.5f, 0.01f);
         btn.setTypeface(UiKit.BOLD);
         btn.setPadding(0, 0, 0, 0);
-        applyM3Colors(btn, bgColor, textColor);
-    }
-
-    private void applyDockButtonStyle(Button btn, String text, int bgColor, int textColor, int iconRes, boolean enabled) {
-        if (btn == null) return;
-        btn.setEnabled(enabled);
-        btn.setAlpha(enabled ? 1.0f : 0.5f); // M3 disabled content ~38-50%
-        btn.setAllCaps(false);
-        baseButtonMetrics(btn, 13f, 0.01f);
-        btn.setTypeface(UiKit.BOLD);
-        btn.setPadding(0, 0, 0, 0);
-        btn.setText(text);
-        btn.setCompoundDrawables(null, null, null, null);
         applyM3Colors(btn, bgColor, textColor);
     }
 
