@@ -257,7 +257,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private TextView setupPermOemBadge;
 
     // Security Section References
-    private LinearLayout securityUsersContainer;
 
     // Real Startup Progress Card References
     private View startupProgressCard;
@@ -8336,270 +8335,21 @@ public final class JellyarrActivity extends AppCompatActivity
         );
     }
 
+    private com.jellyarr.app.settings.SecuritySettings securitySettings;
+
     private View buildSecuritySection() {
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-
-        // The unified account and its sync status live in the Media tab, next to SYNC STACK and SETUP PRESETS.
-        TextView moved = UiKit.caption(this, I18n.tr("Account sync (one username and password for all services) is in the Media tab, next to FULL SYNC."));
-        moved.setPadding(0, 0, 0, dp(12));
-        content.addView(moved);
-
-        // Minimal Jellyfin User Accounts & Credentials Manager
-        content.addView(buildSecurityJellyfinUsersCard());
-
-        return buildCollapsibleCard(
-                "Security & Identity",
-                "One account for all services, Jellyfin users & passwords",
-                content,
-                false
-        );
-    }
-
-    private View buildSecurityJellyfinUsersCard() {
-        LinearLayout card = UiKit.column(this);
-
-        LinearLayout hdr = UiKit.row(this);
-        hdr.setPadding(0, dp(2), 0, dp(8));
-
-        TextView title = new TextView(this);
-        title.setText("JELLYFIN ACCOUNTS");
-        styleSectionLabel(title);
-        hdr.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        TextView btnRefresh = UiKit.text(this, buttonLabel("REFRESH"), 12.5f, getAccentColor(), UiKit.BOLD);
-        btnRefresh.setPadding(dp(10), dp(6), dp(10), dp(6));
-        btnRefresh.setClickable(true);
-        btnRefresh.setFocusable(true);
-        btnRefresh.setBackground(UiKit.rowRipple(this));
-        btnRefresh.setOnClickListener(v -> refreshSecurityUsersUI());
-        hdr.addView(btnRefresh);
-
-        card.addView(hdr);
-
-        securityUsersContainer = UiKit.column(this);
-        card.addView(securityUsersContainer);
-
-        refreshSecurityUsersUI();
-        return card;
-    }
-
-    /** True when {@code username} is the account kept in sync by UnifiedAccount (case-insensitive). */
-    private boolean isUnifiedAccountUser(String username) {
-        if (username == null || !UnifiedAccount.isConfigured(this)) return false;
-        String u = UnifiedAccount.getUsername(this);
-        return u != null && u.trim().equalsIgnoreCase(username.trim());
+        securitySettings = new com.jellyarr.app.settings.SecuritySettings(settingsKit(), new com.jellyarr.app.settings.SecuritySettings.Host() {
+            @Override public void applyUnifiedAccount() {
+                lastUnifiedAutoApply = System.currentTimeMillis();
+                runUnifiedApply(true, true);
+            }
+            @Override public void refreshHomeAccounts() { refreshHomeAccountsUI(); }
+        });
+        return securitySettings.build();
     }
 
     private void refreshSecurityUsersUI() {
-        if (securityUsersContainer == null) return;
-        runBg(() -> {
-            List<com.jellyarr.app.security.JellyarrSecurityManager.JellyfinUserRecord> loaded;
-            try {
-                loaded = com.jellyarr.app.security.JellyarrSecurityManager.getRegisteredUsers(this);
-            } catch (Throwable t) {
-                loaded = new ArrayList<>();
-            }
-            final List<com.jellyarr.app.security.JellyarrSecurityManager.JellyfinUserRecord> users =
-                    loaded != null ? loaded : new ArrayList<>();
-
-            runOnUiThread(() -> {
-                if (securityUsersContainer == null || !isUiAlive()) return;
-                securityUsersContainer.removeAllViews();
-
-                if (users.isEmpty()) {
-                    TextView emptyTv = UiKit.caption(this, "No Jellyfin users configured in jellyfin.db yet. Complete onboarding in Jellyfin Web client.");
-                    emptyTv.setPadding(0, dp(4), 0, dp(4));
-                    securityUsersContainer.addView(emptyTv);
-                    return;
-                }
-
-                for (com.jellyarr.app.security.JellyarrSecurityManager.JellyfinUserRecord u : users) {
-                    LinearLayout uRow = UiKit.inset(this);
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                    lp.bottomMargin = dp(8);
-                    uRow.setLayoutParams(lp);
-
-                    // Name, then badges (admin / unified / password state) on their own line
-                    TextView nameTv = UiKit.singleLine(UiKit.subtitle(this, u.getUsername()));
-                    nameTv.setTypeface(UiKit.BOLD);
-                    uRow.addView(nameTv);
-
-                    LinearLayout badges = UiKit.row(this);
-                    badges.setPadding(0, dp(6), 0, 0);
-                    if (u.isAdmin()) {
-                        TextView bAdmin = UiKit.badge(this, I18n.tr("ADMIN"), AppTheme.accent());
-                        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(-2, -2);
-                        bLp.setMarginEnd(dp(6));
-                        badges.addView(bAdmin, bLp);
-                    }
-                    if (isUnifiedAccountUser(u.getUsername())) {
-                        TextView bUni = UiKit.badge(this, I18n.tr("Unified account"), AppTheme.accent());
-                        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(-2, -2);
-                        bLp.setMarginEnd(dp(6));
-                        badges.addView(bUni, bLp);
-                    }
-                    boolean hasPass = u.getHasPassword();
-                    badges.addView(UiKit.badge(this, I18n.tr(hasPass ? "PASSWORD SET" : "NO PASSWORD"),
-                            hasPass ? AppTheme.success() : AppTheme.warning()));
-                    HorizontalScrollView badgeScroll = UiKit.chipScroller(this, badges);
-                    uRow.addView(badgeScroll);
-
-                    Button btnSetPass = UiKit.outline(this, buttonLabel("SET PASSWORD"), v -> showSetPasswordDialog(u.getUsername()));
-                    Button btnReset = UiKit.danger(this, buttonLabel("RESET TO BLANK"), v -> showResetPasswordConfirmation(u.getUsername()));
-                    btnSetPass.setTextSize(12.5f);
-                    btnReset.setTextSize(12.5f);
-                    uRow.addView(UiKit.buttonRow(this, btnSetPass, btnReset));
-
-                    securityUsersContainer.addView(uRow);
-                }
-            });
-        });
-    }
-
-    private void showSetPasswordDialog(String username) {
-        final boolean unifiedUser = isUnifiedAccountUser(username);
-        LinearLayout content = UiKit.column(this);
-
-        TextView desc = UiKit.body(this, "Enter the new password for '" + username + "'. It will be securely hashed with PBKDF2-SHA512 directly into jellyfin.db.");
-        desc.setPadding(0, 0, 0, dp(12));
-        content.addView(desc);
-
-        if (unifiedUser) {
-            TextView syncNote = UiKit.caption(this, I18n.tr("This is the unified account: the new password is also applied to Sonarr, Radarr, Prowlarr and Transmission."));
-            syncNote.setTextColor(AppTheme.accent());
-            syncNote.setPadding(0, 0, 0, dp(12));
-            content.addView(syncNote);
-        }
-
-        final EditText input = UiKit.input(this, "Enter new password");
-        // visible while typing (no confirm field) but never learned by the keyboard
-        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setTypeface(Typeface.MONOSPACE);
-        content.addView(input);
-
-        showOledDialog(
-                "Set Password",
-                "User: " + username,
-                content,
-                "SAVE PASSWORD",
-                getAccentColor(),
-                () -> {
-                    final String newPass = input.getText() != null ? input.getText().toString().trim() : "";
-                    if (newPass.isEmpty()) {
-                        Toast.makeText(this, I18n.tr("Password cannot be empty. Use 'RESET TO BLANK' if you want no password."), Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    final String unifiedName = unifiedUser ? UnifiedAccount.getUsername(this) : null;
-                    if (unifiedUser) {
-                        // the same password goes to every service, so it must pass their rules first
-                        String problem = UnifiedAccount.validate(unifiedName, newPass);
-                        if (problem != null) {
-                            Toast.makeText(this, I18n.tr(problem), Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                    }
-                    final Context app = getApplicationContext();
-                    runBg(() -> {
-                        boolean saved;
-                        try {
-                            saved = com.jellyarr.app.security.JellyarrSecurityManager.setPassword(app, username, newPass);
-                        } catch (Throwable t) {
-                            saved = false;
-                        }
-                        final boolean ok = saved;
-                        runOnUiThread(() -> {
-                            if (ok && unifiedUser) {
-                                // Full sync: keep the unified account and every service on the new password.
-                                UnifiedAccount.save(app, unifiedName, newPass);
-                                lastUnifiedAutoApply = System.currentTimeMillis();
-                                runUnifiedApply(true, true);
-                            }
-                            if (!isUiAlive()) return;
-                            if (ok) {
-                                Toast.makeText(this, I18n.tr("Password for '" + username + "' saved successfully."), Toast.LENGTH_LONG).show();
-                                refreshSecurityUsersUI();
-                                refreshHomeAccountsUI();
-                            } else {
-                                Toast.makeText(this, I18n.tr("Failed to save password. Is database locked?"), Toast.LENGTH_LONG).show();
-                            }
-                        });
-                    });
-                },
-                "CANCEL",
-                null
-        );
-    }
-
-    private void showResetPasswordConfirmation(String username) {
-        LinearLayout content = UiKit.column(this);
-
-        TextView desc = UiKit.body(this, "Are you sure you want to clear the password for '" + username + "'?\n\nThis writes directly into jellyfin.db. You will immediately be able to log in by leaving the password field blank.");
-        content.addView(desc);
-
-        if (isUnifiedAccountUser(username)) {
-            TextView note = UiKit.caption(this, I18n.tr("This user is the unified account. Sonarr, Radarr, Prowlarr and Transmission keep the saved password; use Set Password to sync every service again."));
-            note.setTextColor(AppTheme.warning());
-            note.setPadding(0, dp(10), 0, 0);
-            content.addView(note);
-        }
-
-        showOledDialog(
-                "Reset Password to Blank?",
-                "User: " + username,
-                content,
-                "RESET TO BLANK",
-                getDangerColor(),
-                () -> {
-                    final Context app = getApplicationContext();
-                    runBg(() -> {
-                        boolean done;
-                        try {
-                            done = com.jellyarr.app.security.JellyarrSecurityManager.resetPasswordToBlank(app, username);
-                        } catch (Throwable t) {
-                            done = false;
-                        }
-                        final boolean ok = done;
-                        runOnUiThread(() -> {
-                            if (!isUiAlive()) return;
-                            if (ok) {
-                                Toast.makeText(this, I18n.tr("Password for '" + username + "' reset to blank."), Toast.LENGTH_LONG).show();
-                                refreshSecurityUsersUI();
-                                refreshHomeAccountsUI();
-                            } else {
-                                Toast.makeText(this, I18n.tr("Could not reset password. Is database locked?"), Toast.LENGTH_LONG).show();
-                            }
-                        });
-                    });
-                },
-                "CANCEL",
-                null
-        );
-    }
-
-    private View buildSecurityZombieQuarantineCard() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(0, dp(4), 0, dp(4));
-
-        TextView title = new TextView(this);
-        title.setText("ZOMBIE PROCESS SAFEGUARD");
-        title.setTextSize(10.5f);
-        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        title.setTextColor(AppTheme.success());
-        row.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("Auto-kill active: Service ports (8096, 7878, 8989, 9696, 9117, 9091, 5055, 6767, 8686) are automatically reclaimed to prevent conflicts and CPU drain.");
-        sub.setTextSize(9.5f);
-        sub.setTypeface(Typeface.MONOSPACE);
-        sub.setTextColor(AppTheme.textMuted());
-        sub.setPadding(0, dp(2), 0, 0);
-        row.addView(sub);
-
-        return row;
+        if (securitySettings != null) securitySettings.refresh();
     }
 
     // -- Section 4: Playback & Streaming Codecs (Drawer) ----------------------
