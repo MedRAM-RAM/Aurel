@@ -71,3 +71,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
   better match, otherwise the file is returned unchanged. The reference is never guessed: only the library file,
   or a hash-matched subtitle. Keep `SyncTest`-style synthetic tests (known offset,
   fps ratio, cuts, unrelated and partial files) green when changing it.
+
+## Android skills (permanent)
+- On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It fixes the stack
+  (Views + UiKit, Compose + Material 3 in `discover/`, manual DI, SharedPreferences, Coil 2, JUnit4 + Robolectric), routes
+  to the right installed skill, settles conflicts between skills and lists the checks to run before finishing.
+- Installed skills, their sources and pins: `docs/CLAUDE_SKILLS.md` and `tools/claude-skills/skills.lock.json`.
+  Refresh or verify with `python3 tools/claude-skills/sync_skills.py [--check]`. Do not edit vendored skills in place.
+- `scrolltide-ai-studio` is for websites only; it never changes the app.
+- Commits that change only skills, docs or tooling end with `[skip ci]` (no APK with an unchanged version, no release).
