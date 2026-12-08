@@ -25,6 +25,8 @@ data class Title(
     val rating: String,
     val genres: List<String>,
     val description: String,
+    /** ISO release date (yyyy-mm-dd) when the source gives one, else empty. */
+    val released: String = "",
 ) {
     /** Cinemeta's small backdrop (480 px, ~25 KB): shown first while the full one (~800 KB) loads. */
     val backgroundSmall: String? get() = background?.replace("/background/medium/", "/background/small/")
@@ -118,7 +120,7 @@ class DiscoverRepository(private val ctx: Context) {
             val id = m.optString("imdb_id", m.optString("id"))
             if (!id.startsWith("tt")) continue
             val o = JSONObject().put("id", id).put("name", m.optString("name"))
-            for (k in arrayOf("poster", "background", "releaseInfo", "year", "imdbRating", "description")) {
+            for (k in arrayOf("poster", "background", "releaseInfo", "year", "imdbRating", "description", "released")) {
                 val v = m.optString(k)
                 if (v.isNotEmpty()) o.put(k, v)
             }
@@ -137,6 +139,63 @@ class DiscoverRepository(private val ctx: Context) {
         return out
     }
 
+    /**
+     * The newest movies that have come out: Cinemeta's current-year movie catalog (a few pages), kept when the
+     * release date is today or earlier and within the last [LATEST_DAYS] days, newest first. Last year is read as
+     * well in the first months of a year. Falls back to the saved copy when offline.
+     */
+    fun latestReleases(): List<Title> {
+        val now = System.currentTimeMillis()
+        latestCache?.let { if (now - it.first < FRESH_MS) return it.second }
+        val f = diskFile("latest")
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+        val today = fmt.format(java.util.Date(now))
+        val oldest = fmt.format(java.util.Date(now - LATEST_DAYS * 86_400_000L))
+        val year = today.take(4).toInt()
+        val slim = JSONArray()
+        var fetched = false
+        for (y in listOf(year, year - 1)) {
+            if (y < year && slim.length() >= LATEST_COUNT) break
+            for (skip in listOf(0, 100, 200)) {
+                val path = "movie/year/genre=$y" + if (skip > 0) "&skip=$skip" else ""
+                val metas = getJson("$CINEMETA/catalog/$path.json")?.optJSONArray("metas") ?: break
+                fetched = true
+                if (metas.length() == 0) break
+                for (i in 0 until metas.length()) {
+                    val m = metas.optJSONObject(i) ?: continue
+                    val id = m.optString("imdb_id", m.optString("id"))
+                    val rel = m.optString("released").take(10)
+                    if (!id.startsWith("tt") || m.optString("poster").isEmpty() || rel.length < 10 || rel > today || rel < oldest) continue
+                    val o = JSONObject().put("id", id).put("name", m.optString("name")).put("released", rel)
+                    for (k in arrayOf("poster", "background", "releaseInfo", "year", "imdbRating", "description")) {
+                        val v = m.optString(k)
+                        if (v.isNotEmpty()) o.put(k, v)
+                    }
+                    m.optJSONArray("genres")?.let { o.put("genres", it) }
+                    slim.put(o)
+                }
+            }
+        }
+        if (!fetched) {
+            return try { parse("movie", JSONArray(f.readText())).also { latestCache = now - FRESH_MS + 60_000L to it } } catch (_: Throwable) { emptyList() }
+        }
+        val out = parse("movie", slim).distinctBy { it.imdb }.sortedByDescending { it.released }.take(LATEST_COUNT)
+        latestCache = now to out
+        try {
+            diskDir.mkdirs()
+            val arr = JSONArray()
+            out.forEach { t ->
+                arr.put(JSONObject().put("id", t.imdb).put("name", t.name).put("released", t.released)
+                    .put("poster", t.poster ?: "").put("background", t.background ?: "").put("releaseInfo", t.year)
+                    .put("imdbRating", t.rating).put("description", t.description).put("genres", JSONArray(t.genres)))
+            }
+            f.writeText(arr.toString())
+        } catch (_: Throwable) {}
+        return out
+    }
+
+    @Volatile private var latestCache: Pair<Long, List<Title>>? = null
+
     private fun parse(type: String, arr: JSONArray): List<Title> {
         val out = ArrayList<Title>(arr.length())
         for (i in 0 until arr.length()) {
@@ -153,6 +212,7 @@ class DiscoverRepository(private val ctx: Context) {
                 rating = m.optString("imdbRating"),
                 genres = m.optJSONArray("genres")?.let { g -> (0 until g.length()).map { g.optString(it) } } ?: emptyList(),
                 description = m.optString("description"),
+                released = m.optString("released").take(10),
             )
         }
         return out
@@ -291,5 +351,7 @@ class DiscoverRepository(private val ctx: Context) {
         const val CINEMETA = "https://v3-cinemeta.strem.io"
         private const val FRESH_MS = 30 * 60_000L
         private const val MAX_PER_LIST = 24
+        private const val LATEST_DAYS = 150
+        private const val LATEST_COUNT = 20
     }
 }

@@ -91,6 +91,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -202,6 +203,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
     // Lists by shelf key: absent = not loaded yet (skeleton), empty = nothing came back (row hidden).
     val data = remember { mutableStateMapOf<String, List<Title>>() }
     var results by remember { mutableStateOf<List<Title>?>(null) }
+    var latest by remember { mutableStateOf<List<Title>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var library by remember { mutableStateOf(repo.library) }
     var selected by remember { mutableStateOf<Title?>(null) }
@@ -233,6 +235,9 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
                 }
             }
         }
+    }
+    LaunchedEffect(reload) {
+        latest = withContext(Dispatchers.IO) { repo.latestReleases() }
     }
     LaunchedEffect(submitted, filter) {
         if (submitted.isBlank()) { results = null; return@LaunchedEffect }
@@ -396,6 +401,11 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
                         listOfNotNull(first, second).flatMap { it.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(5)
                     }
                     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+                        if (filter != 2) item(key = "latest", contentType = "latest") {
+                            val fresh = latest
+                            if (fresh == null) ShelfSkeleton(tr("Latest releases"), posterW)
+                            else if (fresh.isNotEmpty()) LatestRow(fresh, library, posterW) { selected = it }
+                        }
                         item(key = "hero", contentType = "hero") {
                             if (hero.isNotEmpty()) Hero(hero, library, adding, primaryAction) { selected = it }
                             else if (first == null) HeroSkeleton()
@@ -511,6 +521,33 @@ private fun Hero(items: List<Title>, library: Library, adding: String?, onAction
                     Modifier.padding(horizontal = 3.dp).size(width = if (on) 18.dp else 6.dp, height = 6.dp).clip(CircleShape)
                         .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                 )
+            }
+        }
+    }
+}
+
+/** The top section: movies that came out most recently, newest first, each with its release date. */
+@Composable
+private fun LatestRow(items: List<Title>, library: Library, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
+    Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+        Text(
+            tr("Latest releases"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
+        )
+        Text(
+            tr("Newest movies out now"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(items, key = { it.imdb }, contentType = { "latest" }) { t ->
+                Column(Modifier.width(posterW)) {
+                    PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { onOpen(t) }
+                    if (t.released.isNotEmpty()) Text(
+                        t.released, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
         }
     }
