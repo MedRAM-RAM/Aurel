@@ -1,4 +1,4 @@
-What's new in 4.23.0
+What's new in 4.24.0
 
-- Under the hood: the stack-linking engine (Radarr / Sonarr / Prowlarr / Transmission wiring and the recommended indexers) and the one-time cleanup of removed features moved out of the services manager into Kotlin (about 350 lines).
-- No visible change.
+- Under the hood: freeing busy ports, stopping Transmission cleanly, uninstalling a service's files and finding its executable moved out of the services manager into Kotlin.
+- Fix: uninstalling a service without "delete settings" no longer removes its data folder when that folder is the same as its settings folder.
