@@ -220,13 +220,6 @@ public final class JellyarrActivity extends AppCompatActivity
     private String lastPoppedIncident = "";
 
     // Permissions Card References
-    private TextView permStorageBadge;
-    private TextView permStorageAction;
-    private TextView permBatteryBadge;
-    private TextView permBatteryAction;
-    private TextView permNotifBadge;
-    private TextView permNotifAction;
-    private Button btnGrantAllPermissions;
     private Button setupBtnGrantAll;
 
     // Password Reset In-App Notification Banner (Dynamic: 5-minute auto removal)
@@ -1518,7 +1511,6 @@ public final class JellyarrActivity extends AppCompatActivity
                 uMgr.checkForUpdates(this, false);
             }
             refreshUpdateUI();
-            refreshKillTrackerUI();
         } else if (activeTab == 5) {
             if (libraryTabView != null) libraryTabView.refresh();
         } else if (activeTab == 6) {
@@ -8410,348 +8402,26 @@ public final class JellyarrActivity extends AppCompatActivity
         return com.jellyarr.app.ui.Widgets.card(this, contentContainer);
     }
 
-    // -- System Permissions Card & Detection -----------------------------------
+    // -- Permissions: settings/PermissionsSettings.kt ----------------------------------------------
+
+    private com.jellyarr.app.settings.PermissionsSettings permissionsSettings;
 
     private View buildPermissionsCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Verify critical Android permissions for uninterrupted streaming and multitasking survival.");
-        subtitle.setTextSize(12);
-        subtitle.setTextColor(getSecondaryTextColor());
-        subtitle.setPadding(0, 0, 0, dp(10));
-        card.addView(subtitle);
-
-        // One-Click Grant All Permissions Button
-        btnGrantAllPermissions = createPixelButton("GRANT ALL PERMISSIONS", getAccentColor(), AppTheme.onAccent());
-        btnGrantAllPermissions.setTextSize(10.5f);
-        btnGrantAllPermissions.setOnClickListener(v -> com.jellyarr.app.permissions.AppPermissionManager.grantNextUngrantedPermission(this));
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(36));
-        btnLp.bottomMargin = dp(12);
-        card.addView(btnGrantAllPermissions, btnLp);
-
-        // 1. Storage Permission Row
-        LinearLayout rowStorage = buildPermissionItem(
-                "All Files & Media Storage",
-                "Grants Jellyfin read access to movies, music, and shows on internal and external drives.",
-                v -> {
-                    if (com.jellyarr.app.permissions.AppPermissionManager.isStorageGranted(this)) {
-                        Toast.makeText(this, I18n.tr("Storage access is already granted."), Toast.LENGTH_SHORT).show();
-                    } else {
-                        com.jellyarr.app.permissions.AppPermissionManager.requestStorage(this);
-                    }
-                }
-        );
-        permStorageBadge = rowStorage.findViewWithTag("badge");
-        permStorageAction = rowStorage.findViewWithTag("action_text");
-        card.addView(rowStorage);
-
-        // Media SAF & Storage Drives Config inside Storage section (card child, NOT inside horizontal row)
-        Button btnSaf = createOutlinePixelButton("CONFIGURE MEDIA DRIVES & STORAGE", getAccentColor(), getAccentColor());
-        btnSaf.setTextSize(9.5f);
-        btnSaf.setOnClickListener(v -> startActivity(new Intent(this, JellyfinStorageActivity.class)));
-        LinearLayout.LayoutParams safLp = new LinearLayout.LayoutParams(-1, dp(32));
-        safLp.topMargin = dp(6);
-        safLp.bottomMargin = dp(4);
-        card.addView(btnSaf, safLp);
-
-        // Subtle Hairline Divider
-        View d1 = new View(this);
-        d1.setBackgroundColor(getBorderColor());
-        LinearLayout.LayoutParams pD1 = new LinearLayout.LayoutParams(-1, dp(1));
-        pD1.topMargin = dp(8);
-        pD1.bottomMargin = dp(8);
-        card.addView(d1, pD1);
-
-        // 2. Battery Optimization Row
-        LinearLayout rowBattery = buildPermissionItem(
-                "Battery Optimization Exemption",
-                "Prevents Android OS from pausing or terminating background playback services.",
-                v -> {
-                    if (com.jellyarr.app.permissions.AppPermissionManager.isBatteryOptimizationExempted(this)) {
-                        Toast.makeText(this, I18n.tr("Battery optimization exemption is already active."), Toast.LENGTH_SHORT).show();
-                    } else {
-                        requestIgnoreBatteryOptimizationsIfNeeded();
-                    }
-                }
-        );
-        permBatteryBadge = rowBattery.findViewWithTag("badge");
-        permBatteryAction = rowBattery.findViewWithTag("action_text");
-        card.addView(rowBattery);
-
-        // Subtle Hairline Divider
-        View d2 = new View(this);
-        d2.setBackgroundColor(getBorderColor());
-        LinearLayout.LayoutParams pD2 = new LinearLayout.LayoutParams(-1, dp(1));
-        pD2.topMargin = dp(8);
-        pD2.bottomMargin = dp(8);
-        card.addView(d2, pD2);
-
-        // 3. Notifications Row
-        LinearLayout rowNotif = buildPermissionItem(
-                "Foreground Service Notifications",
-                "Maintains persistent media server notification to protect background execution.",
-                v -> {
-                    if (com.jellyarr.app.permissions.AppPermissionManager.isNotificationGranted(this)) {
-                        Toast.makeText(this, I18n.tr("Notification permission is already granted."), Toast.LENGTH_SHORT).show();
-                    } else {
-                        com.jellyarr.app.permissions.AppPermissionManager.requestNotification(this);
-                    }
-                }
-        );
-        permNotifBadge = rowNotif.findViewWithTag("badge");
-        permNotifAction = rowNotif.findViewWithTag("action_text");
-        card.addView(rowNotif);
-
-        // Subtle Hairline Divider
-        View d3 = new View(this);
-        d3.setBackgroundColor(getBorderColor());
-        LinearLayout.LayoutParams pD3 = new LinearLayout.LayoutParams(-1, dp(1));
-        pD3.topMargin = dp(8);
-        pD3.bottomMargin = dp(8);
-        card.addView(d3, pD3);
-
-        // 4. Universal Background Survival Row
-        String oemTitle = "Background Survival & Auto-Start";
-        String oemDesc = "Configure system battery management, autostart, and background execution to ensure 24/7 media streaming.";
-
-        LinearLayout rowOem = buildPermissionItem(
-                oemTitle,
-                oemDesc,
-                v -> openOemBatteryOptimization()
-        );
-        TextView badgeOem = rowOem.findViewWithTag("badge");
-        if (badgeOem != null) {
-            badgeOem.setText("CONFIGURE");
-            badgeOem.setTextColor(AppTheme.warning());
-            badgeOem.setBackground(createRoundedDrawable(AppTheme.warningContainer(), dp(8)));
-        }
-        TextView actionOem = rowOem.findViewWithTag("action_text");
-        if (actionOem != null) {
-            actionOem.setText("Tap to open system power & autostart manager");
-            actionOem.setTextColor(AppTheme.warning());
-        }
-        card.addView(rowOem);
-
-        refreshPermissionsUI();
-        return card;
-    }
-
-    private View buildKillTrackerCard() {
-        return new View(this);
-    }
-
-    private void refreshKillTrackerUI() {
-        // LMK Kill Tracker removed per user request
-    }
-
-    private void openOemBatteryOptimization() {
-        Intent[] oemIntents = new Intent[] {
-            // Vivo / iQOO / OriginOS: High background power consumption & Auto-start
-            new Intent().setComponent(new android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.PurviewTabActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.iqoo.powersaving", "com.iqoo.powersaving.PowerSavingActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.vivo.abe", "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity")).putExtra("packagename", getPackageName()),
-            // Xiaomi MIUI / HyperOS: Autostart & Power Management
-            new Intent().setComponent(new android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.miui.securitycenter", "com.miui.powercenter.PowerSettings")),
-            // Samsung Device Care & Battery
-            new Intent().setComponent(new android.content.ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity")),
-            // Oppo / Realme / OnePlus ColorOS / OxygenOS
-            new Intent().setComponent(new android.content.ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity")),
-            // Huawei / Honor EMUI / MagicOS
-            new Intent().setComponent(new android.content.ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
-            new Intent().setComponent(new android.content.ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
-            // Transsion / Infinix / Tecno
-            new Intent().setComponent(new android.content.ComponentName("com.transsion.phonemaster", "com.transsion.phonemaster.AutoStartActivity")),
-            // Android 6+ standard ignore battery optimization
-            new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-            new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:" + getPackageName())),
-            new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:" + getPackageName()))
-        };
-
-        for (Intent intent : oemIntents) {
-            try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-                return;
-            } catch (Throwable ignored) {}
-        }
-    }
-
-    private LinearLayout buildPermissionItem(String name, String desc, View.OnClickListener onClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(6), 0, dp(6));
-        row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-
-        TextView tvName = new TextView(this);
-        tvName.setText(name);
-        tvName.setTextSize(13);
-        tvName.setTypeface(UiKit.BOLD);
-        tvName.setTextColor(getPrimaryTextColor());
-        col.addView(tvName);
-
-        TextView tvDesc = new TextView(this);
-        tvDesc.setText(desc);
-        tvDesc.setTextSize(11);
-        tvDesc.setTextColor(getSecondaryTextColor());
-        tvDesc.setPadding(0, dp(2), 0, dp(2));
-        col.addView(tvDesc);
-
-        TextView tvAction = new TextView(this);
-        tvAction.setTextSize(11);
-        tvAction.setTag("action_text");
-        col.addView(tvAction);
-
-        LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-        colLp.setMarginEnd(dp(12));
-        row.addView(col, colLp);
-
-        TextView badge = new TextView(this);
-        badge.setTextSize(11);
-        badge.setTypeface(UiKit.BOLD);
-        badge.setTag("badge");
-        badge.setPadding(dp(10), dp(4), dp(10), dp(4));
-        row.addView(badge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setOnClickListener(onClick);
-        return row;
+        permissionsSettings = new com.jellyarr.app.settings.PermissionsSettings(settingsKit(), this::requestIgnoreBatteryOptimizationsIfNeeded);
+        return permissionsSettings.build();
     }
 
     private void refreshPermissionsUI() {
         if (controller != null && !JellyfinBootstrapper.isInitialized(this) && setupPermissionsReady()) {
             ensureBootstrapStartedIfNeeded();   // the last permission was just granted
         }
-        // 1. Storage
-        boolean storageGranted = com.jellyarr.app.permissions.AppPermissionManager.isStorageGranted(this);
-        if (permStorageBadge != null) {
-            if (storageGranted) {
-                permStorageBadge.setText("GRANTED");
-                permStorageBadge.setTextColor(getSuccessColor());
-                permStorageBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(getSuccessColor(), 45), colorWithAlpha(getSuccessColor(), 120), dp(1), dp(8)));
-                if (permStorageAction != null) {
-                    permStorageAction.setText("Storage access granted");
-                    permStorageAction.setTextColor(getSuccessColor());
-                }
-            } else {
-                permStorageBadge.setText("REQUIRED");
-                permStorageBadge.setTextColor(getDangerColor());
-                permStorageBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(getDangerColor(), 45), colorWithAlpha(getDangerColor(), 120), dp(1), dp(8)));
-                if (permStorageAction != null) {
-                    permStorageAction.setText("Tap to grant storage access");
-                    permStorageAction.setTextColor(getDangerColor());
-                }
-            }
-        }
-        if (setupPermStorageBadge != null) {
-            setupPermStorageBadge.setText(storageGranted ? "GRANTED" : "REQUIRED");
-            setupPermStorageBadge.setTextColor(storageGranted ? getSuccessColor() : getDangerColor());
-            setupPermStorageBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(storageGranted ? getSuccessColor() : getDangerColor(), 45), colorWithAlpha(storageGranted ? getSuccessColor() : getDangerColor(), 120), dp(1), dp(6)));
-        }
-
-        // 2. Battery Optimization
-        boolean batteryUnrestricted = com.jellyarr.app.permissions.AppPermissionManager.isBatteryOptimizationExempted(this);
-        if (permBatteryBadge != null) {
-            if (batteryUnrestricted) {
-                permBatteryBadge.setText("EXEMPT");
-                permBatteryBadge.setTextColor(getSuccessColor());
-                permBatteryBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(getSuccessColor(), 45), colorWithAlpha(getSuccessColor(), 120), dp(1), dp(8)));
-                if (permBatteryAction != null) {
-                    permBatteryAction.setText("Unrestricted background execution");
-                    permBatteryAction.setTextColor(getSuccessColor());
-                }
-            } else {
-                permBatteryBadge.setText("REQUIRED");
-                permBatteryBadge.setTextColor(getWarningColor());
-                permBatteryBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(getWarningColor(), 45), colorWithAlpha(getWarningColor(), 120), dp(1), dp(8)));
-                if (permBatteryAction != null) {
-                    permBatteryAction.setText("Tap to disable battery restrictions");
-                    permBatteryAction.setTextColor(getWarningColor());
-                }
-            }
-        }
-        if (setupPermBatteryBadge != null) {
-            setupPermBatteryBadge.setText(batteryUnrestricted ? "EXEMPT" : "REQUIRED");
-            setupPermBatteryBadge.setTextColor(batteryUnrestricted ? getSuccessColor() : getWarningColor());
-            setupPermBatteryBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(batteryUnrestricted ? getSuccessColor() : getWarningColor(), 45), colorWithAlpha(batteryUnrestricted ? getSuccessColor() : getWarningColor(), 120), dp(1), dp(6)));
-        }
-
-        // 3. Notifications
-        boolean notifEnabled = com.jellyarr.app.permissions.AppPermissionManager.isNotificationGranted(this);
-        if (permNotifBadge != null) {
-            if (notifEnabled) {
-                permNotifBadge.setText("GRANTED");
-                permNotifBadge.setTextColor(getSuccessColor());
-                permNotifBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(getSuccessColor(), 45), colorWithAlpha(getSuccessColor(), 120), dp(1), dp(8)));
-                if (permNotifAction != null) {
-                    permNotifAction.setText("Foreground notifications active");
-                    permNotifAction.setTextColor(getSuccessColor());
-                }
-            } else {
-                permNotifBadge.setText("REQUIRED");
-                permNotifBadge.setTextColor(getDangerColor());
-                permNotifBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(getDangerColor(), 45), colorWithAlpha(getDangerColor(), 120), dp(1), dp(8)));
-                if (permNotifAction != null) {
-                    permNotifAction.setText("Tap to enable notifications");
-                    permNotifAction.setTextColor(getDangerColor());
-                }
-            }
-        }
-        if (setupPermNotifBadge != null) {
-            setupPermNotifBadge.setText(notifEnabled ? "GRANTED" : "REQUIRED");
-            setupPermNotifBadge.setTextColor(notifEnabled ? getSuccessColor() : getDangerColor());
-            setupPermNotifBadge.setBackground(createBorderedRoundedDrawable(colorWithAlpha(notifEnabled ? getSuccessColor() : getDangerColor(), 45), colorWithAlpha(notifEnabled ? getSuccessColor() : getDangerColor(), 120), dp(1), dp(6)));
-        }
-
-        // 4. Update Grant All Buttons
-        com.jellyarr.app.permissions.AppPermissionManager.PermissionStatus permStatus = com.jellyarr.app.permissions.AppPermissionManager.getStatus(this);
-        boolean allEssentialGranted = permStatus.getAllEssentialGranted();
-
-        String nextMissingLabel = !storageGranted ? "GRANT STORAGE ACCESS" : (!notifEnabled ? "GRANT FOREGROUND NOTIFICATIONS" : "DISABLE BATTERY RESTRICTIONS");
-
-        if (btnGrantAllPermissions != null) {
-            if (allEssentialGranted) {
-                btnGrantAllPermissions.setVisibility(View.VISIBLE);
-                btnGrantAllPermissions.setEnabled(false);
-                btnGrantAllPermissions.setText("ALL PERMISSIONS GRANTED ✓");
-                btnGrantAllPermissions.setBackground(createBorderedRoundedDrawable(AppTheme.successContainer(), AppTheme.success(), dp(1), dp(10)));
-                btnGrantAllPermissions.setTextColor(AppTheme.success());
-            } else {
-                btnGrantAllPermissions.setVisibility(View.VISIBLE);
-                btnGrantAllPermissions.setEnabled(true);
-                btnGrantAllPermissions.setText(nextMissingLabel);
-                btnGrantAllPermissions.setBackground(createBorderedRoundedDrawable(getAccentColor(), colorWithAlpha(AppTheme.onAccent(), 45), dp(1), dp(10)));
-                btnGrantAllPermissions.setTextColor(AppTheme.onAccent());
-            }
-        }
-
-        if (setupBtnGrantAll != null) {
-            if (allEssentialGranted) {
-                setupBtnGrantAll.setVisibility(View.VISIBLE);
-                setupBtnGrantAll.setEnabled(false);
-                setupBtnGrantAll.setText("ALL PERMISSIONS GRANTED ✓");
-                setupBtnGrantAll.setBackground(createBorderedRoundedDrawable(AppTheme.successContainer(), AppTheme.success(), dp(1), dp(10)));
-                setupBtnGrantAll.setTextColor(AppTheme.success());
-            } else {
-                setupBtnGrantAll.setVisibility(View.VISIBLE);
-                setupBtnGrantAll.setEnabled(true);
-                setupBtnGrantAll.setText(nextMissingLabel);
-                setupBtnGrantAll.setBackground(createBorderedRoundedDrawable(getAccentColor(), colorWithAlpha(AppTheme.onAccent(), 45), dp(1), dp(10)));
-                setupBtnGrantAll.setTextColor(AppTheme.onAccent());
-            }
-        }
+        if (permissionsSettings != null) permissionsSettings.refresh();
+        com.jellyarr.app.permissions.AppPermissionManager.PermissionStatus s =
+                com.jellyarr.app.permissions.AppPermissionManager.getStatus(this);
+        com.jellyarr.app.settings.PermissionsSettings.paintBadge(this, setupPermStorageBadge, s.getStorageGranted(), "GRANTED", AppTheme.danger(), 6);
+        com.jellyarr.app.settings.PermissionsSettings.paintBadge(this, setupPermBatteryBadge, s.getBatteryExempted(), "EXEMPT", AppTheme.warning(), 6);
+        com.jellyarr.app.settings.PermissionsSettings.paintBadge(this, setupPermNotifBadge, s.getNotificationGranted(), "GRANTED", AppTheme.danger(), 6);
+        com.jellyarr.app.settings.PermissionsSettings.paintGrantAll(this, setupBtnGrantAll, s);
     }
 
     @Override
