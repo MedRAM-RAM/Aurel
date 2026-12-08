@@ -641,7 +641,10 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
 
         if (jfService != null) {
             updateJellyfinState(jc.getState());
-            jc.addListener(this::updateJellyfinState);
+            jc.addListener(new JellyfinController.Listener() {
+                @Override public void onServerChanged(JellyfinController.State state) { updateJellyfinState(state); }
+                @Override public void onBootstrapProgress(String message, int percent) {}
+            });
         }
         isBridgeInitialized = true;
     }
