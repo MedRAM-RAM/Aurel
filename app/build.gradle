@@ -56,8 +56,8 @@ android {
         applicationId "com.jellyarr.app"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 106600
-        versionName "4.26.0"
+        versionCode 106700
+        versionName "4.27.0"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()
@@ -133,6 +133,8 @@ android {
 
         debug {
             signingConfig signingConfigs.debug
+            // CI ships this build to phones; a debuggable app runs Compose several times slower.
+            debuggable false
         }
     }
 

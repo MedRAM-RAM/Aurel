@@ -12,7 +12,17 @@ import com.termux.app.TermuxApplication
  * external media storage initialization (/storage/emulated/0/JellyarrMedia),
  * and non-root execution environment safety.
  */
-class JellyarrApplication : TermuxApplication() {
+class JellyarrApplication : TermuxApplication(), coil.ImageLoaderFactory {
+
+    /** One tuned image loader for Compose screens: RGB_565, big memory + disk cache, no fade. */
+    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
+        .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.25).build() }
+        .diskCache { coil.disk.DiskCache.Builder().directory(java.io.File(cacheDir, "coil")).maxSizeBytes(150L * 1024 * 1024).build() }
+        .bitmapConfig(android.graphics.Bitmap.Config.RGB_565)
+        .crossfade(false)
+        .respectCacheHeaders(false)
+        .build()
+
 
     override fun onCreate() {
         sInstance = this

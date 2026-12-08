@@ -103,7 +103,6 @@ import coil.request.ImageRequest
 import com.jellyarr.app.AppTheme
 import com.jellyarr.app.I18n
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -186,11 +185,6 @@ private fun shelves(filter: Int): List<Shelf> {
     }
 }
 
-/** True when the system asks for less motion (animations off): the hero then does not turn by itself. */
-private fun reducedMotion(ctx: android.content.Context): Boolean = try {
-    android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-} catch (_: Throwable) { false }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boolean, Int) -> Unit) {
@@ -225,7 +219,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
         val saved = withContext(Dispatchers.IO) { shelfList.associate { it.key to repo.cached(it.type, it.catalog, it.extra) } }
         saved.forEach { (k, v) -> if (v != null && data[k] == null) data[k] = v }
         // 2) fresh lists, top rows first and three at a time, each shown as soon as it arrives
-        val gate = Semaphore(3)
+        val gate = Semaphore(2)
         shelfList.forEach { s ->
             if (repo.isFresh(s.type, s.catalog, s.extra) && data[s.key] != null) return@forEach
             launch {
@@ -463,24 +457,18 @@ private fun friendly(err: String, type: String): String {
     }
 }
 
-/** An image request that fades in, so posters do not pop. */
+/** An image request with a fixed, small decode size and no fade: cheap to start, cheap to draw while scrolling. */
 @Composable
-private fun rememberImage(url: String?): ImageRequest? {
+private fun rememberImage(url: String?, w: Int = 360, h: Int = 540): ImageRequest? {
     val ctx = LocalContext.current
-    return remember(url) { url?.let { ImageRequest.Builder(ctx).data(it).crossfade(180).build() } }
+    return remember(url, w, h) {
+        url?.let { ImageRequest.Builder(ctx).data(it).size(w, h).memoryCacheKey("$it@$w").crossfade(false).build() }
+    }
 }
 
 @Composable
 private fun Hero(items: List<Title>, library: Library, adding: String?, onAction: (Title) -> Unit, onOpen: (Title) -> Unit) {
     val pager = rememberPagerState { items.size }
-    val ctx = LocalContext.current
-    LaunchedEffect(pager, items.size) {
-        if (reducedMotion(ctx)) return@LaunchedEffect
-        while (true) {
-            delay(7000)
-            if (!pager.isScrollInProgress && items.size > 1) pager.animateScrollToPage((pager.currentPage + 1) % items.size)
-        }
-    }
     Column {
         HorizontalPager(
             state = pager,
@@ -495,9 +483,8 @@ private fun Hero(items: List<Title>, library: Library, adding: String?, onAction
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClickLabel = tr("Details")) { onOpen(t) },
             ) {
-                // the small backdrop (~25 KB) shows at once; the full one fades in over it when it arrives
-                AsyncImage(model = rememberImage(t.backgroundSmall), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                AsyncImage(model = rememberImage(t.background), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                // one backdrop only (the 480 px one is enough for a phone card): half the work of two stacked images
+                AsyncImage(model = rememberImage(t.backgroundSmall ?: t.background, 640, 360), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f)),
@@ -659,8 +646,7 @@ private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Bool
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-            AsyncImage(model = rememberImage(t.backgroundSmall ?: t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            AsyncImage(model = rememberImage(t.background ?: t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = rememberImage(t.background ?: t.poster, 960, 540), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.surfaceContainerLow)))
         }
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {

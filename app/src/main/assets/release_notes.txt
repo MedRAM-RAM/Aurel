@@ -1,4 +1,11 @@
-What's new in 4.26.0
-- Discover: a new top section, "Latest releases", shows the newest movies that came out, newest first, with their release date.
-- Internal: the shared account, Jellyfin runtime installer, storage drive helper, stack presets, password-reset watcher and the built-in Cloudflare solver are now Kotlin (about 4,000 lines). No change in behavior.
-- Developer skills updated from android/skills.
+What's new in 4.27.0
+
+Discover is lighter and scrolls smoothly
+- Posters and backdrops are decoded at a fixed small size, with no fade-in, so rows no longer stutter while you scroll.
+- One tuned image cache for the whole app (bigger memory and disk cache, lighter colour format).
+- The hero shows one backdrop instead of two stacked ones and no longer turns by itself.
+- Fewer lists load at the same time while you scroll.
+- The installable build is no longer marked debuggable, which makes the whole app faster.
+
+Under the hood
+- Kotlin conversion continues: backup and restore, the update manager, transcoding diagnostics and the Jellyfin account manager (about 3,700 lines).
