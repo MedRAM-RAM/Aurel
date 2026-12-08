@@ -1,4 +1,3 @@
-What's new in 4.12.0
-- Settings > Addons and Settings > Trakt are rebuilt as their own screens in Kotlin. Text settings now show SAVE and TEST side by side.
-- The installer for Radarr, Sonarr, Prowlarr and Transmission (downloads, unpacking, Termux packages and its progress window) is rewritten in Kotlin. The progress window now reads "Cancelling..." for any task, not only installs.
-- The app's main screen code is about 2,500 lines smaller: these parts now live in separate feature files, so later fixes are quicker and safer.
+What's new in 4.13.0
+- Home: the big Open Jellyfin / Start server button is gone. The server is now controlled by two round buttons in the bottom corner: power (starts the server when it is stopped, stops it when it runs) and restart (while it runs). Long-press a button to see what it does. Jellyfin itself opens from the side menu (Jellyfin Library).
+- Settings > Automation is rebuilt in Kotlin with the new look.
