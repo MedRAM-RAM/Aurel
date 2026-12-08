@@ -56,7 +56,7 @@ class StackPresets private constructor() {
         /** Keys of the smart filters (custom formats) to create and score. */
         @JvmField val filterKeys: MutableSet<String> = HashSet()
 
-        fun isEmpty(): Boolean = indexerIds.isEmpty() && profileIds.isEmpty()
+        val isEmpty: Boolean get() = indexerIds.isEmpty() && profileIds.isEmpty()
     }
 
     fun interface Log { fun line(s: String) }

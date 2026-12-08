@@ -64,7 +64,7 @@ object UnifiedAccount {
     }
 
     @JvmStatic
-    fun save(c: Context, user: String, pass: String) {
+    fun save(c: Context, user: String?, pass: String?) {
         sp(c).edit().putString(K_USER, user).putString(K_PASS, pass).resetStatuses().apply()
     }
 
