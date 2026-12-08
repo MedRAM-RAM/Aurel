@@ -1,4 +1,4 @@
-What's new in 4.19.0
+What's new in 4.20.0
 
-- More of the app moved to Kotlin: number and file helpers, theme shapes, the library auto-delete engine and its settings, the anonymous stats sender, the Trakt sign-in return screen, the PIN-copy receiver, the restart screen and the app class.
-- No visible change; this release only reorganises the code.
+- Cleaner code: removed seven unused icons and an unused diagnostics class, and moved the service state list, the service description class and the automatic torrent re-check to Kotlin.
+- No visible change.

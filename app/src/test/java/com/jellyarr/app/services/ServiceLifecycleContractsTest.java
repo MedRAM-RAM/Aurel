@@ -1,6 +1,5 @@
 package com.jellyarr.app.services;
 
-import com.jellyarr.app.diagnostics.SystemResourceSnapshot;
 import com.jellyarr.app.ui.DashboardPresenter;
 import com.jellyarr.app.ui.ServiceStatusPresentation;
 
@@ -66,21 +65,6 @@ public class ServiceLifecycleContractsTest {
         Assert.assertTrue(snapshot.isApiResponding());
         Assert.assertEquals(42L, snapshot.getLatencyMs());
         Assert.assertEquals(200, snapshot.getHttpStatusCode());
-    }
-
-    @Test
-    public void testSystemResourceSnapshotCalculations() {
-        SystemResourceSnapshot snap = new SystemResourceSnapshot(
-                30000000000L,
-                64000000000L,
-                4,
-                0,
-                System.currentTimeMillis()
-        );
-
-        Assert.assertEquals(4, snap.getActiveServicesCount());
-        Assert.assertFalse(snap.isStorageLow());
-        Assert.assertTrue(snap.getStorageFreeMb() > 20000);
     }
 
     @Test
