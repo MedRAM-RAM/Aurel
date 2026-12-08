@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.logs
 
+import com.jellyarr.app.ThemedGradient
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -246,7 +247,7 @@ class ConsoleTab(private val act: Activity) {
             }
             UiKit.styleChip(act, chip, key.equals(selectedService, ignoreCase = true))
             if (running) {
-                val dot = GradientDrawable().apply {
+                val dot = ThemedGradient().apply {
                     shape = GradientDrawable.OVAL
                     setColor(AppTheme.success())
                     setSize(dp(6), dp(6))

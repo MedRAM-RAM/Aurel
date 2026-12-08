@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui
 
+import com.jellyarr.app.ThemedGradient
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.GradientDrawable
@@ -78,7 +79,7 @@ object ServiceLooks {
         when {
             "logo" == icon.tag -> applyColorLogoState(icon, category != 0)
             category == 0 -> {
-                icon.setColorFilter(AppTheme.textMuted())
+                com.jellyarr.app.Retheme.tint(icon) { AppTheme.textMuted() }
                 icon.alpha = 0.45f
             }
             else -> {
@@ -91,7 +92,7 @@ object ServiceLooks {
             tile.background = null
         } else {
             val dp = { v: Int -> UiKit.dp(icon.context, v.toFloat()) }
-            tile.background = GradientDrawable().apply {
+            tile.background = ThemedGradient().apply {
                 shape = GradientDrawable.OVAL
                 setColor((ring and 0x00FFFFFF) or 0x26000000)
                 setStroke(dp(2), ring)

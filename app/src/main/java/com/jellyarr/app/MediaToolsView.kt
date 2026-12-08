@@ -194,8 +194,8 @@ class MediaToolsView(private val act: Activity) {
         }
 
         private fun service() = try { MediaServiceManager.getInstance(act).getService(arr.id()) } catch (_: Throwable) { null }
-        private fun installed(): Boolean = try { service()?.isInstalled() == true } catch (_: Throwable) { false }
-        private fun running(): Boolean = try { service()?.isRunning() == true } catch (_: Throwable) { false }
+        private fun installed(): Boolean = try { service()?.isInstalled == true } catch (_: Throwable) { false }
+        private fun running(): Boolean = try { service()?.isRunning == true } catch (_: Throwable) { false }
 
         fun reload() {
             if (!installed()) {

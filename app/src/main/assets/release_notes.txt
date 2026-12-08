@@ -1,2 +1,3 @@
-What's new in 4.32.0
-- Under the hood: the service manager (start, stop, restart and wiring of Jellyfin, Radarr, Sonarr, Prowlarr and Transmission) is now Kotlin. No change in how the app looks or works.
+What's new in 4.33.0
+- Appearance rebuilt: one row for the mode (System, Light, Dark, AMOLED) and one row of accent colours. Changing either now recolours the screen you see at once, with no restart and no rebuild.
+- Under the hood: the service state and log holder is now Kotlin. No change in how it works.

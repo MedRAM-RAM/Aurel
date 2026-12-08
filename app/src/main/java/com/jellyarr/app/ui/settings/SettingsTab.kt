@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.settings
 
+import com.jellyarr.app.Retheme
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -156,7 +157,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         bar.setPaddingRelative(dp(8), dp(6), dp(16), dp(6))
         val back = ImageView(act).apply {
             setImageResource(R.drawable.ic_back)
-            setColorFilter(AppTheme.text())
+            Retheme.tint(this) { AppTheme.text() }
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = "Back"
             isClickable = true

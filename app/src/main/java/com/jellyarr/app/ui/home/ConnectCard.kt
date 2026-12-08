@@ -1,5 +1,7 @@
 package com.jellyarr.app.ui.home
 
+import com.jellyarr.app.Retheme
+import com.jellyarr.app.ThemedGradient
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -67,7 +69,7 @@ class ConnectCard(private val act: Activity) {
         return "$defaultIp|$lan|" + (if (a != null) "${a.label}/${a.ip}" else "-")
     }
 
-    private fun circle(color: Int) = GradientDrawable().apply {
+    private fun circle(color: Int) = ThemedGradient().apply {
         shape = GradientDrawable.OVAL
         setColor(color)
     }
@@ -80,7 +82,7 @@ class ConnectCard(private val act: Activity) {
     private fun setCopyState(icon: ImageView?, row: View?, dot: View?, operable: Boolean) {
         icon?.apply {
             isEnabled = operable
-            setColorFilter(if (operable) AppTheme.text() else AppTheme.textMuted())
+            Retheme.tint(this) { if (operable) AppTheme.text() else AppTheme.textMuted() }
             alpha = if (operable) 1f else 0.45f
         }
         row?.isEnabled = operable
@@ -121,7 +123,7 @@ class ConnectCard(private val act: Activity) {
         r.addView(value, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         copy.apply {
             setImageResource(R.drawable.ic_copy)
-            setColorFilter(AppTheme.textMuted())
+            Retheme.tint(this) { AppTheme.textMuted() }
             isEnabled = false
             alpha = 0.45f
             setPadding(dp(7), dp(7), dp(7), dp(7))

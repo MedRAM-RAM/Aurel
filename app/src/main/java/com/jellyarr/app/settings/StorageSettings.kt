@@ -1,5 +1,6 @@
 package com.jellyarr.app.settings
 
+import com.jellyarr.app.Retheme
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -193,7 +194,7 @@ class StorageSettings(private val kit: SettingsKit, private val onClearCache: Ru
         }
         header.addView(ImageView(act).apply {
             setImageResource(R.drawable.ic_storage)
-            setColorFilter(AppTheme.success())
+            Retheme.tint(this) { AppTheme.success() }
         }, LinearLayout.LayoutParams(dp(26), dp(26)))
         header.addView(View(act), LinearLayout.LayoutParams(dp(10), 1))
         val titles = UiKit.column(act)

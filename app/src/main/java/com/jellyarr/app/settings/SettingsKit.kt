@@ -1,5 +1,6 @@
 package com.jellyarr.app.settings
 
+import com.jellyarr.app.Retheme
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
@@ -207,7 +208,7 @@ class SettingsKit(@JvmField val act: Activity) {
         row.addView(v, LinearLayout.LayoutParams(0, -2, 1f))
         val copy = ImageView(act).apply {
             setImageResource(R.drawable.ic_copy)
-            setColorFilter(AppTheme.textSecondary())
+            Retheme.tint(this) { AppTheme.textSecondary() }
             setPadding(dp(9), dp(9), dp(9), dp(9))
             background = UiKit.rowRipple(act)
             contentDescription = I18n.tr("Copy")

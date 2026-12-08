@@ -131,6 +131,8 @@ class DiscoverView(private val act: Activity) {
 
 @Composable
 private fun DiscoverTheme(content: @Composable () -> Unit) {
+    val themeVersion = com.jellyarr.app.Retheme.version.intValue
+    androidx.compose.runtime.key(themeVersion) {
     val dark = AppTheme.isDark()
     val c = { v: Int -> Color(v) }
     val scheme = if (dark) darkColorScheme(
@@ -151,6 +153,7 @@ private fun DiscoverTheme(content: @Composable () -> Unit) {
         outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
     )
     MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
 
 @Immutable

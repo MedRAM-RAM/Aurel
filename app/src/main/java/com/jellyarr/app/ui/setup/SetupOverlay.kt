@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.setup
 
+import com.jellyarr.app.Retheme
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
@@ -105,7 +106,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
 
         c.addView(ImageView(act).apply {
             setImageResource(R.drawable.ic_jellyarr_logo)
-            setColorFilter(AppTheme.text())
+            Retheme.tint(this) { AppTheme.text() }
         }, LinearLayout.LayoutParams(dp(58), dp(58)).apply { bottomMargin = dp(14) })
         c.addView(bodyText("Jellyarr System Setup", 20f, AppTheme.text(), true).apply { gravity = Gravity.CENTER })
         detailText = bodyText("Preparing runtime environment...", 12.5f, AppTheme.textSecondary()).apply {

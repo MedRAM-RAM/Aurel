@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.shell
 
+import com.jellyarr.app.ThemedGradient
 import android.app.Activity
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -82,7 +83,7 @@ class SideDrawer(private val act: Activity, private val host: Host) {
     }
 
     /** Card-coloured panel whose rounded corners and hairline face the content, in both LTR and RTL. */
-    private fun background(): Drawable = GradientDrawable().apply {
+    private fun background(): Drawable = ThemedGradient().apply {
         setColor(AppTheme.card())
         val r = dp(20).toFloat()
         // corner order: top-left, top-right, bottom-right, bottom-left (x,y pairs)

@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.services
 
+import com.jellyarr.app.Retheme
 import android.animation.LayoutTransition
 import android.app.Activity
 import android.app.ActivityManager
@@ -263,7 +264,7 @@ class ServicesTab(private val act: Activity, private val host: Host) {
             .apply { letterSpacing = 0.08f }, LinearLayout.LayoutParams(0, -2, 1f))
         val chevron = ImageView(act).apply {
             setImageResource(R.drawable.ic_chevron_down)
-            setColorFilter(AppTheme.textMuted())
+            Retheme.tint(this) { AppTheme.textMuted() }
             rotation = if (drawerOpen) 180f else 0f
         }
         head.addView(chevron, LinearLayout.LayoutParams(dp(18), dp(18)))
@@ -418,7 +419,7 @@ class ServicesTab(private val act: Activity, private val host: Host) {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         ep.addView(ImageView(act).apply {
             setImageResource(R.drawable.ic_copy)
-            setColorFilter(AppTheme.textMuted())
+            Retheme.tint(this) { AppTheme.textMuted() }
             contentDescription = "Copy"
         }, LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginStart = dp(6) })
         card.addView(ep)

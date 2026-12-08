@@ -70,6 +70,8 @@ fun tr(s: String): String = I18n.tr(s) ?: s
 /** Material 3 colours taken from [AppTheme], so Compose screens match the View screens. */
 @Composable
 fun JxTheme(content: @Composable () -> Unit) {
+    val themeVersion = com.jellyarr.app.Retheme.version.intValue
+    androidx.compose.runtime.key(themeVersion) {
     val c = { v: Int -> Color(v) }
     val scheme = if (AppTheme.isDark()) darkColorScheme(
         primary = c(AppTheme.accent()), onPrimary = c(AppTheme.onAccent()),
@@ -89,6 +91,7 @@ fun JxTheme(content: @Composable () -> Unit) {
         outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
     )
     MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
 
 /** Navy card with a hairline: the one container of the control center. */
