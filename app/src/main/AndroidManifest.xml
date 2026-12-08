@@ -78,6 +78,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Trakt sign-in comes back here (jellyarr://trakt?code=...) -->
+        <activity
+            android:name="com.jellyarr.app.TraktCallbackActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jellyarr" android:host="trakt" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="com.jellyarr.app.RestartActivity"
             android:exported="false"

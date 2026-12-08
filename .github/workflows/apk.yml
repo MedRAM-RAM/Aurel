@@ -25,12 +25,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || vars.FISHBOWL_VERSION_CODE || '104101' }}
-      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || vars.FISHBOWL_VERSION_NAME || '4.1.1' }}
+      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || vars.FISHBOWL_VERSION_CODE || '105002' }}
+      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || vars.FISHBOWL_VERSION_NAME || '4.10.2' }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Publish the Jellyfin runtime release (once)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash runtime/publish.sh
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
