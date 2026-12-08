@@ -156,7 +156,7 @@ class NetworkRecovery private constructor(c: Context, private val manager: Media
         try {
             if (!online || recovering.get() || !hasInternet(ctx)) return
             for (id in HEALABLE) {
-                if (!isActiveAndWanted(id) || !manager.getService(id).state.isReady) continue
+                if (!isActiveAndWanted(id) || manager.getService(id)?.state?.isReady != true) continue
                 healRound(id, 2, true)
             }
         } catch (t: Throwable) {
