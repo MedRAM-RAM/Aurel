@@ -80,3 +80,6 @@ The owner wants every app build published as a GitHub **release**, not left as a
   Refresh or verify with `python3 tools/claude-skills/sync_skills.py [--check]`. Do not edit vendored skills in place.
 - `scrolltide-ai-studio` is for websites only; it never changes the app.
 - Commits that change only skills, docs or tooling end with `[skip ci]` (no APK with an unchanged version, no release).
+
+## Design rules (unprompted)
+Skills in `.claude/skills/unprompted*` (github.com/mocasus/unprompted, MIT), mode `during` (`.unpromptedrc.json`). Follow them for any UI or copy change.
