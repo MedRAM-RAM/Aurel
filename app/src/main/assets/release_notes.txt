@@ -1,4 +1,5 @@
-What's new in 4.16.0
+What's new in 4.17.0
 
-- More of the app moved to Kotlin: the whole Settings tab (menu, section pages, companion services, diagnostics, runtime status and reinstall), the setup overlay, the server status card with the startup progress, the password-reset banner and the Connect card on Home.
-- No visible change to the screens; this release only reorganises the code (about 2,700 fewer lines in the main activity).
+- More of the app moved to Kotlin: the Home tab (power and restart circles, crash-loop and reinstall buttons), the side drawer with its swipe gesture, the bottom navigation bar and header, and the service screens (Library, Sonarr, Radarr, Transmission, Prowlarr, Discover) with the "not installed / not running" page.
+- Removed an unused placeholder page.
+- No visible change to the screens; this release only reorganises the code (about 3,500 fewer lines in the main activity since 4.15.0).
