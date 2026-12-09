@@ -1,3 +1,4 @@
-What's new in 4.60.0
-- Fixed: aria2 failed to install ("0 installed"). It now downloads the libraries it really needs, and when an install fails the message says which service and why.
-- aria2 has its own logo and a tile on the Home screen. Tapping the tile opens its details sheet (start, stop, logs, uninstall) in the app's design.
+What's new in 4.61.0
+- aria2: fixed the start check. aria2 has no web page, so the app now asks its JSON-RPC whether it is ready instead of loading a page it never serves.
+- When a service stops by itself, its last log lines are shown as the reason in the service's details.
+- Home: tapping a service tile opens a pop-up with its status and address (with copy), and icon buttons for the web page, start / stop, restart, logs and full details.
