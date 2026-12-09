@@ -1,14 +1,12 @@
 package com.jellyarr.app.ui.home
 
 import android.app.Activity
-import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -19,7 +17,6 @@ import com.jellyarr.app.JellyfinController
 import com.jellyarr.app.JellyfinController.State
 import com.jellyarr.app.UiKit
 import com.jellyarr.app.settings.SettingsKit
-import com.jellyarr.app.ui.Widgets
 import com.jellyarr.app.ui.shell.SideDrawer
 import java.io.File
 
@@ -56,8 +53,6 @@ class HomeTab(private val act: Activity, private val host: Host) {
     var dashboard: HomeDashboard? = null
         private set
     private var controls: ServerControls? = null
-    private var resetCrashBtn: Button? = null
-    private var reinstallBtn: Button? = null
     private var lastPressMs = 0L
 
     @Volatile private var dbCorrupt = false
@@ -136,11 +131,6 @@ class HomeTab(private val act: Activity, private val host: Host) {
     }
 
     private fun buildDock(): View {
-        // Floats over the page: only its buttons take touches, the rest scrolls underneath.
-        val inner = LinearLayout(act)
-        inner.orientation = LinearLayout.VERTICAL
-        inner.setPadding(dp(16), 0, dp(16), dp(16))
-
         val c = ServerControls(act,
             Runnable {
                 if (!debounce()) return@Runnable
@@ -159,24 +149,11 @@ class HomeTab(private val act: Activity, private val host: Host) {
                 controls?.render(ServerControls.BUSY)
                 host.stopServer()
                 main.postDelayed({ host.startServer() }, 3500)
-            })
+            },
+            Runnable { if (debounce()) host.controller()?.resetCrashLoop(act) },
+            Runnable { host.showReinstall() })
         controls = c
-
-        // Emergency buttons (hidden by default)
-        val crash = Widgets.button(act, "RESET CRASH LOOP", AppTheme.danger(), Color.WHITE).also { resetCrashBtn = it }
-        crash.setOnClickListener {
-            if (debounce()) host.controller()?.resetCrashLoop(act)
-        }
-        crash.visibility = View.GONE
-        inner.addView(crash, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-
-        val re = Widgets.button(act, "REINSTALL RUNTIME", AppTheme.inner(), Color.WHITE).also { reinstallBtn = it }
-        re.setOnClickListener { host.showReinstall() }
-        re.visibility = View.GONE
-        inner.addView(re, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-
-        inner.addView(c.view, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; topMargin = dp(10) })
-        return inner
+        return c.view
     }
 
     /** Server state changed: the circles, the crash-loop button and the reinstall button follow it. */
@@ -193,21 +170,14 @@ class HomeTab(private val act: Activity, private val host: Host) {
             else -> ServerControls.STOPPED
         })
 
-        resetCrashBtn?.let {
-            if (crashLoop) {
-                it.visibility = View.VISIBLE
-                // PRAGMA quick_check on a large jellyfin.db must not run on the UI thread.
-                refreshDbHealth()
-                it.text = crashLabel()
-            } else {
-                it.visibility = View.GONE
-            }
+        if (crashLoop) {
+            // PRAGMA quick_check on a large jellyfin.db must not run on the UI thread.
+            refreshDbHealth()
+            controls?.setCrash(crashLabel())
+        } else {
+            controls?.setCrash(null)
         }
-        reinstallBtn?.let {
-            val show = failed || !JellyfinBootstrapper.isInitialized(act)
-            it.visibility = if (show) View.VISIBLE else View.GONE
-            it.isEnabled = !busy
-        }
+        controls?.setReinstall(failed || !JellyfinBootstrapper.isInitialized(act), !busy)
     }
 
     private fun crashLabel(): String =
@@ -227,7 +197,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
                 dbCheckRunning = false
                 dbCheckedAt = SystemClock.elapsedRealtime()
                 dbCorrupt = corrupt
-                resetCrashBtn?.let { if (it.visibility == View.VISIBLE) it.text = crashLabel() }
+                if (host.controller()?.state == State.CRASH_LOOP) controls?.setCrash(crashLabel())
             }
         })
     }

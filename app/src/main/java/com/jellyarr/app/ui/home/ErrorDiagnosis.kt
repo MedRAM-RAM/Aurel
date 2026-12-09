@@ -5,17 +5,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.provider.Settings
-import android.text.TextUtils
-import android.view.Gravity
 import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import com.jellyarr.app.AppTheme
 import com.jellyarr.app.I18n
@@ -40,95 +36,21 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
     @JvmField
     var dismissed = false
 
-    private var card: View? = null
-    private lateinit var category: TextView
-    private lateinit var what: TextView
-    private lateinit var why: TextView
-    private lateinit var fix: TextView
-    private lateinit var raw: TextView
-    private lateinit var storageRow: View
+    private var shown by mutableStateOf(false)
+    private var category by mutableStateOf("DETECTED")
+    private var what by mutableStateOf("")
+    private var why by mutableStateOf("")
+    private var fix by mutableStateOf("")
+    private var raw by mutableStateOf("")
+    private var storageRow by mutableStateOf(false)
     private var popupShown = false
     private var lastIncident = ""
 
-    private fun dp(v: Int) = UiKit.dp(act, v.toFloat())
-
-    private fun label(text: String, top: Int) = UiKit.text(act, text, 10f, AppTheme.textSecondary(), UiKit.BOLD)
-        .apply { setPadding(0, dp(top), 0, dp(2)) }
-
-    fun build(): View {
-        val c = UiKit.column(act).apply {
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = Widgets.roundedBordered(act, AppTheme.dangerContainer(), AppTheme.dangerContainer(), dp(1), dp(14))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
-        }
-        val header = UiKit.row(act).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(UiKit.text(act, "ERROR DIAGNOSIS", 11f, AppTheme.danger(), UiKit.BOLD), LinearLayout.LayoutParams(0, -2, 1f))
-        category = UiKit.text(act, "DETECTED", 10f, AppTheme.danger(), UiKit.BOLD).apply {
-            background = Widgets.rounded(act, AppTheme.dangerContainer(), dp(6))
-            setPadding(dp(8), dp(3), dp(8), dp(3))
-        }
-        header.addView(category, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        header.addView(pillButton("DISMISS").apply {
-            setOnClickListener {
-                dismissed = true
-                card?.visibility = View.GONE
-            }
-        })
-        c.addView(header)
-
-        c.addView(label("WHAT HAPPENED", 10))
-        what = UiKit.text(act, "Server process exited unexpectedly.", 13f, AppTheme.text(), UiKit.BOLD).also { c.addView(it) }
-        c.addView(label("ROOT CAUSE & ANALYSIS", 8))
-        why = UiKit.text(act, "An unhandled exception occurred during runtime launch.", 12f, AppTheme.danger(), null).also { c.addView(it) }
-        c.addView(label("RECOMMENDED ACTION", 8))
-        fix = UiKit.text(act, "1. Tap RESTART SERVER to relaunch the process.\n2. Review terminal logs for stack trace details.", 12f, AppTheme.success(), null)
-            .also { c.addView(it) }
-
-        val rawBox = UiKit.column(act).apply {
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = Widgets.rounded(act, AppTheme.dangerContainer(), dp(8))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
-        }
-        raw = UiKit.text(act, "", 11f, AppTheme.danger(), Typeface.MONOSPACE).apply {
-            maxLines = 6
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        rawBox.addView(raw)
-        c.addView(rawBox)
-
-        // shown only when storage is full
-        val clear = Widgets.button(act, "CLEAR CACHE & FREE SPACE", AppTheme.danger(), Color.WHITE).apply { setOnClickListener { host.showClearCache() } }
-        val open = Widgets.button(act, "OPEN STORAGE SETTINGS", AppTheme.card(), AppTheme.warning()).apply { setOnClickListener { openStorageSettings() } }
-        storageRow = pair(clear, open, dp(38), 8).apply { visibility = View.GONE }
-        c.addView(storageRow)
-
-        val copy = Widgets.button(act, "COPY DIAGNOSTICS", AppTheme.dangerContainer(), AppTheme.danger()).apply { setOnClickListener { copyReport() } }
-        val logs = Widgets.button(act, "VIEW LOGS", AppTheme.card(), AppTheme.text()).apply { setOnClickListener { host.openLogs() } }
-        c.addView(pair(copy, logs, -2, 10))
-
-        c.visibility = View.GONE
-        card = c
-        return c
-    }
-
-    private fun pair(a: View, b: View, height: Int, topDp: Int): LinearLayout {
-        val row = UiKit.row(act).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(topDp) } }
-        row.addView(a, LinearLayout.LayoutParams(0, height, 1f))
-        row.addView(View(act), LinearLayout.LayoutParams(dp(8), 1))
-        row.addView(b, LinearLayout.LayoutParams(0, height, 1f))
-        return row
-    }
-
-    private fun pillButton(text: String) = Button(act).apply {
-        this.text = text
-        isAllCaps = true
-        Widgets.baseMetrics(this, 10f, 0.06f)
-        Widgets.applyColors(this, AppTheme.inner(), AppTheme.text())
-        background = Widgets.buttonBackground(act, AppTheme.inner(), 0, 0, Widgets.withAlpha(AppTheme.accent(), 60))
-        setPadding(dp(12), 0, dp(12), 0)
-        minWidth = dp(56)
-        layoutParams = LinearLayout.LayoutParams(-2, dp(30))
-        Widgets.attachPressMotion(this)
+    fun build(): View = composeView(act) {
+        if (shown) ErrorCard(category, what, why, fix, raw, storageRow,
+            onDismiss = { dismissed = true; shown = false },
+            onClearCache = { host.showClearCache() }, onStorage = { openStorageSettings() },
+            onCopy = { copyReport() }, onLogs = { host.openLogs() })
     }
 
     private fun storageFull(err: String?, freeMb: Long, withEnospc: Boolean): Boolean {
@@ -139,24 +61,23 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
 
     /** Shows, fills or hides the card for the server's [state]. */
     fun update(state: State) {
-        val c = card ?: return
         val ctl = host.controller() ?: return
         val err = ctl.lastError ?: ""
         if (state == State.RUNNING) {
             dismissed = false
-            c.visibility = View.GONE
+            shown = false
             return
         }
         val isError = state == State.CRASHED || state == State.CRASH_LOOP || state == State.FAILED
         val hasMsg = err.isNotBlank() && state != State.STOPPED
         if ((!isError && !hasMsg) || dismissed) {
-            c.visibility = View.GONE
+            shown = false
             return
         }
-        c.visibility = View.VISIBLE
+        shown = true
 
         val full = storageFull(err, JellyfinController.getAvailableInternalStorageMb(), true)
-        storageRow.visibility = if (full) View.VISIBLE else View.GONE
+        storageRow = full
         val e = err.lowercase(Locale.ROOT)
         val d: List<String> = when {
             full -> listOf("CRITICAL: STORAGE FULL",
@@ -184,13 +105,13 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
                 err.ifEmpty { "The Jellyfin daemon stopped without completing readiness handshake." },
                 "1. Tap START SERVER or RESTART SERVER to retry.\n2. Review the terminal output in the Logs tab.\n3. Verify Storage and Battery permissions in Settings.")
         }
-        category.text = d[0]
-        what.text = d[1]
-        why.text = d[2]
-        fix.text = d[3]
+        category = d[0]
+        what = d[1]
+        why = d[2]
+        fix = d[3]
 
         val tail = ctl.logs?.split("\n")?.takeLast(4)?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString("\n") ?: ""
-        raw.text = "State: " + state.name + (if (err.isEmpty()) "" else "\nError: $err") + (if (tail.isEmpty()) "" else "\nLogs:\n$tail")
+        raw = "State: " + state.name + (if (err.isEmpty()) "" else "\nError: $err") + (if (tail.isEmpty()) "" else "\nLogs:\n$tail")
     }
 
     fun copyReport() {
@@ -227,7 +148,7 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
         lastIncident = key
         if (act.isFinishing || act.isDestroyed) return
 
-        val tv = UiKit.text(act, "", 11.5f, AppTheme.textSecondary(), null).apply { setLineSpacing(dp(2).toFloat(), 1.15f) }
+        val tv = UiKit.text(act, "", 11.5f, AppTheme.textSecondary(), null).apply { setLineSpacing(UiKit.dp(act, 2f).toFloat(), 1.15f) }
         if (full) {
             tv.text = "Device internal storage has less than 50 MB remaining. The server cannot safely write to SQLite or log files and auto-restart has been halted to prevent a crash loop.\n\nPlease free up internal storage space."
             Widgets.dialog(act, "Critical: Storage Full", "Device storage space exhausted", tv,
