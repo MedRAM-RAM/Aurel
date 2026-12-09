@@ -37,7 +37,7 @@ object PosterCache {
     }.apply { allowCoreThreadTimeOut(true) }
 
     // main thread only
-    private val waiting = HashMap<String, MutableList<ImageView>>()
+    private val waiting = HashMap<String, MutableList<(Bitmap) -> Unit>>()
     private val failed = HashSet<String>()
 
     /**
@@ -46,27 +46,38 @@ object PosterCache {
      */
     fun bind(iv: ImageView, key: String, loader: () -> Bitmap?) {
         iv.tag = key
+        get(key, loader) { bmp -> if (key == iv.tag) iv.setImageBitmap(bmp) }
+    }
+
+    /** Memory copy of [key], if it is there. */
+    fun peek(key: String): Bitmap? = cache.get(key)
+
+    /**
+     * Delivers the image for [key] to [done] on the main thread: from memory at once, else after [loader] ran off
+     * the UI thread. Nothing is delivered when loading fails. Main thread only.
+     */
+    fun get(key: String, loader: () -> Bitmap?, done: (Bitmap) -> Unit) {
         cache.get(key)?.let {
-            iv.setImageBitmap(it)
+            done(it)
             return
         }
         if (key in failed) return
         waiting[key]?.let {
-            it.add(iv)
+            it.add(done)
             return
         }
-        waiting[key] = mutableListOf(iv)
+        waiting[key] = mutableListOf(done)
         try {
             pool.execute {
                 val bmp = try { loader() } catch (t: Throwable) { null }
                 main.post {
-                    val views = waiting.remove(key)
+                    val cbs = waiting.remove(key)
                     if (bmp == null) {
                         failed.add(key)
                         return@post
                     }
                     cache.put(key, bmp)
-                    views?.forEach { v -> if (key == v.tag) v.setImageBitmap(bmp) }
+                    cbs?.forEach { it(bmp) }
                 }
             }
         } catch (e: RejectedExecutionException) {
