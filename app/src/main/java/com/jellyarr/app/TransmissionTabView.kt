@@ -38,7 +38,7 @@ import java.util.Locale
  * - History & cleanup: hosts the app's Download Center, injected through [setCenterView].
  */
 class TransmissionTabView(activity: Activity) :
-    ServiceScreen<TransmissionApi>(activity, "Transmission", "Connecting…", SECTIONS) {
+    ServiceScreen<TransmissionApi>(activity, "Transmission", "Connecting…", SECTIONS, unified = true) {
 
     private var detailId = 0
     private var detailTab = D_FILES
@@ -47,25 +47,6 @@ class TransmissionTabView(activity: Activity) :
     private var versionRequested = false
     private var version = ""
 
-    // torrents list
-    private var torrents: JSONArray? = null
-    private var filter = F_ALL
-    private val prefs = act.getSharedPreferences("transmission_tab", Activity.MODE_PRIVATE)
-    private var sortKey = prefs.getInt("sort", 1)
-    private var sortDesc = prefs.getBoolean("sort_desc", true)
-    private var query = ""
-    private var listShell: LinearLayout? = null
-    private var rowsCard: LinearLayout? = null
-    private var filterChipViews: List<TextView>? = null
-    private var styledFilter = -1
-    private var countView: TextView? = null
-    private var banner: LinearLayout? = null
-    private var bannerText: TextView? = null
-    private var sortButton: Button? = null
-    private var emptyKey: String? = null
-    private val rowHolders = HashMap<Int, RowHolder>()
-    private val rowOrder = ArrayList<Int>()
-    private val busyIds = HashSet<Int>()
     private var failureShown = false
 
     private var detail: DetailHolder? = null
@@ -79,16 +60,15 @@ class TransmissionTabView(activity: Activity) :
     private var centerView: View? = null
     private var centerRefresh: Runnable? = null
 
-    init {
-        addHeaderAction("Add Torrent") { go(S_ADD) }
-    }
+    /** Called when a page opened from Downloads is done (a torrent was added); the host goes back to the caller. */
+    var finished: Runnable? = null
 
     // ================================================================== contract
 
     override fun api(): TransmissionApi = TransmissionApi.get(act)
 
     override val tickMs: Long = 3000L
-    override fun wantsTick() = detailId > 0 || section == S_TORRENTS || section == S_SPEED
+    override fun wantsTick() = detailId > 0 || section == S_SPEED
     override fun onTick() = requestSilent()
     override fun inDetail() = detailId > 0
 
@@ -104,8 +84,8 @@ class TransmissionTabView(activity: Activity) :
             refresh()
             return true
         }
-        if (section != S_TORRENTS) {
-            go(S_TORRENTS)
+        if (section != S_SPEED) {
+            go(S_SPEED)
             return true
         }
         return false
@@ -124,7 +104,6 @@ class TransmissionTabView(activity: Activity) :
         } else {
             detail = null
             when (section) {
-                S_TORRENTS -> loadTorrents(false)
                 S_ADD -> renderAdd()
                 S_SPEED -> loadSpeed()
                 S_CENTER -> renderCenter()
@@ -141,17 +120,6 @@ class TransmissionTabView(activity: Activity) :
     }
 
     override fun clearRefs() {
-        listShell = null
-        rowsCard = null
-        filterChipViews = null
-        styledFilter = -1
-        countView = null
-        banner = null
-        bannerText = null
-        sortButton = null
-        emptyKey = null
-        rowHolders.clear()
-        rowOrder.clear()
         failureShown = false
     }
 
@@ -167,7 +135,6 @@ class TransmissionTabView(activity: Activity) :
     private fun requestSilent() {
         when {
             detailId > 0 -> loadDetail(true)
-            section == S_TORRENTS -> loadTorrents(true)
             section == S_SPEED -> tickSpeed()
         }
     }
@@ -214,29 +181,13 @@ class TransmissionTabView(activity: Activity) :
         failureShown = true
     }
 
-    private fun allAction(start: Boolean) {
-        action(null, if (start) "All torrents resumed." else "All torrents paused.", { requestSilent() }) { api ->
-            if (start) api.torrentStart(null) else api.torrentStop(null)
-        }
-    }
-
-    // ================================================================== header
-
-    private fun updateHeader(arr: JSONArray?) {
-        var down = 0L
-        var up = 0L
-        for (t in objects(arr)) {
-            down += t.optLong("rateDownload")
-            up += t.optLong("rateUpload")
-        }
-        setHeaderSpeeds(down, up, arr?.length() ?: -1)
-        if (!versionRequested) {
-            versionRequested = true
-            async({ api -> api.sessionGet().optString("version", "") }, { versionRequested = false }) { v ->
-                val s = v.trim()
-                val sp = s.indexOf(' ')
-                version = if (sp > 0) s.substring(0, sp) else s
-            }
+    private fun requestVersion() {
+        if (versionRequested) return
+        versionRequested = true
+        async({ api -> api.sessionGet().optString("version", "") }, { versionRequested = false }) { v ->
+            val s = v.trim()
+            val sp = s.indexOf(' ')
+            version = if (sp > 0) s.substring(0, sp) else s
         }
     }
 
@@ -248,335 +199,11 @@ class TransmissionTabView(activity: Activity) :
         setText(headerSub, sb.toString())
     }
 
-    // ================================================================== TORRENTS list
-
-    private fun shellShown() = listShell?.parent === content
-
-    private fun loadTorrents(silent: Boolean) {
-        val g = gen
-        if (silent) {
-            if (!beginPoll()) return
-        } else if (!shellShown()) {
-            if (torrents != null) {
-                buildListShell()
-                fillRows()
-            } else {
-                showLoading("Loading torrents…")
-            }
-        }
-        async({ api -> api.torrentList() }, { t ->
-            if (silent) pollDone()
-            if (g != gen || detailId > 0 || section != S_TORRENTS) return@async
-            if (shellShown() && torrents != null) {
-                setBanner(t)
-                setText(headerSub, F.tr(if (TransmissionApi.isNotRunning(t)) "Not running" else "Offline"))
-            } else if (!silent || !failureShown) {
-                showFailure(t, "Could not load torrents")
-            }
-        }) { arr ->
-            if (silent) pollDone()
-            if (g != gen || detailId > 0 || section != S_TORRENTS) return@async
-            torrents = arr
-            if (!shellShown()) buildListShell()
-            setBanner(null)
-            fillRows()
-            updateHeader(arr)
-        }
-    }
-
-    private fun setBanner(t: Throwable?) {
-        val b = banner ?: return
-        if (t == null) {
-            b.visibility = View.GONE
-            return
-        }
-        setText(bannerText, if (TransmissionApi.isNotRunning(t)) F.tr("Transmission stopped responding. Showing the last known list.")
-        else errorText(t))
-        b.visibility = View.VISIBLE
-    }
-
-    private fun buildListShell() {
-        content.removeAllViews()
-        clearRefs()
-        val shell = UiKit.column(act)
-        listShell = shell
-
-        val bn = UiKit.column(act)
-        bn.setPadding(dp(12), dp(10), dp(12), dp(10))
-        bn.background = UiKit.shape(act, AppTheme.dangerContainer(), 0, UiKit.R_INNER)
-        bannerText = UiKit.body(act, "").apply { setTextColor(AppTheme.text()) }
-        bn.addView(bannerText)
-        bn.visibility = View.GONE
-        banner = bn
-        shell.addView(bn, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-
-        // search + sort + bulk menu
-        val bar = UiKit.row(act)
-        val search = searchField("Search torrents", query) { q ->
-            query = q
-            fillRows()
-        }
-        bar.addView(search, LinearLayout.LayoutParams(0, dp(44), 1f))
-        val sb = UiKit.outline(act, sortLabel()) { showSortDialog() }
-        sortButton = sb
-        bar.addView(sb, LinearLayout.LayoutParams(-2, dp(44)).apply { marginStart = dp(8) })
-        val more = iconButton("⋮", F.tr("More")) {
-            actions("All torrents", null, listOf(
-                Triple("Resume All", false) { allAction(true) },
-                Triple("Pause All", false) { allAction(false) },
-            ))
-        }
-        bar.addView(more, LinearLayout.LayoutParams(dp(40), dp(44)).apply { marginStart = dp(4) })
-        shell.addView(bar, LinearLayout.LayoutParams(-1, -2))
-
-        // filter chips (counts updated in place)
-        filterChipViews = filterChips(shell, FILTERS, { filter }) { f ->
-            filter = f
-            scroll.scrollTo(0, 0)
-            fillRows()
-        }
-        styledFilter = filter
-
-        countView = UiKit.overline(act, "").apply { setPadding(0, dp(12), 0, dp(8)) }
-        shell.addView(countView)
-
-        rowsCard = listCard().also { shell.addView(it) }
-        content.addView(shell, LinearLayout.LayoutParams(-1, -2))
-    }
-
-    private fun sortLabel() = F.tr(SORTS[sortKey]) + if (sortDesc) " ↓" else " ↑"
-
-    private fun showSortDialog() {
-        choose("Sort by", SORTS.toList(), sortKey) { idx ->
-            if (idx == sortKey) sortDesc = !sortDesc
-            else {
-                sortKey = idx
-                sortDesc = idx != 0 && idx != 7
-            }
-            prefs.edit().putInt("sort", sortKey).putBoolean("sort_desc", sortDesc).apply()
-            sortButton?.text = sortLabel()
-            fillRows()
-        }
-    }
-
-    private fun fillRows() {
-        val card = rowsCard ?: return
-        val all = torrents ?: return
-        val counts = IntArray(FILTERS.size)
-        val q = query.trim().lowercase(Locale.ROOT)
-        val list = ArrayList<JSONObject>()
-        for (t in objects(all)) {
-            for (f in counts.indices) if (matches(t, f)) counts[f]++
-            if (!matches(t, filter)) continue
-            if (q.isNotEmpty() && !t.optString("name", "").lowercase(Locale.ROOT).contains(q)) continue
-            list.add(t)
-        }
-
-        filterChipViews?.let { chips ->
-            chips.forEachIndexed { f, c -> setText(c, F.tr(FILTERS[f]) + "  " + counts[f]) }
-            if (styledFilter != filter) {
-                chips.forEachIndexed { f, c -> UiKit.styleChip(act, c, f == filter) }
-                styledFilter = filter
-            }
-        }
-
-        val key = sortKey
-        val dir = if (sortDesc) -1 else 1
-        list.sortWith { a, b ->
-            val c = dir * compare(a, b, key)
-            if (c != 0) c else a.optInt("id").compareTo(b.optInt("id"))
-        }
-
-        setText(countView, F.tf("{0} of {1} torrents", list.size, all.length()))
-
-        if (list.isEmpty()) {
-            val k = if (all.length() == 0) "none" else "nomatch"
-            if (k == emptyKey && rowOrder.isEmpty()) return
-            card.removeAllViews()
-            rowHolders.clear()
-            rowOrder.clear()
-            emptyKey = k
-            if (all.length() == 0) {
-                val box = UiKit.column(act)
-                box.addView(UiKit.empty(act, F.tr("No torrents yet"), F.tr("Add a magnet link, a .torrent URL or an info hash.")))
-                val add = UiKit.tonal(act, F.tr("Add Torrent")) { go(S_ADD) }
-                box.addView(add, LinearLayout.LayoutParams(-2, dp(42)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    bottomMargin = dp(20)
-                })
-                card.addView(box, LinearLayout.LayoutParams(-1, -2))
-            } else {
-                card.addView(UiKit.empty(act, F.tr("No matches"), F.tr("Try another filter or search term.")),
-                    LinearLayout.LayoutParams(-1, -2))
-            }
-            return
-        }
-        emptyKey = null
-
-        val ids = list.map { it.optInt("id") }
-        if (ids == rowOrder) {
-            for (t in list) rowHolders[t.optInt("id")]?.bind(t)
-            return
-        }
-
-        // Order or membership changed: re-attach (reusing existing rows) and keep the scroll position.
-        val y = scroll.scrollY
-        val old = HashMap(rowHolders)
-        card.removeAllViews()
-        rowHolders.clear()
-        rowOrder.clear()
-        list.forEachIndexed { i, t ->
-            val id = t.optInt("id")
-            val h = old[id] ?: RowHolder()
-            if (i > 0) card.addView(separator())
-            h.bind(t)
-            (h.view.parent as? ViewGroup)?.removeView(h.view)
-            card.addView(h.view, LinearLayout.LayoutParams(-1, -2))
-            rowHolders[id] = h
-            rowOrder.add(id)
-        }
-        scroll.post { scroll.scrollTo(0, y) }
-    }
-
-    /** One torrent row, updated in place on every poll. */
-    private inner class RowHolder {
-        var id = 0
-        var stopped = false
-        var name0 = ""
-        val view: LinearLayout = UiKit.column(act)
-        val name: TextView
-        val quick: Button
-        val metaRow: LinearLayout
-        var badgeKey = ""
-        val meta: TextView
-        val progress: View
-        var progressColor = AppTheme.accent()
-        val rates: TextView
-        val error: TextView
-
-        init {
-            view.setPadding(dp(12), dp(12), dp(12), dp(12))
-            view.background = UiKit.rowRipple(act)
-            view.isClickable = true
-            view.isFocusable = true
-            view.setOnClickListener { openDetail(id) }
-            view.setOnLongClickListener {
-                rowMenu(id, name0, stopped)
-                true
-            }
-
-            val top = UiKit.row(act)
-            name = rowTitle("")
-            top.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-            quick = compact(UiKit.outline(act, "", null))
-            quick.setOnClickListener { v -> toggleTorrent(id, stopped, v) }
-            top.addView(quick, LinearLayout.LayoutParams(-2, dp(32)).apply { marginStart = dp(10) })
-            view.addView(top)
-
-            metaRow = UiKit.row(act)
-            metaRow.setPadding(0, dp(6), 0, 0)
-            metaRow.addView(UiKit.badge(act, "", AppTheme.textMuted()))
-            meta = UiKit.singleLine(UiKit.caption(act, ""))
-            metaRow.addView(meta, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
-            view.addView(metaRow)
-
-            progress = UiKit.progress(act, 0, progressColor)
-            view.addView(progress)
-
-            rates = UiKit.singleLine(UiKit.caption(act, ""))
-            rates.setPadding(0, dp(6), 0, 0)
-            view.addView(rates)
-
-            error = UiKit.caption(act, "")
-            error.maxLines = 2
-            error.ellipsize = TextUtils.TruncateAt.END
-            error.setPadding(0, dp(4), 0, 0)
-            error.visibility = View.GONE
-            view.addView(error)
-        }
-
-        fun bind(t: JSONObject) {
-            id = t.optInt("id")
-            stopped = t.optInt("status") == ST_STOPPED
-            name0 = t.optString("name", "?")
-            setText(name, name0)
-            setText(quick, F.tr(if (stopped) "Resume" else "Pause"))
-            val busy = id in busyIds
-            if (quick.isEnabled == busy) setBusy(quick, busy)
-
-            val label = statusLabel(t)
-            val color = stateColor(t)
-            val key = "$label|$color"
-            if (key != badgeKey) {
-                badgeKey = key
-                metaRow.removeViewAt(0)
-                metaRow.addView(UiKit.badge(act, F.tr(label), color), 0)
-            }
-            val pct = progressOf(t)
-            setText(meta, sizeLine(t, pct))
-            progressColor = updateProgress(progress, pct * 100.0, color, progressColor)
-            setText(rates, rateLine(t))
-            bindError(error, t)
-        }
-    }
-
-    /** Long-press menu on a row: the common actions without opening the detail page. */
-    private fun rowMenu(id: Int, name: String, stopped: Boolean) {
-        if (id <= 0 || debounce()) return
-        val ids = intArrayOf(id)
-        actions(name, null, listOf(
-            Triple(if (stopped) "Resume" else "Pause", false) {
-                action(null, if (stopped) "Resumed." else "Paused.", { requestSilent() }) { api ->
-                    if (stopped) api.torrentStart(ids) else api.torrentStop(ids)
-                }
-            },
-            Triple("Start now (skip the queue)", false) {
-                action(null, "Started.", { requestSilent() }) { api -> api.torrentStartNow(ids) }
-            },
-            Triple("Verify", false) {
-                action(null, "Verifying local data…", { requestSilent() }) { api -> api.torrentVerify(ids) }
-            },
-            Triple("Reannounce", false) {
-                action(null, "Reannounce requested.", { requestSilent() }) { api -> api.torrentReannounce(ids) }
-            },
-            Triple("Details", false) { openDetail(id) },
-            Triple("Remove…", true) { showRemoveDialog(id, name) },
-        ))
-    }
-
-    private fun bindError(error: TextView, t: JSONObject) {
-        val e = t.optInt("error")
-        val es = t.optString("errorString", "")
-        if (e != TransmissionApi.ERR_NONE && es.isNotEmpty()) {
-            val warn = e == TransmissionApi.ERR_TRACKER_WARNING
-            setText(error, (if (warn) F.tr("Tracker warning") + ": " else "") + es)
-            error.setTextColor(if (warn) AppTheme.warning() else AppTheme.danger())
-            error.visibility = View.VISIBLE
-        } else if (error.visibility != View.GONE) {
-            error.visibility = View.GONE
-        }
-    }
-
-    private fun toggleTorrent(id: Int, wasStopped: Boolean, button: View) {
-        val ids = intArrayOf(id)
-        busyIds.add(id)
-        setBusy(button, true)
-        async({ api -> if (wasStopped) api.torrentStart(ids) else api.torrentStop(ids) }, { t ->
-            busyIds.remove(id)
-            setBusy(button, false)
-            toast(errorText(t))
-        }) {
-            busyIds.remove(id)
-            setBusy(button, false)
-            requestSilent()
-        }
-    }
-
     /** Entry points for the Downloads screen: open one of this screen's sections, or one torrent's page. */
     fun showAdd() { onLeaveSection(); go(S_ADD) }
     fun showSettings() { onLeaveSection(); go(S_SETTINGS) }
     fun showHistory() { onLeaveSection(); go(S_CENTER) }
-    fun showTorrent(id: Int) { onLeaveSection(); section = S_TORRENTS; openDetail(id) }
+    fun showTorrent(id: Int) { onLeaveSection(); section = S_SPEED; openDetail(id) }
 
     private fun openDetail(id: Int) {
         if (id <= 0) return
@@ -897,6 +524,19 @@ class TransmissionTabView(activity: Activity) :
     private fun bulkWanted(button: View, id: Int, n: Int, wanted: Boolean) {
         val all = IntArray(n) { it }
         run(button, if (wanted) "All files selected." else "All files deselected.") { api -> api.setFilesWanted(id, all, wanted) }
+    }
+
+    private fun bindError(error: TextView, t: JSONObject) {
+        val e = t.optInt("error")
+        val es = t.optString("errorString", "")
+        if (e != TransmissionApi.ERR_NONE && es.isNotEmpty()) {
+            val warn = e == TransmissionApi.ERR_TRACKER_WARNING
+            setText(error, (if (warn) F.tr("Tracker warning") + ": " else "") + es)
+            error.setTextColor(if (warn) AppTheme.warning() else AppTheme.danger())
+            error.visibility = View.VISIBLE
+        } else if (error.visibility != View.GONE) {
+            error.visibility = View.GONE
+        }
     }
 
     private fun infoRow(title: String): LinearLayout = UiKit.column(act).apply {
@@ -1221,7 +861,7 @@ class TransmissionTabView(activity: Activity) :
             if (r.failed > 0) sb.append(", ").append(F.tf("{0} failed", r.failed)).append(": ").append(F.tr(r.lastError))
             toast(sb.toString())
             if (r.failed == 0) links.setText("")
-            if (r.added > 0 && r.failed == 0) go(S_TORRENTS)
+            if (r.added > 0 && r.failed == 0) finished?.run() ?: go(S_SPEED)
         }
     }
 
@@ -1232,6 +872,7 @@ class TransmissionTabView(activity: Activity) :
     private fun loadSpeed() {
         val g = gen
         showLoading("Loading speed settings…")
+        requestVersion()
         async({ api -> Pair(api.sessionGet(), api.sessionStats()) }, { e ->
             if (g == gen) showFailure(e, "Could not load speed settings")
         }) { (s, st) ->
@@ -1507,7 +1148,7 @@ class TransmissionTabView(activity: Activity) :
         content.removeAllViews()
         clearRefs()
         content.addView(UiKit.caption(act,
-            F.tr("Finished downloads, history and cleanup tools. Live torrents are in the Torrents section.")).apply {
+            F.tr("Finished downloads, history and cleanup tools. Live torrents are in the Downloads tab.")).apply {
             setPadding(dp(4), 0, dp(4), 0)
         })
         val v = centerView
@@ -1527,22 +1168,14 @@ class TransmissionTabView(activity: Activity) :
             if (decimal) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL else InputType.TYPE_CLASS_NUMBER)
 
     companion object {
-        private const val S_TORRENTS = 0
-        private const val S_ADD = 1
-        private const val S_SPEED = 2
-        private const val S_SETTINGS = 3
-        private const val S_CENTER = 4
-        private val SECTIONS = arrayOf("Torrents", "Add", "Speed", "Settings", "History & cleanup")
+        // Only the first two are chips; Add and History are pages opened from the Downloads tab.
+        private const val S_SPEED = 0
+        private const val S_SETTINGS = 1
+        private const val S_ADD = 2
+        private const val S_CENTER = 3
+        private val SECTIONS = arrayOf("Speed", "Settings")
 
-        private const val F_ALL = 0
-        private const val F_DOWNLOADING = 1
-        private const val F_SEEDING = 2
-        private const val F_PAUSED = 3
-        private const val F_COMPLETED = 4
-        private const val F_ERROR = 5
-        private val FILTERS = arrayOf("All", "Downloading", "Seeding", "Paused", "Completed", "Error")
 
-        private val SORTS = arrayOf("Name", "Date added", "Progress", "Size", "Download speed", "Upload speed", "Ratio", "Queue")
         private val PRIORITIES = arrayOf("Low", "Normal", "High")
 
         private const val D_FILES = 0
@@ -1563,16 +1196,6 @@ class TransmissionTabView(activity: Activity) :
         private fun objects(a: JSONArray?): List<JSONObject> =
             if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
 
-        private fun compare(a: JSONObject, b: JSONObject, key: Int): Int = when (key) {
-            0 -> a.optString("name", "").compareTo(b.optString("name", ""), ignoreCase = true)
-            1 -> a.optLong("addedDate").compareTo(b.optLong("addedDate"))
-            2 -> progressOf(a).compareTo(progressOf(b))
-            3 -> a.optLong("sizeWhenDone").compareTo(b.optLong("sizeWhenDone"))
-            4 -> a.optLong("rateDownload").compareTo(b.optLong("rateDownload"))
-            5 -> a.optLong("rateUpload").compareTo(b.optLong("rateUpload"))
-            6 -> a.optDouble("uploadRatio", 0.0).compareTo(b.optDouble("uploadRatio", 0.0))
-            else -> a.optInt("queuePosition").compareTo(b.optInt("queuePosition"))
-        }
 
         private fun isDone(t: JSONObject) = t.optDouble("percentDone", 0.0) >= 1.0 ||
             (t.optLong("sizeWhenDone") > 0 && t.optLong("leftUntilDone", 1) == 0L)
@@ -1580,18 +1203,6 @@ class TransmissionTabView(activity: Activity) :
         private fun hasError(t: JSONObject): Boolean {
             val e = t.optInt("error")
             return e == TransmissionApi.ERR_TRACKER_ERROR || e == TransmissionApi.ERR_LOCAL
-        }
-
-        private fun matches(t: JSONObject, f: Int): Boolean {
-            val st = t.optInt("status")
-            return when (f) {
-                F_DOWNLOADING -> st == ST_DOWNLOADING || st == ST_DOWNLOAD_WAIT
-                F_SEEDING -> st == ST_SEEDING || st == ST_SEED_WAIT
-                F_PAUSED -> st == ST_STOPPED && !isDone(t)
-                F_COMPLETED -> isDone(t)
-                F_ERROR -> hasError(t)
-                else -> true
-            }
         }
 
         /** 0..1: verification progress while checking, metadata progress for fresh magnets, else percentDone. */
@@ -1636,15 +1247,6 @@ class TransmissionTabView(activity: Activity) :
             }
         }
 
-        private fun rateLine(t: JSONObject): String {
-            val st = t.optInt("status")
-            val active = st == ST_DOWNLOADING || st == ST_SEEDING
-            return F.joinDot(
-                "↓ " + F.speed(t.optLong("rateDownload")), "↑ " + F.speed(t.optLong("rateUpload")),
-                if (st == ST_DOWNLOADING) F.tr("ETA") + " " + eta(t.optLong("eta", -1)) else null,
-                if (active) F.tf("Peers {0}/{1}", t.optInt("peersSendingToUs") + t.optInt("peersGettingFromUs"), t.optInt("peersConnected")) else null,
-                F.tf("Ratio {0}", ratio(t.optDouble("uploadRatio", -1.0))))
-        }
 
         private fun pct(frac: Double): String {
             val f = if (frac.isNaN() || frac < 0) 0.0 else minOf(frac, 1.0)

@@ -1,6 +1,4 @@
-What's new in 4.38.0
-- New Downloads tab in the bottom bar, replacing Media (Media is still in the menu). It shows speed, a search box, All / Active / Paused / Completed / Failed filters and a card per download with its progress.
-- Tap a download for its actions: pause or resume, force start, move to top, verify data, details, remove, or delete with its files.
-- "Queue & limits" sheet: pause all, resume all, clear finished, speed and queue limits, sort order, history and Organize in library.
-- New Notifications section: the bell sits at the top of every screen with an unread count. It lists finished or failed downloads, imported files, services that stopped, updates and the internet coming back.
-- The full Transmission screen is still available from the menu for advanced settings.
+What's new in 4.39.0
+- The Transmission screen in the menu now has the same look as the Downloads tab: the title is in the top bar, followed by one status line (version, speeds, refresh) and Speed / Settings tabs in the same squared style.
+- No more duplicates: the torrent list, search, filters and "Add Torrent" are only in the Downloads tab. The Transmission screen keeps what Downloads does not have: speed limits and statistics, and the daemon settings.
+- Adding a torrent from Downloads now returns to Downloads when it is done.

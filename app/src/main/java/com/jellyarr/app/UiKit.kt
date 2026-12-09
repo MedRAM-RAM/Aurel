@@ -411,6 +411,26 @@ object UiKit {
         t.background = pressable(c, if (selected) AppTheme.accentContainer() else AppTheme.card(), if (selected) 0 else AppTheme.outline(), R_PILL)
     }
 
+    /** One cell of a segmented section bar (equal widths, squared like the Downloads filter). */
+    @JvmStatic
+    fun segment(c: Context, label: CharSequence?, selected: Boolean): TextView {
+        val t = text(c, label, 12.5f, 0, MEDIUM)
+        t.gravity = Gravity.CENTER
+        t.isSingleLine = true
+        t.ellipsize = TextUtils.TruncateAt.END
+        t.setPadding(dpi(c, 8), 0, dpi(c, 8), 0)
+        styleSegment(c, t, selected)
+        return t
+    }
+
+    @JvmStatic
+    fun styleSegment(c: Context, t: TextView, selected: Boolean) {
+        t.setTextColor(if (selected) AppTheme.onAccentContainer() else AppTheme.textSecondary())
+        t.typeface = if (selected) BOLD else MEDIUM
+        t.background = pressable(c, if (selected) AppTheme.accentContainer() else AppTheme.card(),
+            if (selected) AppTheme.accent() else AppTheme.outline(), R_INNER)
+    }
+
     /** Horizontally scrolling row of chips (tag the scroller so swipe gestures leave it alone). */
     @JvmStatic
     fun chipScroller(c: Context, chips: LinearLayout): HorizontalScrollView {
