@@ -54,6 +54,11 @@ abstract class ServiceScreen<A : Any>(
     title: String,
     private val defaultSubtitle: String,
     private val sectionNames: Array<String>,
+    /**
+     * The unified look shared with the Downloads tab: the page title is left to the app header at the top, so
+     * this screen starts with a status line (live subtitle, refresh and actions) and a segmented section bar.
+     */
+    private val unified: Boolean = false,
 ) {
 
     protected val main = Handler(Looper.getMainLooper())
@@ -115,20 +120,42 @@ abstract class ServiceScreen<A : Any>(
         headerActions = UiKit.row(act)
         val refreshBtn = iconButton("↻", F.tr("Refresh")) { refresh() }
         headerActions.addView(refreshBtn, LinearLayout.LayoutParams(dp(38), dp(38)))
-        val header = UiKit.header(act, F.tr(title), F.tr(defaultSubtitle), headerActions)
-        header.setPadding(dp(16), dp(12), dp(16), dp(8))
-        headerSub = UiKit.singleLine(subtitleOf(header))
-        root.addView(header, LinearLayout.LayoutParams(-1, -2))
-
-        val chips = UiKit.row(act)
-        chips.setPadding(dp(16), 0, dp(16), dp(10))
-        navChips = sectionNames.mapIndexed { i, name ->
-            UiKit.chip(act, F.tr(name), i == section).also { c ->
-                c.setOnClickListener { onChipTapped(i) }
-                chips.addView(c, UiKit.chipLp(act))
-            }
+        if (unified) {
+            val bar = UiKit.row(act)
+            bar.gravity = Gravity.CENTER_VERTICAL
+            bar.setPadding(dp(16), dp(8), dp(16), dp(8))
+            headerSub = UiKit.singleLine(UiKit.caption(act, F.tr(defaultSubtitle)))
+            bar.addView(headerSub, LinearLayout.LayoutParams(0, -2, 1f))
+            bar.addView(headerActions)
+            root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            val header = UiKit.header(act, F.tr(title), F.tr(defaultSubtitle), headerActions)
+            header.setPadding(dp(16), dp(12), dp(16), dp(8))
+            headerSub = UiKit.singleLine(subtitleOf(header))
+            root.addView(header, LinearLayout.LayoutParams(-1, -2))
         }
-        if (sectionNames.size > 1) root.addView(UiKit.chipScroller(act, chips), LinearLayout.LayoutParams(-1, -2))
+
+        if (unified) {
+            val seg = UiKit.row(act)
+            seg.setPadding(dp(16), 0, dp(16), dp(10))
+            navChips = sectionNames.mapIndexed { i, name ->
+                UiKit.segment(act, F.tr(name), i == section).also { c ->
+                    c.setOnClickListener { onChipTapped(i) }
+                    seg.addView(c, LinearLayout.LayoutParams(0, dp(40), 1f).also { if (i > 0) it.marginStart = dp(6) })
+                }
+            }
+            if (sectionNames.size > 1) root.addView(seg, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            val chips = UiKit.row(act)
+            chips.setPadding(dp(16), 0, dp(16), dp(10))
+            navChips = sectionNames.mapIndexed { i, name ->
+                UiKit.chip(act, F.tr(name), i == section).also { c ->
+                    c.setOnClickListener { onChipTapped(i) }
+                    chips.addView(c, UiKit.chipLp(act))
+                }
+            }
+            if (sectionNames.size > 1) root.addView(UiKit.chipScroller(act, chips), LinearLayout.LayoutParams(-1, -2))
+        }
 
         scroll = ScrollView(act)
         scroll.isFillViewport = true
@@ -181,7 +208,7 @@ abstract class ServiceScreen<A : Any>(
     }
 
     protected fun renderNav() {
-        navChips.forEachIndexed { i, c -> UiKit.styleChip(act, c, i == section) }
+        navChips.forEachIndexed { i, c -> if (unified) UiKit.styleSegment(act, c, i == section) else UiKit.styleChip(act, c, i == section) }
     }
 
     /** Replaces the subtitle under the page title (falls back to the default one). */

@@ -91,6 +91,8 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
             tab == SideDrawer.TAB_TRANSMISSION && transmission == null -> {
                 transmission = TransmissionTabView(act).also {
                     it.setCenterView(host.buildDownloadCenter(), Runnable { host.refreshDownloadCenter() })
+                    @Suppress("DEPRECATION")
+                    it.finished = Runnable { act.onBackPressed() }
                 }
                 v = transmission!!.getView(); transmissionV = v
             }

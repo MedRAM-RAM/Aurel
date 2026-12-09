@@ -742,6 +742,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         TAB_DISCOVER -> "Discover"
         TAB_DOWNLOADS -> "Downloads"
         TAB_NOTIFICATIONS -> "Notifications"
+        TAB_TRANSMISSION -> "Transmission"
         1 -> "Media"
         2 -> "Activity"
         3 -> "Settings"
