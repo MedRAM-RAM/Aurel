@@ -31,7 +31,8 @@ abstract class ArrScreen<A : Any>(
     private val serviceId: String,
     /** Index of the Queue section (polled while visible). */
     private val queueSection: Int,
-) : ServiceScreen<A>(act, title, subtitle, sections) {
+    primaryCount: Int = sections.size,
+) : ServiceScreen<A>(act, title, subtitle, sections, primaryCount) {
 
     protected companion object {
         const val PAGE_SIZE = 40

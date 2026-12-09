@@ -1,5 +1,6 @@
 package com.jellyarr.app
 
+import com.termux.R
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
@@ -28,7 +29,7 @@ import java.util.TreeMap
 class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     activity, "Radarr", "Movies, downloads and releases",
     arrayOf("Movies", "Calendar", "Queue", "History", "Wanted", "System"),
-    "Radarr", "radarr", S_QUEUE,
+    "Radarr", "radarr", S_QUEUE, primaryCount = 1,
 ) {
 
     private companion object {
@@ -57,12 +58,21 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
 
     private var rowsBox: LinearLayout? = null
     private var countView: TextView? = null
-    private var filterChipViews: List<TextView>? = null
+    private var summaryBox: LinearLayout? = null
+    private var grid = false
 
     init {
         sortMode = prefs().getInt("sort", 0).coerceIn(0, SORTS.size - 1)
-        addHeaderAction("Discover") { openDiscover?.run() }
+        grid = prefs().getBoolean("grid", false)
         updateHeader()
+    }
+
+    override fun sectionIcon(i: Int): Int = when (i) {
+        S_CALENDAR -> R.drawable.ic_calendar
+        S_QUEUE -> R.drawable.ic_downloads
+        S_HISTORY -> R.drawable.ic_history
+        S_WANTED -> R.drawable.ic_warning
+        else -> R.drawable.ic_settings
     }
 
     override fun api(): RadarrApi = RadarrApi.get(act)
@@ -84,7 +94,7 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
         super.clearRefs()
         rowsBox = null
         countView = null
-        filterChipViews = null
+        summaryBox = null
     }
 
     override fun onBack(): Boolean {
@@ -195,38 +205,57 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
 
     private fun renderMovies() {
         val shell = UiKit.column(act)
-        val bar = UiKit.row(act)
-        bar.addView(searchField("Search your movies", query) {
+        val summary = UiKit.column(act)
+        shell.addView(summary, LinearLayout.LayoutParams(-1, -2))
+        val count = UiKit.caption(act, "")
+        count.setPadding(dp(2), dp(4), dp(2), dp(8))
+        shell.addView(count)
+        val rows = UiKit.column(act)
+        shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
+        showState(shell)
+        val tb = listToolbar("Search your movies", query, {
             query = it
             movieLimit = LIST_CHUNK
             fillRows()
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        val sort = iconButton("⇅", F.tr("Sort")) {
+        }, {
             choose("Sort by", SORTS, sortMode) {
                 sortMode = it
                 prefs().edit().putInt("sort", it).apply()
                 movieLimit = LIST_CHUNK
                 fillRows()
             }
-        }
-        bar.addView(sort, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) })
-        shell.addView(bar, LinearLayout.LayoutParams(-1, -2))
-        val chips = filterChips(shell, FILTERS, { filterMode }) {
+        }, grid, {
+            grid = !grid
+            prefs().edit().putBoolean("grid", grid).apply()
+            movieLimit = LIST_CHUNK
+            renderMovies()
+        }, FILTERS, { filterMode }) {
             filterMode = it
             movieLimit = LIST_CHUNK
             scroll.scrollTo(0, 0)
             fillRows()
         }
-        val count = UiKit.caption(act, "")
-        count.setPadding(dp(2), dp(8), dp(2), dp(8))
-        shell.addView(count)
-        val rows = UiKit.column(act)
-        shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
-        showState(shell)
-        filterChipViews = chips
+        setToolbar(tb.view)
+        summaryBox = summary
         countView = count
         rowsBox = rows
         fillRows()
+    }
+
+    private fun fillSummary(all: List<JSONObject>) {
+        val box = summaryBox ?: return
+        box.removeAllViews()
+        if (all.isEmpty()) return
+        var have = 0
+        var missing = 0
+        var size = 0L
+        for (m in all) {
+            if (m.optBoolean("hasFile")) have++ else if (m.optBoolean("monitored")) missing++
+            size += sizeOf(m)
+        }
+        val pct = Math.round(have * 100.0 / all.size).toInt()
+        box.addView(summaryCard(R.drawable.ic_service_radarr, F.tf("{0} movies", all.size), F.tf("{0} missing", missing),
+            F.joinDot(F.tf("{0}% downloaded", pct), if (size > 0) F.size(size) else "")))
     }
 
     private fun matches(m: JSONObject, f: Int): Boolean {
@@ -258,7 +287,7 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
             }
             list.add(m)
         }
-        filterChipViews?.forEachIndexed { i, c -> setText(c, F.tr(FILTERS[i]) + "  " + counts[i]) }
+        fillSummary(all)
         val byTitle = Comparator<JSONObject> { a, b -> sortKey(a).compareTo(sortKey(b), true) }
         list.sortWith(when (sortMode) {
             1 -> compareByDescending<JSONObject> { F.parseIso(str(it, "added")) }.then(byTitle)
@@ -282,13 +311,17 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
             } else rows.addView(UiKit.empty(act, F.tr("No matches"), F.tr("Try another search or filter.")))
             return
         }
-        val card = listCard()
         val n = minOf(list.size, movieLimit)
-        for (i in 0 until n) {
-            if (i > 0) card.addView(separator(64))
-            card.addView(movieRow(list[i]))
+        if (grid) {
+            rows.addView(gridOf(list.take(n).map { movieCell(it) }))
+        } else {
+            val card = listCard()
+            for (i in 0 until n) {
+                if (i > 0) card.addView(separator(64))
+                card.addView(movieRow(list[i]))
+            }
+            rows.addView(card)
         }
-        rows.addView(card)
         if (list.size > n) {
             rows.addView(UiKit.outline(act, F.tf("Show {0} more", minOf(list.size - n, LIST_CHUNK))) {
                 movieLimit += LIST_CHUNK
@@ -303,6 +336,18 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
         if (m == null) return "?"
         val y = m.optInt("year")
         return m.optString("title", "?") + if (y > 0) " ($y)" else ""
+    }
+
+    private fun movieCell(m: JSONObject): View {
+        val w = gridCellDp()
+        val badge = when {
+            m.optBoolean("hasFile") -> null
+            !m.optBoolean("monitored") -> null
+            m.optBoolean("isAvailable", true) -> UiKit.badge(act, F.tr("Missing"), AppTheme.warning())
+            else -> null
+        }
+        val sub = F.joinDot(if (m.optInt("year") > 0) m.optInt("year").toString() else "", F.runtime(m.optInt("runtime")))
+        return gridCell(poster(m, w), w, m.optString("title", "?"), sub, badge) { openMovie(m.optInt("id")) }
     }
 
     private fun movieRow(m: JSONObject): View {

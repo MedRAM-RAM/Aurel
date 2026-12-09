@@ -21,6 +21,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,6 +30,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.jellyarr.app.AppTheme
 import com.jellyarr.app.I18n
+import com.jellyarr.app.Retheme
 import com.jellyarr.app.UiKit
 import com.jellyarr.app.UiStyle
 import com.jellyarr.app.services.MediaServiceManager
@@ -57,6 +59,11 @@ abstract class ServiceScreen<A : Any>(
     title: String,
     private val defaultSubtitle: String,
     private val sectionNames: Array<String>,
+    /**
+     * How many of the sections (the first ones) sit in the segmented bar; the others are listed in the "More" sheet,
+     * opened by the settings button in the app header, and open under a back row.
+     */
+    private val primaryCount: Int = sectionNames.size,
 ) {
 
     protected val main = Handler(Looper.getMainLooper())
@@ -64,6 +71,12 @@ abstract class ServiceScreen<A : Any>(
     protected val headerSub: TextView
     private val headerActions: LinearLayout
     private val navChips: List<TextView>
+    private val navBar: View?
+    private val backRow: LinearLayout
+    private val backLabel: TextView
+    private val body: FrameLayout
+    private val toolbarHost: FrameLayout
+    private var toolbarOffset = 0
     protected val scroll: ScrollView
     protected val content: LinearLayout
 
@@ -125,10 +138,10 @@ abstract class ServiceScreen<A : Any>(
         root.addView(bar, LinearLayout.LayoutParams(-1, -2))
 
         // Up to four sections share the width; more scroll sideways, each cell as wide as its label.
-        val scrolling = sectionNames.size > 4
+        val scrolling = primaryCount > 4
         val seg = UiKit.row(act)
         seg.setPadding(dp(16), 0, dp(16), dp(10))
-        navChips = sectionNames.mapIndexed { i, name ->
+        navChips = sectionNames.take(primaryCount).mapIndexed { i, name ->
             UiKit.segment(act, F.tr(name), i == section).also { c ->
                 c.setOnClickListener { onChipTapped(i) }
                 val lp = if (scrolling) LinearLayout.LayoutParams(-2, dp(40)) else LinearLayout.LayoutParams(0, dp(40), 1f)
@@ -137,9 +150,24 @@ abstract class ServiceScreen<A : Any>(
                 seg.addView(c, lp)
             }
         }
-        if (sectionNames.size > 1) {
-            root.addView(if (scrolling) UiKit.chipScroller(act, seg) else seg, LinearLayout.LayoutParams(-1, -2))
-        }
+        navBar = if (primaryCount > 1) (if (scrolling) UiKit.chipScroller(act, seg) else seg) else null
+        if (navBar != null) root.addView(navBar, LinearLayout.LayoutParams(-1, -2))
+
+        // Under a section from the "More" sheet: a back row with its name instead of the segmented bar.
+        backRow = UiKit.row(act)
+        backRow.gravity = Gravity.CENTER_VERTICAL
+        backRow.setPadding(dp(8), 0, dp(16), dp(6))
+        backRow.visibility = View.GONE
+        val backIcon = ImageView(act)
+        backIcon.setImageResource(R.drawable.ic_back)
+        backIcon.scaleType = ImageView.ScaleType.CENTER
+        backIcon.contentDescription = F.tr("Back")
+        Retheme.tint(backIcon) { AppTheme.text() }
+        backLabel = UiKit.text(act, "", 16f, AppTheme.text(), UiKit.BOLD)
+        backRow.addView(backIcon, LinearLayout.LayoutParams(dp(44), dp(44)))
+        backRow.addView(backLabel, LinearLayout.LayoutParams(0, -2, 1f))
+        backRow.setOnClickListener { go(0) }
+        root.addView(backRow, LinearLayout.LayoutParams(-1, -2))
 
         scroll = ScrollView(act)
         scroll.isFillViewport = true
@@ -147,7 +175,40 @@ abstract class ServiceScreen<A : Any>(
         content = UiKit.column(act)
         content.setPadding(dp(16), dp(2), dp(16), dp(28))
         scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        // The toolbar (search, view switch, filters) floats over the top of the list: it slides away while the list
+        // scrolls down and returns as soon as it scrolls up.
+        body = FrameLayout(act)
+        body.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        toolbarHost = FrameLayout(act)
+        toolbarHost.visibility = View.GONE
+        body.addView(toolbarHost, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        toolbarHost.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            if (toolbarHost.visibility == View.VISIBLE) content.setPadding(dp(16), (bottom - top) + dp(4), dp(16), dp(28))
+        }
+        scroll.setOnScrollChangeListener { _, _, y, _, oldY ->
+            val h = toolbarHost.height
+            if (toolbarHost.visibility != View.VISIBLE || h == 0) return@setOnScrollChangeListener
+            toolbarOffset = if (y <= 0) 0 else (toolbarOffset - (y - oldY)).coerceIn(-h, 0)
+            toolbarHost.translationY = toolbarOffset.toFloat()
+        }
+        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    /** Puts [v] (or nothing) in the floating toolbar over the list. */
+    protected fun setToolbar(v: View?) {
+        toolbarHost.removeAllViews()
+        toolbarOffset = 0
+        toolbarHost.translationY = 0f
+        if (v == null) {
+            toolbarHost.visibility = View.GONE
+            content.setPadding(dp(16), dp(2), dp(16), dp(28))
+            return
+        }
+        toolbarHost.setBackgroundColor(AppTheme.bg())
+        toolbarHost.addView(v, FrameLayout.LayoutParams(-1, -2))
+        toolbarHost.visibility = View.VISIBLE
+        toolbarHost.requestLayout()
     }
 
     // ================================================================== contract
@@ -161,8 +222,35 @@ abstract class ServiceScreen<A : Any>(
     abstract fun refresh()
 
     /** The buttons this screen puts in the app header; refresh by default. */
-    open fun headerActions(): List<HeaderAction> =
-        listOf(HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { refresh() }))
+    open fun headerActions(): List<HeaderAction> {
+        val a = arrayListOf(HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { refresh() }))
+        if (primaryCount < sectionNames.size) a.add(HeaderAction(R.drawable.ic_tune, "More", Runnable { openMore() }))
+        return a
+    }
+
+    /** Icon of a section in the "More" sheet. */
+    protected open fun sectionIcon(i: Int): Int = R.drawable.ic_view_list
+
+    private fun openMore() {
+        if (primaryCount >= sectionNames.size) return
+        val s = Sheet("More")
+        for (i in primaryCount until sectionNames.size) {
+            val r = UiKit.row(act)
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.setPadding(dp(4), dp(10), dp(4), dp(10))
+            r.background = UiKit.rowRipple(act)
+            val ic = ImageView(act)
+            ic.setImageResource(sectionIcon(i))
+            Retheme.tint(ic) { AppTheme.accent() }
+            ic.scaleType = ImageView.ScaleType.CENTER
+            r.addView(ic, LinearLayout.LayoutParams(dp(40), dp(40)))
+            r.addView(UiKit.text(act, F.tr(sectionNames[i]), 15f, AppTheme.text(), UiKit.MEDIUM),
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+            r.setOnClickListener { s.dismiss(); go(i) }
+            s.add(r)
+        }
+        s.show()
+    }
 
     /** Returns true when the back press was handled inside the tab. */
     abstract fun onBack(): Boolean
@@ -197,6 +285,11 @@ abstract class ServiceScreen<A : Any>(
 
     protected fun renderNav() {
         navChips.forEachIndexed { i, c -> UiKit.styleSegment(act, c, i == section) }
+        val primary = section < primaryCount
+        navBar?.visibility = if (primary) View.VISIBLE else View.GONE
+        backRow.visibility = if (primary) View.GONE else View.VISIBLE
+        if (!primary) setText(backLabel, F.tr(sectionNames[section]))
+        setToolbar(null)
     }
 
     /** Replaces the subtitle under the page title (falls back to the default one). */
@@ -646,6 +739,118 @@ abstract class ServiceScreen<A : Any>(
             }
         })
         return e
+    }
+
+    // ================================================================== list screens (same look as Downloads)
+
+    protected class ListToolbar(val view: View, val segments: List<TextView>)
+
+    /** A 44dp round icon button. */
+    protected fun roundIcon(res: Int, desc: String, onClick: () -> Unit): ImageView {
+        val b = ImageView(act)
+        b.setImageResource(res)
+        Retheme.tint(b) { AppTheme.textSecondary() }
+        b.scaleType = ImageView.ScaleType.CENTER
+        b.contentDescription = desc
+        b.isClickable = true
+        b.isFocusable = true
+        b.background = UiKit.rowRipple(act)
+        b.setOnClickListener { onClick() }
+        return b
+    }
+
+    /** The card at the top of a list: a round icon, two big figures and a caption. */
+    protected fun summaryCard(icon: Int, first: String, second: String, caption: String): View {
+        val card = UiKit.card(act)
+        val row = UiKit.row(act)
+        row.gravity = Gravity.CENTER_VERTICAL
+        val disc = FrameLayout(act)
+        disc.background = UiKit.shape(act, AppTheme.accentContainer(), 0, UiKit.R_PILL)
+        val ic = ImageView(act)
+        ic.setImageResource(icon)
+        Retheme.tint(ic) { AppTheme.onAccentContainer() }
+        disc.addView(ic, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+        row.addView(disc, LinearLayout.LayoutParams(dp(52), dp(52)))
+        val col = UiKit.column(act)
+        val figures = UiKit.row(act)
+        figures.addView(UiKit.singleLine(UiKit.text(act, first, 18f, AppTheme.text(), UiKit.BOLD).apply { typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }))
+        figures.addView(UiKit.singleLine(UiKit.text(act, second, 18f, AppTheme.textSecondary(), UiKit.MEDIUM).apply { typeface = Typeface.MONOSPACE }),
+            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(16) })
+        col.addView(figures)
+        col.addView(UiKit.singleLine(UiKit.caption(act, caption)).apply { setPadding(0, dp(3), 0, 0) })
+        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(14) })
+        card.addView(row)
+        return card
+    }
+
+    /**
+     * What floats over a list: the search field, a sort button, the list / grid switch, and one segmented filter.
+     * It slides away while the list scrolls down.
+     */
+    protected fun listToolbar(
+        hint: String, query: String, onQuery: (String) -> Unit, onSort: () -> Unit,
+        grid: Boolean, onGrid: () -> Unit, filters: Array<String>, selected: () -> Int, onPick: (Int) -> Unit,
+    ): ListToolbar {
+        val col = UiKit.column(act)
+        col.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val bar = UiKit.row(act)
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.addView(searchField(hint, query, 180, onQuery), LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(roundIcon(R.drawable.ic_sort, F.tr("Sort")) { onSort() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(4) })
+        bar.addView(
+            roundIcon(if (grid) R.drawable.ic_view_list else R.drawable.ic_view_grid, F.tr(if (grid) "List view" else "Grid view")) { onGrid() },
+            LinearLayout.LayoutParams(dp(44), dp(44)),
+        )
+        col.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        val segRow = UiKit.row(act)
+        segRow.setPadding(0, dp(8), 0, 0)
+        val segs = ArrayList<TextView>()
+        filters.forEachIndexed { i, l ->
+            val c = UiKit.segment(act, F.tr(l), i == selected())
+            c.setOnClickListener {
+                if (selected() == i) return@setOnClickListener
+                onPick(i)
+                segs.forEachIndexed { j, x -> UiKit.styleSegment(act, x, j == selected()) }
+            }
+            segs.add(c)
+            segRow.addView(c, LinearLayout.LayoutParams(0, dp(38), 1f).apply { if (i > 0) marginStart = dp(6) })
+        }
+        col.addView(segRow, LinearLayout.LayoutParams(-1, -2))
+        return ListToolbar(col, segs)
+    }
+
+    /** Width in dp of one cell of a [gridOf] with [columns] columns. */
+    protected fun gridCellDp(columns: Int = 3): Int {
+        val m = act.resources.displayMetrics
+        return ((m.widthPixels / m.density - 32f - 12f * (columns - 1)) / columns).toInt()
+    }
+
+    /** [cells] laid out in rows of [columns] equal cells. */
+    protected fun gridOf(cells: List<View>, columns: Int = 3): View {
+        val col = UiKit.column(act)
+        for (chunk in cells.chunked(columns)) {
+            val row = UiKit.row(act)
+            chunk.forEachIndexed { i, v -> row.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(12) }) }
+            repeat(columns - chunk.size) { row.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(12) }) }
+            col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        }
+        return col
+    }
+
+    /** A poster with its title and a line under it; [badge] sits in the poster's corner. */
+    protected fun gridCell(img: ImageView, wDp: Int, title: String, sub: String, badge: View?, onClick: () -> Unit): View {
+        val c = UiKit.column(act)
+        val fl = FrameLayout(act)
+        fl.addView(img, FrameLayout.LayoutParams(-1, dp(wDp * 1.5f)))
+        if (badge != null) fl.addView(badge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(6); marginEnd = dp(6)
+        })
+        c.addView(fl)
+        c.addView(UiKit.singleLine(UiKit.text(act, title, 12.5f, AppTheme.text(), UiKit.MEDIUM)).apply { setPadding(0, dp(6), 0, 0) })
+        c.addView(UiKit.singleLine(UiKit.caption(act, sub)))
+        c.isClickable = true
+        c.setOnClickListener { onClick() }
+        return c
     }
 
     /** Row of filter chips; returns the chips so labels (counts) can be updated in place. */
