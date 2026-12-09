@@ -133,9 +133,11 @@ object ArrApi {
         val isRadarr = "radarr".equals(forService, ignoreCase = true)
         val categoryField = if (isRadarr) "movieCategory" else "tvCategory"
         val dirField = if (isRadarr) "movieDirectory" else "tvDirectory"
-        // Transmission's download folder + category "radarr" / "sonarr" (Transmission puts a category in a sub-folder).
-        // With a category, Radarr / Sonarr also import finished torrents they did not grab when they sit in that folder.
-        val dirVal = MediaStorageManager.getInstance(ctx).transmissionDownloadsDir.absolutePath
+        // Category only, directory EMPTY. With a category and no directory Radarr / Sonarr tell Transmission to save into
+        // <download-dir>/radarr or <download-dir>/sonarr and each one lists only the torrents in its own sub-folder.
+        // A directory set on both (the old setup) makes both services claim every torrent: Sonarr "sees" movies, Radarr
+        // "sees" episodes, imports fail and finished torrents are removed or left stuck.
+        val dirVal = ""
         val categoryVal = if (isRadarr) "radarr" else "sonarr"
         return "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
             "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
@@ -195,16 +197,15 @@ object ArrApi {
                     if (client != null && "Transmission".equals(client.optString("name"), ignoreCase = true)) {
                         existingId = client.optInt("id", -1)
                         val dirField = if ("radarr".equals(forService, ignoreCase = true)) "movieDirectory" else "tvDirectory"
-                        var hasDir = false
+                        // the shared-folder setup must go: the directory has to be empty (see transmissionClientJson)
                         val fields = client.optJSONArray("fields")
                         if (fields != null) {
                             for (j in 0 until fields.length()) {
                                 val f = fields.optJSONObject(j)
                                 if (f != null && dirField.equals(f.optString("name"), ignoreCase = true) &&
-                                    f.optString("value", "").trim().isNotEmpty()) hasDir = true
+                                    f.optString("value", "").trim().isNotEmpty()) needsUpdate = true
                             }
                         }
-                        if (!hasDir) needsUpdate = true
                         break
                     }
                 }

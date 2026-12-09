@@ -56,8 +56,9 @@ object StackFolderSync {
         val tv = sm.tvDir
         val dlRadarr = sm.radarrDownloadsDir
         val dlSonarr = sm.sonarrDownloadsDir
-        // Transmission's download folder; the category becomes a sub-folder of it (Downloads/radarr, Downloads/sonarr).
-        val downloads = sm.transmissionDownloadsDir.absolutePath
+        // No directory in the clients: the category alone puts each service's torrents in its own sub-folder of
+        // Transmission's download folder, and each service lists only its own.
+        val downloads = ""
         for (f in arrayOf(movies, tv, dlRadarr, dlSonarr)) {
             try { if (!f.exists()) f.mkdirs() } catch (_: Throwable) {}
         }
@@ -141,7 +142,7 @@ object StackFolderSync {
                 if (!cl.optBoolean("removeCompletedDownloads", false)) { cl.put("removeCompletedDownloads", true); change = true }
                 if (!change) continue
                 http("PUT", port, "/api/v3/downloadclient/${cl.optInt("id")}?forceSave=true", key, cl.toString())
-                append(log, "[OK] $name: Transmission downloads to $dir/$category")
+                append(log, "[OK] $name: Transmission client uses category \"$category\" (own sub-folder, no shared directory)")
             }
         } catch (t: Throwable) {
             append(log, "[WARN] $name download client folder: ${t.message}")

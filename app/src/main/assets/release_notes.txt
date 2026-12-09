@@ -1,4 +1,2 @@
-What's new in 4.55.0
-- Faster updates: the update download uses several connections again. Since the APKs became about 15 MB (per-CPU builds) it was falling back to a single slow connection.
-- Smoother playback to the TV: the server keeps the Wi-Fi radio at full speed while it runs, so it no longer sleeps between packets.
-- Faster torrents: UPnP / NAT-PMP port mapping is on (peers can connect in), more peers, and a larger disk cache. Values you changed yourself are kept.
+What's new in 4.56.0
+- Radarr and Sonarr now share Transmission correctly: each uses only its own category (its own sub-folder), with no shared download directory. Before, both claimed every torrent, so Sonarr saw movies and Radarr saw episodes, and imports got stuck or failed. Existing setups are corrected automatically on the next sync.
