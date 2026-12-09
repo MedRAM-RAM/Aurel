@@ -69,6 +69,7 @@ object StackFolderSync {
             if (!key.isNullOrEmpty()) {
                 ensureRootFolder(RADARR, key, movies.absolutePath, "Radarr", log)
                 fixClient(RADARR, key, "movie", downloads, "radarr", "Radarr", log)
+                moveGrabbedTorrents(app, sm, RADARR, key, "radarr", "Radarr", log)
                 letServiceImport(RADARR, key, "renameMovies", "Radarr", log)
             }
         }
@@ -77,6 +78,7 @@ object StackFolderSync {
             if (!key.isNullOrEmpty()) {
                 ensureRootFolder(SONARR, key, tv.absolutePath, "Sonarr", log)
                 fixClient(SONARR, key, "tv", downloads, "sonarr", "Sonarr", log)
+                moveGrabbedTorrents(app, sm, SONARR, key, "sonarr", "Sonarr", log)
                 letServiceImport(SONARR, key, "renameEpisodes", "Sonarr", log)
             }
         }
@@ -146,6 +148,41 @@ object StackFolderSync {
             }
         } catch (t: Throwable) {
             append(log, "[WARN] $name download client folder: ${t.message}")
+        }
+    }
+
+    /**
+     * Torrents this service grabbed while the client still had a shared directory sit in Transmission's folder itself,
+     * outside the category sub-folder, so the service no longer lists them and never imports them. They are moved
+     * (Transmission moves the data) into <download folder>/<category>, where the service finds them and imports
+     * them with its completed download handling. Only torrents in the service's own grab history are touched.
+     */
+    private fun moveGrabbedTorrents(app: Context, sm: MediaStorageManager, port: Int, key: String, category: String, name: String, log: StringBuilder?) {
+        if (!portOpen(9091)) return
+        try {
+            val grabbed = HashSet<String>()
+            val hist = JSONObject(http("GET", port, "/api/v3/history?page=1&pageSize=500&sortKey=date&sortDirection=descending", key, null))
+            val recs = hist.optJSONArray("records") ?: return
+            for (i in 0 until recs.length()) {
+                val id = recs.optJSONObject(i)?.optString("downloadId", "").orEmpty()
+                if (id.isNotEmpty()) grabbed.add(id.uppercase(Locale.ROOT))
+            }
+            if (grabbed.isEmpty()) return
+            val root = norm(sm.transmissionDownloadsDir.absolutePath)
+            val target = File(sm.transmissionDownloadsDir, category)
+            val tr = TransmissionApi.get(app).torrentGet(arrayOf("id", "hashString", "downloadDir"), null)
+            val ids = ArrayList<Int>()
+            for (i in 0 until tr.length()) {
+                val t = tr.optJSONObject(i) ?: continue
+                if (!norm(t.optString("downloadDir")).equals(root, ignoreCase = true)) continue
+                if (t.optString("hashString").uppercase(Locale.ROOT) in grabbed) ids.add(t.optInt("id"))
+            }
+            if (ids.isEmpty()) return
+            if (!target.exists()) target.mkdirs()
+            TransmissionApi.get(app).torrentSetLocation(ids.toIntArray(), target.absolutePath, true)
+            append(log, "[OK] $name: ${ids.size} torrent(s) moved into ${target.name}/ so $name imports them")
+        } catch (t: Throwable) {
+            append(log, "[WARN] $name torrent folder: ${t.message}")
         }
     }
 
