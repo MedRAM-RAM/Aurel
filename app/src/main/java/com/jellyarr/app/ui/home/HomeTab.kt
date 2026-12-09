@@ -24,8 +24,9 @@ import com.jellyarr.app.ui.shell.SideDrawer
 import java.io.File
 
 /**
- * Tab 0, Home: the server status, the dashboard, error diagnosis, startup progress, the Connect card, and the
- * power / restart circles with the crash-loop and reinstall buttons docked at the bottom.
+ * Tab 0, Home: the server status, startup progress (only while starting), error diagnosis, the dashboard, the
+ * Connect card at the end, and the power / restart circles with the crash-loop and reinstall buttons docked at the
+ * bottom.
  */
 class HomeTab(private val act: Activity, private val host: Host) {
 
@@ -80,8 +81,11 @@ class HomeTab(private val act: Activity, private val host: Host) {
 
         layout.addView(host.resetBannerView())   // emergency password reset banner (auto-hides)
         layout.addView(host.heroView())
+        // While the server starts its progress card comes first and pushes the rest down; it hides when done.
+        layout.addView(host.startupView())
+        layout.addView(host.errorView())      // error diagnosis, hides itself when idle
 
-        // Control-center dashboard (Compose): storage, services, downloads, waiting imports
+        // Dashboard (Compose): performance and storage, one downloads bar, waiting imports, service tiles
         val d = HomeDashboard(act, object : HomeDashboard.Host {
             override fun jellyfinState(): Int = when (host.controller()?.state ?: State.STOPPED) {
                 State.RUNNING -> 2
@@ -97,10 +101,9 @@ class HomeTab(private val act: Activity, private val host: Host) {
         }).also { dashboard = it }
         layout.addView(d.view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
-        layout.addView(host.errorView())      // error diagnosis, hides itself when idle
-        layout.addView(host.startupView())    // startup progress card while the server starts
-        layout.addView(View(act), LinearLayout.LayoutParams(-1, dp(12)))
-        layout.addView(host.connectView())    // streaming addresses and linked account
+        // Streaming addresses and linked account: last, reached by scrolling.
+        layout.addView(View(act), LinearLayout.LayoutParams(-1, dp(16)))
+        layout.addView(host.connectView())
 
         scroll.addView(layout)
         root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
