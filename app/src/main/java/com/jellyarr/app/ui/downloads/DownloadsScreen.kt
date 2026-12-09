@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +65,8 @@ import com.jellyarr.app.ui.design.Caption
 import com.jellyarr.app.ui.design.Jx
 import com.jellyarr.app.ui.design.EmptyCard
 import com.jellyarr.app.ui.design.Glyph
+import com.jellyarr.app.ui.design.PillButton
+import com.jellyarr.app.ui.design.PillStyle
 import com.jellyarr.app.ui.design.RoundIconButton
 import com.jellyarr.app.ui.design.SearchField
 import com.jellyarr.app.ui.design.SheetRow
@@ -115,6 +119,8 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         val limits: () -> Unit,
         val history: () -> Unit,
         val organize: () -> Unit,
+        val pauseIds: (List<Int>) -> Unit,
+        val resumeIds: (List<Int>) -> Unit,
     )
 
     private var state by mutableStateOf(State())
@@ -150,6 +156,8 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         limits = { host.openLimits() },
         history = { host.openHistory() },
         organize = { host.organizeFiles() },
+        pauseIds = { ids -> run("Paused.") { a -> a.torrentStop(ids.toIntArray()) } },
+        resumeIds = { ids -> run("Resumed.") { a -> a.torrentStart(ids.toIntArray()) } },
     )
 
     val view: ComposeView = ComposeView(act).apply {
@@ -232,6 +240,8 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
     LaunchedEffect(queueRequest) { if (queueRequest > 0) queueSheet = true }
     val collapse = rememberCollapseState()
     var picked by remember { mutableStateOf<Int?>(null) }
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<Int>()) }
     val item = picked?.let { id -> s.items.firstOrNull { it.id == id } }
     val shown = remember(s.items, filter, query, sort) { DownloadsModel.view(s.items, filter, query, sort) }
     val totals = remember(s.items) { DownloadsModel.totals(s.items) }
@@ -260,6 +270,32 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
                 }
             }
         }
+        if (s.loaded && s.items.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            val shownIds = shown.map { it.id }
+            val chosen = selected.filter { it in shownIds }
+            if (!selecting) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(tr("Pause all"), a.pauseAll, Modifier.weight(1f), icon = R.drawable.ic_pause, compact = true)
+                    PillButton(tr("Start all"), a.resumeAll, Modifier.weight(1f), icon = R.drawable.ic_play, compact = true)
+                    PillButton(tr("Select"), { selecting = true }, Modifier.weight(1f), style = PillStyle.OUTLINE, compact = true)
+                }
+            } else {
+                Caption(tr("Selected") + ": " + ltr("${chosen.size} / ${shownIds.size}"))
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val all = chosen.size == shownIds.size
+                    PillButton(tr(if (all) "Clear" else "Select all"), { selected = if (all) emptySet() else shownIds.toSet() },
+                        Modifier.weight(1f), style = PillStyle.OUTLINE, compact = true)
+                    PillButton(tr("Pause"), { a.pauseIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f),
+                        enabled = chosen.isNotEmpty(), compact = true)
+                    PillButton(tr("Start"), { a.resumeIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f),
+                        style = PillStyle.PRIMARY, enabled = chosen.isNotEmpty(), compact = true)
+                    PillButton(tr("Done"), { selecting = false; selected = emptySet() }, Modifier.weight(1f), style = PillStyle.OUTLINE,
+                        compact = true)
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
         when {
             !s.loaded -> Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
@@ -273,7 +309,13 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
                 EmptyCard(tr("Nothing matches"), tr("Change the filter or the search words."), icon = R.drawable.ic_search)
             }
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(shown, key = { it.id }) { i -> DownloadCard(i, onOpen = { picked = i.id }, onToggle = { a.toggle(i) }) }
+                items(shown, key = { it.id }) { i ->
+                    DownloadCard(
+                        i, selecting = selecting, checked = i.id in selected,
+                        onOpen = { if (selecting) selected = if (i.id in selected) selected - i.id else selected + i.id else picked = i.id },
+                        onToggle = { a.toggle(i) },
+                    )
+                }
             }
         }
     }
@@ -283,10 +325,14 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
 }
 
 @Composable
-private fun DownloadCard(i: DownloadItem, onOpen: () -> Unit, onToggle: () -> Unit) {
+private fun DownloadCard(i: DownloadItem, selecting: Boolean, checked: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
     val c = stateColor(i.state)
     JxCard(padding = 12.dp, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selecting) {
+                Checkbox(checked = checked, onCheckedChange = { onOpen() },
+                    colors = CheckboxDefaults.colors(checkedColor = Jx.accent, checkmarkColor = Jx.onAccent, uncheckedColor = Jx.lineStrong))
+            }
             Column(Modifier.weight(1f)) {
                 Text(i.name, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
@@ -297,7 +343,7 @@ private fun DownloadCard(i: DownloadItem, onOpen: () -> Unit, onToggle: () -> Un
                         color = c, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
-            if (i.state == DState.ACTIVE || i.state == DState.QUEUED || i.state == DState.PAUSED) {
+            if (!selecting && (i.state == DState.ACTIVE || i.state == DState.QUEUED || i.state == DState.PAUSED)) {
                 RoundIconButton(if (i.isStopped) R.drawable.ic_play else R.drawable.ic_pause,
                     tr(if (i.isStopped) "Resume" else "Pause"), onToggle, Jx.accent)
             }

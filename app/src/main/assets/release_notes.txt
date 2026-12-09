@@ -1,2 +1,4 @@
-What's new in 4.53.0
-- Settings > General & Startup is redrawn with the same design as the rest of the app. The same four settings work as before.
+What's new in 4.54.0
+- Downloads: "Pause all" and "Start all" buttons, and a Select mode to tick all or some downloads and pause or start just those.
+- Media tab: the "Companion services" heading is gone, and the Web UI button moved to the top of each service's page.
+- Media tab: the top summary box no longer shows the round icon and is smaller.

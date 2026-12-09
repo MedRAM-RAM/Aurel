@@ -203,7 +203,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
                     translate = true),
                 Block.Buttons(listOf(Act("Enable companion services", PillStyle.PRIMARY) { host.setMediaStackEnabled(true) })),
             )))
-            show(blocks, Block.Summary(R.drawable.ic_power, "—", null, "Paused"))
+            show(blocks, Block.Summary(0, "—", null, "Paused"))
             return
         }
 
@@ -224,17 +224,13 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         blocks.add(importNotice.block)
         if (accountShown) accountCard?.let { blocks.add(it) }
 
-        blocks.add(Block.Label("Companion services"))
-        if (installed.isEmpty()) {
-            blocks.add(Block.Empty("No companion services installed", "Install one from the list below.", R.drawable.ic_storage))
-        }
         installed.forEach { blocks.add(serviceItem(it)) }
 
         if (available.isNotEmpty()) {
             blocks.add(Block.Label(F.tf("Available services ({0})", available.size)))
             available.forEach { blocks.add(serviceItem(it)) }
         }
-        show(blocks, Block.Summary(R.drawable.ic_power, "$running / ${installed.size}", null, "Services active"))
+        show(blocks, Block.Summary(0, "$running / ${installed.size}", null, "Services active"))
     }
 
     private fun toggleAccounts() {
@@ -262,7 +258,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             !svc.isRunning -> acts.add(Act(if (svc.state == ServiceState.RECOVERING) "Retry now" else "Start",
                 PillStyle.PRIMARY, enabled = !svc.isStarting) { start(svc) })
             else -> {
-                acts.add(Act("Web UI", PillStyle.PRIMARY) { openWeb(svc) })
                 acts.add(Act("Stop", PillStyle.DANGER) { stop(svc) })
             }
         }
@@ -288,7 +283,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         var size = if (installed) "Calculating..." else "~" + svc.manifest.storageRequiredMb + " MB"
 
         fun build() {
-            s.blocks = detailBlocks(svc, installed, size)
+            s.blocks = detailBlocks(svc, installed, size, s)
             s.buttons = detailButtons(svc, installed, s)
         }
         build()
@@ -308,7 +303,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }
     }
 
-    private fun detailBlocks(svc: ManagedService, installed: Boolean, size: String): List<Block> {
+    private fun detailBlocks(svc: ManagedService, installed: Boolean, size: String, sheet: Sheet): List<Block> {
         val id = svc.id.lowercase(Locale.ROOT)
         val jellyfin = isJellyfin(svc)
         val running = if (jellyfin) jellyfinRunning() else svc.isRunning
@@ -317,6 +312,9 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val webPath = svc.manifest.webPath ?: "/"
         val out = ArrayList<Block>()
 
+        if (installed && running) {
+            out.add(Block.Buttons(listOf(Act("Web UI", PillStyle.PRIMARY) { sheet.dismiss(); openWeb(svc) })))
+        }
         out.add(Block.Item(F.tr(st.text), tag = Tag(st.text, st.color), icon = ServiceLooks.iconRes(id)))
 
         val lastError = svc.lastError
@@ -391,7 +389,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             list.add(Act("Uninstall", PillStyle.DANGER, onClick = then { host.confirmUninstall(svc) }))
         }
         if (running) {
-            list.add(Act("Web UI", PillStyle.PRIMARY, onClick = then { openWeb(svc) }))
             list.add(Act("Stop", PillStyle.DANGER, onClick = then { stop(svc) }))
         } else {
             list.add(Act("Start", PillStyle.PRIMARY, onClick = then { start(svc) }))

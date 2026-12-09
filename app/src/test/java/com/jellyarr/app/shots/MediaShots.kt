@@ -25,7 +25,7 @@ class MediaShots {
         override fun triggerServerAction(action: String) {}
         override fun syncAll() {}
         override fun showPresets() {}
-        override fun buildAccountCard(): View = View(a)
+        override fun buildAccountCard(): com.jellyarr.app.ui.page.Block = com.jellyarr.app.ui.page.Block.Custom { }
         override fun syncAccounts() {}
         override fun showInstall(svc: ManagedService) {}
         override fun confirmUninstall(svc: ManagedService) {}
