@@ -1,3 +1,4 @@
-What's new in 4.40.0
-- The Sonarr and Radarr screens in the menu now match the Downloads and Transmission screens: the title is in the top bar, then one status line with refresh, and the sections (Series or Movies, Calendar, Queue, History, Wanted, System) in the same squared tab style, scrolling sideways when they do not fit.
-- No more duplicate "add" dialogs: series and movies are added in Discover only. The "Discover" button at the top, and the empty list, open it.
+What's new in 4.41.0
+- The Prowlarr and Library (Jellyfin) screens in the menu now match the other screens: the title is in the top bar, then one status line with refresh, and the sections in the same squared tab style.
+- All five service screens (Transmission, Sonarr, Radarr, Prowlarr, Library) now share one header and one section bar, so they look and behave the same.
+- The old per-screen title block and rounded chip row are gone.

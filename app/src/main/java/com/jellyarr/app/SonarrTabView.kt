@@ -30,7 +30,7 @@ import java.util.TreeMap
 class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
     activity, "Sonarr", "TV series",
     arrayOf("Series", "Calendar", "Queue", "History", "Wanted", "System", "Auto Search"),
-    "Sonarr", "sonarr", S_QUEUE, unified = true,
+    "Sonarr", "sonarr", S_QUEUE,
 ) {
 
     private companion object {

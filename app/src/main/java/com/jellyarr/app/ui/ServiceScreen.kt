@@ -41,8 +41,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Base of every service browser tab (Library, Sonarr, Radarr, Prowlarr, Transmission).
  *
- * One layout for all of them: page header (title, live subtitle, refresh button and an optional primary action),
- * a scrolling row of section chips, and a scrolling content column. One dialog style ([Sheet]), one set of
+ * One layout for all of them, the same as the Downloads tab: the page title is the app header's, so a screen
+ * starts with one status line (live subtitle, refresh button and an optional primary action), then a segmented
+ * section bar (scrolling sideways when there are many sections) and a scrolling content column. One dialog style ([Sheet]), one set of
  * loading / empty / error / "service not running" states, one way to run network calls off the UI thread, and a
  * live ticker that only runs while the tab is on screen and the app is in the foreground.
  *
@@ -54,11 +55,6 @@ abstract class ServiceScreen<A : Any>(
     title: String,
     private val defaultSubtitle: String,
     private val sectionNames: Array<String>,
-    /**
-     * The unified look shared with the Downloads tab: the page title is left to the app header at the top, so
-     * this screen starts with a status line (live subtitle, refresh and actions) and a segmented section bar.
-     */
-    private val unified: Boolean = false,
 ) {
 
     protected val main = Handler(Looper.getMainLooper())
@@ -120,48 +116,29 @@ abstract class ServiceScreen<A : Any>(
         headerActions = UiKit.row(act)
         val refreshBtn = iconButton("↻", F.tr("Refresh")) { refresh() }
         headerActions.addView(refreshBtn, LinearLayout.LayoutParams(dp(38), dp(38)))
-        if (unified) {
-            val bar = UiKit.row(act)
-            bar.gravity = Gravity.CENTER_VERTICAL
-            bar.setPadding(dp(16), dp(8), dp(16), dp(8))
-            headerSub = UiKit.singleLine(UiKit.caption(act, F.tr(defaultSubtitle)))
-            bar.addView(headerSub, LinearLayout.LayoutParams(0, -2, 1f))
-            bar.addView(headerActions)
-            root.addView(bar, LinearLayout.LayoutParams(-1, -2))
-        } else {
-            val header = UiKit.header(act, F.tr(title), F.tr(defaultSubtitle), headerActions)
-            header.setPadding(dp(16), dp(12), dp(16), dp(8))
-            headerSub = UiKit.singleLine(subtitleOf(header))
-            root.addView(header, LinearLayout.LayoutParams(-1, -2))
-        }
+        val bar = UiKit.row(act)
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(dp(16), dp(8), dp(16), dp(8))
+        headerSub = UiKit.singleLine(UiKit.caption(act, F.tr(defaultSubtitle)))
+        bar.addView(headerSub, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(headerActions)
+        root.addView(bar, LinearLayout.LayoutParams(-1, -2))
 
-        if (unified) {
-            // Up to four sections share the width; more scroll sideways, each cell as wide as its label.
-            val scrolling = sectionNames.size > 4
-            val seg = UiKit.row(act)
-            seg.setPadding(dp(16), 0, dp(16), dp(10))
-            navChips = sectionNames.mapIndexed { i, name ->
-                UiKit.segment(act, F.tr(name), i == section).also { c ->
-                    c.setOnClickListener { onChipTapped(i) }
-                    val lp = if (scrolling) LinearLayout.LayoutParams(-2, dp(40)) else LinearLayout.LayoutParams(0, dp(40), 1f)
-                    if (i > 0) lp.marginStart = dp(6)
-                    if (scrolling) c.minimumWidth = dp(76)
-                    seg.addView(c, lp)
-                }
+        // Up to four sections share the width; more scroll sideways, each cell as wide as its label.
+        val scrolling = sectionNames.size > 4
+        val seg = UiKit.row(act)
+        seg.setPadding(dp(16), 0, dp(16), dp(10))
+        navChips = sectionNames.mapIndexed { i, name ->
+            UiKit.segment(act, F.tr(name), i == section).also { c ->
+                c.setOnClickListener { onChipTapped(i) }
+                val lp = if (scrolling) LinearLayout.LayoutParams(-2, dp(40)) else LinearLayout.LayoutParams(0, dp(40), 1f)
+                if (i > 0) lp.marginStart = dp(6)
+                if (scrolling) c.minimumWidth = dp(76)
+                seg.addView(c, lp)
             }
-            if (sectionNames.size > 1) {
-                root.addView(if (scrolling) UiKit.chipScroller(act, seg) else seg, LinearLayout.LayoutParams(-1, -2))
-            }
-        } else {
-            val chips = UiKit.row(act)
-            chips.setPadding(dp(16), 0, dp(16), dp(10))
-            navChips = sectionNames.mapIndexed { i, name ->
-                UiKit.chip(act, F.tr(name), i == section).also { c ->
-                    c.setOnClickListener { onChipTapped(i) }
-                    chips.addView(c, UiKit.chipLp(act))
-                }
-            }
-            if (sectionNames.size > 1) root.addView(UiKit.chipScroller(act, chips), LinearLayout.LayoutParams(-1, -2))
+        }
+        if (sectionNames.size > 1) {
+            root.addView(if (scrolling) UiKit.chipScroller(act, seg) else seg, LinearLayout.LayoutParams(-1, -2))
         }
 
         scroll = ScrollView(act)
@@ -215,7 +192,7 @@ abstract class ServiceScreen<A : Any>(
     }
 
     protected fun renderNav() {
-        navChips.forEachIndexed { i, c -> if (unified) UiKit.styleSegment(act, c, i == section) else UiKit.styleChip(act, c, i == section) }
+        navChips.forEachIndexed { i, c -> UiKit.styleSegment(act, c, i == section) }
     }
 
     /** Replaces the subtitle under the page title (falls back to the default one). */
@@ -800,12 +777,6 @@ abstract class ServiceScreen<A : Any>(
         cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()?.trim() ?: ""
     } catch (t: Throwable) {
         ""
-    }
-
-    private fun subtitleOf(header: LinearLayout): TextView {
-        val col = header.getChildAt(0) as LinearLayout
-        if (col.childCount > 1 && col.getChildAt(1) is TextView) return col.getChildAt(1) as TextView
-        return UiKit.caption(act, "").also { col.addView(it) }
     }
 
     companion object {
