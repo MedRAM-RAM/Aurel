@@ -1,6 +1,8 @@
 package com.jellyarr.app.ui.page
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.jellyarr.app.ui.ServiceLooks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -270,7 +272,11 @@ private fun ItemBody(b: Block.Item) {
             Spacer(Modifier.width(12.dp))
         } else if (b.icon != 0) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
-                Glyph(b.icon, Jx.onAccentSoft, 20.dp)
+                if (ServiceLooks.isColorLogo(b.icon)) {
+                    Image(painterResource(b.icon), null, Modifier.size(26.dp))
+                } else {
+                    Glyph(b.icon, Jx.onAccentSoft, 20.dp)
+                }
             }
             Spacer(Modifier.width(12.dp))
         }
@@ -521,21 +527,28 @@ private fun HeroView(b: Block.Hero) {
 private fun SheetView(s: PageScreen<*>, sheet: PageScreen<*>.Sheet) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = { sheet.dismiss() }, sheetState = state, containerColor = Jx.card) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            if (sheet.title != null) SheetTitle(tr(sheet.title), sheet.subtitle)
-            Spacer(Modifier.height(4.dp))
-            val blocks = sheet.blocks
-            blocks.forEachIndexed { i, b ->
-                if (i > 0) {
-                    if (b is Block.Item && blocks[i - 1] is Block.Item) JxDivider() else if (b !is Block.Option) Spacer(Modifier.height(10.dp))
-                }
-                BlockView(b)
+        SheetBody(sheet)
+    }
+}
+
+/** What a sheet shows; the window around it is the modal bottom sheet. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SheetBody(sheet: PageScreen<*>.Sheet) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        if (sheet.title != null) SheetTitle(tr(sheet.title), sheet.subtitle)
+        Spacer(Modifier.height(4.dp))
+        val blocks = sheet.blocks
+        blocks.forEachIndexed { i, b ->
+            if (i > 0) {
+                if (b is Block.Item && blocks[i - 1] is Block.Item) JxDivider() else if (b !is Block.Option) Spacer(Modifier.height(10.dp))
             }
-            if (sheet.buttons.isNotEmpty()) {
-                Spacer(Modifier.height(18.dp))
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) { sheet.buttons.forEach { ActButton(it, compact = false) } }
-            }
+            BlockView(b)
+        }
+        if (sheet.buttons.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) { sheet.buttons.forEach { ActButton(it, compact = false) } }
         }
     }
 }

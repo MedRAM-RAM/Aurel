@@ -1,5 +1,4 @@
-What's new in 4.47.0
-- Transmission has the same design as the Downloads tab: speed, settings, Add torrent, History and the torrent page (files, peers, trackers, info) use the same cards, fields and bottom sheets.
-- History replaces the old "Download Center" block: the event log and the clean-up actions (clear completed, clear the queue, erase all) are in one page.
-- Library and Prowlarr use the new design (from 4.46.0).
-- Arabic: new labels are translated.
+What's new in 4.48.0
+- Activity tab rebuilt in the Downloads style: service and level filters, auto-scroll, copy and clear.
+- Media tab rebuilt in the same style: summary card, stack controls, service cards with status, details sheet (addresses, credentials, storage) and logs sheet.
+- Arabic labels added for the new screens.

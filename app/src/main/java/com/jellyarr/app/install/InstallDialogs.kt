@@ -25,7 +25,7 @@ import com.jellyarr.app.services.StackPresets
 import com.jellyarr.app.settings.SettingsKit
 import com.jellyarr.app.ui.ServiceLooks
 import com.jellyarr.app.ui.Widgets
-import com.jellyarr.app.ui.services.ServicesTab
+import com.jellyarr.app.ui.services.ServiceDiagnostics
 import java.io.File
 import java.util.Locale
 
@@ -51,7 +51,7 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
     // ---- one service ----
 
     fun showInstall(svc: ManagedService) {
-        val rep = ServicesTab.checkCompatibility(act, svc)
+        val rep = ServiceDiagnostics.checkCompatibility(act, svc)
         val m = svc.manifest
         val content = UiKit.column(act)
         val list = UiKit.column(act).apply {
