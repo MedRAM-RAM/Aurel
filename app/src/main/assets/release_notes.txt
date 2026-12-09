@@ -1,2 +1,2 @@
-What's new in 4.52.0
-- The account sync card in the Media tab is redrawn with the same design as the rest of the app. Same buttons and results as before.
+What's new in 4.53.0
+- Settings > General & Startup is redrawn with the same design as the rest of the app. The same four settings work as before.
