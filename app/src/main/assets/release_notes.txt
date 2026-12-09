@@ -1,5 +1,4 @@
-What's new in 4.49.0
-- Home rebuilt in the Downloads style: server status, startup progress, error diagnosis, password-reset card, Connect card and the power / restart buttons.
-- Every dialog now uses the same card, title and pill buttons.
-- Settings: switch rows and value rows in the new style; all buttons in the app are pills like the new screens.
-- Arabic labels added for the new cards.
+What's new in 4.50.0
+- Every release now has four APKs: arm64-v8a, armeabi-v7a, x86_64 and a universal one that installs on all of them.
+- The in-app update downloads only the APK that matches the phone's CPU (the universal one when its own is missing).
+- On a phone that is not ARM64 the media services say so instead of failing; only the app itself runs there.

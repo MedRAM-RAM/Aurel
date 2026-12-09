@@ -321,28 +321,12 @@ class UpdateManager private constructor(context: Context) {
                     var downloadUrl = ""
                     var checksumUrl = ""
                     if (assets != null) {
-                        var bestApkName = ""
-                        val names = (0 until assets.length()).map { assets.getJSONObject(it) }
-
-                        // Pass 1: arm64-v8a specific APK first; 2: universal APK; 3: any Jellyarr release .apk asset
-                        val passes = listOf<(String) -> Boolean>(
-                            { it.contains("arm64") && it.endsWith(".apk") },
-                            { it.endsWith("-universal.apk") },
-                            { (it.startsWith("Fishbowl") || it.startsWith("Jellyarr")) && it.endsWith(".apk") && !it.contains("indices") },
-                        )
-                        for (pass in passes) {
-                            if (downloadUrl.isNotEmpty()) break
-                            val a = names.firstOrNull { pass(it.optString("name", "")) } ?: continue
-                            downloadUrl = a.optString("browser_download_url", "")
-                            bestApkName = a.optString("name", "")
-                        }
-
-                        // Match checksum for the chosen APK
-                        if (bestApkName.isNotEmpty()) {
-                            names.firstOrNull {
-                                val n = it.optString("name", "")
-                                n == "$bestApkName.sha256" || n.endsWith(".apk.sha256") || n.endsWith(".sha256")
-                            }?.let { checksumUrl = it.optString("browser_download_url", "") }
+                        val list = (0 until assets.length()).map { assets.getJSONObject(it) }
+                        val pick = ApkAssets.pick(list.map { it.optString("name", "") }, Build.SUPPORTED_ABIS.toList())
+                        if (pick != null) {
+                            downloadUrl = list.first { it.optString("name", "") == pick.apk }.optString("browser_download_url", "")
+                            pick.sha256?.let { sha -> list.firstOrNull { it.optString("name", "") == sha } }
+                                ?.let { checksumUrl = it.optString("browser_download_url", "") }
                         }
                     }
 
