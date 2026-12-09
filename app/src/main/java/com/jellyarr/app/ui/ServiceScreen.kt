@@ -32,6 +32,8 @@ import com.jellyarr.app.I18n
 import com.jellyarr.app.UiKit
 import com.jellyarr.app.UiStyle
 import com.jellyarr.app.services.MediaServiceManager
+import com.jellyarr.app.ui.shell.HeaderAction
+import com.termux.R
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
@@ -114,8 +116,6 @@ abstract class ServiceScreen<A : Any>(
         root.setBackgroundColor(AppTheme.bg())
 
         headerActions = UiKit.row(act)
-        val refreshBtn = iconButton("↻", F.tr("Refresh")) { refresh() }
-        headerActions.addView(refreshBtn, LinearLayout.LayoutParams(dp(38), dp(38)))
         val bar = UiKit.row(act)
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.setPadding(dp(16), dp(8), dp(16), dp(8))
@@ -159,6 +159,10 @@ abstract class ServiceScreen<A : Any>(
 
     /** Reloads what is on screen. */
     abstract fun refresh()
+
+    /** The buttons this screen puts in the app header; refresh by default. */
+    open fun headerActions(): List<HeaderAction> =
+        listOf(HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { refresh() }))
 
     /** Returns true when the back press was handled inside the tab. */
     abstract fun onBack(): Boolean

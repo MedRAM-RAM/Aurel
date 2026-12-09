@@ -1,5 +1,7 @@
 package com.jellyarr.app.discover
 
+import com.jellyarr.app.ui.design.collapseHost
+import com.jellyarr.app.ui.design.collapsing
 import com.jellyarr.app.ui.design.jxShape
 import android.app.Activity
 import androidx.compose.foundation.background
@@ -117,13 +119,19 @@ class DiscoverView(private val act: Activity) {
     private val repo = DiscoverRepository(act.applicationContext)
     private var tick by mutableIntStateOf(0)
 
+    /** Bumped by the app header's buttons: reload the lists, open the settings sheet. */
+    private var reloadRequest by mutableIntStateOf(0)
+    private var settingsRequest by mutableIntStateOf(0)
+    fun reload() { reloadRequest++ }
+    fun openSettings() { settingsRequest++ }
+
     /** Opens the Radarr movie / Sonarr series page (the same page as for titles added earlier). */
     private val openPage: (Boolean, Int) -> Unit = { movie, id ->
         (act as? com.jellyarr.app.JellyarrActivity)?.openFromDiscover(movie, id)
     }
 
     val view: ComposeView = ComposeView(act).apply {
-        setContent { DiscoverTheme { DiscoverScreen(repo, tick, openPage) } }
+        setContent { DiscoverTheme { DiscoverScreen(repo, tick, reloadRequest, settingsRequest, openPage) } }
     }
 
     /** Called when the tab is shown again: re-reads the library state. */
@@ -191,7 +199,7 @@ private fun shelves(filter: Int): List<Shelf> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boolean, Int) -> Unit) {
+private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: Int, settingsRequest: Int, openPage: (Boolean, Int) -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
@@ -210,6 +218,16 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
     var hideLibrary by remember { mutableStateOf(DiscoverPrefs.hideLibrary(appCtx)) }
     var posterSize by remember { mutableStateOf(DiscoverPrefs.posterSize(appCtx)) }
     var showSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(settingsRequest) { if (settingsRequest > 0) showSettings = true }
+    LaunchedEffect(reloadRequest) {
+        if (reloadRequest > 0) {
+            reload++
+            withContext(Dispatchers.IO) { repo.refreshLibrary() }
+            library = repo.library
+        }
+    }
+    val collapse = com.jellyarr.app.ui.design.rememberCollapseState()
+    LaunchedEffect(submitted, filter) { collapse.show() }
     var picker by remember { mutableStateOf<Pair<Title, JSONObject>?>(null) }
     val posterW = when (posterSize) { "s" -> 96.dp; "l" -> 136.dp; else -> 112.dp }
     val shelfList = remember(filter) { shelves(filter) }
@@ -307,23 +325,10 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
     val focus = LocalFocusManager.current
     Box(Modifier.fillMaxSize()) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            // ---- header: title, search, type filter
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    tr("Discover"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { reload++; scope.launch { withContext(Dispatchers.IO) { repo.refreshLibrary() }; library = repo.library } }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = tr("Refresh"))
-                }
-                IconButton(onClick = { showSettings = true }) {
-                    Icon(Icons.Filled.Settings, contentDescription = tr("Settings"))
-                }
-            }
+        Column(Modifier.fillMaxSize().collapseHost(collapse)) {
+            // ---- search and type filter (they slide away while a list scrolls down); the title, refresh and
+            // settings buttons are in the app header
+            Column(Modifier.collapsing(collapse)) {
             TextField(
                 value = query,
                 onValueChange = { query = it; if (it.isEmpty()) submitted = "" },
@@ -355,6 +360,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
                 }
             }
             Spacer(Modifier.height(8.dp))
+            }
 
             val searching = results != null
             if (searching) {

@@ -753,6 +753,10 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         else -> "Services"
     }
 
+    private fun updateHeaderActions() {
+        BottomNav.setActions(headerBar, this, screens().headerActionsFor(activeTab))
+    }
+
     private fun updateHeaderTitle() {
         headerBar?.findViewWithTag<TextView>(BottomNav.TAG_TITLE)?.text = I18n.tr(headerTitleFor(activeTab))
     }
@@ -842,6 +846,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             navDivider?.visibility = View.VISIBLE
         }
         updateHeaderTitle()
+        updateHeaderActions()
         updateContentInsetsForTab()
 
         cachedHomeView?.visibility = if (activeTab == 0) View.VISIBLE else View.GONE

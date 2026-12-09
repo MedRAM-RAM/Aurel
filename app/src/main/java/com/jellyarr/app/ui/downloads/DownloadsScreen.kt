@@ -35,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,9 @@ import com.jellyarr.app.ui.design.JxCard
 import com.jellyarr.app.ui.design.JxTheme
 import com.jellyarr.app.ui.design.ProgressLine
 import com.jellyarr.app.ui.design.StatusDot
+import com.jellyarr.app.ui.design.collapseHost
+import com.jellyarr.app.ui.design.collapsing
+import com.jellyarr.app.ui.design.rememberCollapseState
 import com.jellyarr.app.ui.design.jxShape
 import com.jellyarr.app.ui.design.tr
 import com.jellyarr.app.util.Fmt
@@ -105,6 +110,10 @@ class DownloadsView(private val act: Activity, private val host: Host) {
     )
 
     private var state by mutableStateOf(State())
+
+    /** Bumped by the app header's settings button: opens the "Queue & limits" sheet. */
+    private var queueRequest by mutableIntStateOf(0)
+    fun openQueue() { queueRequest++ }
     private val prefs = act.getSharedPreferences("downloads_screen", Activity.MODE_PRIVATE)
     private var sort by mutableStateOf(runCatching { DSort.valueOf(prefs.getString("sort", "QUEUE") ?: "QUEUE") }.getOrDefault(DSort.QUEUE))
     private val main = Handler(Looper.getMainLooper())
@@ -136,7 +145,7 @@ class DownloadsView(private val act: Activity, private val host: Host) {
     )
 
     val view: ComposeView = ComposeView(act).apply {
-        setContent { JxTheme { DownloadsScreen(state, sort, actions) } }
+        setContent { JxTheme { DownloadsScreen(state, sort, actions, queueRequest) } }
     }
 
     private val tick = object : Runnable {
@@ -222,33 +231,38 @@ private fun RoundIconButton(res: Int, label: String, onClick: () -> Unit, tint: 
 }
 
 @Composable
-private fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsView.Actions) {
+private fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsView.Actions, queueRequest: Int) {
     var filter by remember { mutableStateOf(DFilter.ALL) }
     var query by remember { mutableStateOf("") }
     var queueSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(queueRequest) { if (queueRequest > 0) queueSheet = true }
+    val collapse = rememberCollapseState()
     var picked by remember { mutableStateOf<Int?>(null) }
     val item = picked?.let { id -> s.items.firstOrNull { it.id == id } }
     val shown = remember(s.items, filter, query, sort) { DownloadsModel.view(s.items, filter, query, sort) }
     val totals = remember(s.items) { DownloadsModel.totals(s.items) }
+    LaunchedEffect(filter, shown.isEmpty()) { collapse.show() }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 6.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 6.dp).collapseHost(collapse)) {
         SpeedCard(totals)
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SearchField(query, { query = it }, Modifier.weight(1f))
-            Spacer(Modifier.width(4.dp))
-            RoundIconButton(R.drawable.ic_settings, tr("Queue & limits"), { queueSheet = true })
-            RoundIconButton(R.drawable.ic_add, tr("Add download"), a.add)
-        }
-        Spacer(Modifier.height(10.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val labels = listOf(tr("All"), tr("Active"), tr("Paused"), tr("Completed"), tr("Failed"))
-            DFilter.values().forEachIndexed { i, f ->
-                SegmentedButton(
-                    selected = filter == f,
-                    onClick = { filter = f },
-                    shape = SegmentedButtonDefaults.itemShape(i, labels.size),
-                ) { Text(labels[i], maxLines = 1, fontSize = 12.sp, overflow = TextOverflow.Clip) }
+        // The search field and the filters slide away while the list scrolls down and return when it scrolls up.
+        Column(Modifier.collapsing(collapse)) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SearchField(query, { query = it }, Modifier.weight(1f))
+                Spacer(Modifier.width(4.dp))
+                RoundIconButton(R.drawable.ic_add, tr("Add download"), a.add)
+            }
+            Spacer(Modifier.height(10.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                val labels = listOf(tr("All"), tr("Active"), tr("Paused"), tr("Completed"), tr("Failed"))
+                DFilter.values().forEachIndexed { i, f ->
+                    SegmentedButton(
+                        selected = filter == f,
+                        onClick = { filter = f },
+                        shape = SegmentedButtonDefaults.itemShape(i, labels.size),
+                    ) { Text(labels[i], maxLines = 1, fontSize = 12.sp, overflow = TextOverflow.Clip) }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
