@@ -19,7 +19,7 @@ import java.util.function.BooleanSupplier
 object ParallelDownloader {
 
     /** Files smaller than this are not worth splitting. */
-    const val MIN_BYTES: Long = 16L * 1024 * 1024
+    const val MIN_BYTES: Long = 4L * 1024 * 1024
 
     fun interface Progress {
         fun onProgress(done: Long, total: Long)
@@ -66,7 +66,7 @@ object ParallelDownloader {
     @JvmStatic
     @Throws(Exception::class)
     fun download(url: String, part: File, total: Long, cancelled: BooleanSupplier, progress: Progress) =
-        download(url, part, total, cancelled, progress, if (total >= 64L * 1024 * 1024) 12 else 6)
+        download(url, part, total, cancelled, progress, if (total >= 64L * 1024 * 1024) 12 else if (total >= 16L * 1024 * 1024) 8 else 6)
 
     @JvmStatic
     @Throws(Exception::class)

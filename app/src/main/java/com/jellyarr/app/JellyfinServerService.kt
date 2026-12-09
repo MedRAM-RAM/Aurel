@@ -37,6 +37,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
     private var serviceManager: MediaServiceManager? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val multicastReleaseRunnable = Runnable {
         synchronized(this) {
@@ -348,7 +349,28 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             wl.acquire(24 * 60 * 60 * 1000L) // 24 hours
             Log.i(TAG, "CPU WakeLock acquired for Jellyarr media stack & background supervision")
         }
+        acquireWifiLock()
         acquireDiscoveryMulticastLock(DISCOVERY_WINDOW_MS)
+    }
+
+    /** Keeps the Wi-Fi radio at full speed while the server runs: without it Android sleeps the radio between packets and video stutters. */
+    @Synchronized
+    private fun acquireWifiLock() {
+        try {
+            if (wifiLock == null) {
+                val wm = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager
+                @Suppress("DEPRECATION")
+                wifiLock = wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Jellyarr:ServerWifiLock")
+                    ?.also { it.setReferenceCounted(false) }
+            }
+            val lock = wifiLock ?: return
+            if (!lock.isHeld) {
+                lock.acquire()
+                Log.i(TAG, "Wi-Fi lock (high performance) acquired")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not acquire the Wi-Fi lock: ${e.message}")
+        }
     }
 
     @Synchronized
@@ -381,6 +403,12 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             if (it.isHeld) {
                 it.release()
                 Log.i(TAG, "CPU WakeLock released")
+            }
+        }
+        wifiLock?.let {
+            try {
+                if (it.isHeld) it.release()
+            } catch (_: Exception) {
             }
         }
         multicastLock?.let {

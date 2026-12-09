@@ -321,7 +321,10 @@ object ServiceConfig {
         "  \"lpd-enabled\": false,\n" +
         "  \"utp-enabled\": true,\n" +
         "  \"pex-enabled\": true,\n" +
-        "  \"port-forwarding-enabled\": false\n" +
+        "  \"peer-limit-global\": 500,\n" +
+        "  \"peer-limit-per-torrent\": 120,\n" +
+        "  \"cache-size-mb\": 32,\n" +
+        "  \"port-forwarding-enabled\": true\n" +
         "}\n"
 
     @JvmStatic
@@ -351,7 +354,13 @@ object ServiceConfig {
                 conf.put("pex-enabled", true)
                 conf.put("lpd-enabled", false)
                 conf.put("utp-enabled", true)
-                conf.put("port-forwarding-enabled", false)
+                // UPnP / NAT-PMP lets peers connect in: far more sources, much faster downloads.
+                conf.put("port-forwarding-enabled", true)
+                // More peers and a bigger disk cache than Transmission's phone-unfriendly defaults (200 / 50 / 4 MB);
+                // values the user changed are kept.
+                if (!conf.has("peer-limit-global") || conf.optInt("peer-limit-global") == 200) conf.put("peer-limit-global", 500)
+                if (!conf.has("peer-limit-per-torrent") || conf.optInt("peer-limit-per-torrent") == 50) conf.put("peer-limit-per-torrent", 120)
+                if (!conf.has("cache-size-mb") || conf.optInt("cache-size-mb") == 4) conf.put("cache-size-mb", 32)
                 // The user's folder (set in the web interface or the app) is kept. Only the old default
                 // (Downloads itself) is changed, once, to Downloads/torrents.
                 val sms = MediaStorageManager.getInstance(ctx)
