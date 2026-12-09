@@ -471,6 +471,21 @@ private fun ChoiceView(b: Block.Choice) {
     }
 }
 
+/** A field showing a multi-value [summary]; tapping it opens the caller's picker. */
+@Composable
+internal fun MultiChoiceView(label: String, summary: String, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(jxShape(12)).background(Jx.inner).clickable(role = Role.DropdownList, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(tr(label), color = Jx.muted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(summary, color = Jx.text, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Glyph(R.drawable.ic_chevron_down, Jx.muted, 18.dp)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroView(b: Block.Hero) {
