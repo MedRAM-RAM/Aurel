@@ -45,8 +45,6 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         fun isSetupShowing(): Boolean
         fun bottomInset(): Int
         fun controller(): JellyfinController?
-        fun buildDownloadCenter(): View
-        fun refreshDownloadCenter()
         /** Shows [tab]; Back from it returns to [returnTo]. */
         fun openFrom(tab: Int, returnTo: Int)
         /** The Discover tab: where series and movies are added. */
@@ -99,7 +97,6 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
             }
             tab == SideDrawer.TAB_TRANSMISSION && transmission == null -> {
                 transmission = TransmissionTabView(act).also {
-                    it.setCenterView(host.buildDownloadCenter(), Runnable { host.refreshDownloadCenter() })
                     @Suppress("DEPRECATION")
                     it.finished = Runnable { act.onBackPressed() }
                 }

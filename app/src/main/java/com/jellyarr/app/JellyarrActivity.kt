@@ -42,7 +42,6 @@ import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.services.NativeFlareSolver
 import com.jellyarr.app.settings.SettingsKit
 import com.jellyarr.app.ui.account.UnifiedAccountUi
-import com.jellyarr.app.ui.downloads.DownloadCenter
 import com.jellyarr.app.ui.home.ConnectCard
 import com.jellyarr.app.ui.home.ErrorDiagnosis
 import com.jellyarr.app.ui.home.HomeTab
@@ -132,22 +131,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private val logUpdateHandler = Handler(Looper.getMainLooper())
     private var logUpdatePending = false
     private val healthHandler = Handler(Looper.getMainLooper())
-    private val downloadAutoRefreshHandler = Handler(Looper.getMainLooper())
     private val serviceUiThrottleHandler = Handler(Looper.getMainLooper())
     private var serviceUiThrottleRunnable: Runnable? = null
-
-    // Download Center auto-refresh poller (1.5 s while active, 3.5 s idle)
-    private val downloadRefreshRunnable = object : Runnable {
-        override fun run() {
-            if (activeTab == TAB_TRANSMISSION && uiStarted && isUiAlive()) {
-                val dc = downloadCenter
-                val visible = dc != null && dc.isShown
-                if (visible) dc!!.refresh()
-                val delay = if (visible && dc!!.hasActive) 1500L else 3500L
-                downloadAutoRefreshHandler.postDelayed(this, delay)
-            }
-        }
-    }
 
     // Home health poller
     private val healthPollRunnable = object : Runnable {
@@ -416,10 +401,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         } else {
             triggerAutoStartOnAppLaunchIfEnabled()
         }
-        if (activeTab == TAB_TRANSMISSION) {
-            downloadAutoRefreshHandler.removeCallbacks(downloadRefreshRunnable)
-            downloadAutoRefreshHandler.post(downloadRefreshRunnable)
-        }
     }
 
     override fun onStop() {
@@ -432,7 +413,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         logUpdateHandler.removeCallbacksAndMessages(null)
         logUpdatePending = false
         healthHandler.removeCallbacks(healthPollRunnable)
-        downloadAutoRefreshHandler.removeCallbacksAndMessages(null)
         serverStatus().stopPolling()
         // the reset-PIN countdown is restarted by the banner's update() in onResume()
         resetBanner().stop()
@@ -446,7 +426,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         controller.removeLogListener(this)
         controller.removeListener(this)
         logUpdateHandler.removeCallbacksAndMessages(null)
-        downloadAutoRefreshHandler.removeCallbacksAndMessages(null)
         // Nothing scheduled on the UI handlers may run against a destroyed activity.
         mainHandler.removeCallbacksAndMessages(null)
         healthHandler.removeCallbacksAndMessages(null)
@@ -822,8 +801,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun isSetupShowing(): Boolean = this@JellyarrActivity.isSetupShowing()
         override fun bottomInset(): Int = floatingNavInset()
         override fun controller(): JellyfinController? = this@JellyarrActivity.controller
-        override fun buildDownloadCenter(): View = downloadCenter().build()
-        override fun refreshDownloadCenter() = downloadCenter().refresh()
         override fun openFrom(tab: Int, returnTo: Int) {
             selectTab(tab)
             returnTab = returnTo
@@ -890,13 +867,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             controller.removeLogListener(this)
             logUpdateHandler.removeCallbacksAndMessages(null)
             logUpdatePending = false
-        }
-
-        if (activeTab == TAB_TRANSMISSION) {
-            downloadAutoRefreshHandler.removeCallbacks(downloadRefreshRunnable)
-            downloadAutoRefreshHandler.postDelayed(downloadRefreshRunnable, 1000)
-        } else {
-            downloadAutoRefreshHandler.removeCallbacks(downloadRefreshRunnable)
         }
 
         renderCurrentState()
@@ -1011,11 +981,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     // -- System console and download center ---------------------------------------------------------
 
     private var consoleTab: ConsoleTab? = null
-    private var downloadCenter: DownloadCenter? = null
 
     private fun consoleTab(): ConsoleTab = consoleTab ?: ConsoleTab(this).also { consoleTab = it }
-
-    private fun downloadCenter(): DownloadCenter = downloadCenter ?: DownloadCenter(this).also { downloadCenter = it }
 
     fun isMediaStackEnabled(): Boolean = getJellyarrPrefs().getBoolean("media_stack_enabled", true)
 
