@@ -1,4 +1,4 @@
-What's new in 4.54.0
-- Downloads: "Pause all" and "Start all" buttons, and a Select mode to tick all or some downloads and pause or start just those.
-- Media tab: the "Companion services" heading is gone, and the Web UI button moved to the top of each service's page.
-- Media tab: the top summary box no longer shows the round icon and is smaller.
+What's new in 4.55.0
+- Faster updates: the update download uses several connections again. Since the APKs became about 15 MB (per-CPU builds) it was falling back to a single slow connection.
+- Smoother playback to the TV: the server keeps the Wi-Fi radio at full speed while it runs, so it no longer sleeps between packets.
+- Faster torrents: UPnP / NAT-PMP port mapping is on (peers can connect in), more peers, and a larger disk cache. Values you changed yourself are kept.
