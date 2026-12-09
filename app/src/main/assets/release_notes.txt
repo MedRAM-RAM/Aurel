@@ -1,5 +1,5 @@
-What's new in 4.46.0
-- The Jellyfin library and Prowlarr use the same design as the Downloads tab: summary card, search with round buttons, joined filter bar and one card per item.
-- Library: movies, series, seasons and episodes with a watched tag, grid or list, recently watched, auto-delete settings and the Jellyfin sign-in form, all in the new cards. Delete asks in a bottom sheet.
-- Prowlarr: indexers (with Test all), search with categories and sort, apps, statistics, history and system in the new cards. Adding and editing an indexer opens as a bottom sheet.
+What's new in 4.47.0
+- Transmission has the same design as the Downloads tab: speed, settings, Add torrent, History and the torrent page (files, peers, trackers, info) use the same cards, fields and bottom sheets.
+- History replaces the old "Download Center" block: the event log and the clean-up actions (clear completed, clear the queue, erase all) are in one page.
+- Library and Prowlarr use the new design (from 4.46.0).
 - Arabic: new labels are translated.
