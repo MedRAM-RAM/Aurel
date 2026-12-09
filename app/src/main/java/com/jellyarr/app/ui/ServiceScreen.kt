@@ -788,19 +788,24 @@ abstract class ServiceScreen<A : Any>(
      * It slides away while the list scrolls down.
      */
     protected fun listToolbar(
-        hint: String, query: String, onQuery: (String) -> Unit, onSort: () -> Unit,
-        grid: Boolean, onGrid: () -> Unit, filters: Array<String>, selected: () -> Int, onPick: (Int) -> Unit,
+        hint: String, query: String, onQuery: (String) -> Unit, onSort: (() -> Unit)?,
+        grid: Boolean, onGrid: (() -> Unit)?, filters: Array<String> = emptyArray(), selected: () -> Int = { 0 },
+        onPick: (Int) -> Unit = {},
     ): ListToolbar {
         val col = UiKit.column(act)
         col.setPadding(dp(16), dp(8), dp(16), dp(8))
         val bar = UiKit.row(act)
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.addView(searchField(hint, query, 180, onQuery), LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(roundIcon(R.drawable.ic_sort, F.tr("Sort")) { onSort() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(4) })
-        bar.addView(
-            roundIcon(if (grid) R.drawable.ic_view_list else R.drawable.ic_view_grid, F.tr(if (grid) "List view" else "Grid view")) { onGrid() },
-            LinearLayout.LayoutParams(dp(44), dp(44)),
-        )
+        if (onSort != null) {
+            bar.addView(roundIcon(R.drawable.ic_sort, F.tr("Sort")) { onSort() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(4) })
+        }
+        if (onGrid != null) {
+            bar.addView(
+                roundIcon(if (grid) R.drawable.ic_view_list else R.drawable.ic_view_grid, F.tr(if (grid) "List view" else "Grid view")) { onGrid() },
+                LinearLayout.LayoutParams(dp(44), dp(44)).apply { if (onSort == null) marginStart = dp(4) },
+            )
+        }
         col.addView(bar, LinearLayout.LayoutParams(-1, -2))
         val segRow = UiKit.row(act)
         segRow.setPadding(0, dp(8), 0, 0)
@@ -815,7 +820,7 @@ abstract class ServiceScreen<A : Any>(
             segs.add(c)
             segRow.addView(c, LinearLayout.LayoutParams(0, dp(38), 1f).apply { if (i > 0) marginStart = dp(6) })
         }
-        col.addView(segRow, LinearLayout.LayoutParams(-1, -2))
+        if (filters.isNotEmpty()) col.addView(segRow, LinearLayout.LayoutParams(-1, -2))
         return ListToolbar(col, segs)
     }
 

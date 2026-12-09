@@ -1,5 +1,7 @@
 package com.jellyarr.app
 
+import com.jellyarr.app.ui.shell.HeaderAction
+import com.termux.R
 import android.app.Activity
 import android.graphics.Typeface
 import android.text.Editable
@@ -29,6 +31,7 @@ import java.util.Locale
  */
 class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
     activity, "Prowlarr", "Indexers and search", arrayOf("Indexers", "Search", "Apps", "Stats", "History", "System"),
+    primaryCount = 2,
 ) {
 
     private companion object {
@@ -38,6 +41,7 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         const val S_STATS = 3
         const val S_HISTORY = 4
         const val S_SYSTEM = 5
+        val IX_FILTERS = arrayOf("All", "Working", "Failing", "Disabled")
         val CAT_NAMES = arrayOf("All", "Movies", "TV", "Audio", "Books", "Other")
         val CAT_IDS = intArrayOf(0, 2000, 5000, 3000, 7000, 8000)
         val SEARCH_SORTS = listOf("Most seeders", "Newest", "Largest", "Smallest")
@@ -96,8 +100,19 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
     private var rowsBox: LinearLayout? = null
     private var countView: TextView? = null
 
-    init {
-        addHeaderAction("Add indexer") { showAddIndexer() }
+    private var summaryBox: LinearLayout? = null
+    private var ixFilter = 0
+
+    override fun headerActions(): List<HeaderAction> {
+        val all = super.headerActions()
+        return listOf(all[0], HeaderAction(R.drawable.ic_add, "Add indexer", Runnable { showAddIndexer() })) + all.drop(1)
+    }
+
+    override fun sectionIcon(i: Int): Int = when (i) {
+        S_APPS -> R.drawable.ic_sync
+        S_STATS -> R.drawable.ic_chart
+        S_HISTORY -> R.drawable.ic_history
+        else -> R.drawable.ic_settings
     }
 
     override fun api(): ProwlarrApi = ProwlarrApi.get(act)
@@ -112,6 +127,7 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
     override fun clearRefs() {
         rowsBox = null
         countView = null
+        summaryBox = null
         searchBox = null
         searchButton = null
     }
@@ -206,12 +222,10 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
 
     private fun renderIndexers() {
         val shell = UiKit.column(act)
-        shell.addView(searchField("Search your indexers", query) {
-            query = it
-            fillIndexerRows()
-        }, LinearLayout.LayoutParams(-1, -2))
+        val summary = UiKit.column(act)
+        shell.addView(summary, LinearLayout.LayoutParams(-1, -2))
         val info = UiKit.row(act)
-        info.setPadding(dp(2), dp(10), 0, dp(8))
+        info.setPadding(dp(2), dp(4), 0, dp(8))
         val count = UiKit.caption(act, "")
         info.addView(count, LinearLayout.LayoutParams(0, -2, 1f))
         val testAll = compact(UiKit.outline(act, F.tr("Test all"), null))
@@ -221,6 +235,16 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         val rows = UiKit.column(act)
         shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
         showState(shell)
+        val tb = listToolbar("Search your indexers", query, {
+            query = it
+            fillIndexerRows()
+        }, null, false, null, IX_FILTERS, { ixFilter }) {
+            ixFilter = it
+            scroll.scrollTo(0, 0)
+            fillIndexerRows()
+        }
+        setToolbar(tb.view)
+        summaryBox = summary
         countView = count
         rowsBox = rows
         fillIndexerRows()
@@ -241,7 +265,24 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         rows.removeAllViews()
         val failing = failingUntil()
         val f = query.trim().lowercase(Locale.ROOT)
-        val list = all.filter { f.isEmpty() || it.optString("name", "").lowercase(Locale.ROOT).contains(f) }
+        val off = all.count { !it.optBoolean("enable") }
+        summaryBox?.let { box ->
+            box.removeAllViews()
+            if (all.isNotEmpty()) box.addView(summaryCard(R.drawable.ic_service_prowlarr, F.tf("{0} indexers", all.size),
+                F.tf("{0} failing", failing.size), F.joinDot(F.tf("{0} working", all.size - failing.size - off),
+                    if (off > 0) F.tf("{0} disabled", off) else "")))
+        }
+        val list = all.filter { ix ->
+            val id = ix.optInt("id")
+            val enabled = ix.optBoolean("enable")
+            val okFilter = when (ixFilter) {
+                1 -> enabled && !failing.containsKey(id)
+                2 -> failing.containsKey(id)
+                3 -> !enabled
+                else -> true
+            }
+            okFilter && (f.isEmpty() || ix.optString("name", "").lowercase(Locale.ROOT).contains(f))
+        }
             .sortedWith(compareBy<JSONObject> { if (failing.containsKey(it.optInt("id"))) 0 else 1 }
                 .thenBy { it.optString("name").lowercase(Locale.ROOT) })
         val bad = failing.size
