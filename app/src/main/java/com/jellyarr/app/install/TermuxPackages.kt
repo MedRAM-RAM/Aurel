@@ -172,7 +172,7 @@ object TermuxPackages {
                 f.exists() && (f.length() >= 1_400_000L || containsBytes(f, 2_097_152L, "_ZNSt6__ndk113__hash_memory"))
             }
             "zlib" -> l("libz.so") && l("libz.so.1")
-            "openssl" -> l("libssl.so.3") || l("libcrypto.so.3")
+            "openssl" -> (l("libssl.so.3") || l("libcrypto.so.3")) && l("ossl-modules/legacy.so")
             "c-ares" -> l("libcares.so")
             "libicu" -> {
                 fun ok() = (l("libicui18n.so.79") || l("libicui18n.so.79.1")) && l("libicuuc.so") && l("libicudata.so")

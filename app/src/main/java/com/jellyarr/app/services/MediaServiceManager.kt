@@ -773,6 +773,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         env["SSL_CERT_DIR"] = certFile.parentFile!!.absolutePath
                     }
                     env["OPENSSL_CONF"] = "/dev/null"
+                    // Termux's OpenSSL looks for its modules under com.termux; aria2 loads the "legacy" one at start-up
+                    env["OPENSSL_MODULES"] = File(prefix, "lib/ossl-modules").absolutePath
                     env["DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER"] = "1"
                     env["DOTNET_SYSTEM_GLOBALIZATION_PREFER_USER_OVERRIDE"] = "0"
 
