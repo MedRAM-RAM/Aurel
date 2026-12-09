@@ -153,6 +153,46 @@ object ArrApi {
             "\"tags\":[]}"
     }
 
+    private const val ARIA2_CLIENT_JSON = "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
+        "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
+        "\"name\":\"Aria2\",\"implementation\":\"Aria2\",\"configContract\":\"Aria2Settings\"," +
+        "\"fields\":[{\"name\":\"host\",\"value\":\"127.0.0.1\"},{\"name\":\"port\",\"value\":6800}," +
+        "{\"name\":\"rpcPath\",\"value\":\"/jsonrpc\"},{\"name\":\"useSsl\",\"value\":false}],\"tags\":[]}"
+
+    /**
+     * Makes [engine] ("transmission" or "aria2") the download client of one Radarr / Sonarr: its client is created
+     * when missing and switched on, the other engine's client is switched off (kept, so switching back is instant).
+     */
+    @JvmStatic
+    fun useEngine(ctx: Context, port: Int, apiKey: String, forService: String, engine: String, log: StringBuilder?) {
+        try {
+            val base = local(port)
+            if (engine == DownloadEngine.ARIA2) {
+                if (findClient(base, apiKey, "Aria2") == null) ArrHttp.post("$base/downloadclient?apiKey=$apiKey", ARIA2_CLIENT_JSON)
+            } else {
+                ensureTransmissionClient(ctx, port, apiKey, forService, log)
+            }
+            for ((name, mine) in listOf("Transmission" to (engine == DownloadEngine.TRANSMISSION), "Aria2" to (engine == DownloadEngine.ARIA2))) {
+                val c = findClient(base, apiKey, name) ?: continue
+                if (c.optBoolean("enable") == mine) continue
+                c.put("enable", mine)
+                ArrHttp.put("$base/downloadclient/${c.optInt("id")}?apiKey=$apiKey", c.toString())
+            }
+            log?.append("[OK] ")?.append(engine)?.append(" is the download client of ")?.append(forService)?.append("\n")
+        } catch (t: Throwable) {
+            Log.w(TAG, "useEngine failed for $forService: ${t.message}")
+        }
+    }
+
+    private fun findClient(base: String, apiKey: String, name: String): JSONObject? {
+        val arr = arrayOrNull("$base/downloadclient?apiKey=$apiKey") ?: return null
+        for (i in 0 until arr.length()) {
+            val c = arr.optJSONObject(i)
+            if (c != null && name.equals(c.optString("name"), ignoreCase = true)) return c
+        }
+        return null
+    }
+
     /**
      * Indexers in Radarr / Sonarr can name a download client by id. When the Transmission client is re-created it
      * gets a new id and those indexers point to a client that no longer exists; Prowlarr then cannot update them

@@ -69,9 +69,10 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         // 3. Configure Media Management (atomic move / hardlinks)
         ArrApi.configureMediaManagement(port, apiKey, storage().isHardlinkSupported)
 
-        // 4. Link Transmission if running
-        if (up(9091)) {
-            ArrApi.ensureTransmissionClient(ctx, port, apiKey, id, log)
+        // 4. Link the chosen download engine (Transmission or aria2) if running
+        val engine = DownloadEngine.get(ctx)
+        if (up(if (engine == DownloadEngine.ARIA2) Aria2Rpc.PORT else 9091)) {
+            ArrApi.useEngine(ctx, port, apiKey, id, engine, log)
             ArrApi.repairIndexerDownloadClients(port, apiKey, log)
         }
 
@@ -156,7 +157,24 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         return true
     }
 
+    fun aria2(log: StringBuilder): Boolean {
+        if (DownloadEngine.get(ctx) != DownloadEngine.ARIA2) return true
+        if (!up(Aria2Rpc.PORT)) {
+            log.append("[SKIP] aria2 is not running (Port ${Aria2Rpc.PORT} offline)\n")
+            return false
+        }
+        for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+            if (!up(port)) continue
+            key(id)?.let {
+                ArrApi.useEngine(ctx, port, it, id, DownloadEngine.ARIA2, log)
+                ArrApi.repairIndexerDownloadClients(port, it, log)
+            }
+        }
+        return true
+    }
+
     fun transmission(log: StringBuilder): Boolean {
+        if (DownloadEngine.get(ctx) != DownloadEngine.TRANSMISSION) return true
         if (!up(9091)) {
             log.append("[SKIP] Transmission is not running (Port 9091 offline)\n")
             return false
@@ -167,7 +185,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
             if (!up(port)) continue
             key(id)?.let {
-                ArrApi.ensureTransmissionClient(ctx, port, it, id, log)
+                ArrApi.useEngine(ctx, port, it, id, DownloadEngine.TRANSMISSION, log)
                 ArrApi.repairIndexerDownloadClients(port, it, log)
             }
         }
