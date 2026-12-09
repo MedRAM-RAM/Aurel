@@ -113,7 +113,10 @@ class SettingsTab(private val act: Activity, private val host: Host) {
 
         entries.clear()
         row("Appearance", AppearanceSettings.summary(act),
-            AppearanceSettings(kit, { host.restartForTheme() }).build())
+            AppearanceSettings(kit, {
+                host.restartForTheme()
+                menuUi?.setSummary("Appearance", AppearanceSettings.summary(act))
+            }).build())
         row("General & Startup", "Auto-start, keep screen on, media stack", generalSection())
         row("Storage", "Jellyarr footprint and disk usage", storageSection())
         row("Automation", "Import, cleanup after import, auto-recheck, Wi-Fi only", AutomationSettings(kit).build())
