@@ -198,7 +198,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         val card = card(12, 12)
         card.addView(bodyText("SYSTEM & PORT PRE-FLIGHT CHECK", 11f, AppTheme.accent(), true))
         val abi = Build.SUPPORTED_ABIS?.firstOrNull() ?: "arm64-v8a"
-        val details = bodyText("• Architecture: $abi (64-bit)\n• Core Port 8096: Probing...\n• Companion Ports: Probing...", 11f, AppTheme.text())
+        val details = bodyText("• Architecture: $abi\n• Core Port 8096: Probing...\n• Companion Ports: Probing...", 11f, AppTheme.text())
             .apply {
                 typeface = Typeface.MONOSPACE
                 setPadding(0, dp(4), 0, 0)
@@ -221,7 +221,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
             val core = if (coreFree) "Available" else "Port Conflict (In Use)"
             val comp = if (conflicts == 0) "All 6 Ready ($freeCount Free)" else "$conflicts Conflict, $freeCount Free"
             act.runOnUiThread {
-                details.text = "• Architecture: $abi (64-bit)\n• Core Port 8096: $core\n• Companion Ports: $comp"
+                details.text = "• Architecture: $abi\n• Core Port 8096: $core\n• Companion Ports: $comp"
             }
         }, "setup-preflight").start()
         return card

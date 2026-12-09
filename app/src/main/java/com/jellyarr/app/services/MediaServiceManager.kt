@@ -92,6 +92,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     init {
         registerDefaultManifests()
+        blockOnUnsupportedCpu()
         bridgeJellyfinController()
         reconcileRunningServices()
         startDeduplicationWatcher()
@@ -346,6 +347,13 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 Log.w(TAG, "DeduplicationWatcher cycle error: ${t.message}")
             }
         }, 15, 30, TimeUnit.SECONDS)
+    }
+
+    /** The service builds are ARM64 only: on any other CPU they are marked blocked, so the app says so instead of failing. */
+    private fun blockOnUnsupportedCpu() {
+        if (Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", ignoreCase = true) }) return
+        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+        services.values.forEach { it.setBlocked(true, "This phone's CPU ($abi) is not supported: the media services need a 64-bit ARM (arm64-v8a) phone.") }
     }
 
     private fun registerDefaultManifests() {

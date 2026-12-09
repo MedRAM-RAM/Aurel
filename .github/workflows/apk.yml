@@ -21,12 +21,12 @@ concurrency:
 
 jobs:
   apk:
-    name: Debug APK (arm64-v8a)
+    name: Debug APKs (arm64-v8a, armeabi-v7a, x86_64, universal)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || vars.FISHBOWL_VERSION_CODE || '108900' }}
-      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || vars.FISHBOWL_VERSION_NAME || '4.49.0' }}
+      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || vars.FISHBOWL_VERSION_CODE || '109000' }}
+      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || vars.FISHBOWL_VERSION_NAME || '4.50.0' }}
 
     steps:
       - name: Checkout
@@ -97,48 +97,52 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
-      - name: Verify APK (signature, version, helper library)
+      - name: Verify APKs (signature, version, native code)
         run: |
-          APK=$(ls -1 app/build/outputs/apk/debug/*.apk | head -n 1)
           BT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
-          echo "APK: $APK"
-          "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Verifies|SHA-256'
-          "$BT/aapt2" dump badging "$APK" | grep -E '^package|native-code'
-          unzip -l "$APK" | grep libMonoPosixHelper
-          sha256sum "$APK"
+          ls -l app/build/outputs/apk/debug/*.apk
+          [ "$(ls -1 app/build/outputs/apk/debug/*.apk | wc -l)" = "4" ] || { echo "expected 4 APKs"; exit 1; }
           {
-            echo "### APK"
-            echo "\`$(basename "$APK")\`"
-            echo
-            echo "sha256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
-            echo
-            echo "cert: \`$("$BT/apksigner" verify --print-certs "$APK" | grep 'SHA-256' | head -n 1)\`"
+            echo "### APKs"
           } >> "$GITHUB_STEP_SUMMARY"
+          for APK in app/build/outputs/apk/debug/*.apk; do
+            echo "== $APK"
+            "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Verifies|SHA-256'
+            "$BT/aapt2" dump badging "$APK" | grep -E '^package|native-code'
+            unzip -l "$APK" | grep libMonoPosixHelper
+            sha256sum "$APK"
+            echo "- \`$(basename "$APK")\` $(stat -c %s "$APK") bytes, sha256 \`$(sha256sum "$APK" | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
+          done
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: jellyarr-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
-      - name: Publish APK as a GitHub pre-release
+      - name: Publish APKs as a GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=$(ls -1 app/build/outputs/apk/debug/*.apk | head -n 1)
           TAG="build-${GITHUB_RUN_NUMBER}-${JELLYARR_VERSION_NAME}"
-          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          echo "${SHA}  $(basename "$APK")" > "${APK}.sha256"
+          FILES=()
+          for APK in app/build/outputs/apk/debug/*.apk; do
+            SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+            echo "${SHA}  $(basename "$APK")" > "${APK}.sha256"
+            FILES+=("$APK" "${APK}.sha256")
+          done
+          UNI=$(ls -1 app/build/outputs/apk/debug/*-universal.apk)
           {
             cat app/src/main/assets/release_notes.txt
             echo
             echo "versionCode: ${JELLYARR_VERSION_CODE}"
-            echo "sha256: ${SHA}"
+            echo "Builds: arm64-v8a (most phones), armeabi-v7a (older 32-bit phones), x86_64, universal (all of them). The app updates itself with the build that matches the phone."
+            echo "universal sha256: $(sha256sum "$UNI" | cut -d' ' -f1)"
           } > /tmp/release_body.md
           FLAGS="--prerelease"
           if [ "${{ inputs.channel }}" = "stable" ]; then FLAGS="--latest"; fi
-          gh release create "$TAG" "$APK" "${APK}.sha256" \
+          gh release create "$TAG" "${FILES[@]}" \
             --target "$GITHUB_SHA" \
             $FLAGS \
             --title "Jellyarr ${JELLYARR_VERSION_NAME} (build ${GITHUB_RUN_NUMBER})" \

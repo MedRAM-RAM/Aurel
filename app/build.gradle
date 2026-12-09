@@ -56,8 +56,8 @@ android {
         applicationId "com.jellyarr.app"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 108900
-        versionName "4.49.0"
+        versionCode 109000
+        versionName "4.50.0"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()
@@ -80,9 +80,17 @@ android {
         manifestPlaceholders.TERMUX_APP_NAME = "Jellyarr"
 
 
-        // The runtime bootstrap is ARM64-only, so ship only arm64-v8a native code.
-        ndk {
-            abiFilters 'arm64-v8a'
+    }
+
+    // One APK per CPU (arm64-v8a, armeabi-v7a, x86_64) plus a universal one that holds all three; the updater
+    // downloads the one that matches the phone (ApkAssets). The Jellyfin runtime and the companion services are
+    // still ARM64 builds, so on the other two only the app itself runs.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            universalApk true
         }
     }
 
@@ -172,6 +180,8 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
+            // 32-bit x86 is not supported (only arm64-v8a, armeabi-v7a, x86_64).
+            excludes += ['lib/x86/**']
         }
         resources {
             excludes += ['META-INF/*.version', 'META-INF/DEPENDENCIES', 'META-INF/INDEX.LIST']
