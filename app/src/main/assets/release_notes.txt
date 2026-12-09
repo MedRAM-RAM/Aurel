@@ -1,6 +1,6 @@
-What's new in 4.37.0
-- New default look across the whole app: "Control room", with graphite backgrounds, thin outlines and a signal-amber accent.
-- Corners are sharper by default. Settings > Appearance > Corners lets you choose Sharp, Soft or Round.
-- More appearance options: pick the style (Control room, or Navy for the earlier look), the new Signal accent, and a High contrast switch for brighter text and stronger outlines. "Reset to default" brings back the shipped look.
-- Home service tiles all have the same size, however many services you have.
-- A Stremio tile joins the services on Home. It shows whether the addon is running, and tapping it opens Settings > Addons (or offers to add it when it is not installed).
+What's new in 4.38.0
+- New Downloads tab in the bottom bar, replacing Media (Media is still in the menu). It shows speed, a search box, All / Active / Paused / Completed / Failed filters and a card per download with its progress.
+- Tap a download for its actions: pause or resume, force start, move to top, verify data, details, remove, or delete with its files.
+- "Queue & limits" sheet: pause all, resume all, clear finished, speed and queue limits, sort order, history and Organize in library.
+- New Notifications section: the bell sits at the top of every screen with an unread count. It lists finished or failed downloads, imported files, services that stopped, updates and the internet coming back.
+- The full Transmission screen is still available from the menu for advanced settings.

@@ -23,7 +23,10 @@ import com.jellyarr.app.TransmissionTabView
 import com.jellyarr.app.UiKit
 import com.jellyarr.app.discover.DiscoverView
 import com.jellyarr.app.model.ManagedService
+import com.jellyarr.app.OrganizeScreen
 import com.jellyarr.app.model.ServiceState
+import com.jellyarr.app.ui.downloads.DownloadsView
+import com.jellyarr.app.ui.notifications.NotificationsView
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.settings.SettingsKit
 import com.jellyarr.app.ui.ServiceLooks
@@ -43,6 +46,10 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         fun controller(): JellyfinController?
         fun buildDownloadCenter(): View
         fun refreshDownloadCenter()
+        /** Shows [tab]; Back from it returns to [returnTo]. */
+        fun openFrom(tab: Int, returnTo: Int)
+        /** A notification was tapped: show the screen it is about. */
+        fun openNotice(kind: String)
         fun showInstall(svc: ManagedService)
         fun startJellyfin()
     }
@@ -56,6 +63,8 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     var transmission: TransmissionTabView? = null; private set
     var prowlarr: ProwlarrTabView? = null; private set
     var discover: DiscoverView? = null; private set
+    var downloads: DownloadsView? = null; private set
+    var notifications: NotificationsView? = null; private set
 
     private var libraryV: View? = null
     private var sonarrV: View? = null
@@ -63,6 +72,8 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     private var transmissionV: View? = null
     private var prowlarrV: View? = null
     private var discoverV: View? = null
+    private var downloadsV: View? = null
+    private var notificationsV: View? = null
 
     private var gateView: LinearLayout? = null
     private var gateKey = ""
@@ -85,12 +96,30 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
             }
             tab == SideDrawer.TAB_PROWLARR && prowlarr == null -> { prowlarr = ProwlarrTabView(act); v = prowlarr!!.getView(); prowlarrV = v }
             tab == SideDrawer.TAB_DISCOVER && discover == null -> { discover = DiscoverView(act); v = discover!!.view; discoverV = v }
+            tab == SideDrawer.TAB_DOWNLOADS && downloads == null -> { downloads = DownloadsView(act, downloadsHost); v = downloads!!.view; downloadsV = v }
+            tab == SideDrawer.TAB_NOTIFICATIONS && notifications == null -> {
+                notifications = NotificationsView(act, NotificationsView.Host { kind -> host.openNotice(kind) })
+                v = notifications!!.view; notificationsV = v
+            }
         }
         val c = host.content()
         if (v == null || c == null) return
         v.visibility = View.GONE
         addUnderOverlay(c, v)
         I18n.attach(v)
+    }
+
+    /** What the Downloads screen opens in the full Transmission screen. */
+    private val downloadsHost = object : DownloadsView.Host {
+        private fun transmission(): TransmissionTabView? {
+            ensure(SideDrawer.TAB_TRANSMISSION)
+            return transmission
+        }
+        override fun openAdd() { transmission()?.showAdd(); host.openFrom(SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS) }
+        override fun openLimits() { transmission()?.showSettings(); host.openFrom(SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS) }
+        override fun openHistory() { transmission()?.showHistory(); host.openFrom(SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS) }
+        override fun openDetail(id: Int) { transmission()?.showTorrent(id); host.openFrom(SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS) }
+        override fun organizeFiles() { OrganizeScreen(act).show() }
     }
 
     private fun addUnderOverlay(c: FrameLayout, v: View) {
@@ -106,7 +135,10 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         sonarrV?.visibility = if (active == 6) View.VISIBLE else View.GONE
         radarrV?.visibility = if (active == SideDrawer.TAB_RADARR) View.VISIBLE else View.GONE
         transmissionV?.visibility = if (active == SideDrawer.TAB_TRANSMISSION) View.VISIBLE else View.GONE
+        notificationsV?.visibility = if (active == SideDrawer.TAB_NOTIFICATIONS) View.VISIBLE else View.GONE
         prowlarrV?.visibility = if (active == SideDrawer.TAB_PROWLARR) View.VISIBLE else View.GONE
+        // The Downloads screen sits behind the same "not installed / not running" page as Transmission itself.
+        if (active != SideDrawer.TAB_DOWNLOADS) downloadsV?.visibility = View.GONE
         discoverV?.let {
             val show = active == SideDrawer.TAB_DISCOVER
             if (show && it.visibility != View.VISIBLE) discover?.refresh()
@@ -123,6 +155,8 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
             SideDrawer.TAB_RADARR -> radarr?.refresh()
             SideDrawer.TAB_TRANSMISSION -> transmission?.refresh()
             SideDrawer.TAB_PROWLARR -> prowlarr?.refresh()
+            SideDrawer.TAB_DOWNLOADS -> downloads?.refresh()
+            SideDrawer.TAB_NOTIFICATIONS -> notifications?.refresh()
         }
     }
 
@@ -159,7 +193,7 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         5 -> "jellyfin"
         6 -> "sonarr"
         SideDrawer.TAB_RADARR -> "radarr"
-        SideDrawer.TAB_TRANSMISSION -> "transmission"
+        SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS -> "transmission"
         SideDrawer.TAB_PROWLARR -> "prowlarr"
         else -> null
     }
@@ -169,6 +203,7 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         6 -> sonarrV
         SideDrawer.TAB_RADARR -> radarrV
         SideDrawer.TAB_TRANSMISSION -> transmissionV
+        SideDrawer.TAB_DOWNLOADS -> downloadsV
         SideDrawer.TAB_PROWLARR -> prowlarrV
         else -> null
     }

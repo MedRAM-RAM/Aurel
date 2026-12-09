@@ -2,6 +2,7 @@ package com.jellyarr.app.services
 
 import android.content.Context
 import android.util.Log
+import com.jellyarr.app.notifications.NotificationCenter
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -50,6 +51,11 @@ object TransmissionHistory {
             val f = file(ctx)
             FileOutputStream(f, true).use { it.write((o.toString() + "\n").toByteArray(Charsets.UTF_8)) }
             if (f.length() > 400_000L) trim(f)
+            when (event) {
+                ADDED -> NotificationCenter.post(ctx, NotificationCenter.DOWNLOAD, "Download added", name ?: "")
+                COMPLETED -> NotificationCenter.post(ctx, NotificationCenter.DOWNLOAD, "Download finished", name ?: "")
+                FAILED -> NotificationCenter.post(ctx, NotificationCenter.DOWNLOAD, "Download failed", name ?: "")
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "append failed: " + t.message)
         }

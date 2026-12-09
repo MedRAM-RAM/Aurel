@@ -572,6 +572,12 @@ class TransmissionTabView(activity: Activity) :
         }
     }
 
+    /** Entry points for the Downloads screen: open one of this screen's sections, or one torrent's page. */
+    fun showAdd() { onLeaveSection(); go(S_ADD) }
+    fun showSettings() { onLeaveSection(); go(S_SETTINGS) }
+    fun showHistory() { onLeaveSection(); go(S_CENTER) }
+    fun showTorrent(id: Int) { onLeaveSection(); section = S_TORRENTS; openDetail(id) }
+
     private fun openDetail(id: Int) {
         if (id <= 0) return
         detailId = id

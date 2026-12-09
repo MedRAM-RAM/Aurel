@@ -20,7 +20,7 @@ import com.jellyarr.app.UiKit
 import com.jellyarr.app.ui.Widgets
 import com.termux.R
 
-/** The floating bottom bar (Menu, Home, Discover, Media, Activity, Settings) and the screen header above the content. */
+/** The floating bottom bar (Menu, Home, Discover, Downloads, Settings) and the screen header with the bell above the content. */
 class BottomNav(private val act: Activity, private val host: Host) {
 
     interface Host {
@@ -64,8 +64,8 @@ class BottomNav(private val act: Activity, private val host: Host) {
     }
 
     /**
-     * Navigation, ordered by what you do: control the server (Home), acquire (Media: services + downloads),
-     * inspect (Activity), configure (Settings); the Menu item opens the drawer with the service screens.
+     * Navigation, ordered by what you do: control the server (Home), find titles (Discover), follow the downloads,
+     * configure (Settings); the Menu item opens the drawer with Media, the service screens and Activity.
      */
     private fun populate() {
         addTab(-1, R.drawable.ic_menu, "Menu")
@@ -73,7 +73,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
         val stack = host.isMediaStackEnabled()
         if (stack) {
             addTab(SideDrawer.TAB_DISCOVER, R.drawable.ic_discover, "Discover")
-            addTab(1, R.drawable.ic_services, "Media")
+            addTab(SideDrawer.TAB_DOWNLOADS, R.drawable.ic_downloads, "Downloads")
         }
         // Activity lives in the menu so the bar keeps five destinations.
         if (!stack) addTab(2, R.drawable.ic_activity, "Activity")
@@ -159,9 +159,13 @@ class BottomNav(private val act: Activity, private val host: Host) {
     }
 
     companion object {
-        /** The control-center header: menu button, screen title and the version. */
+        /** Tag of the screen title and of the unread badge, so the activity can update them. */
+        const val TAG_TITLE = "header_title"
+        const val TAG_BADGE = "header_badge"
+
+        /** The header on every screen: menu button, screen title and the notification bell with its unread count. */
         @JvmStatic
-        fun buildHeader(act: Activity, onMenu: Runnable): View {
+        fun buildHeader(act: Activity, onMenu: Runnable, onBell: Runnable): View {
             fun dp(v: Int) = UiKit.dp(act, v.toFloat())
             val outer = LinearLayout(act)
             outer.orientation = LinearLayout.VERTICAL
@@ -185,18 +189,41 @@ class BottomNav(private val act: Activity, private val host: Host) {
             header.addView(logo, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
 
             header.addView(TextView(act).apply {
+                tag = TAG_TITLE
                 text = I18n.tr("Dashboard")
                 textSize = 20f
                 typeface = UiKit.BOLD
                 setTextColor(AppTheme.text())
+                setSingleLine(true)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-            header.addView(TextView(act).apply {
-                text = "v" + com.termux.BuildConfig.VERSION_NAME
+            // The bell: always in the header, with the number of unread notifications.
+            val bell = FrameLayout(act)
+            bell.isClickable = true
+            bell.isFocusable = true
+            bell.contentDescription = I18n.tr("Notifications")
+            bell.background = UiKit.rowRipple(act)
+            bell.setOnClickListener { onBell.run() }
+            val bellIcon = ImageView(act)
+            bellIcon.setImageResource(R.drawable.ic_bell)
+            Retheme.tint(bellIcon) { AppTheme.text() }
+            bell.addView(bellIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            val badge = TextView(act).apply {
+                tag = TAG_BADGE
                 textSize = 10f
-                setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-                setTextColor(AppTheme.textMuted())
+                typeface = UiKit.BOLD
+                gravity = Gravity.CENTER
+                setTextColor(AppTheme.onAccent())
+                background = UiKit.shape(act, AppTheme.accent(), 0, UiKit.R_PILL)
+                minWidth = dp(16)
+                setPadding(dp(4), 0, dp(4), 0)
+                visibility = View.GONE
+            }
+            bell.addView(badge, FrameLayout.LayoutParams(-2, dp(16), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(5)
+                marginEnd = dp(3)
             })
+            header.addView(bell, LinearLayout.LayoutParams(dp(44), dp(44)))
             outer.addView(header)
             return outer
         }

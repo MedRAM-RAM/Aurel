@@ -1,5 +1,6 @@
 package com.jellyarr.app.services
 
+import com.jellyarr.app.notifications.NotificationCenter
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -1134,6 +1135,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
         ms.recordCrash()
         val crashes = ms.crashCount
+        NotificationCenter.post(appContext, NotificationCenter.SERVICE,
+            if (crashes > 5) "Service stopped after repeated crashes" else "Service stopped unexpectedly", ms.displayName)
         if (crashes > 5) {
             recordServiceActive(id, false)
             ms.lastError = "CRASH_LOOP_PROTECTION: Repeated failures ($crashes crashes). Auto-restart halted."
