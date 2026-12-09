@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.Switch
 import android.widget.TextView
 import androidx.compose.runtime.mutableIntStateOf
+import com.termux.R
 
 /** A rounded shape that remembers its colours, so [Retheme] can swap them without rebuilding the view. */
 class ThemedGradient : GradientDrawable() {
