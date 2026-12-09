@@ -1,4 +1,4 @@
-What's new in 4.41.0
-- The Prowlarr and Library (Jellyfin) screens in the menu now match the other screens: the title is in the top bar, then one status line with refresh, and the sections in the same squared tab style.
-- All five service screens (Transmission, Sonarr, Radarr, Prowlarr, Library) now share one header and one section bar, so they look and behave the same.
-- The old per-screen title block and rounded chip row are gone.
+What's new in 4.42.0
+- Refresh and settings buttons moved to the top bar, next to the notifications bell, with a small divider between them. Downloads and Discover use them (settings opens Queue & limits in Downloads, and the Discover settings in Discover); the service screens show Refresh.
+- Discover no longer repeats its own title under the top bar.
+- In Downloads and Discover the search box and filters slide away when you scroll down and come back when you scroll up.

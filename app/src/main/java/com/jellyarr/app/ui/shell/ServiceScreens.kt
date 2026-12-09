@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.shell
 
+import com.termux.R
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.os.Handler
@@ -171,6 +172,24 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     }
 
     /** Back inside a screen (a detail page, a search...). True when the screen handled it. */
+    /** The buttons of [tab]'s screen for the app header (next to the bell). */
+    fun headerActionsFor(tab: Int): List<HeaderAction> = when (tab) {
+        SideDrawer.TAB_DOWNLOADS -> listOf(
+            HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { downloads?.refresh() }),
+            HeaderAction(R.drawable.ic_settings, "Queue & limits", Runnable { downloads?.openQueue() }),
+        )
+        SideDrawer.TAB_DISCOVER -> listOf(
+            HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { discover?.reload() }),
+            HeaderAction(R.drawable.ic_settings, "Settings", Runnable { discover?.openSettings() }),
+        )
+        5 -> library?.headerActions().orEmpty()
+        6 -> sonarr?.headerActions().orEmpty()
+        SideDrawer.TAB_RADARR -> radarr?.headerActions().orEmpty()
+        SideDrawer.TAB_PROWLARR -> prowlarr?.headerActions().orEmpty()
+        SideDrawer.TAB_TRANSMISSION -> transmission?.headerActions().orEmpty()
+        else -> emptyList()
+    }
+
     fun onBack(active: Int): Boolean = when (active) {
         5 -> library?.onBack() == true
         6 -> sonarr?.onBack() == true

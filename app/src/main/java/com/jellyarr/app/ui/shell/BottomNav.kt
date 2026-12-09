@@ -162,6 +162,31 @@ class BottomNav(private val act: Activity, private val host: Host) {
         /** Tag of the screen title and of the unread badge, so the activity can update them. */
         const val TAG_TITLE = "header_title"
         const val TAG_BADGE = "header_badge"
+        const val TAG_ACTIONS = "header_actions"
+        const val TAG_DIVIDER = "header_divider"
+
+        /** Puts [actions] in the header's button slot (an empty list hides the slot and its divider). */
+        @JvmStatic
+        fun setActions(header: View?, act: Activity, actions: List<HeaderAction>) {
+            val row = header?.findViewWithTag<LinearLayout>(TAG_ACTIONS) ?: return
+            val divider = header.findViewWithTag<View>(TAG_DIVIDER)
+            val size = UiKit.dp(act, 40f)
+            row.removeAllViews()
+            for (a in actions) {
+                val b = ImageView(act)
+                b.setImageResource(a.icon)
+                Retheme.tint(b) { AppTheme.text() }
+                b.scaleType = ImageView.ScaleType.CENTER
+                b.contentDescription = I18n.tr(a.label)
+                b.isClickable = true
+                b.isFocusable = true
+                b.background = UiKit.rowRipple(act)
+                b.setOnClickListener { a.onClick.run() }
+                row.addView(b, LinearLayout.LayoutParams(size, size))
+            }
+            divider?.setBackgroundColor(AppTheme.outlineStrong())
+            divider?.visibility = if (actions.isEmpty()) View.GONE else View.VISIBLE
+        }
 
         /** The header on every screen: menu button, screen title and the notification bell with its unread count. */
         @JvmStatic
@@ -196,6 +221,17 @@ class BottomNav(private val act: Activity, private val host: Host) {
                 setTextColor(AppTheme.text())
                 setSingleLine(true)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+            // The current screen's buttons (refresh, settings), a small divider, then the bell.
+            header.addView(LinearLayout(act).apply {
+                tag = TAG_ACTIONS
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            header.addView(View(act).apply {
+                tag = TAG_DIVIDER
+                visibility = View.GONE
+            }, LinearLayout.LayoutParams(dp(1), dp(22)).apply { marginStart = dp(4); marginEnd = dp(4) })
 
             // The bell: always in the header, with the number of unread notifications.
             val bell = FrameLayout(act)
