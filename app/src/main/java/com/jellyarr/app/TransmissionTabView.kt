@@ -38,7 +38,7 @@ import java.util.Locale
  * - History & cleanup: hosts the app's Download Center, injected through [setCenterView].
  */
 class TransmissionTabView(activity: Activity) :
-    ServiceScreen<TransmissionApi>(activity, "Transmission", "Connecting…", SECTIONS, unified = true) {
+    ServiceScreen<TransmissionApi>(activity, "Transmission", "Connecting…", SECTIONS) {
 
     private var detailId = 0
     private var detailTab = D_FILES

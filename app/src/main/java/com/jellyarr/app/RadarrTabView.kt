@@ -28,7 +28,7 @@ import java.util.TreeMap
 class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     activity, "Radarr", "Movies, downloads and releases",
     arrayOf("Movies", "Calendar", "Queue", "History", "Wanted", "System"),
-    "Radarr", "radarr", S_QUEUE, unified = true,
+    "Radarr", "radarr", S_QUEUE,
 ) {
 
     private companion object {
