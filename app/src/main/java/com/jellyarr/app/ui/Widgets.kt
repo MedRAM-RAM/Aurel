@@ -3,6 +3,9 @@ package com.jellyarr.app.ui
 import com.jellyarr.app.Retheme
 import com.jellyarr.app.ThemedGradient
 import android.app.Activity
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -221,44 +224,27 @@ object Widgets {
     ): Dialog {
         val d = Dialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root = UiKit.column(act)
-        root.setPadding(dp(act, 20), dp(act, 20), dp(act, 20), dp(act, 16))
-        root.background = UiKit.shape(act, AppTheme.card(), AppTheme.outline(), UiKit.R_CARD)
-        root.addView(UiKit.title(act, title))
-        if (!subtitle.isNullOrEmpty()) {
-            root.addView(UiKit.caption(act, subtitle).apply { setPadding(0, dp(act, 4), 0, 0) })
-        }
-        if (content != null) {
-            val clp = when (val given = content.layoutParams) {
-                is LinearLayout.LayoutParams -> given
-                null -> LinearLayout.LayoutParams(-1, -2)
-                else -> LinearLayout.LayoutParams(given)
+        (content?.parent as? ViewGroup)?.removeView(content)
+        val cv = androidx.compose.ui.platform.ComposeView(act)
+        cv.setContent {
+            com.jellyarr.app.ui.design.JxTheme {
+                com.jellyarr.app.ui.DialogChrome(
+                    title, subtitle, content,
+                    negText?.let { SettingsKit.buttonLabel(it) ?: it }, posText?.let { SettingsKit.buttonLabel(it) ?: it },
+                    if (posColor == 0) null else posColor,
+                    onNeg = { d.dismiss(); onNeg?.run() }, onPos = { d.dismiss(); onPos?.run() })
             }
-            clp.topMargin = maxOf(clp.topMargin, dp(act, 14))
-            root.addView(content, clp)
         }
-        val row = UiKit.row(act)
-        row.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act, 18) }
-        if (negText != null) {
-            val neg = UiKit.outline(act, SettingsKit.buttonLabel(negText)) {
-                d.dismiss()
-                onNeg?.run()
+        d.setContentView(cv)
+        // A plain Dialog has no lifecycle of its own: Compose borrows the activity's.
+        (act as? androidx.activity.ComponentActivity)?.let { owner ->
+            val decor = d.window?.decorView
+            if (decor != null) {
+                decor.setViewTreeLifecycleOwner(owner)
+                decor.setViewTreeViewModelStoreOwner(owner)
+                decor.setViewTreeSavedStateRegistryOwner(owner)
             }
-            neg.textSize = 13f
-            row.addView(neg, LinearLayout.LayoutParams(-2, dp(act, 40)))
         }
-        if (posText != null) {
-            val fill = if (posColor == 0) AppTheme.accent() else posColor
-            val pos = UiKit.button(act, SettingsKit.buttonLabel(posText), fill, AppTheme.contrastOn(fill), 0) {
-                d.dismiss()
-                onPos?.run()
-            }
-            pos.textSize = 13f
-            row.addView(pos, LinearLayout.LayoutParams(-2, dp(act, 40)).apply { if (negText != null) marginStart = dp(act, 8) })
-        }
-        if (negText != null || posText != null) root.addView(row)
-        d.setContentView(I18n.attach(root))
         applyDialogWindow(d, 0.90f)
         safeShow(act, d)
         return d

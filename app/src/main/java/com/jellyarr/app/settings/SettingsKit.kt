@@ -26,7 +26,11 @@ import android.widget.Toast
 import com.jellyarr.app.AppTheme
 import com.jellyarr.app.I18n
 import com.jellyarr.app.UiKit
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
 import com.jellyarr.app.UiStyle
+import com.jellyarr.app.ui.design.JxTheme
+import com.jellyarr.app.ui.design.tr
 import com.termux.R
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -98,19 +102,19 @@ class SettingsKit(@JvmField val act: Activity) {
 
     /** Title + hint on the start side, switch on the end side (correct in LTR and RTL). */
     fun switchRow(title: String, hint: String?, checked: Boolean, l: CompoundButton.OnCheckedChangeListener): LinearLayout {
-        val row = UiKit.row(act)
-        row.gravity = Gravity.CENTER_VERTICAL
-        row.setPadding(0, dp(8), 0, dp(8))
-        val text = UiKit.column(act)
-        text.addView(UiKit.text(act, I18n.tr(title), 13.5f, AppTheme.text(), UiKit.BOLD))
-        if (!hint.isNullOrEmpty()) {
-            text.addView(UiKit.caption(act, I18n.tr(hint)).apply { setPaddingRelative(0, dp(2), dp(8), 0) })
-        }
-        row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
-        val sw = UiStyle.newSwitch(act)
-        sw.isChecked = checked
-        sw.setOnCheckedChangeListener(l)
-        row.addView(sw)
+        val state = mutableStateOf(checked)
+        val source = android.widget.Switch(act)
+        val row = UiKit.column(act)
+        row.addView(ComposeView(act).apply {
+            setContent {
+                JxTheme {
+                    SwitchLine(tr(title), hint?.takeIf { it.isNotEmpty() }?.let { tr(it) }, state.value) { on ->
+                        state.value = on
+                        l.onCheckedChanged(source, on)
+                    }
+                }
+            }
+        })
         return row
     }
 
@@ -237,13 +241,8 @@ class SettingsKit(@JvmField val act: Activity) {
 
 
     /** "Label ........ value" on one line. */
-    fun specRow(label: String, value: String): View {
-        val row = UiKit.row(act)
-        row.gravity = Gravity.CENTER_VERTICAL
-        row.setPadding(0, dp(4), 0, dp(4))
-        row.addView(UiKit.text(act, label, 13f, AppTheme.textSecondary(), null), LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(UiKit.text(act, value, 13f, AppTheme.text(), UiKit.BOLD))
-        return row
+    fun specRow(label: String, value: String): View = ComposeView(act).apply {
+        setContent { JxTheme { SpecLine(tr(label), value) } }
     }
 
     /** Title and hint on the start side, [action] on the end side. */

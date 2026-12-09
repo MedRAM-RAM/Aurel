@@ -43,6 +43,9 @@ object UiKit {
     const val R_INNER = 12
     const val R_PILL = 999
 
+    /** Button corner radius: the pill of the Compose screens. */
+    const val BTN_R = 22
+
     @JvmField val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     /**
@@ -217,7 +220,7 @@ object UiKit {
         val c = b.context
         b.text = label
         b.isAllCaps = false
-        b.textSize = 13f
+        b.textSize = 14f
         b.typeface = BOLD
         // Disabled buttons look disabled on their own (callers no longer need to fade them by hand).
         b.setTextColor(
@@ -226,8 +229,8 @@ object UiKit {
                 intArrayOf(AppTheme.withAlpha(fg, 0x70), fg),
             ),
         )
-        b.minHeight = dpi(c, 42)
-        b.minimumHeight = dpi(c, 42)
+        b.minHeight = dpi(c, 44)
+        b.minimumHeight = dpi(c, 44)
         b.minWidth = 0
         b.minimumWidth = 0
         b.setPadding(dpi(c, 14), 0, dpi(c, 14), 0)
@@ -240,10 +243,10 @@ object UiKit {
                 c,
                 if (fill == AppTheme.card()) fill else AppTheme.mix(AppTheme.card(), fill, 0.45f),
                 if (stroke == 0) 0 else AppTheme.withAlpha(stroke, 0x60),
-                R_INNER,
+                BTN_R,
             ),
         )
-        bg.addState(intArrayOf(), pressable(c, fill, stroke, R_INNER))
+        bg.addState(intArrayOf(), pressable(c, fill, stroke, BTN_R))
         b.background = bg
         b.stateListAnimator = null
         if (l != null) b.setOnClickListener(l)

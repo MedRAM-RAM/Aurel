@@ -1,4 +1,5 @@
-What's new in 4.48.0
-- Activity tab rebuilt in the Downloads style: service and level filters, auto-scroll, copy and clear.
-- Media tab rebuilt in the same style: summary card, stack controls, service cards with status, details sheet (addresses, credentials, storage) and logs sheet.
-- Arabic labels added for the new screens.
+What's new in 4.49.0
+- Home rebuilt in the Downloads style: server status, startup progress, error diagnosis, password-reset card, Connect card and the power / restart buttons.
+- Every dialog now uses the same card, title and pill buttons.
+- Settings: switch rows and value rows in the new style; all buttons in the app are pills like the new screens.
+- Arabic labels added for the new cards.

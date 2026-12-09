@@ -4,18 +4,18 @@ import android.app.Activity
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.view.View
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import com.jellyarr.app.AppTheme
 import com.jellyarr.app.JellyfinBootstrapper
 import com.jellyarr.app.JellyfinController
 import com.jellyarr.app.JellyfinController.StartupStage
-import com.jellyarr.app.UiKit
 import com.jellyarr.app.services.MediaServiceManager
-import com.jellyarr.app.ui.Widgets
 import java.util.Locale
 
 /**
@@ -36,14 +36,17 @@ class ServerStatus(private val act: Activity, private val host: Host) {
     private val handler = Handler(Looper.getMainLooper())
     private val poller = Runnable { host.renderCurrentState() }
 
-    private var badge: TextView? = null
-    private var uptime: TextView? = null
-    private var card: LinearLayout? = null
-    private var header: TextView? = null
-    private var bar: ProgressBar? = null
-    private var stages: List<TextView> = emptyList()
-    private var companions: LinearLayout? = null
-    private val companionRows = LinkedHashMap<String, TextView>()
+    /** What the hero and the startup card draw; [render] fills it. */
+    class Step(val label: String, val state: Int)   // 0 waiting, 1 in progress, 2 ready
+
+    private var badgeText by mutableStateOf("SERVER STOPPED")
+    private var badgeColor by mutableIntStateOf(AppTheme.textSecondary())
+    private var uptimeText by mutableStateOf("0s")
+    private var cardShown by mutableStateOf(false)
+    private var cardTitle by mutableStateOf("Starting Jellyarr Server")
+    private var cardBusy by mutableStateOf(true)
+    private var stageSteps by mutableStateOf<List<Step>>(emptyList())
+    private var companionSteps by mutableStateOf<List<Step>>(emptyList())
 
     private var headerProgress: ProgressBar? = null
     private var headerBanner: TextView? = null
@@ -51,8 +54,6 @@ class ServerStatus(private val act: Activity, private val host: Host) {
     private var completedAt = 0L
     private var lastActivityAt = 0L
     @Volatile private var healthInFlight = false
-
-    private fun dp(v: Int) = UiKit.dp(act, v.toFloat())
 
     /** The slim bar and the banner the activity put under its header. */
     fun bindHeader(progress: ProgressBar?, banner: TextView?) {
@@ -75,115 +76,30 @@ class ServerStatus(private val act: Activity, private val host: Host) {
 
     // ---- views ----
 
-    fun buildHero(): View {
-        val row = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(4))
-        }
-        val b = TextView(act).apply {
-            text = "● SERVER STOPPED"
-            textSize = 12f
-            typeface = UiKit.BOLD
-            letterSpacing = 0.05f
-            setSingleLine(true)
-            setTextColor(AppTheme.textSecondary())
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = UiKit.shape(act, AppTheme.withAlpha(AppTheme.textSecondary(), 0x22), 0, UiKit.R_PILL)
-        }
-        badge = b
-        // pill hugs its text; the remaining width goes to a flexible gap before the uptime
-        row.addView(b, LinearLayout.LayoutParams(-2, -2))
-        row.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f))
+    fun buildHero(): View = composeView(act) { Hero(badgeText, badgeColor, uptimeText) }
 
-        val up = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL or Gravity.END
-        }
-        up.addView(UiKit.text(act, "UPTIME", 11f, AppTheme.textMuted(), UiKit.BOLD).apply { letterSpacing = 0.08f },
-            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        uptime = TextView(act).apply {
-            text = "0s"
-            textSize = 12.5f
-            typeface = UiKit.MEDIUM
-            setTextColor(AppTheme.text())
-        }
-        up.addView(uptime)
-        row.addView(up)
-        return row
+    fun buildStartupCard(): View = composeView(act) {
+        if (cardShown) StartupCard(cardTitle, cardBusy, stageSteps, companionSteps)
     }
 
-    private fun stageText(text: String) = TextView(act).apply {
-        this.text = text
-        textSize = 13f
-        setTextColor(AppTheme.textSecondary())
-        setPadding(0, dp(2), 0, dp(2))
-    }
+    private fun step(label: String, done: Boolean, active: Boolean) = Step(label, if (done) 2 else if (active) 1 else 0)
 
-    fun buildStartupCard(): View {
-        val c = UiKit.column(act).apply {
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = Widgets.roundedBordered(act, AppTheme.card(), AppTheme.outline(), dp(1), dp(14))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
-        }
-        header = TextView(act).apply {
-            text = "Starting Jellyarr Server"
-            textSize = 13f
-            typeface = UiKit.BOLD
-            setTextColor(AppTheme.text())
-        }
-        c.addView(header)
-        bar = ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true }
-        c.addView(bar, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(8); bottomMargin = dp(10) })
-        stages = listOf(
-            "1. Starting runtime environment",
-            "2. Launching Jellyarr core server process",
-            "3. Waiting for server (binding port 8096)",
-            "4. Checking readiness & migrating database",
-            "5. Ready",
-        ).map { stageText(it).also(c::addView) }
-        // Companion services (Transmission, Prowlarr, Radarr, Sonarr): one row each while they start
-        companions = UiKit.column(act).apply { setPadding(0, dp(8), 0, 0) }
-        c.addView(companions)
-        card = c
-        return c
-    }
-
-    private fun paintRow(tv: TextView?, label: String, done: Boolean, active: Boolean) {
-        tv ?: return
-        when {
-            done -> { tv.text = "[READY]  $label"; tv.setTextColor(AppTheme.success()) }
-            active -> { tv.text = "[IN PROGRESS]  $label"; tv.setTextColor(AppTheme.warning()) }
-            else -> { tv.text = "[WAITING]  $label"; tv.setTextColor(AppTheme.textSecondary()) }
-        }
-    }
-
-    /** Updates one startup row per installed companion service. Returns (any starting, any still waiting). */
+    /** One startup row per installed companion service. Returns (any starting, any still waiting). */
     private fun updateCompanionRows(): Pair<Boolean, Boolean> {
-        val box = companions ?: return false to false
         val installed = runCatching {
             MediaServiceManager.getInstance(act).allServices.filter { !"jellyfin".equals(it.id, ignoreCase = true) && it.isInstalled }
         }.getOrDefault(emptyList())
-        // Rebuild the rows only when the set of installed services changed.
-        if (installed.map { it.id } != companionRows.keys.toList()) {
-            box.removeAllViews()
-            companionRows.clear()
-            for (s in installed) {
-                val row = stageText(s.manifest.displayName)
-                companionRows[s.id] = row
-                box.addView(row)
-            }
-        }
         var starting = false
         var waiting = false
+        val rows = ArrayList<Step>()
         for (s in installed) {
             val running = s.isRunning
             val busy = s.isStarting
             if (busy) starting = true
             if (!running && !busy) waiting = true
-            paintRow(companionRows[s.id], s.manifest.displayName, running, busy)
+            rows.add(step(s.manifest.displayName, running, busy))
         }
-        box.visibility = if (installed.isEmpty()) View.GONE else View.VISIBLE
+        companionSteps = rows
         return starting to waiting
     }
 
@@ -199,7 +115,6 @@ class ServerStatus(private val act: Activity, private val host: Host) {
     }
 
     private fun renderBadge(state: JellyfinController.State) {
-        val b = badge ?: return
         val (color, text) = when (state) {
             JellyfinController.State.RUNNING -> AppTheme.success() to "SERVER RUNNING"
             JellyfinController.State.STARTING -> AppTheme.warning() to "STARTING SERVER"
@@ -210,10 +125,8 @@ class ServerStatus(private val act: Activity, private val host: Host) {
             JellyfinController.State.CRASH_LOOP -> AppTheme.danger() to "CRASH LOOP DETECTED"
             else -> AppTheme.warning() to state.name
         }
-        b.text = "● $text"
-        b.setTextColor(color)
-        b.background = UiKit.shape(act, AppTheme.withAlpha(color, 0x22), 0, UiKit.R_PILL)
-        b.setPadding(dp(12), dp(6), dp(12), dp(6))
+        badgeText = text
+        badgeColor = color
     }
 
     /** The slim loading bar and banner under the header (hidden on the setup screen, which has its own). */
@@ -248,7 +161,6 @@ class ServerStatus(private val act: Activity, private val host: Host) {
     }
 
     private fun renderStartupCard(c: JellyfinController, state: JellyfinController.State, stage: StartupStage) {
-        val card = card ?: return
         val initialized = JellyfinBootstrapper.isInitialized(act)
         val starting = state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING
         val readyGraceMs = 1500L
@@ -268,19 +180,10 @@ class ServerStatus(private val act: Activity, private val host: Host) {
         val anyBusy = starting || companionsStarting || (sessionGrace && companionsWaiting)
         val show = starting || justReady || companionsStarting || sessionGrace
 
-        card.visibility = if (show) View.VISIBLE else View.GONE
-        stages.forEach { it.visibility = if (starting || justReady) View.VISIBLE else View.GONE }
-
+        cardShown = show
         if (show) {
-            header?.text = if (starting) "Starting Jellyarr Server..." else if (anyBusy) "Starting companion services..." else "Jellyarr Server Ready"
-            bar?.let {
-                if (!anyBusy && !starting) {
-                    it.isIndeterminate = false
-                    it.progress = 100
-                } else {
-                    it.isIndeterminate = true
-                }
-            }
+            cardTitle = if (starting) "Starting Jellyarr Server..." else if (anyBusy) "Starting companion services..." else "Jellyarr Server Ready"
+            cardBusy = anyBusy || starting
             val msg = c.bootstrapProgressMessage
             val pct = c.bootstrapProgressPercent
             val running = state == JellyfinController.State.RUNNING
@@ -288,14 +191,13 @@ class ServerStatus(private val act: Activity, private val host: Host) {
             val runtimeDone = initialized || pct == 100 || after(StartupStage.STARTING_RUNTIME)
             val label1 = if (!msg.isNullOrEmpty()) "1. $msg ($pct%)"
             else if (initialized) "1. Runtime environment ready" else "1. Starting runtime environment"
-            paintRow(stages[0], label1, runtimeDone, !runtimeDone && (stage == StartupStage.STARTING_RUNTIME || state == JellyfinController.State.INITIALIZING))
-            paintRow(stages[1], "2. Launching Jellyarr core server process", after(StartupStage.LAUNCHING_SERVER),
-                stage == StartupStage.LAUNCHING_SERVER && !running)
-            paintRow(stages[2], "3. Waiting for server (binding port 8096)", after(StartupStage.WAITING_FOR_SERVER),
-                stage == StartupStage.WAITING_FOR_SERVER && !running)
-            paintRow(stages[3], "4. Checking readiness & migrating database", after(StartupStage.CHECKING_READINESS),
-                stage == StartupStage.CHECKING_READINESS && !running)
-            paintRow(stages[4], "5. Ready (Server running)", stage == StartupStage.READY || running, false)
+            stageSteps = if (starting || justReady) listOf(
+                step(label1, runtimeDone, !runtimeDone && (stage == StartupStage.STARTING_RUNTIME || state == JellyfinController.State.INITIALIZING)),
+                step("2. Launching Jellyarr core server process", after(StartupStage.LAUNCHING_SERVER), stage == StartupStage.LAUNCHING_SERVER && !running),
+                step("3. Waiting for server (binding port 8096)", after(StartupStage.WAITING_FOR_SERVER), stage == StartupStage.WAITING_FOR_SERVER && !running),
+                step("4. Checking readiness & migrating database", after(StartupStage.CHECKING_READINESS), stage == StartupStage.CHECKING_READINESS && !running),
+                step("5. Ready (Server running)", stage == StartupStage.READY || running, false),
+            ) else emptyList()
         }
 
         if (starting || companionsStarting || anyBusy) {
@@ -312,7 +214,6 @@ class ServerStatus(private val act: Activity, private val host: Host) {
 
     /** One health probe at a time: render() runs every 500 ms while the server starts. */
     private fun refreshUptime(c: JellyfinController) {
-        val tv = uptime ?: return
         if (healthInFlight) return
         healthInFlight = true
         Thread({
@@ -328,7 +229,7 @@ class ServerStatus(private val act: Activity, private val host: Host) {
                 val h = seconds / 3600
                 val m = seconds % 3600 / 60
                 val s = seconds % 60
-                tv.text = when {
+                uptimeText = when {
                     h > 0 -> String.format(Locale.ROOT, "%dh %dm %ds", h, m, s)
                     m > 0 -> String.format(Locale.ROOT, "%dm %ds", m, s)
                     else -> String.format(Locale.ROOT, "%ds", s)
