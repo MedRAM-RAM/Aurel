@@ -173,6 +173,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     fun isServiceHealthy(s: ManagedService?): Boolean {
         if (s == null) return false
+        // aria2 has no web page: it is ready when its JSON-RPC answers (a plain GET is not a reliable probe).
+        if ("aria2".equals(s.id, ignoreCase = true)) return activeProcesses.containsKey(s.id) && Aria2Rpc.call("aria2.getVersion") != null
         val port = s.manifest.defaultPort
         var endpoint = s.manifest.healthCheckPath
         if (endpoint.isNullOrBlank()) endpoint = "/"
@@ -1142,6 +1144,12 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             notifyListeners(id, ServiceState.STOPPED)
             Log.i(TAG, "[ServiceManager] ${ms.displayName} STOPPED (intentional)")
             return
+        }
+
+        // Keep the process's last words as the error shown in the service's details (why it stopped).
+        runCatching {
+            val tail = ms.getRecentLogs(6).lines().filter { it.isNotBlank() && !it.contains("Process exited") }.takeLast(4)
+            if (tail.isNotEmpty()) ms.lastError = "EXIT $exitCode: " + tail.joinToString("\n")
         }
 
         // Check storage before auto-restart to prevent endless crash loops on low storage
