@@ -21,13 +21,14 @@ object ServiceLooks {
         "sonarr" -> R.drawable.logo_sonarr
         "prowlarr" -> R.drawable.logo_prowlarr
         "transmission" -> R.drawable.logo_transmission
+        "aria2" -> R.drawable.logo_aria2
         else -> R.drawable.logo_jellyfin
     }
 
     /** True for the full-colour original service logos; they are never tinted. */
     @JvmStatic
     fun isColorLogo(res: Int): Boolean = res == R.drawable.logo_jellyfin || res == R.drawable.logo_radarr ||
-        res == R.drawable.logo_sonarr || res == R.drawable.logo_prowlarr || res == R.drawable.logo_transmission
+        res == R.drawable.logo_sonarr || res == R.drawable.logo_aria2 || res == R.drawable.logo_prowlarr || res == R.drawable.logo_transmission
 
     /** Colour logo: full colour when active, desaturated and faded when off. */
     @JvmStatic

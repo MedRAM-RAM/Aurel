@@ -1,3 +1,3 @@
-What's new in 4.59.0
-- Faster torrents: about 50 working public trackers are added to every public torrent in Transmission (new ones and ones still downloading). The list is refreshed daily from an online list that keeps only trackers that answer, with a built-in list as a fallback.
-- New, experimental: aria2 as a second download engine. Install it from Companion services, then choose Transmission or aria2 in Settings > Download engine. Only one runs at a time; switching makes the chosen one the download client of Radarr and Sonarr.
+What's new in 4.60.0
+- Fixed: aria2 failed to install ("0 installed"). It now downloads the libraries it really needs, and when an install fails the message says which service and why.
+- aria2 has its own logo and a tile on the Home screen. Tapping the tile opens its details sheet (start, stop, logs, uninstall) in the app's design.
