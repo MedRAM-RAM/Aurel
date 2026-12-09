@@ -1,4 +1,5 @@
-What's new in 4.42.0
-- Refresh and settings buttons moved to the top bar, next to the notifications bell, with a small divider between them. Downloads and Discover use them (settings opens Queue & limits in Downloads, and the Discover settings in Discover); the service screens show Refresh.
-- Discover no longer repeats its own title under the top bar.
-- In Downloads and Discover the search box and filters slide away when you scroll down and come back when you scroll up.
+What's new in 4.43.0
+- Sonarr and Radarr now look like the Downloads tab: a summary card (how many series or movies, how many are missing, how much is downloaded), then search, sort, a list / grid switch and a filter bar, then the titles.
+- Grid view: tap the switch next to the search field to see posters three to a row. Your choice is remembered.
+- The search field and filters slide away when you scroll down and return when you scroll up.
+- The settings button in the top bar opens a "More" list with Calendar, Queue, History, Wanted, System (and Auto Search in Sonarr). Each opens with a back row. The row of section tabs and the extra Discover button are gone from these screens; add titles in Discover.

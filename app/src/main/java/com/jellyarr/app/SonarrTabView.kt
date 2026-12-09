@@ -1,5 +1,6 @@
 package com.jellyarr.app
 
+import com.termux.R
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
@@ -30,7 +31,7 @@ import java.util.TreeMap
 class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
     activity, "Sonarr", "TV series",
     arrayOf("Series", "Calendar", "Queue", "History", "Wanted", "System", "Auto Search"),
-    "Sonarr", "sonarr", S_QUEUE,
+    "Sonarr", "sonarr", S_QUEUE, primaryCount = 1,
 ) {
 
     private companion object {
@@ -58,12 +59,22 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
 
     private var rowsBox: LinearLayout? = null
     private var countView: TextView? = null
-    private var chips: List<TextView>? = null
+    private var summaryBox: LinearLayout? = null
+    private var grid = false
     private var detailShown = false
 
     init {
         sortMode = prefs().getInt("sort", 0).coerceIn(0, SORTS.size - 1)
-        addHeaderAction("Discover") { openDiscover?.run() }
+        grid = prefs().getBoolean("grid", false)
+    }
+
+    override fun sectionIcon(i: Int): Int = when (i) {
+        S_CALENDAR -> R.drawable.ic_calendar
+        S_QUEUE -> R.drawable.ic_downloads
+        S_HISTORY -> R.drawable.ic_history
+        S_WANTED -> R.drawable.ic_warning
+        S_SYSTEM -> R.drawable.ic_settings
+        else -> R.drawable.ic_sync
     }
 
     override fun api(): SonarrApi = SonarrApi.get(act)
@@ -94,7 +105,7 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
         super.clearRefs()
         rowsBox = null
         countView = null
-        chips = null
+        summaryBox = null
         detailShown = false
     }
 
@@ -202,37 +213,61 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
 
     private fun renderSeriesList() {
         val shell = UiKit.column(act)
-        val bar = UiKit.row(act)
-        bar.addView(searchField("Filter series", query) {
+        val summary = UiKit.column(act)
+        shell.addView(summary, LinearLayout.LayoutParams(-1, -2))
+        val count = overline("")
+        count.setPadding(dp(2), dp(4), 0, dp(8))
+        shell.addView(count)
+        val rows = UiKit.column(act)
+        shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
+        showState(shell)
+        val tb = listToolbar("Filter series", query, {
             query = it
             limit = LIST_CHUNK
             fillRows()
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(iconButton("⇅", F.tr("Sort")) {
+        }, {
             choose("Sort by", SORTS, sortMode) {
                 sortMode = it
                 prefs().edit().putInt("sort", it).apply()
                 limit = LIST_CHUNK
                 fillRows()
             }
-        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) })
-        shell.addView(bar, LinearLayout.LayoutParams(-1, -2))
-        val c = filterChips(shell, FILTERS, { filter }) {
+        }, grid, {
+            grid = !grid
+            prefs().edit().putBoolean("grid", grid).apply()
+            limit = LIST_CHUNK
+            renderSeriesList()
+        }, FILTERS, { filter }) {
             filter = it
             limit = LIST_CHUNK
             scroll.scrollTo(0, 0)
             fillRows()
         }
-        val count = overline("")
-        count.setPadding(dp(2), dp(12), 0, dp(8))
-        shell.addView(count)
-        val rows = UiKit.column(act)
-        shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
-        showState(shell)
-        chips = c
+        setToolbar(tb.view)
+        summaryBox = summary
         countView = count
         rowsBox = rows
         fillRows()
+    }
+
+    private fun fillSummary(all: List<JSONObject>) {
+        val box = summaryBox ?: return
+        box.removeAllViews()
+        if (all.isEmpty()) return
+        var eps = 0
+        var files = 0
+        var size = 0L
+        var missing = 0
+        for (s in all) {
+            val st = s.optJSONObject("statistics") ?: continue
+            eps += st.optInt("episodeCount")
+            files += st.optInt("episodeFileCount")
+            size += st.optLong("sizeOnDisk")
+            if (s.optBoolean("monitored")) missing += missingCount(s)
+        }
+        val pct = if (eps > 0) Math.round(files * 100.0 / eps).toInt() else 0
+        box.addView(summaryCard(R.drawable.ic_service_sonarr, F.tf("{0} series", all.size), F.tf("{0} missing", missing),
+            F.joinDot(F.tf("{0}% of episodes downloaded", pct), if (size > 0) F.size(size) else "")))
     }
 
     private fun missingCount(s: JSONObject): Int {
@@ -264,7 +299,7 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
             if (q.isNotEmpty() && !s.optString("title", "").lowercase(Locale.ROOT).contains(q)) continue
             list.add(s)
         }
-        chips?.forEachIndexed { i, c -> setText(c, F.tr(FILTERS[i]) + "  " + counts[i]) }
+        fillSummary(all)
         val byTitle = Comparator<JSONObject> { a, b ->
             str(a, "sortTitle").ifEmpty { str(a, "title") }.compareTo(str(b, "sortTitle").ifEmpty { str(b, "title") }, true)
         }
@@ -291,13 +326,17 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
             }
             return
         }
-        val card = listCard()
         val shown = minOf(list.size, limit)
-        for (i in 0 until shown) {
-            if (i > 0) card.addView(separator(64))
-            card.addView(seriesRow(list[i]), LinearLayout.LayoutParams(-1, -2))
+        if (grid) {
+            rows.addView(gridOf(list.take(shown).map { seriesCell(it) }))
+        } else {
+            val card = listCard()
+            for (i in 0 until shown) {
+                if (i > 0) card.addView(separator(64))
+                card.addView(seriesRow(list[i]), LinearLayout.LayoutParams(-1, -2))
+            }
+            rows.addView(card)
         }
-        rows.addView(card)
         if (shown < list.size) {
             rows.addView(UiKit.outline(act, F.tf("Show {0} more", minOf(list.size - shown, LIST_CHUNK))) {
                 limit += LIST_CHUNK
@@ -305,6 +344,21 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
             }, LinearLayout.LayoutParams(-1, dp(42)))
         }
         scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    private fun seriesCell(s: JSONObject): View {
+        val w = gridCellDp()
+        val missing = missingCount(s)
+        val badge = when {
+            !s.optBoolean("monitored") -> null
+            missing > 0 -> UiKit.badge(act, missing.toString(), AppTheme.warning())
+            else -> null
+        }
+        val st = s.optJSONObject("statistics")
+        val seasons = st?.optInt("seasonCount") ?: (s.optJSONArray("seasons")?.length() ?: 0)
+        val sub = F.joinDot(if (s.optInt("year") > 0) s.optInt("year").toString() else "",
+            if (seasons == 1) F.tr("1 season") else F.tf("{0} seasons", seasons))
+        return gridCell(poster(s, w), w, s.optString("title", "?"), sub, badge) { openSeries(s.optInt("id")) }
     }
 
     private fun seriesRow(s: JSONObject): View {
