@@ -31,6 +31,8 @@ class HomeTab(private val act: Activity, private val host: Host) {
         fun controller(): JellyfinController?
         fun isMediaStackEnabled(): Boolean
         fun selectTab(tab: Int)
+        /** Opens a service's details sheet on the Services tab. */
+        fun openServiceDetails(id: String)
         /** Settings > Addons. */
         fun openAddons()
         fun startServer()
@@ -90,7 +92,12 @@ class HomeTab(private val act: Activity, private val host: Host) {
                 State.FAILED, State.CRASHED, State.CRASH_LOOP -> 3
                 else -> 0
             }
-            override fun openService(id: String) { act.runOnUiThread { host.selectTab(tabForService(id)) } }
+            override fun openService(id: String) {
+                act.runOnUiThread {
+                    host.selectTab(tabForService(id))
+                    if (id == "aria2") host.openServiceDetails(id)
+                }
+            }
             override fun openDownloads() {
                 act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) SideDrawer.TAB_DOWNLOADS else 2) }
             }

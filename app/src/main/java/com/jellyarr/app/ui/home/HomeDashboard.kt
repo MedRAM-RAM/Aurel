@@ -137,7 +137,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         services.add(Service("jellyfin", "Jellyfin", R.drawable.logo_jellyfin, js, ""))
         for ((id, icon) in listOf(
             "sonarr" to R.drawable.logo_sonarr, "radarr" to R.drawable.logo_radarr,
-            "prowlarr" to R.drawable.logo_prowlarr, "transmission" to R.drawable.logo_transmission,
+            "prowlarr" to R.drawable.logo_prowlarr, "transmission" to R.drawable.logo_transmission, "aria2" to R.drawable.logo_aria2,
         )) {
             val s = mgr?.getService(id) ?: continue
             if (!s.isInstalled) continue

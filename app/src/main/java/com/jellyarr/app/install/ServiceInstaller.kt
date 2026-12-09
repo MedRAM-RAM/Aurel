@@ -34,7 +34,7 @@ object ServiceInstaller {
         "libSystem.Security.Cryptography.Native.OpenSsl.so",
     )
 
-    private val ARIA2_DEPS = listOf("libc++", "c-ares", "libexpat", "libsqlite", "libssh2", "openssl", "zlib", "aria2")
+    private val ARIA2_DEPS = listOf("libc++", "zlib", "c-ares", "openssl", "libiconv", "libandroid-glob", "libxml2", "aria2")
     private val TRANSMISSION_DEPS = listOf("libc++", "libpsl", "libidn2", "libevent", "miniupnpc", "natpmpc", "transmission")
 
     private val MINIMAL_RUNTIME_CONFIG = """
@@ -279,6 +279,7 @@ object ServiceInstaller {
         Thread {
             var ok = 0
             var cancelled = false
+            val failures = ArrayList<String>()
             for ((i, svc) in services.withIndex()) {
                 if (progress.isCancelled) {
                     cancelled = true
@@ -296,6 +297,7 @@ object ServiceInstaller {
                     break
                 } catch (t: Throwable) {
                     Log.e(TAG, "Batch installation error for " + svc.id, t)
+                    failures.add(svc.displayName + ": " + (t.message ?: t.javaClass.simpleName))
                     cleanupPartial(act, svc.id)
                 }
             }
@@ -304,6 +306,7 @@ object ServiceInstaller {
                 services.forEach { it.reconcileInstalledState() }
                 onChanged.run()
                 if (cancelled) toast(act, "Installation cancelled ($ok installed).")
+                else if (failures.isNotEmpty()) toast(act, "Installed $ok. Failed: " + failures.joinToString("; "))
                 else toast(act, "Batch installation complete ($ok installed)!")
             }
         }.start()
