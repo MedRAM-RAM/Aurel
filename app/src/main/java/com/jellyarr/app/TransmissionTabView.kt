@@ -77,6 +77,15 @@ class TransmissionTabView(activity: Activity) :
         detail = null
     }
 
+    override fun sectionTitle(i: Int): String = when (i) {
+        S_ADD -> "Add torrent"
+        S_CENTER -> "History"
+        else -> super.sectionTitle(i)
+    }
+
+    // Opened from Downloads: the activity returns there.
+    override fun onBackRow() { act.onBackPressed() }
+
     override fun onBack(): Boolean {
         if (detailId > 0) {
             detailId = 0

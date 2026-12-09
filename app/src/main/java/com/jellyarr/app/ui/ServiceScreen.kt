@@ -166,7 +166,7 @@ abstract class ServiceScreen<A : Any>(
         backLabel = UiKit.text(act, "", 16f, AppTheme.text(), UiKit.BOLD)
         backRow.addView(backIcon, LinearLayout.LayoutParams(dp(44), dp(44)))
         backRow.addView(backLabel, LinearLayout.LayoutParams(0, -2, 1f))
-        backRow.setOnClickListener { go(0) }
+        backRow.setOnClickListener { onBackRow() }
         root.addView(backRow, LinearLayout.LayoutParams(-1, -2))
 
         scroll = ScrollView(act)
@@ -283,12 +283,18 @@ abstract class ServiceScreen<A : Any>(
         refresh()
     }
 
+    /** Title of a section page; pages past [sectionNames] (opened from elsewhere) override it. */
+    protected open fun sectionTitle(i: Int): String = sectionNames.getOrElse(i) { "" }
+
+    /** The back row above a secondary section. */
+    protected open fun onBackRow() = go(0)
+
     protected fun renderNav() {
         navChips.forEachIndexed { i, c -> UiKit.styleSegment(act, c, i == section) }
         val primary = section < primaryCount
         navBar?.visibility = if (primary) View.VISIBLE else View.GONE
         backRow.visibility = if (primary) View.GONE else View.VISIBLE
-        if (!primary) setText(backLabel, F.tr(sectionNames[section]))
+        if (!primary) setText(backLabel, F.tr(sectionTitle(section)))
         setToolbar(null)
     }
 
