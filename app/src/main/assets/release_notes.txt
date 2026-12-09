@@ -1,4 +1,6 @@
-What's new in 4.61.0
-- aria2: fixed the start check. aria2 has no web page, so the app now asks its JSON-RPC whether it is ready instead of loading a page it never serves.
-- When a service stops by itself, its last log lines are shown as the reason in the service's details.
-- Home: tapping a service tile opens a pop-up with its status and address (with copy), and icon buttons for the web page, start / stop, restart, logs and full details.
+What's new in 4.62.0
+- Downloads tab: switch between Transmission and aria2 at the top of the screen. Every download moves to the other engine with its files, in the same folder; paused ones stay paused and data already on the phone is checked instead of downloaded again. Speed limits, downloads at once, peers, the public trackers and the Radarr / Sonarr link move too, then the other engine stops.
+- With aria2 the Downloads tab lists, pauses, resumes, reorders and removes its downloads, adds magnets and links, and has its own speed and queue limits. The Home downloads bar counts aria2 too.
+- aria2 start fix: before starting, aria2 downloads any library it is still missing (an older libxml2 on the phone was taken for the one aria2 needs).
+- File organizing: an aria2 download that stopped with an error is no longer treated as finished, so a half file is never imported. After-import cleanup now also removes aria2 downloads that are in the library.
+- Settings > Download engine uses the same switch (downloads move with it).

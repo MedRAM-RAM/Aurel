@@ -94,6 +94,34 @@ object DownloadsModel {
         )
     }
 
+    /** One aria2 download as a list item (aria2 states mapped to Transmission's status codes). */
+    fun fromAria2(id: Int, a: com.jellyarr.app.services.Aria2Downloads.Item): DownloadItem {
+        val done = a.finished
+        val status = when (a.status) {
+            "active" -> if (done) 6 else DownloadItem.ST_DOWNLOADING
+            "waiting" -> DownloadItem.ST_DOWNLOAD_WAIT
+            else -> DownloadItem.ST_STOPPED
+        }
+        val left = (a.total - a.done).coerceAtLeast(0)
+        return DownloadItem(
+            id = id,
+            name = a.name,
+            status = status,
+            progress = if (a.total > 0) (a.done.toDouble() / a.total).coerceIn(0.0, 1.0) else 0.0,
+            size = a.total,
+            left = left,
+            rateDown = a.down,
+            rateUp = a.up,
+            eta = if (a.down > 0 && left > 0) left / a.down else -1,
+            hasError = a.status == "error",
+            errorText = a.errorMessage,
+            done = done,
+            queuePos = a.queuePos,
+            addedDate = 0,
+            ratio = 0.0,
+        )
+    }
+
     fun matches(i: DownloadItem, f: DFilter): Boolean = when (f) {
         DFilter.ALL -> true
         DFilter.ACTIVE -> i.state == DState.ACTIVE || i.state == DState.QUEUED

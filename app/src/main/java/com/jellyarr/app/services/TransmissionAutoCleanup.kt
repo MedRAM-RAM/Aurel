@@ -115,6 +115,30 @@ object TransmissionAutoCleanup {
             }
         }
 
+        // 1b. aria2 downloads (when aria2 is or was the engine): same rule, anywhere under Downloads
+        val aria2 = if (MediaServiceManager.getInstance()?.isPortOccupied(Aria2Rpc.PORT) == true) Aria2Downloads.list().orEmpty() else emptyList()
+        val downloadsRoot = msm.downloadsDir.absolutePath
+        for (d in aria2) {
+            torrentFiles.addAll(d.files)
+            if (!d.finished || d.isMetadataOnly || !under(File(d.dir).absolutePath, listOf(downloadsRoot))) continue
+            val videos = d.files.filter { isVideo(it) && File(it).let { f -> !f.exists() || f.length() >= MIN_VIDEO_BYTES } }
+            checked++
+            if (videos.isEmpty()) continue
+            val times = videos.map { imported[it] }
+            if (times.any { it == null }) continue
+            if (now - times.maxOf { it!! } < delay) continue
+            eligible++
+            eligibleBytes += d.total
+            if (dryRun) continue
+            if (Aria2Downloads.remove(d, true)) {
+                removed++
+                removedBytes += d.total
+                Log.i(TAG, "Removed imported aria2 download with data: " + d.name)
+            } else {
+                failed++
+            }
+        }
+
         // 2. files Transmission does not know (removed torrents, files saved by hand) that are in the library
         for ((path, whenMs) in imported) {
             if (!under(path, roots) || path in torrentFiles) continue

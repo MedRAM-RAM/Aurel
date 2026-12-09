@@ -5,6 +5,7 @@ import android.widget.LinearLayout
 import com.jellyarr.app.I18n
 import com.jellyarr.app.UiKit
 import com.jellyarr.app.services.DownloadEngine
+import com.jellyarr.app.services.EngineSwitcher
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.services.TrackerList
 import com.jellyarr.app.settings.SettingsKit.Companion.buttonLabel
@@ -22,7 +23,7 @@ class DownloadEngineSettings(private val kit: SettingsKit) {
         card.addView(kit.subtitle("Torrent engine"))
         val status = kit.caption("", 4, 6)
         card.addView(kit.caption(I18n.tr(
-            "Only one engine runs at a time. Switching stops the other one and makes the new one the download client of Radarr and Sonarr. aria2 is experimental: install it first from Companion services.",
+            "Only one engine runs at a time. Switching moves every download with its files, the speed limits and the Radarr / Sonarr link to the new engine, then stops the other one. You can also switch from the top of the Downloads tab. aria2 is experimental: install it first from Companion services.",
         ), 2, 4))
         card.addView(status)
         val row = UiKit.row(act)
@@ -68,27 +69,15 @@ class DownloadEngineSettings(private val kit: SettingsKit) {
 
     private fun switchTo(engine: String, status: android.widget.TextView) {
         val mgr = MediaServiceManager.getInstance(act)
-        val svc = mgr.getService(engine)
-        if (svc == null || !svc.isInstalled) {
-            kit.toast(I18n.tr("Install it first from Companion services."), false)
-            return
-        }
+        if (engine == DownloadEngine.get(act) && mgr.isServiceRunning(engine)) return
         status.text = I18n.tr("Switching…")
         kit.runBg {
-            DownloadEngine.set(act, engine)
-            val old = DownloadEngine.other(engine)
-            if (mgr.isServiceRunning(old)) mgr.stopService(old)
-            for (i in 0 until 40) { if (!mgr.isPortOccupied(portOf(old))) break; Thread.sleep(500) }
-            mgr.startService(engine)
-            for (i in 0 until 60) { if (mgr.isPortOccupied(portOf(engine))) break; Thread.sleep(500) }
-            mgr.wireService(engine) { ok, msg ->
-                kit.ui {
-                    refreshStatus(status, mgr)
-                    kit.toast(if (ok) I18n.tr("Download engine switched.") else msg, false)
-                }
+            val r = EngineSwitcher.switchTo(act, engine) { msg -> kit.ui { status.text = I18n.tr(msg) } }
+            kit.ui {
+                refreshStatus(status, mgr)
+                kit.toast(I18n.tr(r.message), true)
             }
         }
     }
 
-    private fun portOf(engine: String) = if (engine == DownloadEngine.ARIA2) 6800 else 9091
 }

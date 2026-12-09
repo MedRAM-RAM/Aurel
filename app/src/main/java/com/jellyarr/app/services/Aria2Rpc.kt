@@ -32,25 +32,17 @@ object Aria2Rpc {
         }
     }
 
-    /** Paths (files and the torrent's own folder) of downloads that are active or waiting, so nothing half-done is imported. */
+    /**
+     * Paths (files and the torrent's own folder) of every download that is not finished: active, waiting, paused and
+     * stopped with an error, so nothing half-done is imported. A finished download is not listed.
+     */
     @JvmStatic
     fun unfinishedPaths(): List<String> {
         val out = ArrayList<String>()
-        val keys = JSONArray(listOf("dir", "files", "bittorrent"))
-        val lists = listOf(
-            call("aria2.tellActive", JSONArray().put(keys), 4000),
-            call("aria2.tellWaiting", JSONArray().put(0).put(200).put(keys), 4000),
-        )
-        for (l in lists) {
-            val arr = l as? JSONArray ?: continue
-            for (i in 0 until arr.length()) {
-                val d = arr.optJSONObject(i) ?: continue
-                val dir = d.optString("dir")
-                val name = d.optJSONObject("bittorrent")?.optJSONObject("info")?.optString("name").orEmpty()
-                if (dir.isNotEmpty() && name.isNotEmpty()) out.add(File(dir, name).absolutePath)
-                val files = d.optJSONArray("files") ?: continue
-                for (j in 0 until files.length()) files.optJSONObject(j)?.optString("path")?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
-            }
+        for (d in Aria2Downloads.list() ?: return out) {
+            if (d.finished || d.isMetadataOnly) continue
+            if (d.dir.isNotEmpty() && d.name.isNotEmpty()) out.add(File(d.dir, d.name).absolutePath)
+            out.addAll(d.files)
         }
         return out
     }
