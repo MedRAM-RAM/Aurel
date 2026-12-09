@@ -34,6 +34,8 @@ class HomeTab(private val act: Activity, private val host: Host) {
         fun controller(): JellyfinController?
         fun isMediaStackEnabled(): Boolean
         fun selectTab(tab: Int)
+        /** Settings > Addons. */
+        fun openAddons()
         fun startServer()
         fun stopServer()
         fun showReinstall()
@@ -98,6 +100,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
                 act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) SideDrawer.TAB_TRANSMISSION else 2) }
             }
             override fun openMedia() { act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) 1 else 0) } }
+            override fun openAddons() { act.runOnUiThread { host.openAddons() } }
         }).also { dashboard = it }
         layout.addView(d.view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 

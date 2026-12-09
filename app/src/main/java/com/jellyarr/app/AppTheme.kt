@@ -12,9 +12,9 @@ import kotlin.math.pow
 /**
  * Single source of truth for every colour in the app (Material 3 style colour roles).
  *
- * The "control center" look (4.2.0): a deep navy ground, slightly lighter navy cards with a hairline, a sky-blue
- * accent and green / amber / red for state. Modes: System / Light / Dark (navy) / AMOLED (near-black navy).
- * Accent: 8 presets, or Material You "Dynamic" (wallpaper colours, Android 12+).
+ * Styles: "Control room" (4.37.0, the default: graphite ground, hairline cards, signal-amber accent) and "Navy"
+ * (the 4.2.0 control-center look). Modes: System / Light / Dark / AMOLED. Accent: 9 presets, or Material You
+ * "Dynamic" (wallpaper colours, Android 12+). Corners (sharp / soft / round) and contrast are user choices too.
  *
  * Views bake colours when they are created, so a theme change recreates the activity (Settings > Appearance).
  */
@@ -31,20 +31,40 @@ object AppTheme {
     private const val PREFS = "fishbowl_settings"
     private const val KEY_MODE = "theme_mode"
     private const val KEY_ACCENT = "theme_accent"
+    private const val KEY_STYLE = "theme_style"
+    private const val KEY_CORNERS = "theme_corners"
+    private const val KEY_CONTRAST = "theme_contrast"
+
+    const val STYLE_CONTROL = 0
+    const val STYLE_NAVY = 1
+    @JvmField val STYLE_NAMES = arrayOf("Control room", "Navy")
+
+    const val CORNERS_SHARP = 0
+    const val CORNERS_SOFT = 1
+    const val CORNERS_ROUND = 2
+    @JvmField val CORNER_NAMES = arrayOf("Sharp", "Soft", "Round")
+    /** How much of the designed radius is drawn for each corner choice. */
+    private val CORNER_SCALE = floatArrayOf(0.25f, 0.5f, 1f)
+
+    /** Accent used until the user picks one: the control-room signal amber. */
+    const val ACCENT_SIGNAL = 8
 
     @JvmField
-    val ACCENT_NAMES = arrayOf("Sky", "Violet", "Emerald", "Amber", "Rose", "Orange", "Teal", "Indigo")
+    val ACCENT_NAMES = arrayOf("Sky", "Violet", "Emerald", "Amber", "Rose", "Orange", "Teal", "Indigo", "Signal")
     private val ACCENT_DARK = intArrayOf(
         0xFF38BDF8.toInt(), 0xFFA78BFA.toInt(), 0xFF34D399.toInt(), 0xFFFBBF24.toInt(),
-        0xFFFB7185.toInt(), 0xFFFB923C.toInt(), 0xFF2DD4BF.toInt(), 0xFF818CF8.toInt(),
+        0xFFFB7185.toInt(), 0xFFFB923C.toInt(), 0xFF2DD4BF.toInt(), 0xFF818CF8.toInt(), 0xFFF5B84B.toInt(),
     )
     private val ACCENT_LIGHT = intArrayOf(
         0xFF0369A1.toInt(), 0xFF6D28D9.toInt(), 0xFF047857.toInt(), 0xFFB45309.toInt(),
-        0xFFBE123C.toInt(), 0xFFC2410C.toInt(), 0xFF0F766E.toInt(), 0xFF4338CA.toInt(),
+        0xFFBE123C.toInt(), 0xFFC2410C.toInt(), 0xFF0F766E.toInt(), 0xFF4338CA.toInt(), 0xFF9A6200.toInt(),
     )
 
     private var mode = MODE_DARK
-    private var accentIndex = 0
+    private var accentIndex = ACCENT_SIGNAL
+    private var style = STYLE_CONTROL
+    private var corners = CORNERS_SOFT
+    private var highContrast = false
     private var dark = true
     private var initialized = false
 
@@ -62,9 +82,12 @@ object AppTheme {
         val app = ctx.applicationContext ?: ctx
         val sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         mode = sp.getInt(KEY_MODE, MODE_DARK).let { if (it < MODE_SYSTEM || it > MODE_AMOLED) MODE_DARK else it }
-        accentIndex = sp.getInt(KEY_ACCENT, 0)
-        if (accentIndex == ACCENT_DYNAMIC && !isDynamicAvailable()) accentIndex = 0
-        if (accentIndex < ACCENT_DYNAMIC || accentIndex >= ACCENT_NAMES.size) accentIndex = 0
+        accentIndex = sp.getInt(KEY_ACCENT, ACCENT_SIGNAL)
+        if (accentIndex == ACCENT_DYNAMIC && !isDynamicAvailable()) accentIndex = ACCENT_SIGNAL
+        if (accentIndex < ACCENT_DYNAMIC || accentIndex >= ACCENT_NAMES.size) accentIndex = ACCENT_SIGNAL
+        style = sp.getInt(KEY_STYLE, STYLE_CONTROL).let { if (it == STYLE_NAVY) STYLE_NAVY else STYLE_CONTROL }
+        corners = sp.getInt(KEY_CORNERS, CORNERS_SOFT).coerceIn(CORNERS_SHARP, CORNERS_ROUND)
+        highContrast = sp.getBoolean(KEY_CONTRAST, false)
         dark = when (mode) {
             MODE_LIGHT -> false
             // Application resources carry the real system setting; an Activity may already hold an AppCompat override.
@@ -78,7 +101,7 @@ object AppTheme {
     private fun ensure() {
         if (!initialized) {
             mode = MODE_DARK
-            accentIndex = 0
+            accentIndex = ACCENT_SIGNAL
             dark = true
             build(null)
             initialized = true
@@ -115,6 +138,43 @@ object AppTheme {
         init(ctx)
     }
 
+    @JvmStatic fun getStyle(): Int { ensure(); return style }
+    @JvmStatic fun getCorners(): Int { ensure(); return corners }
+    @JvmStatic fun isHighContrast(): Boolean { ensure(); return highContrast }
+
+    /** Multiplier for designed corner radii (pills and circles are never scaled). */
+    @JvmStatic fun cornerScale(): Float { ensure(); return CORNER_SCALE[corners] }
+
+    /** [designedDp] scaled for the chosen corners, in dp. */
+    @JvmStatic fun radius(designedDp: Float): Float = designedDp * cornerScale()
+
+    @JvmStatic
+    fun setStyle(ctx: Context, v: Int) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_STYLE, v).apply()
+        init(ctx)
+    }
+
+    @JvmStatic
+    fun setCorners(ctx: Context, v: Int) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_CORNERS, v).apply()
+        init(ctx)
+    }
+
+    @JvmStatic
+    fun setHighContrast(ctx: Context, on: Boolean) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CONTRAST, on).apply()
+        init(ctx)
+    }
+
+    /** Back to the shipped look: control room, dark, signal accent, soft corners, normal contrast. */
+    @JvmStatic
+    fun resetAll(ctx: Context) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_MODE, MODE_DARK).putInt(KEY_ACCENT, ACCENT_SIGNAL).putInt(KEY_STYLE, STYLE_CONTROL)
+            .putInt(KEY_CORNERS, CORNERS_SOFT).putBoolean(KEY_CONTRAST, false).apply()
+        init(ctx)
+    }
+
     /** Preview colour shown on the accent picker swatch for the current dark/light state. */
     @JvmStatic
     fun accentPreview(ctx: Context, index: Int): Int {
@@ -122,7 +182,7 @@ object AppTheme {
             if (isDynamicAvailable()) {
                 try { return Dyn.accentPreview(ctx, dark) } catch (_: Throwable) {}
             }
-            return ACCENT_DARK[0]
+            return ACCENT_DARK[ACCENT_SIGNAL]
         }
         return if (dark) ACCENT_DARK[index] else ACCENT_LIGHT[index]
     }
@@ -131,6 +191,70 @@ object AppTheme {
 
     private fun build(ctx: Context?) {
         val amoled = mode == MODE_AMOLED
+        if (style == STYLE_NAVY) navy(amoled) else control(amoled)
+        if (highContrast) {
+            textSecondary = mix(textSecondary, text, 0.55f)
+            textMuted = mix(textMuted, text, 0.45f)
+            outline = outlineStrong
+            outlineStrong = mix(outlineStrong, text, 0.35f)
+        }
+        var usedDynamic = false
+        if (accentIndex == ACCENT_DYNAMIC && ctx != null && isDynamicAvailable()) {
+            try {
+                val d = Dyn.palette(ctx, dark, amoled)
+                bg = d[0]; card = d[1]; inner = d[2]; outline = d[3]; outlineStrong = d[4]
+                text = d[5]; textSecondary = d[6]; textMuted = d[7]
+                accent = d[8]; accentContainer = d[9]; onAccentContainer = d[10]
+                usedDynamic = true
+            } catch (_: Throwable) {
+                usedDynamic = false
+            }
+        }
+        if (!usedDynamic) {
+            val idx = if (accentIndex < 0) ACCENT_SIGNAL else accentIndex
+            accent = if (dark) ACCENT_DARK[idx] else ACCENT_LIGHT[idx]
+            if (dark) {
+                accentContainer = mix(card, accent, 0.20f)
+                onAccentContainer = mix(accent, 0xFFFFFFFF.toInt(), 0.45f)
+            } else {
+                accentContainer = mix(0xFFFFFFFF.toInt(), accent, 0.14f)
+                onAccentContainer = mix(accent, 0xFF000000.toInt(), 0.40f)
+            }
+        }
+        onAccent = contrastOn(accent)
+    }
+
+    /** Graphite ground, hairline cards, neutral greys: the control-room look. */
+    private fun control(amoled: Boolean) {
+        if (dark) {
+            bg = if (amoled) 0xFF000000.toInt() else 0xFF0E1116.toInt()
+            card = if (amoled) 0xFF0B0E12.toInt() else 0xFF161B22.toInt()
+            inner = if (amoled) 0xFF14181E.toInt() else 0xFF1E242C.toInt()
+            outline = if (amoled) 0xFF1F252D.toInt() else 0xFF29313B.toInt()
+            outlineStrong = 0xFF3D4753.toInt()
+            text = 0xFFE6EDF3.toInt()
+            textSecondary = 0xFFBAC4CE.toInt()
+            textMuted = 0xFF9AA7B5.toInt()
+            success = 0xFF3FB950.toInt()
+            warning = 0xFFE3B341.toInt()
+            danger = 0xFFF85149.toInt()
+        } else {
+            bg = 0xFFF5F6F8.toInt()
+            card = 0xFFFFFFFF.toInt()
+            inner = 0xFFEEF0F3.toInt()
+            outline = 0xFFD8DDE3.toInt()
+            outlineStrong = 0xFFB4BCC6.toInt()
+            text = 0xFF1A1F24.toInt()
+            textSecondary = 0xFF3F4650.toInt()
+            textMuted = 0xFF5A6370.toInt()
+            success = 0xFF1A7F37.toInt()
+            warning = 0xFF9A6200.toInt()
+            danger = 0xFFCF222E.toInt()
+        }
+    }
+
+    /** The 4.2.0 navy control-center look. */
+    private fun navy(amoled: Boolean) {
         if (dark) {
             bg = if (amoled) 0xFF04070D.toInt() else 0xFF0B1220.toInt()
             card = if (amoled) 0xFF0B1220.toInt() else 0xFF131C2E.toInt()
@@ -156,30 +280,6 @@ object AppTheme {
             warning = 0xFFB45309.toInt()
             danger = 0xFFDC2626.toInt()
         }
-        var usedDynamic = false
-        if (accentIndex == ACCENT_DYNAMIC && ctx != null && isDynamicAvailable()) {
-            try {
-                val d = Dyn.palette(ctx, dark, amoled)
-                bg = d[0]; card = d[1]; inner = d[2]; outline = d[3]; outlineStrong = d[4]
-                text = d[5]; textSecondary = d[6]; textMuted = d[7]
-                accent = d[8]; accentContainer = d[9]; onAccentContainer = d[10]
-                usedDynamic = true
-            } catch (_: Throwable) {
-                usedDynamic = false
-            }
-        }
-        if (!usedDynamic) {
-            val idx = max(accentIndex, 0)
-            accent = if (dark) ACCENT_DARK[idx] else ACCENT_LIGHT[idx]
-            if (dark) {
-                accentContainer = mix(card, accent, 0.20f)
-                onAccentContainer = mix(accent, 0xFFFFFFFF.toInt(), 0.45f)
-            } else {
-                accentContainer = mix(0xFFFFFFFF.toInt(), accent, 0.14f)
-                onAccentContainer = mix(accent, 0xFF000000.toInt(), 0.40f)
-            }
-        }
-        onAccent = contrastOn(accent)
     }
 
     /** Wallpaper-derived colours via the Android 12 system palette resources. */

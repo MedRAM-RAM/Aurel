@@ -1,5 +1,6 @@
 package com.jellyarr.app.discover
 
+import com.jellyarr.app.ui.design.jxShape
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -152,7 +153,7 @@ private fun DiscoverTheme(content: @Composable () -> Unit) {
         surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
         outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
     )
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = com.jellyarr.app.ui.design.jxShapes(), content = content)
     }
 }
 
@@ -334,7 +335,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, openPage: (Boole
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(28.dp),
+                shape = jxShape(28),
                 colors = TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -482,7 +483,7 @@ private fun Hero(items: List<Title>, library: Library, adding: String?, onAction
         ) { page ->
             val t = items[page]
             Box(
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(jxShape(20))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClickLabel = tr("Details")) { onOpen(t) },
             ) {
@@ -547,7 +548,7 @@ private fun LatestRow(items: List<Title>, library: Library, posterW: androidx.co
 private fun HeroSkeleton() {
     Box(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .clip(jxShape(20)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
     )
 }
 
@@ -563,8 +564,8 @@ private fun ShelfSkeleton(title: String, posterW: androidx.compose.ui.unit.Dp) {
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(4) {
                 Column(Modifier.width(posterW)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
-                    Box(Modifier.padding(top = 8.dp).fillMaxWidth(0.7f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(jxShape(12)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                    Box(Modifier.padding(top = 8.dp).fillMaxWidth(0.7f).height(10.dp).clip(jxShape(5)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
                 }
             }
         }
@@ -620,8 +621,8 @@ private fun ShelfRow(title: String, items: List<Title>, library: Library, poster
 
 @Composable
 private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).semantics { contentDescription = t.name }.clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Column(modifier.clip(jxShape(12)).semantics { contentDescription = t.name }.clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(jxShape(12)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             AsyncImage(model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (state != null) {
                 Box(
@@ -655,7 +656,7 @@ private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Bool
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
             AsyncImage(
                 model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.width(92.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.width(92.dp).aspectRatio(2f / 3f).clip(jxShape(12)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
@@ -669,7 +670,7 @@ private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Bool
                 items(t.genres) { g ->
                     Text(
                         tr(g), style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        modifier = Modifier.clip(jxShape(8)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
@@ -701,7 +702,7 @@ private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Bool
         Button(
             onClick = onAction, enabled = !busy && (state == null || canOpen),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 52.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = jxShape(16),
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             else Icon(if (state == null) Icons.Filled.Add else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -743,7 +744,7 @@ private fun EpisodePicker(t: Title, lookup: JSONObject, onAdd: (Monitor, List<In
         Text(t.name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
         options.forEachIndexed { i, (_, label, help) ->
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(jxShape(14))
                     .background(if (choice == i) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                     .selectable(selected = choice == i, role = Role.RadioButton, onClick = { choice = i })
                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -776,7 +777,7 @@ private fun EpisodePicker(t: Title, lookup: JSONObject, onAdd: (Monitor, List<In
             onClick = { onAdd(options[choice].first, picked.sorted()) },
             enabled = options[choice].first != Monitor.PICKED || picked.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = jxShape(16),
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

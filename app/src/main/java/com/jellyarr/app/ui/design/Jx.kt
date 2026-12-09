@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -61,9 +62,18 @@ object Jx {
     val warn get() = Color(AppTheme.warning())
     val bad get() = Color(AppTheme.danger())
 
-    val R_CARD = 20.dp
-    val R_ROW = 12.dp
+    /** Card and row radii, scaled by the user's corner choice. */
+    val R_CARD get() = AppTheme.radius(16f).dp
+    val R_ROW get() = AppTheme.radius(12f).dp
 }
+
+/** A rounded shape of [designedDp], scaled by Settings > Appearance > Corners. */
+fun jxShape(designedDp: Int): RoundedCornerShape = RoundedCornerShape(AppTheme.radius(designedDp.toFloat()).dp)
+
+/** Material 3 shape scale following the corner choice. */
+fun jxShapes(): Shapes = Shapes(
+    extraSmall = jxShape(4), small = jxShape(8), medium = jxShape(12), large = jxShape(16), extraLarge = jxShape(28),
+)
 
 fun tr(s: String): String = I18n.tr(s) ?: s
 
@@ -90,7 +100,7 @@ fun JxTheme(content: @Composable () -> Unit) {
         surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
         outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
     )
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = jxShapes(), content = content)
     }
 }
 
@@ -115,7 +125,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, action: String? = 
         if (action != null && onAction != null) {
             Text(
                 action, color = Jx.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onAction)
+                modifier = Modifier.clip(jxShape(8)).clickable(role = Role.Button, onClick = onAction)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
@@ -200,7 +210,7 @@ fun JxDivider(modifier: Modifier = Modifier) {
 /** A small rounded square holding an icon or a letter, tinted. */
 @Composable
 fun IconTile(size: Dp = 36.dp, color: Color = Jx.accentSoft, content: @Composable () -> Unit) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(color), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.size(size).clip(jxShape(10)).background(color), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
@@ -211,7 +221,7 @@ fun Caption(text: String, color: Color = Jx.muted, size: TextUnit = 12.sp, modif
 /** Segmented tabs (Settings). */
 @Composable
 fun SegmentedTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = jxShape(14)
     Row(
         modifier.fillMaxWidth().clip(shape).background(Jx.card).border(1.dp, Jx.line, shape).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -219,7 +229,7 @@ fun SegmentedTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, 
         labels.forEachIndexed { i, l ->
             val sel = i == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (sel) Jx.accentSoft else Color.Transparent)
+                Modifier.weight(1f).clip(jxShape(10)).background(if (sel) Jx.accentSoft else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(i) }.padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {

@@ -1,5 +1,6 @@
 package com.jellyarr.app.ui.shell
 
+import com.jellyarr.app.ui.design.jxShape
 import android.app.Activity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -81,7 +82,7 @@ class DrawerMenu(act: Activity, private val onSelect: (Int) -> Unit) {
 private fun Drawer(items: List<DrawerMenu.Item>, selected: Int, footer: String, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(Jx.accent), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(38.dp).clip(jxShape(11)).background(Jx.accent), contentAlignment = Alignment.Center) {
                 Image(
                     painterResource(R.drawable.ic_jellyarr_logo), contentDescription = null,
                     colorFilter = ColorFilter.tint(Jx.onAccent), modifier = Modifier.size(24.dp),

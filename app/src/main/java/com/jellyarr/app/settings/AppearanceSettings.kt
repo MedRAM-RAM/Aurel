@@ -16,19 +16,24 @@ import com.jellyarr.app.UiStyle
 import com.jellyarr.app.ui.Widgets
 
 /**
- * Settings > Appearance: language, theme mode and accent colour. A change recolours the visible views in place
- * ([restartForTheme] -> Retheme), so nothing is rebuilt and the switch is instant.
+ * Settings > Appearance: language, style, theme mode, accent colour, corners and contrast. A colour change recolours
+ * the visible views in place ([restartForTheme] -> Retheme); a corner change rebuilds the screen, since shapes are
+ * drawn when views are made.
  */
 class AppearanceSettings(private val kit: SettingsKit, private val restartForTheme: Runnable) {
     private val act = kit.act
     private val modeButtons = ArrayList<TextView>()
     private val swatches = ArrayList<Pair<Int, FrameLayout>>()
+    private val styleButtons = ArrayList<TextView>()
+    private val cornerButtons = ArrayList<TextView>()
 
     private fun dp(v: Int) = kit.dp(v)
 
     fun build(): View {
         modeButtons.clear()
         swatches.clear()
+        styleButtons.clear()
+        cornerButtons.clear()
         val section = UiKit.column(act)
 
         section.addView(kit.sectionHeader("LANGUAGE"))
@@ -46,10 +51,23 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
                     act.recreate()
                 }
             }
-            langRow.addView(chip, LinearLayout.LayoutParams(0, dp(40), 1f).apply { if (i > 0) marginStart = dp(6) })
+            langRow.addView(chip, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) marginStart = dp(6) })
         }
         langCard.addView(langRow)
         section.addView(langCard)
+
+        section.addView(kit.sectionHeader("STYLE"))
+        val styleCard = kit.sectionCard()
+        styleCard.addView(segmentRow(AppTheme.STYLE_NAMES, styleButtons) { i ->
+            if (i != AppTheme.getStyle()) {
+                AppTheme.setStyle(act, i)
+                restartForTheme.run()
+                paint()
+            }
+        })
+        styleCard.addView(UiKit.caption(act, I18n.tr("Control room: graphite and hairlines. Navy: the earlier deep-blue look.")),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        section.addView(styleCard)
 
         section.addView(kit.sectionHeader("THEME"))
         val card = kit.sectionCard()
@@ -64,7 +82,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
                 }
             }
             modeButtons.add(b)
-            modeRow.addView(b, LinearLayout.LayoutParams(0, dp(40), 1f).apply { if (i > 0) marginStart = dp(6) })
+            modeRow.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) marginStart = dp(6) })
         }
         card.addView(modeRow)
 
@@ -90,16 +108,44 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         card.addView(accentRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         section.addView(card)
 
+        section.addView(kit.sectionHeader("SHAPE & CONTRAST"))
+        val shapeCard = kit.sectionCard()
+        shapeCard.addView(UiKit.text(act, I18n.tr("Corners"), 13.5f, AppTheme.text(), UiKit.BOLD),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        shapeCard.addView(segmentRow(AppTheme.CORNER_NAMES, cornerButtons) { i ->
+            if (i != AppTheme.getCorners()) {
+                AppTheme.setCorners(act, i)
+                act.recreate()
+            }
+        })
+        shapeCard.addView(kit.switchRow("High contrast", "Brighter secondary text and stronger outlines", AppTheme.isHighContrast()) { _, on ->
+            if (on != AppTheme.isHighContrast()) {
+                AppTheme.setHighContrast(act, on)
+                restartForTheme.run()
+                paint()
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        section.addView(shapeCard)
+
         val reset = Widgets.button(act, "RESET TO DEFAULT", AppTheme.card(), AppTheme.textSecondary())
         reset.setOnClickListener {
-            AppTheme.setAccent(act, 0)
-            AppTheme.setMode(act, AppTheme.MODE_AMOLED)
-            restartForTheme.run()
-            paint()
+            AppTheme.resetAll(act)
+            act.recreate()
         }
-        section.addView(reset, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(4) })
+        section.addView(reset, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(4) })
         paint()
         return section
+    }
+
+    private fun segmentRow(labels: Array<String>, into: MutableList<TextView>, pick: (Int) -> Unit): View {
+        val row = UiKit.row(act)
+        labels.forEachIndexed { i, label ->
+            val b = segment(label)
+            b.setOnClickListener { pick(i) }
+            into.add(b)
+            row.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) marginStart = dp(6) })
+        }
+        return row
     }
 
     private fun segment(label: String) = TextView(act).apply {
@@ -120,6 +166,13 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
             b.background = UiKit.shape(act, if (sel) AppTheme.accentContainer() else AppTheme.inner(), 0, 12)
             b.setTextColor(if (sel) AppTheme.onAccentContainer() else AppTheme.textSecondary())
         }
+        fun mark(list: List<TextView>, chosen: Int) = list.forEachIndexed { i, b ->
+            val sel = i == chosen
+            b.background = UiKit.shape(act, if (sel) AppTheme.accentContainer() else AppTheme.inner(), 0, 12)
+            b.setTextColor(if (sel) AppTheme.onAccentContainer() else AppTheme.textSecondary())
+        }
+        mark(styleButtons, AppTheme.getStyle())
+        mark(cornerButtons, AppTheme.getCorners())
         val current = AppTheme.getAccentIndex()
         swatches.forEach { (id, dot) ->
             val color = AppTheme.accentPreview(act, id)
@@ -146,7 +199,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         private val MODE_LABELS = arrayOf("System", "Light", "Dark", "AMOLED")
         private val MODE_VALUES = intArrayOf(AppTheme.MODE_SYSTEM, AppTheme.MODE_LIGHT, AppTheme.MODE_DARK, AppTheme.MODE_AMOLED)
 
-        /** "Dark · Teal": the summary shown on the Appearance menu row. */
+        /** "Control room · Dark · Signal": the summary shown on the Appearance menu row. */
         @JvmStatic
         fun summary(c: Context): String {
             val m = AppTheme.getMode(c)
@@ -154,7 +207,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
             val mode = if (i >= 0) MODE_LABELS[i] else "AMOLED"
             val a = AppTheme.getAccentIndex()
             val accent = if (a == AppTheme.ACCENT_DYNAMIC) "Dynamic" else AppTheme.ACCENT_NAMES[a]
-            return I18n.tr(mode) + " · " + I18n.tr(accent)
+            return I18n.tr(AppTheme.STYLE_NAMES[AppTheme.getStyle()]) + " · " + I18n.tr(mode) + " · " + I18n.tr(accent)
         }
     }
 }

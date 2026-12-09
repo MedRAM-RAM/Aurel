@@ -65,7 +65,8 @@ object UiKit {
     fun shape(c: Context, fill: Int, stroke: Int, radiusDp: Int): GradientDrawable {
         val g = ThemedGradient()
         g.setColor(fill)
-        g.cornerRadius = (if (radiusDp >= R_PILL) dpi(c, 200) else dpi(c, radiusDp)).toFloat()
+        // Corners follow Settings > Appearance > Corners; pills stay pills.
+        g.cornerRadius = (if (radiusDp >= R_PILL) dpi(c, 200) else dp(c, AppTheme.radius(radiusDp.toFloat()))).toFloat()
         if (stroke != 0) g.setStroke(maxOf(1, dpi(c, 1)), stroke)
         return g
     }

@@ -70,7 +70,7 @@ object Widgets {
     /** Button shape shared with UiKit: 12dp radius, ripple masked to the full shape (outlined buttons included). */
     @JvmStatic
     fun buttonBackground(c: Context, fill: Int, stroke: Int, strokeWidthPx: Int, rippleColor: Int): Drawable {
-        val r = dp(c, UiKit.R_INNER).toFloat()
+        val r = UiKit.dp(c, AppTheme.radius(UiKit.R_INNER.toFloat())).toFloat()
         val shape = ThemedGradient().apply {
             setColor(fill)
             cornerRadius = r

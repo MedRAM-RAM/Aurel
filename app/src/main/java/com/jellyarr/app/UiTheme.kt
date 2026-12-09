@@ -18,10 +18,11 @@ object UiTheme {
     @JvmStatic
     fun normalizeRadius(px: Int, density: Float): Float {
         val dp = px / density
+        val s = AppTheme.cornerScale()
         return when {
-            dp >= 13 -> 16f * density
-            dp >= 9 -> 12f * density
-            dp >= 5 -> 8f * density
+            dp >= 13 -> 16f * density * s
+            dp >= 9 -> 12f * density * s
+            dp >= 5 -> 8f * density * s
             else -> px.toFloat()
         }
     }

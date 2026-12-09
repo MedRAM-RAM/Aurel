@@ -85,7 +85,7 @@ class SideDrawer(private val act: Activity, private val host: Host) {
     /** Card-coloured panel whose rounded corners and hairline face the content, in both LTR and RTL. */
     private fun background(): Drawable = ThemedGradient().apply {
         setColor(AppTheme.card())
-        val r = dp(20).toFloat()
+        val r = UiKit.dp(act, AppTheme.radius(20f)).toFloat()
         // corner order: top-left, top-right, bottom-right, bottom-left (x,y pairs)
         cornerRadii = if (rtl) floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r) else floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
         setStroke(dp(1), AppTheme.outline())

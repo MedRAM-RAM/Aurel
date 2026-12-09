@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.ComposeView
 import com.jellyarr.app.MediaStorageManager
 import com.termux.R
 import com.jellyarr.app.model.ServiceState
+import com.jellyarr.app.services.AddonManager
 import com.jellyarr.app.services.AutoImport
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.ui.design.Caption
@@ -67,9 +68,11 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         fun openService(id: String)
         fun openDownloads()
         fun openMedia()
+        /** Settings > Addons (the Stremio tile). */
+        fun openAddons()
     }
 
-    class Service(val id: String, val name: String, val icon: Int, val state: Int, val detail: String)
+    class Service(val id: String, val name: String, val icon: Int, val state: Int, val detail: String, val status: String? = null)
     class Snapshot(
         val storageUsed: Long = 0,
         val storageTotal: Long = 0,
@@ -148,6 +151,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
             val detail = if (state == 2) s.uptimeFormatted ?: "" else ""
             services.add(Service(id, s.displayName, icon, state, detail))
         }
+        stremioTile()?.let { services.add(it) }
         var downloads: DownloadTotals? = null
         if (services.any { it.id == "transmission" && it.state == 2 }) {
             try {
@@ -160,8 +164,21 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         return Snapshot(used, total, services, downloads, perf, AutoImport.pendingCount(act), AutoImport.status(), true)
     }
 
-    private companion object {
-        const val POLL_MS = 4000L
+    /** The Stremio & Nuvio addon as one more tile: running, stopped, or not installed (tap to add it). */
+    private fun stremioTile(): Service? = try {
+        val am = AddonManager.get(act)
+        val id = AddonManager.STREMIO
+        val installed = am.installedVersion(id) != null && !am.isRemoved(id)
+        val running = installed && am.addon(id)?.isRunning == true
+        Service(STREMIO_TILE, "Stremio", R.drawable.logo_stremio_addon, if (running) 2 else 0, "",
+            if (installed) null else "Add")
+    } catch (_: Throwable) {
+        null
+    }
+
+    companion object {
+        const val STREMIO_TILE = "stremio"
+        private const val POLL_MS = 4000L
     }
 }
 
@@ -313,22 +330,28 @@ private fun DownloadsBar(d: DownloadTotals, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Service tiles: three equal columns, every tile the same fixed size whatever the count, so a short last row keeps
+ * the same tile shape and lines up with the rows above.
+ */
 @Composable
 private fun ServiceGrid(services: List<HomeDashboard.Service>, host: HomeDashboard.Host) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         services.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { sv ->
-                    JxCard(Modifier.weight(1f), padding = 10.dp, onClick = { host.openService(sv.id) }) {
+                    val open = { if (sv.id == HomeDashboard.STREMIO_TILE) host.openAddons() else host.openService(sv.id) }
+                    JxCard(Modifier.weight(1f).height(84.dp), padding = 10.dp, onClick = open) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.weight(1f))
-                            StatusDot(stateColor(sv.state))
+                            StatusDot(if (sv.status != null) Jx.accent else stateColor(sv.state))
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.weight(1f))
                         Text(sv.name, color = Jx.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
-                        Caption(stateText(sv.state), size = 11.sp)
+                        Text(tr(sv.status ?: stateText(sv.state)), color = if (sv.status != null) Jx.accent else Jx.muted,
+                            fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
