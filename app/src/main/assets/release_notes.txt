@@ -1,5 +1,5 @@
-What's new in 4.45.0
-- Sonarr and Radarr are rebuilt with the same parts as the Downloads tab: the summary card, the search field with round buttons, the joined filter bar, and one card per title with a coloured status line and progress bar.
-- Series and movie pages, seasons, episodes, calendar, queue, history, wanted and system use the same cards; dialogs are bottom sheets like in Downloads.
-- Numbers, sizes and speeds no longer come out reversed in Arabic ("885 MB / 1.98 GB").
-- English overviews keep their punctuation in the right place in Arabic.
+What's new in 4.46.0
+- The Jellyfin library and Prowlarr use the same design as the Downloads tab: summary card, search with round buttons, joined filter bar and one card per item.
+- Library: movies, series, seasons and episodes with a watched tag, grid or list, recently watched, auto-delete settings and the Jellyfin sign-in form, all in the new cards. Delete asks in a bottom sheet.
+- Prowlarr: indexers (with Test all), search with categories and sort, apps, statistics, history and system in the new cards. Adding and editing an indexer opens as a bottom sheet.
+- Arabic: new labels are translated.
