@@ -1,4 +1,3 @@
-What's new in 4.39.0
-- The Transmission screen in the menu now has the same look as the Downloads tab: the title is in the top bar, followed by one status line (version, speeds, refresh) and Speed / Settings tabs in the same squared style.
-- No more duplicates: the torrent list, search, filters and "Add Torrent" are only in the Downloads tab. The Transmission screen keeps what Downloads does not have: speed limits and statistics, and the daemon settings.
-- Adding a torrent from Downloads now returns to Downloads when it is done.
+What's new in 4.40.0
+- The Sonarr and Radarr screens in the menu now match the Downloads and Transmission screens: the title is in the top bar, then one status line with refresh, and the sections (Series or Movies, Calendar, Queue, History, Wanted, System) in the same squared tab style, scrolling sideways when they do not fit.
+- No more duplicate "add" dialogs: series and movies are added in Discover only. The "Discover" button at the top, and the empty list, open it.

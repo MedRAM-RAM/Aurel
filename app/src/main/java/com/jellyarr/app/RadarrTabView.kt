@@ -28,7 +28,7 @@ import java.util.TreeMap
 class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     activity, "Radarr", "Movies, downloads and releases",
     arrayOf("Movies", "Calendar", "Queue", "History", "Wanted", "System"),
-    "Radarr", "radarr", S_QUEUE,
+    "Radarr", "radarr", S_QUEUE, unified = true,
 ) {
 
     private companion object {
@@ -61,7 +61,7 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
 
     init {
         sortMode = prefs().getInt("sort", 0).coerceIn(0, SORTS.size - 1)
-        addHeaderAction("Add movie") { showAddDialog() }
+        addHeaderAction("Discover") { openDiscover?.run() }
         updateHeader()
     }
 
@@ -270,9 +270,16 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
             + " · " + F.tr(SORTS[sortMode]))
         rows.removeAllViews()
         if (list.isEmpty()) {
-            rows.addView(if (all.isEmpty())
-                UiKit.empty(act, F.tr("No movies yet"), F.tr("Tap Add movie to find a movie on TMDb and add it."))
-            else UiKit.empty(act, F.tr("No matches"), F.tr("Try another search or filter.")))
+            if (all.isEmpty()) {
+                val box = UiKit.column(act)
+                box.addView(UiKit.empty(act, F.tr("No movies yet"), F.tr("Find a movie in Discover and add it.")))
+                box.addView(UiKit.tonal(act, F.tr("Open Discover")) { openDiscover?.run() },
+                    LinearLayout.LayoutParams(-2, dp(42)).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        bottomMargin = dp(20)
+                    })
+                rows.addView(box, LinearLayout.LayoutParams(-1, -2))
+            } else rows.addView(UiKit.empty(act, F.tr("No matches"), F.tr("Try another search or filter.")))
             return
         }
         val card = listCard()
@@ -506,115 +513,6 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
             }, slow = true) { api -> api.deleteMovie(id, df, ex) }
         }
         s.show()
-    }
-
-    // ================================================================== add movie
-
-    private fun showAddDialog() {
-        showLookupSheet("Add movie", "Movie title", "Tip: tmdb:603 or imdb:tt0133093 finds an exact movie.",
-            { api, q -> api.lookup(q) }) { r, parent -> lookupRow(r, parent) }
-    }
-
-    private fun lookupRow(r: JSONObject, parent: Sheet): View {
-        val row = listRow()
-        row.setPadding(dp(2), dp(10), dp(2), dp(10))
-        row.gravity = Gravity.TOP
-        row.addView(poster(r, 40), posterLp(40))
-        val tx = UiKit.column(act)
-        tx.addView(rowTitle(titleYear(r)))
-        tx.addView(rowMeta(F.joinDot(F.runtime(r.optInt("runtime")), str(r, "studio"))))
-        val ov = str(r, "overview")
-        if (ov.isNotEmpty()) tx.addView(UiKit.caption(act, ov).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(2), 0, 0)
-        })
-        row.addView(tx, textLp())
-        val existing = r.optInt("id")
-        if (existing > 0) row.addView(UiKit.badge(act, F.tr("In library"), AppTheme.success()))
-        row.setOnClickListener {
-            if (debounce()) return@setOnClickListener
-            if (existing > 0) {
-                parent.dismiss()
-                openItem(existing)
-            } else showAddOptions(r, parent)
-        }
-        return row
-    }
-
-    private fun showAddOptions(lookup: JSONObject, parent: Sheet) {
-        val title = titleYear(lookup)
-        val s = Sheet("Add movie", title)
-        val form = UiKit.column(act)
-        form.addView(UiKit.loading(act, F.tr("Loading options…")))
-        s.add(form)
-        s.show()
-        async({ api ->
-            JSONObject().put("roots", api.rootFolders()).put("profiles", api.qualityProfiles())
-        }, { t ->
-            form.removeAllViews()
-            form.addView(inlineError(t))
-        }) { o ->
-            if (!s.isShowing) return@async
-            form.removeAllViews()
-            val roots = objects(o.optJSONArray("roots"))
-            val profiles = objects(o.optJSONArray("profiles"))
-            if (roots.isEmpty() || profiles.isEmpty()) {
-                form.addView(UiKit.error(act, F.tr(if (roots.isEmpty()) "No root folder" else "No quality profile"),
-                    F.tr(if (roots.isEmpty()) "Add a root folder in the System section first, then try again."
-                    else "Radarr has no quality profile. Create one in Radarr's web interface."), null, null))
-                return@async
-            }
-            val sp = prefs()
-            val rootPaths = roots.map { it.optString("path") }
-            val rootLabels = roots.map { rf ->
-                val free = rf.optLong("freeSpace")
-                rf.optString("path") + if (free > 0) "  ·  " + F.tf("{0} free", F.size(free)) else ""
-            }
-            // Remembered folder, else the Jellyarr Movies folder: the one Jellyfin reads and library auto-delete cleans.
-            var rootIdx = rootPaths.indexOf(sp.getString("root", ""))
-            if (rootIdx < 0) rootIdx = jellyarrRootIndex(rootPaths, true)
-            val selRoot = intArrayOf(rootIdx.coerceAtLeast(0))
-            val profIds = profiles.map { it.optInt("id") }
-            val selProf = intArrayOf(profIds.indexOf(sp.getInt("profile", -1)).coerceAtLeast(0))
-            val selAvail = intArrayOf(AVAIL_VALUES.indexOf(sp.getString("availability", "released")).let { if (it < 0) 2 else it })
-            pickField(form, "Root folder", rootLabels, selRoot, mono = true)
-            pickField(form, "Quality profile", profiles.map { it.optString("name") }, selProf)
-            pickField(form, "Minimum availability", AVAIL_LABELS.map { F.tr(it) }, selAvail)
-            val monitored = switchRow(form, "Monitored", "Search for it now and upgrade it later.", true)
-            val search = switchRow(form, "Start search now", "Look for a release right after adding.", true)
-            val err = UiKit.caption(act, "")
-            err.setTextColor(AppTheme.danger())
-            err.visibility = View.GONE
-            err.setPadding(0, dp(8), 0, 0)
-            form.addView(err)
-            var add: Button? = null
-            add = s.buttons("Add movie") {
-                val root0 = rootPaths[selRoot[0]]
-                val prof0 = profIds[selProf[0]]
-                val avail0 = AVAIL_VALUES[selAvail[0]]
-                val mon0 = monitored.isChecked
-                val search0 = search.isChecked && mon0
-                setBusy(add, true)
-                add?.text = F.tr("Adding…")
-                err.visibility = View.GONE
-                async({ api -> api.addMovie(lookup, root0, prof0, mon0, avail0, search0) }, { t ->
-                    setBusy(add, false)
-                    add?.text = F.tr("Add movie")
-                    err.text = errorText(t)
-                    err.visibility = View.VISIBLE
-                }, slow = true) { created ->
-                    prefs().edit().putString("root", root0).putInt("profile", prof0).putString("availability", avail0).apply()
-                    s.dismiss()
-                    parent.dismiss()
-                    movies = null
-                    toast(F.tf("{0} added", title))
-                    val nid = created.optInt("id")
-                    section = S_MOVIES
-                    if (nid > 0) openMovie(nid) else refresh()
-                }
-            }
-        }
     }
 
     // ================================================================== calendar

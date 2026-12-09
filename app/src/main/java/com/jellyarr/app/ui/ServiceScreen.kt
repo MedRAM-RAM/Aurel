@@ -136,15 +136,22 @@ abstract class ServiceScreen<A : Any>(
         }
 
         if (unified) {
+            // Up to four sections share the width; more scroll sideways, each cell as wide as its label.
+            val scrolling = sectionNames.size > 4
             val seg = UiKit.row(act)
             seg.setPadding(dp(16), 0, dp(16), dp(10))
             navChips = sectionNames.mapIndexed { i, name ->
                 UiKit.segment(act, F.tr(name), i == section).also { c ->
                     c.setOnClickListener { onChipTapped(i) }
-                    seg.addView(c, LinearLayout.LayoutParams(0, dp(40), 1f).also { if (i > 0) it.marginStart = dp(6) })
+                    val lp = if (scrolling) LinearLayout.LayoutParams(-2, dp(40)) else LinearLayout.LayoutParams(0, dp(40), 1f)
+                    if (i > 0) lp.marginStart = dp(6)
+                    if (scrolling) c.minimumWidth = dp(76)
+                    seg.addView(c, lp)
                 }
             }
-            if (sectionNames.size > 1) root.addView(seg, LinearLayout.LayoutParams(-1, -2))
+            if (sectionNames.size > 1) {
+                root.addView(if (scrolling) UiKit.chipScroller(act, seg) else seg, LinearLayout.LayoutParams(-1, -2))
+            }
         } else {
             val chips = UiKit.row(act)
             chips.setPadding(dp(16), 0, dp(16), dp(10))

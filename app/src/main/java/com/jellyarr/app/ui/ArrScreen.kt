@@ -6,7 +6,6 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -32,7 +31,8 @@ abstract class ArrScreen<A : Any>(
     private val serviceId: String,
     /** Index of the Queue section (polled while visible). */
     private val queueSection: Int,
-) : ServiceScreen<A>(act, title, subtitle, sections) {
+    unified: Boolean = false,
+) : ServiceScreen<A>(act, title, subtitle, sections, unified) {
 
     protected companion object {
         const val PAGE_SIZE = 40
@@ -75,16 +75,14 @@ abstract class ArrScreen<A : Any>(
             return Pair(local, remote)
         }
 
-        fun posterUrl(o: JSONObject): String? {
-            val (local, remote) = posterUrls(o)
-            return local.ifEmpty { remote }.ifEmpty { null }
-        }
-
         fun objects(arr: JSONArray?): List<JSONObject> =
             (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it) }
     }
 
     protected var page = 1
+
+    /** Set by the host: shows the Discover tab, the one place where series and movies are added. */
+    var openDiscover: Runnable? = null
     private var queueRows: LinearLayout? = null
     private var queueCount: TextView? = null
     private val queueHolders = HashMap<Int, QueueHolder>()
@@ -160,15 +158,6 @@ abstract class ArrScreen<A : Any>(
             if (b == null && local.isNotEmpty() && remote.isNotEmpty()) b = loadImage(api, remote, px)
             b
         }
-    }
-
-    /** Index of the app's own media folder (the one Jellyfin reads) in [paths], or -1. */
-    protected fun jellyarrRootIndex(paths: List<String>, movies: Boolean): Int = try {
-        val msm = com.jellyarr.app.MediaStorageManager.getInstance(act)
-        val dir = (if (movies) msm.moviesDir else msm.tvDir).absolutePath.trimEnd('/')
-        paths.indexOfFirst { it.trimEnd('/') == dir }
-    } catch (t: Throwable) {
-        -1
     }
 
     // ================================================================== queue (live, rows updated in place)
@@ -519,60 +508,6 @@ abstract class ArrScreen<A : Any>(
         actions.addView(grab, LinearLayout.LayoutParams(-2, dp(36)))
         box.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return box
-    }
-
-    // ================================================================== add dialog scaffold
-
-    /** Search sheet for adding a series / movie: [lookup] runs on submit, [row] renders each result. */
-    protected fun showLookupSheet(title: String, hint: String, tip: String?, lookup: (A, String) -> JSONArray,
-                                  row: (JSONObject, Sheet) -> View) {
-        val s = Sheet(title)
-        val bar = UiKit.row(act)
-        val term = UiKit.input(act, F.tr(hint))
-        term.imeOptions = EditorInfo.IME_ACTION_SEARCH
-        term.inputType = InputType.TYPE_CLASS_TEXT
-        bar.addView(term, LinearLayout.LayoutParams(0, -2, 1f))
-        val go = UiKit.primary(act, F.tr("Search"), null)
-        bar.addView(go, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        s.add(bar)
-        val results = UiKit.column(act)
-        if (tip != null) results.addView(UiKit.caption(act, F.tr(tip)).apply { setPadding(dp(2), dp(10), 0, 0) })
-        s.add(results, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        s.box.addView(UiKit.buttonRow(act, UiKit.outline(act, F.tr("Close")) { s.dismiss() }))
-        var seq = 0
-        val run = run@{
-            val q = term.text.toString().trim()
-            if (q.isEmpty() || !go.isEnabled) return@run
-            val my = ++seq
-            results.removeAllViews()
-            results.addView(UiKit.loading(act, F.tr("Searching…")))
-            setBusy(go, true)
-            async({ api -> lookup(api, q) }, { t ->
-                if (my != seq) return@async
-                setBusy(go, false)
-                results.removeAllViews()
-                results.addView(inlineError(t))
-            }, slow = true) { arr ->
-                if (my != seq || !s.isShowing) return@async
-                setBusy(go, false)
-                results.removeAllViews()
-                if (arr.length() == 0) {
-                    results.addView(UiKit.empty(act, F.tr("No results"), F.tr("Check the spelling or try the original title.")))
-                    return@async
-                }
-                objects(arr).take(30).forEachIndexed { i, r ->
-                    if (i > 0) results.addView(separator(0))
-                    results.addView(row(r, s), LinearLayout.LayoutParams(-1, -2))
-                }
-            }
-        }
-        go.setOnClickListener { run() }
-        term.setOnEditorActionListener { _, _, _ ->
-            run()
-            true
-        }
-        s.show()
-        term.requestFocus()
     }
 
     // ================================================================== system section

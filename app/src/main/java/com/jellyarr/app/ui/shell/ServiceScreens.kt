@@ -48,6 +48,8 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         fun refreshDownloadCenter()
         /** Shows [tab]; Back from it returns to [returnTo]. */
         fun openFrom(tab: Int, returnTo: Int)
+        /** The Discover tab: where series and movies are added. */
+        fun openDiscover()
         /** A notification was tapped: show the screen it is about. */
         fun openNotice(kind: String)
         fun showInstall(svc: ManagedService)
@@ -86,8 +88,14 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         var v: View? = null
         when {
             tab == 5 && library == null -> { library = LibraryTabView(act); v = library!!.getView(); libraryV = v }
-            tab == 6 && sonarr == null -> { sonarr = SonarrTabView(act); v = sonarr!!.getView(); sonarrV = v }
-            tab == SideDrawer.TAB_RADARR && radarr == null -> { radarr = RadarrTabView(act); v = radarr!!.getView(); radarrV = v }
+            tab == 6 && sonarr == null -> {
+                sonarr = SonarrTabView(act).also { it.openDiscover = Runnable { host.openDiscover() } }
+                v = sonarr!!.getView(); sonarrV = v
+            }
+            tab == SideDrawer.TAB_RADARR && radarr == null -> {
+                radarr = RadarrTabView(act).also { it.openDiscover = Runnable { host.openDiscover() } }
+                v = radarr!!.getView(); radarrV = v
+            }
             tab == SideDrawer.TAB_TRANSMISSION && transmission == null -> {
                 transmission = TransmissionTabView(act).also {
                     it.setCenterView(host.buildDownloadCenter(), Runnable { host.refreshDownloadCenter() })
