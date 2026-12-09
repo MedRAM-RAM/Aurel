@@ -121,7 +121,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         if (sig != null && sig == lastSignature) return
         lastSignature = sig
         when (section) {
-            1 -> show(listOf(embed(libraries.view)))
+            1 -> show(listOf(libraries.block))
             2 -> show(listOf(tools.block))
             else -> showServices()
         }
