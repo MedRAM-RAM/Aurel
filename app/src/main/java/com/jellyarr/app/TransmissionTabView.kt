@@ -201,7 +201,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                 detailId = 0
                 detailData = null
                 refresh()
-            } else if (!silent || !failureShown) {
+            } else if (!silent || (detailData == null && !failureShown)) {
                 showFailure(e, "Could not load the torrent")
             }
         }) { t ->
