@@ -171,7 +171,7 @@ object TermuxPackages {
                 val f = File(lib, "libc++_shared.so")
                 f.exists() && (f.length() >= 1_400_000L || containsBytes(f, 2_097_152L, "_ZNSt6__ndk113__hash_memory"))
             }
-            "zlib" -> l("libz.so")
+            "zlib" -> l("libz.so") && l("libz.so.1")
             "openssl" -> l("libssl.so.3") || l("libcrypto.so.3")
             "c-ares" -> l("libcares.so")
             "libicu" -> {
@@ -189,7 +189,7 @@ object TermuxPackages {
             "7zip" -> File(bin, "7z").exists()
             "transmission" -> File(bin, "transmission-daemon").exists()
             "aria2" -> File(bin, "aria2c").exists()
-            "libxml2" -> l("libxml2.so")
+            "libxml2" -> l("libxml2.so.16")
             "libiconv" -> l("libiconv.so")
             "libandroid-glob" -> l("libandroid-glob.so")
             "libevent" -> l("libevent.so")

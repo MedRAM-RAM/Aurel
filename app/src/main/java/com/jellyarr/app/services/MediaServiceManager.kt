@@ -715,6 +715,12 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         if (target.exists()) makeExecutable(target)
                         pb = ProcessBuilder(target.absolutePath, "-f", "-g", configDir.absolutePath)
                     } else if ("aria2".equals(id, ignoreCase = true)) {
+                        try {
+                            val fixed = com.jellyarr.app.install.ServiceInstaller.ensureAria2Libs(appContext)
+                            if (fixed.isNotEmpty()) ms.appendLog("Installed missing aria2 libraries: " + fixed.joinToString(", "))
+                        } catch (t: Throwable) {
+                            ms.appendLog("Could not fetch aria2 libraries: " + t.message)
+                        }
                         ServiceConfig.writeAria2Conf(appContext)
                         if (target.exists()) makeExecutable(target)
                         pb = ProcessBuilder(target.absolutePath, "--conf-path=" + File(configDir, "aria2.conf").absolutePath)

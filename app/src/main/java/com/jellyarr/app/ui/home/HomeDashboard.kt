@@ -198,6 +198,11 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
             } catch (_: Throwable) {
             }
         }
+        if (downloads == null && services.any { it.id == "aria2" && it.state == 2 }) {
+            val ts = runCatching { com.jellyarr.app.services.Aria2Downloads.list() }.getOrNull().orEmpty()
+                .filter { !it.finished && !it.isMetadataOnly && it.status != "error" }
+            if (ts.isNotEmpty()) downloads = DownloadTotals.of(ts.map { Triple(it.total, (it.total - it.done).coerceAtLeast(0), it.down) })
+        }
         val perf = try { stats.sample() } catch (_: Throwable) { PerfSample() }
         return Snapshot(used, total, services, downloads, perf, AutoImport.pendingCount(act), AutoImport.status(), true)
     }
