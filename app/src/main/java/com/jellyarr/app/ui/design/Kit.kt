@@ -100,15 +100,19 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
 /** Round icon, a large monospace figure (with an optional second one) and a caption: the top card of a screen. */
 @Composable
 fun SummaryCard(icon: Int, value: String, second: String?, caption: String) {
-    JxCard(padding = 14.dp) {
+    // icon 0: no round icon and a smaller card
+    val small = icon == 0
+    JxCard(padding = if (small) 10.dp else 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
-                Glyph(icon, Jx.onAccentSoft, 26.dp)
+            if (!small) {
+                Box(Modifier.size(52.dp).clip(CircleShape).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
+                    Glyph(icon, Jx.onAccentSoft, 26.dp)
+                }
+                Spacer(Modifier.width(14.dp))
             }
-            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(value, color = Jx.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    Text(value, color = Jx.text, fontSize = if (small) 16.sp else 18.sp, fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!second.isNullOrEmpty()) Text(second, color = Jx.text2, fontSize = 18.sp, fontWeight = FontWeight.Medium,
                         fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -26,7 +26,7 @@ class DownloadsShots {
             item(1, "How.to.Rob.a.Bank.2026.1080p.WEBRip.AAC5.1.10bits.x265-Rapta.mkv", DownloadItem.ST_STOPPED, 0.43, 2_126_000_000),
             item(2, "Fjord (2026) [1080p] [WEBRip] [x265] [10bit] [YTS.GG - YTS.BZ]", DownloadItem.ST_DOWNLOADING, 0.24, 2_340_000_000, 3_400_000),
         )
-        val noop = DownloadsView.Actions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val noop = DownloadsView.Actions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         Shots.compose(act, "downloads") { DownloadsScreen(DownloadsView.State(items, loaded = true), DSort.QUEUE, noop, 0) }
     }
 }
