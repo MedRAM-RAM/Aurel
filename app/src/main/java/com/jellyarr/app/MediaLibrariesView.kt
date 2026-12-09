@@ -6,16 +6,49 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.View
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jellyarr.app.permissions.AppPermissionManager
+import com.jellyarr.app.ui.design.Caption
+import com.jellyarr.app.ui.design.Jx
+import com.jellyarr.app.ui.design.JxCard
+import com.jellyarr.app.ui.design.JxTheme
+import com.jellyarr.app.ui.design.PillButton
+import com.jellyarr.app.ui.design.PillStyle
+import com.jellyarr.app.ui.design.ProgressLine
+import com.jellyarr.app.ui.design.jxShape
+import com.jellyarr.app.ui.design.ltr
+import com.jellyarr.app.ui.design.tr
+import com.jellyarr.app.ui.page.Block
 import com.jellyarr.app.services.JellyfinLibraryClient
 import com.jellyarr.app.services.RadarrApi
 import com.jellyarr.app.services.SonarrApi
@@ -74,51 +107,30 @@ class MediaLibrariesView(private val act: Activity) {
         var sonarrUp = false
     }
 
-    private val root: LinearLayout = UiKit.card(act)
-    private val body: LinearLayout
-    private val refreshBtn: Button
     private val bg = Executors.newSingleThreadExecutor()
-    private var loading = false
+    private var loading by mutableStateOf(false)
     private var lastLoad = 0L
-    private var snap: Snapshot? = null
+    private var snap by mutableStateOf<Snapshot?>(null)
 
-    val view: View get() = root
+    /** The card for the Media tab. */
+    val block: Block get() = Block.Custom { Card() }
 
-    init {
-        val head = UiKit.row(act)
-        head.addView(UiKit.overline(act, I18n.tr("Media storage")), LinearLayout.LayoutParams(0, -2, 1f))
-        refreshBtn = UiKit.outline(act, I18n.tr("Refresh")) { refresh(true) }
-        refreshBtn.textSize = 12.5f
-        refreshBtn.setPadding(dp(12), 0, dp(12), 0)
-        head.addView(refreshBtn, LinearLayout.LayoutParams(-2, dp(32)))
-        root.addView(head)
-        body = UiKit.column(act)
-        root.addView(body, LinearLayout.LayoutParams(-1, -2))
-        body.addView(UiKit.loading(act, I18n.tr("Reading libraries…")))
-    }
+    /** The same card as a view, for the full-screen Media storage page. */
+    val view: View = ComposeView(act).apply { setContent { JxTheme { Card() } } }
 
     /** Reloads drives, libraries and folder sizes (at most every 30 s unless forced). */
     fun refresh(force: Boolean) {
         val now = System.currentTimeMillis()
         if (loading || (!force && snap != null && now - lastLoad < 30000)) return
         loading = true
-        refreshBtn.isEnabled = false
-        refreshBtn.alpha = 0.5f
-        if (snap == null) {
-            body.removeAllViews()
-            body.addView(UiKit.loading(act, I18n.tr("Reading libraries…")))
-        }
         try {
             bg.execute {
                 val s = load()
                 act.runOnUiThread {
                     loading = false
-                    refreshBtn.isEnabled = true
-                    refreshBtn.alpha = 1f
                     if (dead()) return@runOnUiThread
                     lastLoad = System.currentTimeMillis()
                     snap = s
-                    render(s)
                 }
             }
         } catch (e: RejectedExecutionException) {
@@ -220,112 +232,113 @@ class MediaLibrariesView(private val act: Activity) {
 
     // ------------------------------------------------------------------ rendering
 
-    private fun render(s: Snapshot) {
-        body.removeAllViews()
+    @Composable
+    private fun Card() {
+        val s = snap
+        JxCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Media storage"), color = Jx.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                PillButton(tr("Refresh"), { refresh(true) }, style = PillStyle.OUTLINE, enabled = !loading, compact = true)
+            }
+            if (s == null) {
+                Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Jx.accent)
+                    Spacer(Modifier.width(10.dp))
+                    Caption(tr("Reading libraries…"))
+                }
+            } else {
+                Body(s)
+            }
+        }
+    }
 
+    @Composable
+    private fun Body(s: Snapshot) {
         val perm = try { AppPermissionManager.isStorageGranted(act) } catch (ignored: Throwable) { true }
         if (!perm) {
-            body.addView(UiKit.error(act, I18n.tr("Storage access is off"),
-                I18n.tr("Jellyarr needs All files access to measure and move media."),
-                I18n.tr("Allow Access")) {
-                try { AppPermissionManager.requestStorage(act) } catch (t: Throwable) { toast(t.message.toString()) }
-            })
+            Column(Modifier.padding(top = 8.dp)) {
+                Text(tr("Storage access is off"), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Caption(tr("Jellyarr needs All files access to measure and move media."))
+                PillButton(tr("Allow Access"), {
+                    try { AppPermissionManager.requestStorage(act) } catch (t: Throwable) { toast(t.message.toString()) }
+                }, Modifier.padding(top = 8.dp), compact = true)
+            }
         }
 
         for (d in s.drives) {
-            val row = UiKit.column(act)
-            row.setPadding(0, dp(10), 0, dp(4))
-            val line = UiKit.row(act)
-            line.addView(UiKit.text(act, d.name, 14f, AppTheme.text(), UiKit.MEDIUM), LinearLayout.LayoutParams(0, -2, 1f))
-            line.addView(UiKit.caption(act, tf("{0} free of {1}", fmt(d.free), fmt(d.total))))
-            row.addView(line)
-            val used = if (d.total > 0) maxOf(0L, minOf(100L, 100 * (d.total - d.free) / d.total)).toInt() else 0
-            row.addView(UiKit.progress(act, used, if (used >= 95) AppTheme.danger() else if (used >= 85) AppTheme.warning() else AppTheme.accent()))
-            body.addView(row)
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(d.name, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Caption(tf("{0} free of {1}", fmt(d.free), fmt(d.total)))
+                }
+                val used = if (d.total > 0) (d.total - d.free).toFloat() / d.total else 0f
+                ProgressLine(used.coerceIn(0f, 1f), Modifier.padding(top = 6.dp),
+                    color = if (used >= 0.95f) Jx.bad else if (used >= 0.85f) Jx.warn else Jx.accent)
+            }
         }
 
         if (s.jellyfinError != null) {
-            val t = UiKit.caption(act, I18n.tr("Start Jellyfin to see its libraries.") + "\n" + s.jellyfinError)
-            t.setTextColor(AppTheme.warning())
-            t.setPadding(0, dp(12), 0, 0)
-            body.addView(t)
+            Caption(tr("Start Jellyfin to see its libraries.") + "\n" + s.jellyfinError, Jx.warn, modifier = Modifier.padding(top = 12.dp))
             return
         }
 
-        renderCategory(s, MOVIES, I18n.tr("Movies"))
-        renderCategory(s, TV, I18n.tr("TV Shows"))
+        Category(s, MOVIES, tr("Movies"))
+        Category(s, TV, tr("TV Shows"))
     }
 
-    private fun renderCategory(s: Snapshot, type: String, title: String) {
-        val h = UiKit.subtitle(act, title)
-        h.setPadding(0, dp(18), 0, dp(2))
-        body.addView(h)
+    @Composable
+    private fun Category(s: Snapshot, type: String, title: String) {
+        Text(title, color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp, bottom = 2.dp))
 
         val libs = s.libs.filter { it.type == type }
         val total = libs.sumOf { l -> l.locs.sumOf { it.bytes } }
         if (libs.isEmpty()) {
-            body.addView(UiKit.caption(act, I18n.tr("No Jellyfin library of this type yet.")))
-            val def = defaultFolder(type, null)
-            body.addView(UiKit.buttonRow(act, UiKit.tonal(act, I18n.tr(if (MOVIES == type) "Create Movies library" else "Create TV library")) {
-                confirmCreateLibrary(type, def)
-            }))
+            Caption(tr("No Jellyfin library of this type yet."))
+            PillButton(tr(if (MOVIES == type) "Create Movies library" else "Create TV library"),
+                { confirmCreateLibrary(type, defaultFolder(type, null)) }, Modifier.padding(top = 8.dp), compact = true)
         } else {
-            body.addView(UiKit.caption(act, tf("{0} in {1} libraries", fmt(total), libs.size)))
+            Caption(tf("{0} in {1} libraries", fmt(total), libs.size))
         }
 
         for (lib in libs) {
-            val libHead = UiKit.row(act)
-            libHead.setPadding(0, dp(12), 0, dp(2))
-            libHead.addView(UiKit.text(act, lib.name, 15f, AppTheme.text(), UiKit.BOLD), LinearLayout.LayoutParams(0, -2, 1f))
-            val add = UiKit.outline(act, I18n.tr("Add folder")) { showAddFolderDialog(lib) }
-            add.textSize = 12f
-            add.setPadding(dp(10), 0, dp(10), 0)
-            libHead.addView(add, LinearLayout.LayoutParams(-2, dp(30)))
-            body.addView(libHead)
-            if (lib.locs.isEmpty()) body.addView(UiKit.caption(act, I18n.tr("This library has no folder.")))
-            for (l in lib.locs) body.addView(locRow(lib, l))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(lib.name, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                PillButton(tr("Add folder"), { showAddFolderDialog(lib) }, style = PillStyle.OUTLINE, compact = true)
+            }
+            if (lib.locs.isEmpty()) Caption(tr("This library has no folder."))
+            for (l in lib.locs) LocRow(s, lib, l)
         }
 
         for (o in s.orphans) {
             if (o.type != type) continue
-            val warn = UiKit.inset(act)
-            warn.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
-            val t = UiKit.caption(act, tf("{0} saves into {1}, but no Jellyfin library shows this folder.", o.service, o.path))
-            t.setTextColor(AppTheme.warning())
-            warn.addView(t)
             val target = libs.firstOrNull()
-            val label = if (target == null) I18n.tr(if (MOVIES == type) "Create Movies library" else "Create TV library")
-            else tf("Add to {0}", target.name)
-            warn.addView(UiKit.buttonRow(act, UiKit.tonal(act, label) {
-                if (target == null) confirmCreateLibrary(type, o.path)
-                else libraryCall(I18n.tr("Folder added")) {
-                    JellyfinLibraryClient.addLibraryPath(act, target.name, o.path)
-                    JellyfinLibraryClient.refreshLibraries(act)
-                }
-            }))
-            body.addView(warn)
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
+                Caption(tf("{0} saves into {1}, but no Jellyfin library shows this folder.", o.service, o.path), Jx.warn)
+                PillButton(
+                    if (target == null) tr(if (MOVIES == type) "Create Movies library" else "Create TV library") else tf("Add to {0}", target.name),
+                    {
+                        if (target == null) confirmCreateLibrary(type, o.path)
+                        else libraryCall(I18n.tr("Folder added")) {
+                            JellyfinLibraryClient.addLibraryPath(act, target.name, o.path)
+                            JellyfinLibraryClient.refreshLibraries(act)
+                        }
+                    },
+                    Modifier.padding(top = 8.dp), compact = true,
+                )
+            }
         }
     }
 
-    private fun locRow(lib: Lib, l: Loc): View {
-        val row = UiKit.column(act)
-        row.setPadding(dp(8), dp(10), dp(8), dp(10))
-        row.background = UiKit.rowRipple(act)
-        row.isClickable = true
-        row.isFocusable = true
-
-        val path = UiKit.mono(act, l.path)
-        path.textSize = 12f
-        row.addView(path)
-
+    @Composable
+    private fun LocRow(s: Snapshot, lib: Lib, l: Loc) {
         val meta = StringBuilder()
-        var color = AppTheme.textMuted()
+        var color = Jx.muted
         if (l.missing) {
             meta.append(I18n.tr("Folder missing"))
-            color = AppTheme.danger()
+            color = Jx.bad
         } else if (l.noAccess) {
             meta.append(I18n.tr("No access"))
-            color = AppTheme.warning()
+            color = Jx.warn
         } else {
             meta.append(fmt(l.bytes)).append(" · ")
                 .append(if (l.truncated) "$MAX_COUNT+" else l.files.toString()).append(' ').append(I18n.tr("files"))
@@ -333,23 +346,21 @@ class MediaLibrariesView(private val act: Activity) {
         l.drive?.let { meta.append(" · ").append(it.name) }
         if (l.radarr) meta.append(" · Radarr")
         if (l.sonarr) meta.append(" · Sonarr")
-        val m = UiKit.caption(act, meta.toString())
-        m.setTextColor(color)
-        m.setPadding(0, dp(3), 0, 0)
-        row.addView(m)
 
-        snap?.takeIf { it.libs.isNotEmpty() }?.let { sn ->
-            val max = maxOf(1L, sn.libs.maxOf { x -> x.locs.maxOfOrNull { it.bytes } ?: 0L })
-            row.addView(UiKit.progress(act, (100 * l.bytes / max).toInt(), AppTheme.accent()))
+        Column(
+            Modifier.fillMaxWidth().clip(jxShape(12)).clickable { copy(l.path) }.padding(horizontal = 8.dp, vertical = 10.dp),
+        ) {
+            Text(ltr(l.path), color = Jx.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+            Caption(meta.toString(), color, modifier = Modifier.padding(top = 3.dp))
+            if (s.libs.isNotEmpty()) {
+                val max = maxOf(1L, s.libs.maxOf { x -> x.locs.maxOfOrNull { it.bytes } ?: 0L })
+                ProgressLine(l.bytes.toFloat() / max, Modifier.padding(top = 6.dp))
+            }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(tr("Move…"), { showMoveDialog(l) }, enabled = !l.missing && !l.noAccess, compact = true)
+                PillButton(tr("More"), { showLocMenu(lib, l) }, style = PillStyle.OUTLINE, compact = true)
+            }
         }
-
-        val move = UiKit.tonal(act, I18n.tr("Move…")) { showMoveDialog(l) }
-        move.isEnabled = !l.missing && !l.noAccess
-        move.alpha = if (move.isEnabled) 1f else 0.5f
-        val more = UiKit.outline(act, I18n.tr("More")) { showLocMenu(lib, l) }
-        row.addView(UiKit.buttonRow(act, move, more))
-        row.setOnClickListener { copy(l.path) }
-        return row
     }
 
     // ------------------------------------------------------------------ library actions
