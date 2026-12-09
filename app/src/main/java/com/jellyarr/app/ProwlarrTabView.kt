@@ -1,24 +1,23 @@
 package com.jellyarr.app
 
-import com.jellyarr.app.ui.shell.HeaderAction
-import com.termux.R
 import android.app.Activity
-import android.graphics.Typeface
-import android.text.Editable
-import android.text.InputType
-import android.text.TextUtils
-import android.text.TextWatcher
-import android.view.Gravity
-import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import com.jellyarr.app.services.ProwlarrApi
 import com.jellyarr.app.ui.F
-import com.jellyarr.app.ui.ServiceScreen
+import com.jellyarr.app.ui.design.PillStyle
+import com.jellyarr.app.ui.design.SearchField
+import com.jellyarr.app.ui.design.ltr
+import com.jellyarr.app.ui.page.Act
+import com.jellyarr.app.ui.page.Block
+import com.jellyarr.app.ui.page.IconAct
+import com.jellyarr.app.ui.page.MultiChoiceView
+import com.jellyarr.app.ui.page.PageScreen
+import com.jellyarr.app.ui.page.Tag
+import com.jellyarr.app.ui.page.Toolbar
+import com.jellyarr.app.ui.shell.HeaderAction
+import com.termux.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -29,9 +28,8 @@ import java.util.Locale
  * "Prowlarr" tab: indexers (health, test, edit, enable / disable, delete, add from the catalogue, test all), search
  * across every indexer (categories, sort) with grab, synced apps, statistics, history and system status.
  */
-class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
-    activity, "Prowlarr", "Indexers and search", arrayOf("Indexers", "Search", "Apps", "Stats", "History", "System"),
-    primaryCount = 2,
+class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
+    activity, arrayOf("Indexers", "Search", "Apps", "Stats", "History", "System"), primaryCount = 2,
 ) {
 
     private companion object {
@@ -41,8 +39,8 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         const val S_STATS = 3
         const val S_HISTORY = 4
         const val S_SYSTEM = 5
-        val IX_FILTERS = arrayOf("All", "Working", "Failing", "Disabled")
-        val CAT_NAMES = arrayOf("All", "Movies", "TV", "Audio", "Books", "Other")
+        val IX_FILTERS = listOf("All", "Working", "Failing", "Disabled")
+        val CAT_NAMES = listOf("All", "Movies", "TV", "Audio", "Books", "Other")
         val CAT_IDS = intArrayOf(0, 2000, 5000, 3000, 7000, 8000)
         val SEARCH_SORTS = listOf("Most seeders", "Newest", "Largest", "Smallest")
         const val PAGE_SIZE = 40
@@ -78,6 +76,8 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         /** History "data" keys are camelCase on current builds; accept PascalCase too. */
         fun dataStr(data: JSONObject?, key: String): String =
             s(data, key).ifEmpty { s(data, key.substring(0, 1).uppercase(Locale.ROOT) + key.substring(1)) }
+
+        fun num(v: Any): String = ltr(v.toString())
     }
 
     private var page = 1
@@ -89,19 +89,14 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
     private val names = HashMap<Int, String>()
     private var version: String? = null
     private var versionLoading = false
+    private var ixFilter = 0
 
     private var searchCat = 0
     private var searchSort = 0
     private var searchQuery = ""
     private var searchResults: JSONArray? = null
-    private var searchBox: LinearLayout? = null
-    private var searchButton: Button? = null
-
-    private var rowsBox: LinearLayout? = null
-    private var countView: TextView? = null
-
-    private var summaryBox: LinearLayout? = null
-    private var ixFilter = 0
+    private var searchError: String? = null
+    private var searching = false
 
     override fun headerActions(): List<HeaderAction> {
         val all = super.headerActions()
@@ -124,18 +119,9 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         page = 1
     }
 
-    override fun clearRefs() {
-        rowsBox = null
-        countView = null
-        summaryBox = null
-        searchBox = null
-        searchButton = null
-    }
-
     override fun onBack(): Boolean {
         if (section == S_HISTORY && page > 1) {
             page--
-            scroll.scrollTo(0, 0)
             refresh()
             return true
         }
@@ -148,7 +134,6 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
 
     override fun refresh() {
         gen++
-        renderNav()
         loadVersionOnce()
         when (section) {
             S_SEARCH -> renderSearch()
@@ -160,15 +145,6 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         }
     }
 
-    private fun updateHeader() {
-        val n = indexers?.length()
-        setSubtitle(when {
-            version != null && n != null -> F.tf("Prowlarr v{0} · {1} indexers", version, n)
-            version != null -> F.tf("Prowlarr v{0}", version)
-            else -> null
-        })
-    }
-
     private fun loadVersionOnce() {
         if (version != null || versionLoading) return
         versionLoading = true
@@ -176,17 +152,15 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
             versionLoading = false
             s(st, "version").takeIf { it.isNotEmpty() }?.let {
                 version = it
-                updateHeader()
+                if (section == S_INDEXERS && indexers != null) renderIndexers()
             }
         }
     }
 
     private fun showFailure(t: Throwable, what: String) {
-        showState(if (ProwlarrApi.isOffline(t)) offlineCard("prowlarr", "Prowlarr", { ProwlarrApi.isPortOpen() })
-        else errorCard(what, errorText(t)))
+        show(listOf(if (ProwlarrApi.isOffline(t)) offlineBlock("prowlarr", "Prowlarr", { ProwlarrApi.isPortOpen() })
+        else errorBlock(what, errorText(t))))
     }
-
-    private fun inlineError(t: Throwable): View = UiKit.error(act, F.tr("Prowlarr reported an error"), errorText(t), null, null)
 
     private fun remember(arr: JSONArray?) = objects(arr).forEach { if (it.optInt("id") > 0) names[it.optInt("id")] = it.optString("name") }
 
@@ -211,43 +185,11 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
             } else toast(errorText(t))
         }) { o ->
             if (g != gen) return@async
-            val fresh = rowsBox?.parent == null
             indexers = o.optJSONArray("indexers")
             statuses = o.optJSONArray("status")
             remember(indexers)
-            updateHeader()
-            if (fresh) renderIndexers() else fillIndexerRows()
+            renderIndexers()
         }
-    }
-
-    private fun renderIndexers() {
-        val shell = UiKit.column(act)
-        val summary = UiKit.column(act)
-        shell.addView(summary, LinearLayout.LayoutParams(-1, -2))
-        val info = UiKit.row(act)
-        info.setPadding(dp(2), dp(4), 0, dp(8))
-        val count = UiKit.caption(act, "")
-        info.addView(count, LinearLayout.LayoutParams(0, -2, 1f))
-        val testAll = compact(UiKit.outline(act, F.tr("Test all"), null))
-        testAll.setOnClickListener { testAllIndexers(testAll) }
-        info.addView(testAll, LinearLayout.LayoutParams(-2, dp(34)))
-        shell.addView(info, LinearLayout.LayoutParams(-1, -2))
-        val rows = UiKit.column(act)
-        shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
-        showState(shell)
-        val tb = listToolbar("Search your indexers", query, {
-            query = it
-            fillIndexerRows()
-        }, null, false, null, IX_FILTERS, { ixFilter }) {
-            ixFilter = it
-            scroll.scrollTo(0, 0)
-            fillIndexerRows()
-        }
-        setToolbar(tb.view)
-        summaryBox = summary
-        countView = count
-        rowsBox = rows
-        fillIndexerRows()
     }
 
     /** indexerId -> epoch ms until which Prowlarr keeps the indexer disabled (only future entries). */
@@ -259,19 +201,16 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         }.toMap()
     }
 
-    private fun fillIndexerRows() {
-        val rows = rowsBox ?: return
+    private fun renderIndexers() {
+        if (section != S_INDEXERS) return
         val all = objects(indexers ?: return)
-        rows.removeAllViews()
         val failing = failingUntil()
         val f = query.trim().lowercase(Locale.ROOT)
         val off = all.count { !it.optBoolean("enable") }
-        summaryBox?.let { box ->
-            box.removeAllViews()
-            if (all.isNotEmpty()) box.addView(summaryCard(R.drawable.ic_service_prowlarr, F.tf("{0} indexers", all.size),
-                F.tf("{0} failing", failing.size), F.joinDot(F.tf("{0} working", all.size - failing.size - off),
-                    if (off > 0) F.tf("{0} disabled", off) else "")))
-        }
+        val summary = if (all.isEmpty()) null else Block.Summary(R.drawable.ic_service_prowlarr,
+            num(all.size - failing.size - off) + " / " + num(all.size),
+            if (failing.isNotEmpty()) F.tf("{0} failing", num(failing.size)) else null,
+            F.joinDot(F.tf("{0} indexers", all.size), if (off > 0) F.tf("{0} disabled", off) else "", version?.let { "v$it" }))
         val list = all.filter { ix ->
             val id = ix.optInt("id")
             val enabled = ix.optBoolean("enable")
@@ -282,102 +221,92 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
                 else -> true
             }
             okFilter && (f.isEmpty() || ix.optString("name", "").lowercase(Locale.ROOT).contains(f))
+        }.sortedWith(compareBy<JSONObject> { if (failing.containsKey(it.optInt("id"))) 0 else 1 }
+            .thenBy { it.optString("name").lowercase(Locale.ROOT) })
+
+        val toolbar = Toolbar("Search your indexers", query, { query = it; renderIndexers() },
+            filters = IX_FILTERS, filter = ixFilter, onFilter = { ixFilter = it; renderIndexers() })
+
+        val blocks = ArrayList<Block>()
+        when {
+            all.isEmpty() -> blocks.add(Block.Empty("No indexers yet", "Tap Add indexer to pick one from Prowlarr's catalogue.",
+                R.drawable.ic_service_prowlarr, Act("Add indexer", PillStyle.PRIMARY, R.drawable.ic_add) { showAddIndexer() }))
+            list.isEmpty() -> blocks.add(Block.Empty("No matches", "Try another search.", R.drawable.ic_search))
+            else -> {
+                blocks.add(Block.Label(if (list.size == all.size) F.tf("{0} indexers", all.size) else F.tf("{0} of {1} indexers", list.size, all.size),
+                    action = Act("Test all", PillStyle.OUTLINE, key = "px-testall") { testAllIndexers() }))
+                list.forEach { blocks.add(indexerItem(it, failing[it.optInt("id")] ?: 0L)) }
+            }
         }
-            .sortedWith(compareBy<JSONObject> { if (failing.containsKey(it.optInt("id"))) 0 else 1 }
-                .thenBy { it.optString("name").lowercase(Locale.ROOT) })
-        val bad = failing.size
-        setText(countView, (if (list.size == all.size) F.tf("{0} indexers", all.size) else F.tf("{0} of {1} indexers", list.size, all.size)) +
-            if (bad > 0) " · " + F.tf("{0} failing", bad) else "")
-        if (list.isEmpty()) {
-            rows.addView(if (all.isEmpty())
-                UiKit.empty(act, F.tr("No indexers yet"), F.tr("Tap Add indexer to pick one from Prowlarr's catalogue."))
-            else UiKit.empty(act, F.tr("No matches"), F.tr("Try another search.")))
-            return
-        }
-        val card = listCard()
-        list.forEach { o ->
-            if (card.childCount > 0) card.addView(separator())
-            card.addView(indexerRow(o, failing[o.optInt("id")] ?: 0L))
-        }
-        rows.addView(card)
+        show(blocks, summary, toolbar, key = "ix-$ixFilter")
     }
 
     private fun fmtUntil(ms: Long): String {
         val pattern = if (ms - System.currentTimeMillis() < 20 * 3600000L) "HH:mm" else "d MMM, HH:mm"
-        return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(ms))
+        return SimpleDateFormat(pattern, Locale.US).format(Date(ms))
     }
 
-    private fun indexerRow(ix: JSONObject, failingTill: Long): View {
-        val row = listRow()
+    private fun indexerItem(ix: JSONObject, failingTill: Long): Block.Item {
         val enabled = ix.optBoolean("enable")
-        val tx = UiKit.column(act)
-        val name = rowTitle(ix.optString("name"))
-        if (!enabled) name.setTextColor(AppTheme.textMuted())
-        tx.addView(name)
-        tx.addView(rowMeta(F.joinDot(protocolLabel(s(ix, "protocol")), privacyLabel(s(ix, "privacy")),
-            F.tf("Priority {0}", ix.optInt("priority", 25)))))
-        if (failingTill > 0) {
-            tx.addView(UiKit.caption(act, F.tf("Paused after errors until {0}", fmtUntil(failingTill))).apply {
-                setTextColor(AppTheme.danger())
-                setPadding(0, dp(2), 0, 0)
-            })
+        val tag = when {
+            failingTill > 0 -> Tag("Failing", AppTheme.danger())
+            enabled -> Tag("Enabled", AppTheme.success())
+            else -> Tag("Disabled", AppTheme.textMuted())
         }
-        row.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
-        val badge = when {
-            failingTill > 0 -> UiKit.badge(act, F.tr("Failing"), AppTheme.danger())
-            enabled -> UiKit.badge(act, F.tr("Enabled"), AppTheme.success())
-            else -> UiKit.badge(act, F.tr("Disabled"), AppTheme.textMuted())
-        }
-        row.addView(badge, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        row.setOnClickListener { if (!debounce()) showIndexerSheet(ix, failingTill) }
-        return row
+        return Block.Item(ix.optString("name"),
+            meta = F.joinDot(protocolLabel(s(ix, "protocol")), privacyLabel(s(ix, "privacy")), F.tf("Priority {0}", num(ix.optInt("priority", 25)))),
+            tag = tag,
+            note = if (failingTill > 0) F.tf("Paused after errors until {0}", ltr(fmtUntil(failingTill))) else null,
+            noteColor = AppTheme.danger(),
+            onClick = { if (!debounce()) showIndexerSheet(ix, failingTill) }, key = "ix${ix.optInt("id")}")
     }
 
     private fun showIndexerSheet(ix: JSONObject, failingTill: Long) {
         val enabled = ix.optBoolean("enable")
+        val id = ix.optInt("id")
         val sheet = Sheet(ix.optString("name"),
             F.joinDot(s(ix, "implementationName"), if (s(ix, "definitionName") == s(ix, "name")) "" else s(ix, "definitionName")))
-        sheet.add(kv("Status", if (failingTill > 0) F.tf("Failing until {0}", fmtUntil(failingTill)) else F.tr(if (enabled) "Enabled" else "Disabled")))
-        sheet.add(kv("Protocol", protocolLabel(s(ix, "protocol"))))
-        sheet.add(kv("Privacy", privacyLabel(s(ix, "privacy"))))
-        sheet.add(kv("Priority", ix.optInt("priority", 25).toString()))
-        if (s(ix, "language").isNotEmpty()) sheet.add(kv("Language", s(ix, "language")))
-        F.dateTime(s(ix, "added")).takeIf { it.isNotEmpty() }?.let { sheet.add(kv("Added", it)) }
+        val rows = ArrayList<Block>()
+        rows.add(Block.KV("Status", if (failingTill > 0) F.tf("Failing until {0}", ltr(fmtUntil(failingTill))) else F.tr(if (enabled) "Enabled" else "Disabled")))
+        rows.add(Block.KV("Protocol", protocolLabel(s(ix, "protocol"))))
+        rows.add(Block.KV("Privacy", privacyLabel(s(ix, "privacy"))))
+        rows.add(Block.KV("Priority", num(ix.optInt("priority", 25))))
+        if (s(ix, "language").isNotEmpty()) rows.add(Block.KV("Language", s(ix, "language")))
+        F.dateTime(s(ix, "added")).takeIf { it.isNotEmpty() }?.let { rows.add(Block.KV("Added", ltr(it))) }
         val url = indexerUrl(ix)
-        if (url.isNotEmpty()) sheet.add(kvMono("URL", url))
+        if (url.isNotEmpty()) rows.add(Block.KV("URL", url, mono = true))
         val desc = stripHtml(s(ix, "description"))
-        if (desc.isNotEmpty()) sheet.add(UiKit.body(act, desc).apply { setPadding(0, dp(10), 0, 0) })
-        val test = UiKit.primary(act, F.tr("Test"), null)
-        test.setOnClickListener { action(test, "Test passed", slow = true) { api -> api.testIndexer(ix) } }
-        val edit = UiKit.outline(act, F.tr("Edit")) {
-            sheet.dismiss()
-            openIndexerForm(ix, false)
-        }
-        sheet.box.addView(UiKit.buttonRow(act, test, edit))
-        val toggle = UiKit.outline(act, F.tr(if (enabled) "Disable" else "Enable"), null)
-        toggle.setOnClickListener {
-            val upd = JSONObject(ix.toString())
-            put(upd, "enable", !enabled)
-            // forceSave: switching an indexer on or off must not depend on it passing a test.
-            action(toggle, if (enabled) "Indexer disabled" else "Indexer enabled", {
+        if (desc.isNotEmpty()) rows.add(Block.Body(desc, small = true))
+        rows.add(Block.Buttons(listOf(
+            Act("Test", PillStyle.PRIMARY, key = "px-test-$id") { action("px-test-$id", "Test passed", slow = true) { api -> api.testIndexer(ix) } },
+            Act("Edit", PillStyle.OUTLINE) {
                 sheet.dismiss()
-                indexers = null
-                refresh()
-            }) { api -> api.updateIndexer(upd, true) }
-        }
-        val del = UiKit.danger(act, F.tr("Delete"), null)
-        del.setOnClickListener {
-            confirm("Delete indexer?", F.tf("{0} is removed from Prowlarr and from every synced app.", ix.optString("name")),
-                "Delete", true) {
-                action(del, "Indexer deleted", {
+                openIndexerForm(ix, false)
+            },
+        )))
+        rows.add(Block.Buttons(listOf(
+            Act(if (enabled) "Disable" else "Enable", PillStyle.OUTLINE, key = "px-toggle-$id") {
+                val upd = JSONObject(ix.toString())
+                put(upd, "enable", !enabled)
+                // forceSave: switching an indexer on or off must not depend on it passing a test.
+                action("px-toggle-$id", if (enabled) "Indexer disabled" else "Indexer enabled", {
                     sheet.dismiss()
                     indexers = null
                     refresh()
-                }) { api -> api.deleteIndexer(ix.optInt("id")) }
-            }
-        }
-        sheet.box.addView(UiKit.buttonRow(act, toggle, del))
-        sheet.box.addView(UiKit.buttonRow(act, UiKit.outline(act, F.tr("Close")) { sheet.dismiss() }))
+                }) { api -> api.updateIndexer(upd, true) }
+            },
+            Act("Delete", PillStyle.DANGER, key = "px-del-$id") {
+                confirm("Delete indexer?", F.tf("{0} is removed from Prowlarr and from every synced app.", ix.optString("name")),
+                    "Delete", true) {
+                    action("px-del-$id", "Indexer deleted", {
+                        sheet.dismiss()
+                        indexers = null
+                        refresh()
+                    }) { api -> api.deleteIndexer(id) }
+                }
+            },
+        )))
+        sheet.blocks = rows
         sheet.show()
     }
 
@@ -388,17 +317,14 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         return if (urls != null && urls.length() > 0) urls.optString(0, "") else ""
     }
 
-    private fun testAllIndexers(b: Button) {
-        if (!b.isEnabled) return
-        setBusy(b, true)
-        b.text = F.tr("Testing…")
+    private fun testAllIndexers() {
+        if (isBusy("px-testall")) return
+        setBusy("px-testall", true)
         async({ api -> api.testAllIndexers() }, { t ->
-            setBusy(b, false)
-            b.text = F.tr("Test all")
+            setBusy("px-testall", false)
             toast(errorText(t))
         }, slow = true) { res ->
-            setBusy(b, false)
-            b.text = F.tr("Test all")
+            setBusy("px-testall", false)
             val failed = objects(res).filter { !it.optBoolean("isValid", true) }.map { r ->
                 val f0 = r.optJSONArray("validationFailures")?.optJSONObject(0)
                 (names[r.optInt("id")] ?: "#${r.optInt("id")}") + (f0?.let { ": " + it.optString("errorMessage", "") } ?: "")
@@ -413,69 +339,58 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
     // ------------------------------------------------------------------ add indexer (definition picker)
 
     private fun showAddIndexer() {
+        if (debounce()) return
         val sheet = Sheet("Add indexer", F.tr("Pick a definition from Prowlarr's catalogue"))
-        val term = UiKit.input(act, F.tr("Search definitions"))
-        sheet.add(term)
-        val results = UiKit.column(act)
-        sheet.add(results)
-        sheet.box.addView(UiKit.buttonRow(act, UiKit.outline(act, F.tr("Close")) { sheet.dismiss() }))
-        val fill = fill@{
-            results.removeAllViews()
-            val all = schema ?: return@fill
-            val f = term.text.toString().trim().lowercase(Locale.ROOT)
+        val term = mutableStateOf("")
+        var error: String? = null
+        var pending: Runnable? = null
+        lateinit var fill: () -> Unit
+        val field = Block.Custom {
+            SearchField(term.value, { v ->
+                term.value = v
+                pending?.let { main.removeCallbacks(it) }
+                pending = Runnable { fill() }.also { main.postDelayed(it, 200) }
+            }, F.tr("Search definitions"))
+        }
+        fill = fill@{
+            val all = schema
+            if (all == null) {
+                sheet.blocks = listOf(field, if (error != null) Block.Failure("Prowlarr reported an error", error, emptyList())
+                else Block.Loading("Loading the indexer catalogue…"))
+                return@fill
+            }
+            val f = term.value.trim().lowercase(Locale.ROOT)
             val list = objects(all).filter { sc ->
                 f.isEmpty() || "${sc.optString("name", "")} ${s(sc, "implementationName")} ${s(sc, "language")}"
                     .lowercase(Locale.ROOT).contains(f)
             }.sortedBy { it.optString("name").lowercase(Locale.ROOT) }
-            if (list.isEmpty()) {
-                results.addView(UiKit.empty(act, F.tr("No matches"), F.tr("Try another name.")))
-                return@fill
-            }
-            results.addView(UiKit.caption(act, if (list.size > 80) F.tf("{0} definitions · showing 80", list.size)
-            else F.tf("{0} definitions", list.size)).apply { setPadding(dp(2), dp(8), 0, dp(4)) })
-            list.take(80).forEach { sc ->
-                val row = listRow()
-                row.setPadding(dp(4), dp(10), dp(4), dp(10))
-                val tx = UiKit.column(act)
-                tx.addView(rowTitle(sc.optString("name", s(sc, "implementationName"))))
-                tx.addView(rowMeta(F.joinDot(protocolLabel(s(sc, "protocol")), privacyLabel(s(sc, "privacy")), s(sc, "language"))))
-                val desc = stripHtml(s(sc, "description"))
-                if (desc.isNotEmpty()) tx.addView(UiKit.caption(act, desc).apply {
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    setPadding(0, dp(2), 0, 0)
-                })
-                row.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
-                row.setOnClickListener {
-                    if (debounce()) return@setOnClickListener
-                    sheet.dismiss()
-                    openIndexerForm(sc, true)
+            val out = arrayListOf<Block>(field)
+            if (list.isEmpty()) out.add(Block.Empty("No matches", "Try another name.", R.drawable.ic_search))
+            else {
+                out.add(Block.Label(if (list.size > 80) F.tf("{0} definitions · showing 80", list.size) else F.tf("{0} definitions", list.size)))
+                list.take(80).forEach { sc ->
+                    out.add(Block.Item(sc.optString("name", s(sc, "implementationName")),
+                        meta = F.joinDot(protocolLabel(s(sc, "protocol")), privacyLabel(s(sc, "privacy")), s(sc, "language")),
+                        note = stripHtml(s(sc, "description")).takeIf { it.isNotEmpty() }?.let { if (it.length > 140) it.take(140) + "…" else it },
+                        onClick = {
+                            if (!debounce()) {
+                                sheet.dismiss()
+                                openIndexerForm(sc, true)
+                            }
+                        }))
                 }
-                results.addView(row)
             }
+            sheet.blocks = out
         }
-        var pending: Runnable? = null
-        term.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(cs: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(cs: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(e: Editable?) {
-                pending?.let { main.removeCallbacks(it) }
-                pending = Runnable { fill() }.also { main.postDelayed(it, 200) }
-            }
-        })
+        sheet.buttons = listOf(Act("Close", PillStyle.OUTLINE) { sheet.dismiss() })
+        fill()
         sheet.show()
-        if (schema != null) {
-            fill()
-            return
-        }
-        results.addView(UiKit.loading(act, F.tr("Loading the indexer catalogue…")))
-        if (schemaLoading) return
+        if (schema != null || schemaLoading) return
         schemaLoading = true
         async({ api -> api.indexerSchema() }, { t ->
             schemaLoading = false
-            if (!sheet.isShowing) return@async
-            results.removeAllViews()
-            results.addView(inlineError(t))
+            error = errorText(t)
+            if (sheet.isShowing) fill()
         }) { arr ->
             schemaLoading = false
             schema = arr
@@ -490,6 +405,11 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
 
     // ------------------------------------------------------------------ add / edit form
 
+    /** One editor in the form: what it shows and how it writes its value back into the indexer JSON. */
+    private class FormField(val blocks: List<Block>, val commit: () -> Unit) {
+        constructor(block: Block, commit: () -> Unit) : this(listOf(block), commit)
+    }
+
     private fun showIndexerForm(src: JSONObject, isNew: Boolean, profiles: JSONArray?) {
         val ix = JSONObject(src.toString())
         if (isNew) {
@@ -501,114 +421,103 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         }
         val fields = ix.optJSONArray("fields") ?: JSONArray()
         val sheet = Sheet(if (isNew) "Add indexer" else "Edit indexer", ix.optString("implementationName", ix.optString("name")))
-        val body = sheet.box
-        val err = UiKit.caption(act, "")
-        err.setTextColor(AppTheme.danger())
-        err.visibility = View.GONE
-        err.setPadding(0, dp(6), 0, 0)
-        body.addView(err)
 
-        body.addView(textField("Name", "", ix.optString("name"), InputType.TYPE_CLASS_TEXT, false) { put(ix, "name", it.trim()) })
-        body.addView(switchField("Enable", "", ix.optBoolean("enable", true)) { put(ix, "enable", it) })
-        body.addView(textField("Priority", F.tr("1 is used first, 50 last. Default 25."), ix.optInt("priority", 25).toString(),
-            InputType.TYPE_CLASS_NUMBER, false) { v -> v.trim().toIntOrNull()?.let { put(ix, "priority", it) } })
+        val name = mutableStateOf(ix.optString("name"))
+        val enable = mutableStateOf(ix.optBoolean("enable", true))
+        val priority = mutableStateOf(ix.optInt("priority", 25).toString())
         val profs = objects(profiles)
+        val profile = mutableIntStateOf(maxOf(0, profs.indexOfFirst { it.optInt("id") == ix.optInt("appProfileId", -1) }))
+        val base = ArrayList<FormField>()
+        base.add(FormField(Block.Field("Name", name)) { put(ix, "name", name.value.trim()) })
+        base.add(FormField(Block.Toggle("Enable", null, enable)) { put(ix, "enable", enable.value) })
+        base.add(FormField(Block.Field("Priority", priority, "25", number = true)) {
+            priority.value.trim().toIntOrNull()?.let { put(ix, "priority", it) }
+        })
+        base.add(FormField(Block.Body("1 is used first, 50 last. Default 25.", small = true, translate = true)) {})
         if (profs.isNotEmpty()) {
-            var cur = profs.indexOfFirst { it.optInt("id") == ix.optInt("appProfileId", -1) }
-            if (cur < 0) {
-                cur = 0
-                put(ix, "appProfileId", profs[0].optInt("id"))
-            }
-            val sel = intArrayOf(cur)
-            pickField(body, "Sync profile", profs.map { it.optString("name") }, sel) { put(ix, "appProfileId", profs[it].optInt("id")) }
+            base.add(FormField(Block.Choice("Sync profile", profs.map { it.optString("name") }, profile)) {
+                put(ix, "appProfileId", profs[profile.intValue].optInt("id"))
+            })
         }
-
-        val fieldsBox = UiKit.column(act)
-        body.addView(fieldsBox, LinearLayout.LayoutParams(-1, -2))
-        var adv = false
-        val build = {
-            fieldsBox.removeAllViews()
-            val skipped = BooleanArray(1)
-            for (f in objects(fields)) {
-                if (f.optBoolean("advanced") && !adv) continue
-                fieldView(f, skipped)?.let { fieldsBox.addView(it) }
+        val all = ArrayList<FormField>()
+        val adv = ArrayList<FormField>()
+        var skipped = false
+        for (f in objects(fields)) {
+            val r = fieldEditor(f) ?: continue
+            if (r === SKIPPED) {
+                skipped = true
+                continue
             }
-            if (skipped[0]) {
-                fieldsBox.addView(UiKit.caption(act, F.tr("Some settings of this indexer can only be changed in Prowlarr's web interface."))
-                    .apply { setPadding(0, dp(10), 0, 0) })
-            }
+            if (f.optBoolean("advanced")) adv.add(r) else all.add(r)
         }
-        build()
-        if (objects(fields).any { it.optBoolean("advanced") }) {
-            val advBtn = UiKit.outline(act, F.tr("Show advanced settings"), null)
-            advBtn.setOnClickListener {
-                adv = !adv
-                advBtn.text = F.tr(if (adv) "Hide advanced settings" else "Show advanced settings")
-                build()
-            }
-            body.addView(UiKit.buttonRow(act, advBtn))
-        }
-
-        val cancel = UiKit.outline(act, F.tr("Cancel")) { sheet.dismiss() }
-        val test = UiKit.outline(act, F.tr("Test"), null)
-        val save = UiKit.primary(act, F.tr("Save"), null)
+        var showAdv = false
         var force = false
-        val showErr = { msg: String ->
-            err.text = msg
-            err.visibility = View.VISIBLE
-            (body.parent as? ScrollView)?.let { sv -> sv.post { sv.smoothScrollTo(0, 0) } }
+        var error: String? = null
+
+        lateinit var render: () -> Unit
+        val commitAll = { (base + all + adv).forEach { it.commit() } }
+        val test = {
+            commitAll()
+            error = null
+            render()
+            action("px-form-test", "Test passed", slow = true) { api -> api.testIndexer(ix) }
         }
-        test.setOnClickListener {
-            err.visibility = View.GONE
-            setBusy(test, true)
-            async({ api -> api.testIndexer(ix) }, { t ->
-                setBusy(test, false)
-                showErr(errorText(t))
-            }, slow = true) {
-                setBusy(test, false)
-                toast("Test passed")
-            }
-        }
-        save.setOnClickListener {
+        val save = save@{
+            commitAll()
             val prio = ix.optInt("priority", 25)
-            if (prio < 1 || prio > 50) {
-                showErr(F.tr("Priority must be between 1 and 50."))
-                return@setOnClickListener
+            error = when {
+                prio < 1 || prio > 50 -> F.tr("Priority must be between 1 and 50.")
+                ix.optString("name", "").isBlank() -> F.tr("Enter a name.")
+                else -> null
             }
-            if (ix.optString("name", "").isBlank()) {
-                showErr(F.tr("Enter a name."))
-                return@setOnClickListener
+            if (error != null) {
+                render()
+                return@save
             }
+            if (isBusy("px-form-save")) return@save
             val forceSave = force
-            err.visibility = View.GONE
-            setBusy(save, true)
-            setBusy(test, true)
-            save.text = F.tr("Saving…")
+            setBusy("px-form-save", true)
             async({ api -> if (isNew) api.addIndexer(ix, forceSave) else api.updateIndexer(ix, forceSave) }, { t ->
-                setBusy(save, false)
-                setBusy(test, false)
+                setBusy("px-form-save", false)
                 if (ProwlarrApi.isValidationError(t) && !forceSave) {
                     force = true
-                    save.text = F.tr("Save anyway")
-                    showErr(errorText(t) + "\n" + F.tr("Fix the settings, or tap Save anyway to keep them without a passing test."))
-                } else {
-                    save.text = F.tr(if (force) "Save anyway" else "Save")
-                    showErr(errorText(t))
-                }
+                    error = errorText(t) + "\n" + F.tr("Fix the settings, or tap Save anyway to keep them without a passing test.")
+                } else error = errorText(t)
+                render()
             }, slow = true) {
+                setBusy("px-form-save", false)
                 sheet.dismiss()
                 toast(if (isNew) "Indexer added" else "Indexer saved")
                 indexers = null
-                section = S_INDEXERS
-                refresh()
+                go(S_INDEXERS)
             }
         }
-        body.addView(UiKit.buttonRow(act, cancel, test, save))
+        render = {
+            val out = ArrayList<Block>()
+            error?.let { out.add(Block.Body(it, color = AppTheme.danger())) }
+            base.forEach { out.addAll(it.blocks) }
+            all.forEach { out.addAll(it.blocks) }
+            if (showAdv) adv.forEach { out.addAll(it.blocks) }
+            if (skipped) out.add(Block.Body("Some settings of this indexer can only be changed in Prowlarr's web interface.", small = true, translate = true))
+            if (adv.isNotEmpty()) out.add(Block.Buttons(listOf(Act(if (showAdv) "Hide advanced settings" else "Show advanced settings", PillStyle.OUTLINE) {
+                showAdv = !showAdv
+                render()
+            })))
+            sheet.blocks = out
+            sheet.buttons = listOf(
+                Act("Cancel", PillStyle.OUTLINE) { sheet.dismiss() },
+                Act("Test", PillStyle.OUTLINE, key = "px-form-test") { test() },
+                Act(if (force) "Save anyway" else "Save", PillStyle.PRIMARY, key = "px-form-save") { save() },
+            )
+        }
+        render()
         sheet.show()
     }
 
-    /** Editor for one schema field; null for field types that cannot be edited here. */
-    private fun fieldView(f: JSONObject, skipped: BooleanArray): View? {
+    private val SKIPPED = FormField(Block.Loading("")) {}
+
+    /** Editor for one schema field; null when hidden, [SKIPPED] for types that cannot be edited here. */
+    private fun fieldEditor(f: JSONObject): FormField? {
         val hidden = f.optString("hidden", "visible")
         val v = f.opt("value")
         if (hidden.equals("hidden", true)) return null
@@ -618,21 +527,16 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         val help = stripHtml(str(f.opt("helpText")))
         if (type == "info") {
             val text = stripHtml(str(v)).ifEmpty { help }
-            if (text.isEmpty()) return null
-            return UiKit.caption(act, text).apply { setPadding(dp(2), dp(12), 0, 0) }
+            return if (text.isEmpty()) null else FormField(Block.Body(text, small = true)) {}
         }
-        if (type in setOf("captcha", "oAuth", "cardigannCaptcha", "tag", "tagSelect", "keyValueList")) {
-            skipped[0] = true
-            return null
-        }
+        if (type in setOf("captcha", "oAuth", "cardigannCaptcha", "tag", "tagSelect", "keyValueList")) return SKIPPED
         if (type == "checkbox") {
-            val on = if (v is Boolean) v else str(v).equals("true", true)
-            return switchField(label, help, on) { put(f, "value", it) }
+            val st = mutableStateOf(if (v is Boolean) v else str(v).equals("true", true))
+            return FormField(Block.Toggle(label, help.ifEmpty { null }, st)) { put(f, "value", st.value) }
         }
         val options = objects(f.optJSONArray("selectOptions"))
         if ((type == "select" || type == "multiSelect") && options.isNotEmpty()) {
             val labels = options.map { it.optString("name", str(it.opt("value"))) }
-            val box = UiKit.column(act)
             if (v is JSONArray || type == "multiSelect") {
                 // Multi-value field (categories...): keep it an array.
                 val cur = (v as? JSONArray)?.let { a -> (0 until a.length()).map { str(a.opt(it)) } } ?: emptyList()
@@ -644,41 +548,27 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
                         else -> on.joinToString(", ")
                     }
                 } }
-                box.addView(fieldLabel(label))
-                val value = valueBox(summary())
-                value.setOnClickListener {
-                    chooseMany(label, labels, checked) {
-                        value.text = summary() + "  ▾"
-                        val out = JSONArray()
-                        options.forEachIndexed { i, o -> if (checked[i]) out.put(o.opt("value")) }
-                        put(f, "value", out)
-                    }
+                val shown = mutableStateOf(summary())
+                val block = Block.Custom {
+                    MultiChoiceView(label, shown.value) { chooseMany(label, labels, checked) { shown.value = summary() } }
                 }
-                box.addView(value, LinearLayout.LayoutParams(-1, -2))
-            } else {
-                var idx = options.indexOfFirst { str(it.opt("value")) == str(v) }
-                if (idx < 0) {
-                    idx = 0
-                    put(f, "value", options[0].opt("value"))
+                val blocks = if (help.isNotEmpty()) listOf(block, Block.Body(help, small = true)) else listOf(block)
+                return FormField(blocks) {
+                    val out = JSONArray()
+                    options.forEachIndexed { i, o -> if (checked[i]) out.put(o.opt("value")) }
+                    put(f, "value", out)
                 }
-                pickField(box, label, labels, intArrayOf(idx)) { put(f, "value", options[it].opt("value")) }
             }
-            if (help.isNotEmpty()) box.addView(UiKit.caption(act, help).apply { setPadding(dp(2), dp(4), 0, 0) })
-            return box
+            val idx = mutableIntStateOf(maxOf(0, options.indexOfFirst { str(it.opt("value")) == str(v) }))
+            return FormField(Block.Choice(label, labels, idx)) { put(f, "value", options[idx.intValue].opt("value")) }
         }
-        if (v is JSONArray || v is JSONObject) {
-            skipped[0] = true
-            return null
-        }
+        if (v is JSONArray || v is JSONObject) return SKIPPED
         val numeric = type == "number" || v is Number
-        val inputType = when {
-            type == "password" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            numeric -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            type == "url" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            else -> InputType.TYPE_CLASS_TEXT
-        }
+        val st: MutableState<String> = mutableStateOf(str(v))
         val mono = type == "url" || type == "path" || type == "filePath"
-        return textField(label, help, str(v), inputType, mono) { text ->
+        val block = Block.Field(label, st, help.takeIf { it.length < 60 } ?: "", mono = mono, number = numeric, password = type == "password")
+        val commit = {
+            val text = st.value
             if (numeric) {
                 val t = text.trim()
                 when {
@@ -688,105 +578,69 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
                 }
             } else put(f, "value", text)
         }
-    }
-
-    private fun fieldLabel(label: String): TextView =
-        UiKit.caption(act, F.tr(label)).apply { setPadding(dp(2), dp(12), 0, dp(6)) }
-
-    private fun valueBox(text: String): TextView {
-        val v = UiKit.text(act, "$text  ▾", 14f, AppTheme.text(), null)
-        v.setPadding(dp(14), dp(11), dp(14), dp(11))
-        v.background = UiKit.pressable(act, AppTheme.inner(), AppTheme.outline(), UiKit.R_INNER)
-        v.isClickable = true
-        v.maxLines = 2
-        v.ellipsize = TextUtils.TruncateAt.END
-        return v
-    }
-
-    private fun textField(label: String, help: String, value: String, inputType: Int, mono: Boolean, sink: (String) -> Unit): View {
-        val box = UiKit.column(act)
-        box.addView(fieldLabel(label))
-        val e: EditText = UiKit.input(act, "")
-        e.inputType = inputType
-        e.isSingleLine = true
-        e.setText(value)
-        if (mono) e.typeface = Typeface.MONOSPACE
-        else if (inputType and InputType.TYPE_TEXT_VARIATION_PASSWORD == 0) e.typeface = Typeface.DEFAULT
-        e.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(cs: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(cs: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(ed: Editable?) = sink(ed?.toString() ?: "")
-        })
-        box.addView(e, LinearLayout.LayoutParams(-1, -2))
-        if (help.isNotEmpty()) box.addView(UiKit.caption(act, help).apply { setPadding(dp(2), dp(4), 0, 0) })
-        return box
-    }
-
-    private fun switchField(label: String, help: String, value: Boolean, sink: (Boolean) -> Unit): View {
-        val holder = UiKit.column(act)
-        val sw = switchRow(holder, label, help.ifEmpty { null }, value)
-        sw.setOnCheckedChangeListener { _, checked -> sink(checked) }
-        return holder
+        return if (help.length >= 60) FormField(listOf(block, Block.Body(help, small = true)), commit) else FormField(block, commit)
     }
 
     // ================================================================== search
 
     private fun renderSearch() {
-        val shell = UiKit.column(act)
-        val bar = UiKit.row(act)
-        val q = UiKit.input(act, F.tr("Search every enabled indexer"))
-        q.imeOptions = EditorInfo.IME_ACTION_SEARCH
-        q.inputType = InputType.TYPE_CLASS_TEXT
-        q.setText(searchQuery)
-        q.setSelection(q.text.length)
-        bar.addView(q, LinearLayout.LayoutParams(0, -2, 1f))
-        val go = UiKit.primary(act, F.tr("Search"), null)
-        bar.addView(go, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        shell.addView(bar, LinearLayout.LayoutParams(-1, -2))
-        val run = {
-            searchQuery = q.text.toString().trim()
-            runSearch()
+        if (section != S_SEARCH) return
+        val toolbar = Toolbar("Search every enabled indexer", searchQuery, { searchQuery = it; renderSearch() },
+            icons = listOf(IconAct(R.drawable.ic_search, "Search") { runSearch() },
+                IconAct(R.drawable.ic_sort, "Sort by") {
+                    choose("Sort by", SEARCH_SORTS, searchSort) {
+                        searchSort = it
+                        renderSearch()
+                    }
+                }),
+            filters = CAT_NAMES, filter = searchCat,
+            onFilter = {
+                searchCat = it
+                if (searchQuery.isNotBlank()) runSearch() else renderSearch()
+            },
+            onSubmit = { runSearch() })
+        val blocks = ArrayList<Block>()
+        val all = objects(searchResults)
+        when {
+            searching -> blocks.add(Block.Loading("Searching your indexers… this can take a minute."))
+            searchError != null -> blocks.add(Block.Failure("Prowlarr reported an error", searchError,
+                listOf(Act("Retry", PillStyle.OUTLINE) { runSearch() })))
+            searchResults == null -> blocks.add(Block.Empty("Search your indexers",
+                "Type a title and search every enabled indexer at once. Tap a result to send it to the download client.", R.drawable.ic_search))
+            all.isEmpty() -> blocks.add(Block.Empty("No releases found", "Try a shorter title or another category.", R.drawable.ic_search))
+            else -> {
+                val rel = when (searchSort) {
+                    1 -> all.sortedBy { ageMinutes(it) }
+                    2 -> all.sortedByDescending { it.optLong("size") }
+                    3 -> all.sortedBy { it.optLong("size") }
+                    else -> all.sortedWith(compareByDescending<JSONObject> { it.optInt("seeders") }.thenByDescending { it.optLong("size") })
+                }
+                blocks.add(Block.Label((if (rel.size > 100) F.tf("{0} results · showing 100", rel.size) else F.tf("{0} results", rel.size)) +
+                    " · " + F.tr(SEARCH_SORTS[searchSort])))
+                rel.take(100).forEachIndexed { i, r -> blocks.add(releaseItem(r, i)) }
+            }
         }
-        go.setOnClickListener { run() }
-        q.setOnEditorActionListener { _, _, _ ->
-            run()
-            true
-        }
-        filterChips(shell, CAT_NAMES, { searchCat }) {
-            searchCat = it
-            searchQuery = q.text.toString().trim()
-            if (searchQuery.isNotEmpty()) runSearch()
-        }
-        val box = UiKit.column(act)
-        shell.addView(box, LinearLayout.LayoutParams(-1, -2))
-        showState(shell)
-        searchBox = box
-        searchButton = go
-        if (searchResults != null) fillSearchResults()
-        else box.addView(UiKit.empty(act, F.tr("Search your indexers"),
-            F.tr("Type a title and search every enabled indexer at once. Tap a result to send it to the download client.")))
+        show(blocks, toolbar = toolbar, key = "search-${searchResults?.hashCode() ?: 0}-$searchSort")
     }
 
     private fun runSearch() {
-        val q = searchQuery
-        val box = searchBox ?: return
-        if (q.isEmpty()) return
+        val q = searchQuery.trim()
+        if (q.isEmpty() || searching) return
         val g = ++gen
-        val go = searchButton
-        box.removeAllViews()
-        box.addView(UiKit.loading(act, F.tr("Searching your indexers… this can take a minute.")))
-        setBusy(go, true)
+        searching = true
+        searchError = null
+        renderSearch()
         val cat = CAT_IDS[searchCat]
         async({ api -> api.search(q, "search", null, if (cat > 0) intArrayOf(cat) else null) }, { t ->
-            setBusy(go, false)
+            searching = false
             if (g != gen) return@async
-            box.removeAllViews()
-            box.addView(inlineError(t))
+            searchError = errorText(t)
+            renderSearch()
         }, slow = true) { arr ->
-            setBusy(go, false)
+            searching = false
             if (g != gen) return@async
             searchResults = arr
-            fillSearchResults()
+            renderSearch()
         }
     }
 
@@ -795,77 +649,33 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
 
     private fun categoryName(r: JSONObject) = s(r.optJSONArray("categories")?.optJSONObject(0), "name")
 
-    private fun fillSearchResults() {
-        val box = searchBox ?: return
-        box.removeAllViews()
-        val all = objects(searchResults ?: return)
-        if (all.isEmpty()) {
-            box.addView(UiKit.empty(act, F.tr("No releases found"), F.tr("Try a shorter title or another category.")))
-            return
-        }
-        val rel = when (searchSort) {
-            1 -> all.sortedBy { ageMinutes(it) }
-            2 -> all.sortedByDescending { it.optLong("size") }
-            3 -> all.sortedBy { it.optLong("size") }
-            else -> all.sortedWith(compareByDescending<JSONObject> { it.optInt("seeders") }.thenByDescending { it.optLong("size") })
-        }
-        val bar = UiKit.row(act)
-        bar.setPadding(dp(2), dp(6), 0, dp(8))
-        bar.addView(UiKit.caption(act, if (rel.size > 100) F.tf("{0} results · showing 100", rel.size) else F.tf("{0} results", rel.size)),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        val sort = compact(UiKit.outline(act, "⇅  " + F.tr(SEARCH_SORTS[searchSort])) {
-            choose("Sort by", SEARCH_SORTS, searchSort) {
-                searchSort = it
-                fillSearchResults()
-            }
-        })
-        bar.addView(sort, LinearLayout.LayoutParams(-2, dp(32)))
-        box.addView(bar, LinearLayout.LayoutParams(-1, -2))
-        val card = listCard()
-        rel.take(100).forEach { r ->
-            if (card.childCount > 0) card.addView(separator())
-            card.addView(releaseRow(r))
-        }
-        box.addView(card)
-    }
-
-    private fun releaseRow(r: JSONObject): View {
-        val row = listRow()
-        val tx = UiKit.column(act)
-        tx.addView(UiKit.text(act, r.optString("title"), 13.5f, AppTheme.text(), UiKit.MEDIUM).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        })
-        tx.addView(rowMeta(F.joinDot(s(r, "indexer"), F.size(r.optLong("size")), F.ageMinutes(ageMinutes(r)), categoryName(r))))
-        row.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
-        val badge = if (s(r, "protocol").equals("torrent", true)) {
+    private fun releaseItem(r: JSONObject, i: Int): Block.Item {
+        val tag = if (s(r, "protocol").equals("torrent", true)) {
             val se = r.optInt("seeders")
-            UiKit.badge(act, F.tf("{0} seeders", se), if (se == 0) AppTheme.danger() else if (se < 5) AppTheme.warning() else AppTheme.success())
-        } else UiKit.badge(act, protocolLabel(s(r, "protocol")), AppTheme.textMuted())
-        row.addView(badge, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        row.setOnClickListener { if (!debounce()) showGrabSheet(r) }
-        return row
+            Tag(F.tf("{0} seeders", num(se)), if (se == 0) AppTheme.danger() else if (se < 5) AppTheme.warning() else AppTheme.success())
+        } else Tag(protocolLabel(s(r, "protocol")), AppTheme.textMuted())
+        return Block.Item(r.optString("title"),
+            meta = F.joinDot(s(r, "indexer"), ltr(F.size(r.optLong("size"))), F.ageMinutes(ageMinutes(r)), categoryName(r)),
+            tag = tag, titleLines = 3, onClick = { if (!debounce()) showGrabSheet(r) }, key = "rel$i")
     }
 
     private fun showGrabSheet(r: JSONObject) {
         val sheet = Sheet("Send to download client?")
-        sheet.add(UiKit.text(act, r.optString("title"), 13.5f, AppTheme.text(), UiKit.MEDIUM).apply {
-            setPadding(0, 0, 0, dp(6))
-            setTextIsSelectable(true)
-        })
-        sheet.add(kv("Indexer", s(r, "indexer")))
-        sheet.add(kv("Size", F.size(r.optLong("size"))))
-        F.ageMinutes(ageMinutes(r)).takeIf { it.isNotEmpty() }?.let { sheet.add(kv("Age", it)) }
+        val rows = ArrayList<Block>()
+        rows.add(Block.Body(r.optString("title")))
+        rows.add(Block.KV("Indexer", s(r, "indexer")))
+        rows.add(Block.KV("Size", ltr(F.size(r.optLong("size")))))
+        F.ageMinutes(ageMinutes(r)).takeIf { it.isNotEmpty() }?.let { rows.add(Block.KV("Age", it)) }
         if (s(r, "protocol").equals("torrent", true)) {
-            sheet.add(kv("Seeders", r.optInt("seeders").toString()))
-            sheet.add(kv("Peers", r.optInt("leechers").toString()))
-        } else sheet.add(kv("Protocol", protocolLabel(s(r, "protocol"))))
-        if (r.has("grabs") && !r.isNull("grabs")) sheet.add(kv("Grabs", r.optInt("grabs").toString()))
-        categoryName(r).takeIf { it.isNotEmpty() }?.let { sheet.add(kv("Category", it)) }
-        F.dateTime(s(r, "publishDate")).takeIf { it.isNotEmpty() }?.let { sheet.add(kv("Published", it)) }
-        var grab: Button? = null
-        grab = sheet.buttons("Send") {
-            action(grab, "Sent to the download client", { sheet.dismiss() }, slow = true) { api -> api.grab(r) }
+            rows.add(Block.KV("Seeders", num(r.optInt("seeders"))))
+            rows.add(Block.KV("Peers", num(r.optInt("leechers"))))
+        } else rows.add(Block.KV("Protocol", protocolLabel(s(r, "protocol"))))
+        if (r.has("grabs") && !r.isNull("grabs")) rows.add(Block.KV("Grabs", num(r.optInt("grabs"))))
+        categoryName(r).takeIf { it.isNotEmpty() }?.let { rows.add(Block.KV("Category", it)) }
+        F.dateTime(s(r, "publishDate")).takeIf { it.isNotEmpty() }?.let { rows.add(Block.KV("Published", ltr(it))) }
+        sheet.blocks = rows
+        sheet.confirmButtons("Send", key = "px-grab") {
+            action("px-grab", "Sent to the download client", { sheet.dismiss() }, slow = true) { api -> api.grab(r) }
         }
         sheet.show()
     }
@@ -877,64 +687,44 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
         showLoading("Loading apps…")
         async({ api -> api.applications() }, { t -> if (g == gen) showFailure(t, "Could not load apps") }) { arr ->
             if (g != gen) return@async
-            val shell = UiKit.column(act)
-            val bar = UiKit.row(act)
-            bar.setPadding(dp(2), 0, 0, dp(10))
-            bar.addView(UiKit.caption(act, F.tf("{0} apps", arr.length())), LinearLayout.LayoutParams(0, -2, 1f))
-            val sync = compact(UiKit.tonal(act, F.tr("Sync now"), null))
-            sync.setOnClickListener { action(sync, "Indexer sync started") { api -> api.simpleCommand("ApplicationIndexerSync") } }
-            bar.addView(sync, LinearLayout.LayoutParams(-2, dp(34)))
-            shell.addView(bar, LinearLayout.LayoutParams(-1, -2))
             val apps = objects(arr)
-            if (apps.isEmpty()) {
-                shell.addView(UiKit.empty(act, F.tr("No apps connected"),
-                    F.tr("Connect Radarr or Sonarr in Prowlarr's web interface (Settings, Apps) so they receive your indexers.")))
-            } else {
-                val card = listCard()
-                apps.forEach { a ->
-                    if (card.childCount > 0) card.addView(separator())
-                    card.addView(appRow(a))
-                }
-                shell.addView(card)
-            }
-            showState(shell)
+            val blocks = ArrayList<Block>()
+            blocks.add(Block.Label(F.tf("{0} apps", arr.length()), action = Act("Sync now", PillStyle.TONAL, key = "px-sync") {
+                action("px-sync", "Indexer sync started") { api -> api.simpleCommand("ApplicationIndexerSync") }
+            }))
+            if (apps.isEmpty()) blocks.add(Block.Empty("No apps connected",
+                "Connect Radarr or Sonarr in Prowlarr's web interface (Settings, Apps) so they receive your indexers.", R.drawable.ic_sync))
+            apps.forEach { blocks.add(appItem(it)) }
+            show(blocks)
         }
     }
 
-    private fun appRow(app: JSONObject): View {
-        val box = UiKit.column(act)
-        box.setPadding(dp(12), dp(12), dp(12), dp(12))
-        val top = UiKit.row(act)
-        val tx = UiKit.column(act)
-        tx.addView(rowTitle(app.optString("name")))
-        tx.addView(rowMeta(F.joinDot(app.optString("implementationName", app.optString("implementation")), syncLabel(s(app, "syncLevel")))))
-        top.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
+    private fun appItem(app: JSONObject): Block.Item {
+        val id = app.optInt("id")
         val on = s(app, "syncLevel") != "disabled"
-        top.addView(UiKit.badge(act, F.tr(if (on) "Syncing" else "Paused"), if (on) AppTheme.success() else AppTheme.textMuted()))
-        box.addView(top)
-        objects(app.optJSONArray("fields")).firstOrNull { it.optString("name") == "baseUrl" && str(it.opt("value")).isNotEmpty() }?.let {
-            box.addView(UiKit.mono(act, str(it.opt("value"))).apply {
-                setTextColor(AppTheme.textSecondary())
-                setTextIsSelectable(false)
-                setPadding(0, dp(4), 0, 0)
-            })
-        }
-        val test = compact(UiKit.tonal(act, F.tr("Test"), null))
-        test.setOnClickListener { action(test, "Test passed", slow = true) { api -> api.testApplication(app) } }
-        val del = compact(UiKit.danger(act, F.tr("Delete"), null))
-        del.setOnClickListener {
-            confirm("Remove app?", F.tf("{0} stops receiving indexers from Prowlarr. Indexers already in it are not deleted by this.",
-                app.optString("name")), "Remove", true) {
-                action(del, "App removed", { refresh() }) { api -> api.deleteApplication(app.optInt("id")) }
-            }
-        }
-        val actions = UiKit.row(act)
-        actions.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        actions.setPadding(0, dp(8), 0, 0)
-        actions.addView(test, LinearLayout.LayoutParams(-2, dp(34)))
-        actions.addView(del, LinearLayout.LayoutParams(-2, dp(34)).apply { marginStart = dp(8) })
-        box.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        return box
+        val url = objects(app.optJSONArray("fields")).firstOrNull { it.optString("name") == "baseUrl" && str(it.opt("value")).isNotEmpty() }
+            ?.let { str(it.opt("value")) }
+        val impl = app.optString("implementation", "").lowercase(Locale.ROOT)
+        return Block.Item(app.optString("name"),
+            meta = F.joinDot(app.optString("implementationName", app.optString("implementation")), syncLabel(s(app, "syncLevel"))),
+            tag = Tag(if (on) "Syncing" else "Paused", if (on) AppTheme.success() else AppTheme.textMuted()),
+            icon = when {
+                impl.contains("radarr") -> R.drawable.ic_service_radarr
+                impl.contains("sonarr") -> R.drawable.ic_service_sonarr
+                else -> R.drawable.ic_sync
+            },
+            note = url,
+            acts = listOf(
+                Act("Test", PillStyle.TONAL, key = "px-app-test-$id") {
+                    action("px-app-test-$id", "Test passed", slow = true) { api -> api.testApplication(app) }
+                },
+                Act("Delete", PillStyle.DANGER, key = "px-app-del-$id") {
+                    confirm("Remove app?", F.tf("{0} stops receiving indexers from Prowlarr. Indexers already in it are not deleted by this.",
+                        app.optString("name")), "Remove", true) {
+                        action("px-app-del-$id", "App removed", { refresh() }) { api -> api.deleteApplication(id) }
+                    }
+                },
+            ), key = "app$id")
     }
 
     private fun syncLabel(level: String) = when (level) {
@@ -966,58 +756,30 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
     private fun renderStats(o: JSONObject) {
         val list = objects(o.optJSONArray("indexers")).sortedByDescending { queries(it) }
         if (list.isEmpty()) {
-            showEmpty("No statistics yet", "Statistics appear after your indexers have been searched.")
+            showEmpty("No statistics yet", "Statistics appear after your indexers have been searched.", R.drawable.ic_chart)
             return
         }
-        val shell = UiKit.column(act)
         val tq = list.sumOf { queries(it).toLong() }
         val tg = list.sumOf { it.optInt("numberOfGrabs").toLong() }
         val tfail = list.sumOf { failures(it).toLong() }
         val avgs = list.map { it.optInt("averageResponseTime") }.filter { it > 0 }
-        val sum = card()
-        sum.addView(overline("Totals"))
-        sum.addView(tileRow(tile(tq.toString(), "Queries"), tile(tg.toString(), "Grabs")))
-        sum.addView(tileRow(tile(tfail.toString(), "Failures"), tile(if (avgs.isNotEmpty()) "${avgs.sum() / avgs.size} ms" else "—", "Avg. response"))
-            .apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
-        shell.addView(sum)
-        shell.addView(overline("Per indexer").apply { setPadding(dp(4), dp(6), 0, dp(8)) })
-        val card = listCard()
+        val summary = Block.Summary(R.drawable.ic_chart, num(tq), F.tf("{0} grabs", num(tg)),
+            F.joinDot(F.tf("{0} queries", tq), F.tf("{0} failed", tfail),
+                if (avgs.isNotEmpty()) F.tf("Avg. response {0}", ltr("${avgs.sum() / avgs.size} ms")) else ""))
+        val blocks = ArrayList<Block>()
+        blocks.add(Block.Label("Per indexer"))
         list.forEach { st ->
-            if (card.childCount > 0) card.addView(separator())
             val id = st.optInt("indexerId")
-            val name = s(st, "indexerName").ifEmpty { names[id] ?: "#$id" }
-            val row = UiKit.row(act)
-            row.setPadding(dp(12), dp(12), dp(12), dp(12))
-            val tx = UiKit.column(act)
-            tx.addView(rowTitle(name))
-            tx.addView(rowMeta(F.tf("{0} queries · {1} RSS · {2} grabs", st.optInt("numberOfQueries"),
-                st.optInt("numberOfRssQueries"), st.optInt("numberOfGrabs"))))
-            row.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
             val fl = failures(st)
             val avg = st.optInt("averageResponseTime")
-            row.addView(if (fl > 0) UiKit.badge(act, F.tf("{0} failed", fl), AppTheme.danger())
-            else UiKit.badge(act, if (avg > 0) "$avg ms" else F.tr("OK"), AppTheme.textMuted()),
-                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-            card.addView(row)
+            blocks.add(Block.Item(s(st, "indexerName").ifEmpty { names[id] ?: "#$id" },
+                meta = F.tf("{0} queries · {1} RSS · {2} grabs", num(st.optInt("numberOfQueries")),
+                    num(st.optInt("numberOfRssQueries")), num(st.optInt("numberOfGrabs"))),
+                tag = if (fl > 0) Tag(F.tf("{0} failed", num(fl)), AppTheme.danger())
+                else Tag(if (avg > 0) ltr("$avg ms") else "OK", AppTheme.textMuted()),
+                key = "st$id"))
         }
-        shell.addView(card)
-        showState(shell)
-    }
-
-    private fun tileRow(a: View, b: View): LinearLayout {
-        val row = UiKit.row(act)
-        row.gravity = Gravity.TOP
-        row.addView(a, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
-        row.layoutParams = LinearLayout.LayoutParams(-1, -2)
-        return row
-    }
-
-    private fun tile(value: String, label: String): View {
-        val t = UiKit.inset(act)
-        t.addView(UiKit.display(act, value))
-        t.addView(UiKit.caption(act, F.tr(label)).apply { setPadding(0, dp(2), 0, 0) })
-        return t
+        show(blocks, summary)
     }
 
     // ================================================================== history
@@ -1035,41 +797,28 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
             val recs = objects(o.optJSONArray("records"))
             val total = o.optInt("totalRecords", recs.size)
             if (recs.isEmpty()) {
-                showEmpty("No history yet", "Searches, RSS checks and grabs appear here.")
+                showEmpty("No history yet", "Searches, RSS checks and grabs appear here.", R.drawable.ic_history)
                 return@async
             }
-            val shell = UiKit.column(act)
-            shell.addView(overline(F.tf("{0} events", total)).apply { setPadding(dp(4), dp(4), 0, dp(8)) })
-            val card = listCard()
-            recs.forEach { r ->
-                if (card.childCount > 0) card.addView(separator())
-                card.addView(historyRow(r))
-            }
-            shell.addView(card)
-            pager(shell, pg, total, PAGE_SIZE) { p ->
+            val blocks = ArrayList<Block>()
+            blocks.add(Block.Label(F.tf("{0} events", total)))
+            recs.forEachIndexed { i, r -> blocks.add(historyItem(r, i)) }
+            blocks.add(Block.Pager(pg, total, PAGE_SIZE) { p ->
                 page = maxOf(1, p)
-                scroll.scrollTo(0, 0)
                 refresh()
-            }
-            showState(shell)
+            })
+            show(blocks, key = "h$pg")
         }
     }
 
-    private fun historyRow(r: JSONObject): View {
-        val row = UiKit.row(act)
-        row.setPadding(dp(12), dp(12), dp(12), dp(12))
+    private fun historyItem(r: JSONObject, i: Int): Block.Item {
         val id = r.optInt("indexerId")
-        val tx = UiKit.column(act)
-        tx.addView(rowTitle(names[id] ?: if (id > 0) "#$id" else F.tr("All indexers")))
         val data = r.optJSONObject("data")
         val ev = s(r, "eventType")
         val ok = r.optBoolean("successful", true)
         var detail = dataStr(data, "query").ifEmpty { dataStr(data, "grabTitle") }.ifEmpty { dataStr(data, "title") }
         if (detail.isNotEmpty() && ev == "indexerQuery") detail = "“$detail”"
         val results = dataStr(data, "queryResults")
-        tx.addView(rowMeta(F.joinDot(detail, if (results.isEmpty()) "" else F.tf("{0} results", results), dataStr(data, "source"),
-            F.relTime(s(r, "date")))))
-        row.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
         var (label, color) = when (ev) {
             "releaseGrabbed" -> "Grabbed" to AppTheme.success()
             "indexerQuery" -> "Search" to AppTheme.accent()
@@ -1080,9 +829,10 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
             else -> F.capitalize(ev) to AppTheme.textMuted()
         }
         if (!ok) color = AppTheme.danger()
-        row.addView(UiKit.badge(act, if (ok) F.tr(label) else F.tf("{0} failed", F.tr(label)), color),
-            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        return row
+        return Block.Item(names[id] ?: if (id > 0) "#$id" else F.tr("All indexers"),
+            subtitle = detail.ifEmpty { null },
+            meta = F.joinDot(if (results.isEmpty()) "" else F.tf("{0} results", num(results)), dataStr(data, "source"), F.relTime(s(r, "date"))),
+            tag = Tag(if (ok) F.tr(label) else F.tf("{0} failed", F.tr(label)), color), key = "h$i")
     }
 
     // ================================================================== system
@@ -1103,84 +853,60 @@ class ProwlarrTabView(activity: Activity) : ServiceScreen<ProwlarrApi>(
     }
 
     private fun renderSystem(o: JSONObject) {
-        val shell = UiKit.column(act)
+        val blocks = ArrayList<Block>()
         val st = o.optJSONObject("status")
-        var c = card()
-        c.addView(overline("Status"))
         if (st != null) {
             val v = s(st, "version")
-            if (v.isNotEmpty() && v != version) {
-                version = v
-                updateHeader()
-            }
-            c.addView(kv("Version", v))
-            c.addView(kv("System", "${s(st, "osName")} ${s(st, "osVersion")}".trim()))
+            if (v.isNotEmpty()) version = v
+            val rows = arrayListOf<Block>(Block.KV("Version", ltr(v)), Block.KV("System", "${s(st, "osName")} ${s(st, "osVersion")}".trim()))
             val rt = "${s(st, "runtimeName")} ${s(st, "runtimeVersion")}".trim()
-            if (rt.isNotEmpty()) c.addView(kv("Runtime", rt))
-            F.dateTime(s(st, "startTime")).takeIf { it.isNotEmpty() }?.let { c.addView(kv("Started", it)) }
-            if (s(st, "appData").isNotEmpty()) c.addView(kvMono("App data", s(st, "appData")))
+            if (rt.isNotEmpty()) rows.add(Block.KV("Runtime", rt))
+            F.dateTime(s(st, "startTime")).takeIf { it.isNotEmpty() }?.let { rows.add(Block.KV("Started", ltr(it))) }
+            if (s(st, "appData").isNotEmpty()) rows.add(Block.KV("App data", s(st, "appData"), mono = true))
+            blocks.add(Block.Panel("Status", rows))
         }
-        shell.addView(c)
-        shell.addView(healthCard(objects(o.optJSONArray("health"))))
+        blocks.add(healthPanel(objects(o.optJSONArray("health"))))
 
-        c = card()
-        c.addView(overline("Download clients"))
         val clients = objects(o.optJSONArray("clients"))
-        if (clients.isEmpty()) c.addView(UiKit.body(act, F.tr("None configured. Releases you grab here need a download client in Prowlarr.")))
-        clients.forEach { cl ->
+        blocks.add(Block.Panel("Download clients", if (clients.isEmpty())
+            listOf(Block.Body("None configured. Releases you grab here need a download client in Prowlarr.", translate = true))
+        else clients.map { cl ->
             val on = cl.optBoolean("enable", true)
-            val row = UiKit.row(act)
-            row.setPadding(0, dp(6), 0, dp(6))
-            val tx = UiKit.column(act)
-            tx.addView(rowTitle(cl.optString("name")))
-            tx.addView(rowMeta(F.joinDot(cl.optString("implementationName", cl.optString("implementation")), protocolLabel(s(cl, "protocol")))))
-            row.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(UiKit.badge(act, F.tr(if (on) "Enabled" else "Disabled"), if (on) AppTheme.success() else AppTheme.textMuted()))
-            c.addView(row)
-        }
-        shell.addView(c)
+            Block.Item(cl.optString("name"),
+                meta = F.joinDot(cl.optString("implementationName", cl.optString("implementation")), protocolLabel(s(cl, "protocol"))),
+                tag = Tag(if (on) "Enabled" else "Disabled", if (on) AppTheme.success() else AppTheme.textMuted()))
+        }))
 
         val tags = objects(o.optJSONArray("tags"))
-        if (tags.isNotEmpty()) {
-            c = card()
-            c.addView(overline("Tags"))
-            c.addView(UiKit.body(act, tags.joinToString(" · ") { it.optString("label") }))
-            shell.addView(c)
-        }
+        if (tags.isNotEmpty()) blocks.add(Block.Panel("Tags", listOf(Block.Body(tags.joinToString(" · ") { it.optString("label") }))))
 
         val tasks = objects(o.optJSONArray("tasks"))
-        if (tasks.isNotEmpty()) {
-            c = card()
-            c.addView(overline("Scheduled tasks"))
-            tasks.forEach { tk ->
-                val row = UiKit.column(act)
-                row.setPadding(0, dp(6), 0, dp(6))
-                row.addView(rowTitle(tk.optString("name", s(tk, "taskName"))))
-                val last = F.relTime(s(tk, "lastExecution"))
-                val next = F.dateTime(s(tk, "nextExecution"))
-                row.addView(rowMeta(F.joinDot(if (last.isEmpty()) "" else F.tf("Last run {0}", last),
-                    if (next.isEmpty()) "" else F.tf("Next {0}", next))))
-                c.addView(row)
-            }
-            shell.addView(c)
-        }
+        if (tasks.isNotEmpty()) blocks.add(Block.Panel("Scheduled tasks", tasks.map { tk ->
+            val last = F.relTime(s(tk, "lastExecution"))
+            val next = F.dateTime(s(tk, "nextExecution"))
+            Block.Item(tk.optString("name", s(tk, "taskName")), meta = F.joinDot(if (last.isEmpty()) "" else F.tf("Last run {0}", last),
+                if (next.isEmpty()) "" else F.tf("Next {0}", ltr(next))))
+        }))
 
-        c = card()
-        c.addView(overline("Commands"))
-        listOf(
+        val cmds = listOf(
             Triple("Sync apps", "ApplicationIndexerSync", "Indexer sync started"),
             Triple("Check health", "CheckHealth", "Health check started"),
             Triple("Backup", "Backup", "Backup started"),
             Triple("Housekeeping", "Housekeeping", "Housekeeping started"),
-        ).chunked(2).forEach { pair ->
-            c.addView(UiKit.buttonRow(act, *pair.map { (label, cmd, msg) ->
-                val b = UiKit.outline(act, F.tr(label), null)
-                b.setOnClickListener { action(b, msg) { api -> api.simpleCommand(cmd) } }
-                b
-            }.toTypedArray()))
-        }
-        shell.addView(c)
-        shell.addView(UiKit.caption(act, F.tr("Advanced settings are in Prowlarr's own web interface.")).apply { setPadding(dp(4), 0, dp(4), 0) })
-        showState(shell)
+        )
+        blocks.add(Block.Panel("Commands", cmds.chunked(2).map { pair ->
+            Block.Buttons(pair.map { (label, cmd, msg) ->
+                Act(label, PillStyle.OUTLINE, key = "px-cmd-$cmd") { action("px-cmd-$cmd", msg) { api -> api.simpleCommand(cmd) } }
+            })
+        }))
+        blocks.add(Block.Body("Advanced settings are in Prowlarr's own web interface.", small = true, translate = true))
+        show(blocks)
+    }
+
+    internal fun preview(ix: JSONArray, status: JSONArray?) {
+        indexers = ix
+        statuses = status
+        version = "1.30.2"
+        renderIndexers()
     }
 }
