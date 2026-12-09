@@ -61,6 +61,14 @@ import com.jellyarr.app.services.TransmissionApi
 import com.jellyarr.app.ui.F
 import com.jellyarr.app.ui.design.Caption
 import com.jellyarr.app.ui.design.Jx
+import com.jellyarr.app.ui.design.EmptyCard
+import com.jellyarr.app.ui.design.Glyph
+import com.jellyarr.app.ui.design.RoundIconButton
+import com.jellyarr.app.ui.design.SearchField
+import com.jellyarr.app.ui.design.SheetRow
+import com.jellyarr.app.ui.design.SheetTitle
+import com.jellyarr.app.ui.design.SummaryCard
+import com.jellyarr.app.ui.design.ltr
 import com.jellyarr.app.ui.design.JxCard
 import com.jellyarr.app.ui.design.JxTheme
 import com.jellyarr.app.ui.design.ProgressLine
@@ -209,29 +217,15 @@ private fun stateLabel(i: DownloadItem): String = tr(
 
 private fun metaLine(i: DownloadItem): String {
     val parts = ArrayList<String>()
-    if (i.size > 0) parts.add(Fmt.bytes((i.size * i.progress).toLong()) + " / " + Fmt.bytes(i.size))
-    if (i.rateDown > 0) parts.add("↓ " + F.speed(i.rateDown))
-    if (i.rateUp > 0) parts.add("↑ " + F.speed(i.rateUp))
-    if (i.state == DState.ACTIVE && i.eta > 0) parts.add(F.duration(i.eta) + " " + tr("left"))
+    if (i.size > 0) parts.add(ltr(Fmt.bytes((i.size * i.progress).toLong()) + " / " + Fmt.bytes(i.size)))
+    if (i.rateDown > 0) parts.add(ltr("↓ " + F.speed(i.rateDown)))
+    if (i.rateUp > 0) parts.add(ltr("↑ " + F.speed(i.rateUp)))
+    if (i.state == DState.ACTIVE && i.eta > 0) parts.add(ltr(F.duration(i.eta)) + " " + tr("left"))
     return parts.joinToString(" · ")
 }
 
 @Composable
-private fun Glyph(res: Int, tint: Color, size: Dp = 22.dp, label: String? = null) {
-    Icon(painterResource(res), contentDescription = label, tint = tint, modifier = Modifier.size(size))
-}
-
-/** A 44dp round button holding an icon. */
-@Composable
-private fun RoundIconButton(res: Int, label: String, onClick: () -> Unit, tint: Color = Jx.text2) {
-    Box(
-        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Glyph(res, tint, 22.dp, label) }
-}
-
-@Composable
-private fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsView.Actions, queueRequest: Int) {
+internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsView.Actions, queueRequest: Int) {
     var filter by remember { mutableStateOf(DFilter.ALL) }
     var query by remember { mutableStateOf("") }
     var queueSheet by remember { mutableStateOf(false) }
@@ -244,12 +238,13 @@ private fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVie
     LaunchedEffect(filter, shown.isEmpty()) { collapse.show() }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 6.dp).collapseHost(collapse)) {
-        SpeedCard(totals)
+        SummaryCard(R.drawable.ic_downloads, ltr("↓ " + F.speed(totals.down)), ltr("↑ " + F.speed(totals.up)),
+            "${totals.active} " + tr("active") + " · ${totals.queued} " + tr("in queue") + " · ${totals.paused} " + tr("paused"))
         // The search field and the filters slide away while the list scrolls down and return when it scrolls up.
         Column(Modifier.collapsing(collapse)) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SearchField(query, { query = it }, Modifier.weight(1f))
+                SearchField(query, { query = it }, tr("Search downloads"), Modifier.weight(1f))
                 Spacer(Modifier.width(4.dp))
                 RoundIconButton(R.drawable.ic_add, tr("Add download"), a.add)
             }
@@ -270,14 +265,12 @@ private fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVie
             !s.loaded -> Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            s.offline && s.items.isEmpty() -> EmptyCard(
-                tr("Transmission is not responding"), tr("Start it from the menu, then come back."), null, null,
-            )
+            s.offline && s.items.isEmpty() -> EmptyCard(tr("Transmission is not responding"), tr("Start it from the menu, then come back."))
             shown.isEmpty() -> if (s.items.isEmpty()) {
                 EmptyCard(tr("No downloads yet"), tr("Paste a link or magnet to start. Direct files and torrents are handled in one place."),
-                    tr("Add download"), a.add)
+                    button = tr("Add download"), onButton = a.add)
             } else {
-                EmptyCard(tr("Nothing matches"), tr("Change the filter or the search words."), null, null)
+                EmptyCard(tr("Nothing matches"), tr("Change the filter or the search words."), icon = R.drawable.ic_search)
             }
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(shown, key = { it.id }) { i -> DownloadCard(i, onOpen = { picked = i.id }, onToggle = { a.toggle(i) }) }
@@ -287,52 +280,6 @@ private fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVie
 
     if (queueSheet) QueueSheet(sort, a, onClose = { queueSheet = false })
     if (item != null) ItemSheet(item, a, onClose = { picked = null })
-}
-
-@Composable
-private fun SpeedCard(t: DownloadsSummary) {
-    JxCard(padding = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_downloads, Jx.onAccentSoft, 26.dp)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("↓ " + F.speed(t.down), color = Jx.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace, maxLines = 1)
-                    Text("↑ " + F.speed(t.up), color = Jx.text2, fontSize = 18.sp, fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace, maxLines = 1)
-                }
-                Spacer(Modifier.height(2.dp))
-                Caption("${t.active} " + tr("active") + " · ${t.queued} " + tr("in queue") + " · ${t.paused} " + tr("paused"))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier) {
-    Row(
-        modifier.height(48.dp).clip(jxShape(12)).background(Jx.inner).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Glyph(R.drawable.ic_search, Jx.muted, 20.dp)
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text(tr("Search downloads"), color = Jx.muted, fontSize = 14.sp, maxLines = 1)
-            BasicTextField(
-                value = value, onValueChange = onChange, singleLine = true,
-                textStyle = TextStyle(color = Jx.text, fontSize = 14.sp),
-                cursorBrush = SolidColor(Jx.accent), modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (value.isNotEmpty()) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_close, Jx.muted, 18.dp, tr("Clear"))
-            }
-        }
-    }
 }
 
 @Composable
@@ -346,7 +293,7 @@ private fun DownloadCard(i: DownloadItem, onOpen: () -> Unit, onToggle: () -> Un
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(c)
                     Spacer(Modifier.width(6.dp))
-                    Text(stateLabel(i) + if (i.state == DState.ACTIVE || i.state == DState.PAUSED) " · ${(i.progress * 100).toInt()}%" else "",
+                    Text(stateLabel(i) + if (i.state == DState.ACTIVE || i.state == DState.PAUSED) " · " + ltr("${(i.progress * 100).toInt()}%") else "",
                         color = c, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
@@ -365,55 +312,6 @@ private fun DownloadCard(i: DownloadItem, onOpen: () -> Unit, onToggle: () -> Un
             Text(meta, color = Jx.muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-@Composable
-private fun EmptyCard(title: String, text: String, button: String?, onButton: (() -> Unit)?) {
-    JxCard(Modifier.fillMaxWidth(), padding = 24.dp) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(64.dp).clip(CircleShape).background(Jx.inner), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_downloads, Jx.text2, 30.dp)
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(title, color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text(text, color = Jx.muted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            if (button != null && onButton != null) {
-                Spacer(Modifier.height(16.dp))
-                Box(
-                    Modifier.height(44.dp).clip(jxShape(22)).background(Jx.accentSoft)
-                        .clickable(role = Role.Button, onClick = onButton).padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(button, color = Jx.onAccentSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-            }
-        }
-    }
-}
-
-/** One row of a bottom sheet: round icon, title, optional note. */
-@Composable
-private fun SheetRow(icon: Int, title: String, note: String? = null, danger: Boolean = false, onClick: () -> Unit) {
-    val tint = if (danger) Jx.bad else Jx.onAccentSoft
-    Row(
-        Modifier.fillMaxWidth().clip(jxShape(12)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).background(if (danger) Jx.bad.copy(alpha = 0.16f) else Jx.accentSoft),
-            contentAlignment = Alignment.Center,
-        ) { Glyph(icon, tint, 22.dp) }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = if (danger) Jx.bad else Jx.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            if (!note.isNullOrEmpty()) Text(note, color = Jx.muted, fontSize = 12.sp, lineHeight = 17.sp)
-        }
-    }
-}
-
-@Composable
-private fun SheetTitle(text: String) {
-    Text(text, color = Jx.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
 }
 
 private val SORT_LABELS = mapOf(

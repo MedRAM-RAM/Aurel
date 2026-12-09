@@ -1,18 +1,21 @@
 package com.jellyarr.app
 
-import com.termux.R
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
-import android.text.TextUtils
-import android.view.Gravity
-import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.compose.runtime.mutableStateOf
 import com.jellyarr.app.services.RadarrApi
-import com.jellyarr.app.ui.ArrScreen
+import com.jellyarr.app.ui.ArrPage
 import com.jellyarr.app.ui.F
+import com.jellyarr.app.ui.design.PillStyle
+import com.jellyarr.app.ui.design.dot
+import com.jellyarr.app.ui.page.Act
+import com.jellyarr.app.ui.page.Block
+import com.jellyarr.app.ui.page.Cell
+import com.jellyarr.app.ui.page.IconAct
+import com.jellyarr.app.ui.page.Tag
+import com.jellyarr.app.ui.page.Toolbar
+import com.termux.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -22,13 +25,12 @@ import java.util.Locale
 import java.util.TreeMap
 
 /**
- * "Radarr" tab: movies (search, filter, sort; a movie page with monitoring, automatic / interactive search, refresh,
- * rescan, file and movie deletion; add from TMDb), calendar, live queue, history, wanted (missing / cutoff unmet)
- * and system status.
+ * "Radarr" screen: movies (search, filter, sort, list or grid; a movie page with monitoring, automatic / interactive
+ * search, refresh, rescan, file and movie deletion), and from "More": calendar, live queue, history, wanted
+ * (missing / cutoff unmet) and system status. Movies are added in Discover.
  */
-class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
-    activity, "Radarr", "Movies, downloads and releases",
-    arrayOf("Movies", "Calendar", "Queue", "History", "Wanted", "System"),
+class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
+    activity, arrayOf("Movies", "Calendar", "Queue", "History", "Wanted", "System"),
     "Radarr", "radarr", S_QUEUE, primaryCount = 1,
 ) {
 
@@ -39,7 +41,7 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
         const val S_HISTORY = 3
         const val S_WANTED = 4
         const val S_SYSTEM = 5
-        val FILTERS = arrayOf("All", "Monitored", "Missing", "Downloaded")
+        val FILTERS = listOf("All", "Monitored", "Missing", "Downloaded")
         val SORTS = listOf("Title", "Recently added", "Year", "Size on disk")
         val AVAIL_LABELS = listOf("Announced", "In cinemas", "Released")
         val AVAIL_VALUES = listOf("announced", "inCinemas", "released")
@@ -49,22 +51,16 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     private var detailId = 0
     private var filterMode = 0
     private var sortMode = 0
-    private var movieLimit = LIST_CHUNK
     private var wantedCutoff = false
     private var query = ""
     private var movies: JSONArray? = null
     private var version: String? = null
     private var versionLoading = false
-
-    private var rowsBox: LinearLayout? = null
-    private var countView: TextView? = null
-    private var summaryBox: LinearLayout? = null
     private var grid = false
 
     init {
         sortMode = prefs().getInt("sort", 0).coerceIn(0, SORTS.size - 1)
         grid = prefs().getBoolean("grid", false)
-        updateHeader()
     }
 
     override fun sectionIcon(i: Int): Int = when (i) {
@@ -90,13 +86,6 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
         detailId = 0
     }
 
-    override fun clearRefs() {
-        super.clearRefs()
-        rowsBox = null
-        countView = null
-        summaryBox = null
-    }
-
     override fun onBack(): Boolean {
         if (detailId > 0) {
             detailId = 0
@@ -116,7 +105,6 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
 
     override fun refresh() {
         gen++
-        renderNav()
         loadVersionOnce()
         if (detailId > 0) {
             loadDetail()
@@ -133,20 +121,8 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
 
     private fun prefs() = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun updateHeader() {
-        val n = movies?.length()
-        setSubtitle(when {
-            version != null && n != null -> F.tf("Radarr v{0} · {1} movies", version, n)
-            version != null -> F.tf("Radarr v{0}", version)
-            else -> null
-        })
-    }
-
     override fun onVersion(v: String) {
-        if (v != version) {
-            version = v
-            updateHeader()
-        }
+        version = v
     }
 
     private fun loadVersionOnce() {
@@ -161,21 +137,16 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     private fun openMovie(id: Int) {
         if (id <= 0) return
         detailId = id
-        scroll.scrollTo(0, 0)
         refresh()
     }
 
-    /**
-     * Shows a movie page without loading it yet: the host switches to this tab next, and its refresh loads the page
-     * (used by Discover after adding a movie).
-     */
+    /** Shows a movie page; the host switches to this tab next and its refresh loads it (Discover after adding). */
     fun showMovie(id: Int) {
         if (id <= 0) return
         section = S_MOVIES
         page = 1
         movies = null
         detailId = id
-        scroll.scrollTo(0, 0)
     }
 
     override fun openItem(id: Int) {
@@ -196,66 +167,9 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
             } else toast(errorText(t))
         }) { arr ->
             if (g != gen) return@async
-            val fresh = rowsBox?.parent == null
             movies = arr
-            updateHeader()
-            if (fresh) renderMovies() else fillRows()
-        }
-    }
-
-    private fun renderMovies() {
-        val shell = UiKit.column(act)
-        val summary = UiKit.column(act)
-        shell.addView(summary, LinearLayout.LayoutParams(-1, -2))
-        val count = UiKit.caption(act, "")
-        count.setPadding(dp(2), dp(4), dp(2), dp(8))
-        shell.addView(count)
-        val rows = UiKit.column(act)
-        shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
-        showState(shell)
-        val tb = listToolbar("Search your movies", query, {
-            query = it
-            movieLimit = LIST_CHUNK
-            fillRows()
-        }, {
-            choose("Sort by", SORTS, sortMode) {
-                sortMode = it
-                prefs().edit().putInt("sort", it).apply()
-                movieLimit = LIST_CHUNK
-                fillRows()
-            }
-        }, grid, {
-            grid = !grid
-            prefs().edit().putBoolean("grid", grid).apply()
-            movieLimit = LIST_CHUNK
             renderMovies()
-        }, FILTERS, { filterMode }) {
-            filterMode = it
-            movieLimit = LIST_CHUNK
-            scroll.scrollTo(0, 0)
-            fillRows()
         }
-        setToolbar(tb.view)
-        summaryBox = summary
-        countView = count
-        rowsBox = rows
-        fillRows()
-    }
-
-    private fun fillSummary(all: List<JSONObject>) {
-        val box = summaryBox ?: return
-        box.removeAllViews()
-        if (all.isEmpty()) return
-        var have = 0
-        var missing = 0
-        var size = 0L
-        for (m in all) {
-            if (m.optBoolean("hasFile")) have++ else if (m.optBoolean("monitored")) missing++
-            size += sizeOf(m)
-        }
-        val pct = Math.round(have * 100.0 / all.size).toInt()
-        box.addView(summaryCard(R.drawable.ic_service_radarr, F.tf("{0} movies", all.size), F.tf("{0} missing", missing),
-            F.joinDot(F.tf("{0}% downloaded", pct), if (size > 0) F.size(size) else "")))
     }
 
     private fun matches(m: JSONObject, f: Int): Boolean {
@@ -272,22 +186,14 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     private fun sizeOf(m: JSONObject): Long =
         m.optJSONObject("movieFile")?.optLong("size")?.takeIf { it > 0 } ?: m.optLong("sizeOnDisk")
 
-    private fun fillRows() {
-        val rows = rowsBox ?: return
+    private fun renderMovies() {
+        if (section != S_MOVIES || detailId > 0) return
         val all = objects(movies ?: return)
         val f = query.trim().lowercase(Locale.ROOT)
-        val counts = IntArray(FILTERS.size)
-        val list = ArrayList<JSONObject>()
-        for (m in all) {
-            for (i in counts.indices) if (matches(m, i)) counts[i]++
-            if (!matches(m, filterMode)) continue
-            if (f.isNotEmpty()) {
-                val hay = "${m.optString("title")} ${m.optString("originalTitle")} ${m.optInt("year")}".lowercase(Locale.ROOT)
-                if (!hay.contains(f)) continue
-            }
-            list.add(m)
-        }
-        fillSummary(all)
+        val list = all.filter { m ->
+            matches(m, filterMode) && (f.isEmpty() ||
+                "${m.optString("title")} ${m.optString("originalTitle")} ${m.optInt("year")}".lowercase(Locale.ROOT).contains(f))
+        }.toMutableList()
         val byTitle = Comparator<JSONObject> { a, b -> sortKey(a).compareTo(sortKey(b), true) }
         list.sortWith(when (sortMode) {
             1 -> compareByDescending<JSONObject> { F.parseIso(str(it, "added")) }.then(byTitle)
@@ -295,39 +201,48 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
             3 -> compareByDescending<JSONObject> { sizeOf(it) }.then(byTitle)
             else -> byTitle
         })
-        setText(countView, if (list.size == all.size) F.tf("{0} movies", all.size) else F.tf("{0} of {1} movies", list.size, all.size)
-            + " · " + F.tr(SORTS[sortMode]))
-        rows.removeAllViews()
-        if (list.isEmpty()) {
-            if (all.isEmpty()) {
-                val box = UiKit.column(act)
-                box.addView(UiKit.empty(act, F.tr("No movies yet"), F.tr("Find a movie in Discover and add it.")))
-                box.addView(UiKit.tonal(act, F.tr("Open Discover")) { openDiscover?.run() },
-                    LinearLayout.LayoutParams(-2, dp(42)).apply {
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        bottomMargin = dp(20)
-                    })
-                rows.addView(box, LinearLayout.LayoutParams(-1, -2))
-            } else rows.addView(UiKit.empty(act, F.tr("No matches"), F.tr("Try another search or filter.")))
-            return
+
+        var have = 0
+        var missing = 0
+        var size = 0L
+        for (m in all) {
+            if (m.optBoolean("hasFile")) have++ else if (m.optBoolean("monitored")) missing++
+            size += sizeOf(m)
         }
-        val n = minOf(list.size, movieLimit)
-        if (grid) {
-            rows.addView(gridOf(list.take(n).map { movieCell(it) }))
-        } else {
-            val card = listCard()
-            for (i in 0 until n) {
-                if (i > 0) card.addView(separator(64))
-                card.addView(movieRow(list[i]))
+        val summary = if (all.isEmpty()) null else Block.Summary(R.drawable.ic_service_radarr,
+            num("$have / ${all.size}"), if (size > 0) num(F.size(size)) else null,
+            dot(F.tf("{0} movies", all.size), F.tf("{0} missing", missing), version?.let { "v$it" }))
+
+        val toolbar = Toolbar("Search your movies", query, { query = it; renderMovies() },
+            icons = listOf(
+                IconAct(R.drawable.ic_sort, "Sort by") {
+                    choose("Sort by", SORTS, sortMode) {
+                        sortMode = it
+                        prefs().edit().putInt("sort", it).apply()
+                        renderMovies()
+                    }
+                },
+                IconAct(if (grid) R.drawable.ic_view_list else R.drawable.ic_view_grid, if (grid) "List view" else "Grid view") {
+                    grid = !grid
+                    prefs().edit().putBoolean("grid", grid).apply()
+                    renderMovies()
+                },
+            ),
+            filters = FILTERS, filter = filterMode, onFilter = { filterMode = it; renderMovies() })
+
+        val blocks = ArrayList<Block>()
+        when {
+            all.isEmpty() -> blocks.add(Block.Empty("No movies yet", "Find a movie in Discover and add it.", R.drawable.ic_service_radarr,
+                Act("Open Discover") { openDiscover?.run() }))
+            list.isEmpty() -> blocks.add(Block.Empty("No matches", "Try another search or filter.", R.drawable.ic_search))
+            else -> {
+                blocks.add(Block.Label((if (list.size == all.size) F.tf("{0} movies", all.size) else F.tf("{0} of {1} movies", list.size, all.size))
+                    + " · " + F.tr(SORTS[sortMode])))
+                if (grid) blocks.add(Block.Grid(list.map { movieCell(it) }))
+                else list.forEach { blocks.add(movieItem(it)) }
             }
-            rows.addView(card)
         }
-        if (list.size > n) {
-            rows.addView(UiKit.outline(act, F.tf("Show {0} more", minOf(list.size - n, LIST_CHUNK))) {
-                movieLimit += LIST_CHUNK
-                fillRows()
-            }, LinearLayout.LayoutParams(-1, dp(42)))
-        }
+        show(blocks, summary, toolbar, key = "movies-$filterMode-$sortMode-$grid")
     }
 
     private fun sortKey(m: JSONObject) = str(m, "sortTitle").ifEmpty { m.optString("title", "") }
@@ -338,45 +253,32 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
         return m.optString("title", "?") + if (y > 0) " ($y)" else ""
     }
 
-    private fun movieCell(m: JSONObject): View {
-        val w = gridCellDp()
-        val badge = when {
-            m.optBoolean("hasFile") -> null
-            !m.optBoolean("monitored") -> null
-            m.optBoolean("isAvailable", true) -> UiKit.badge(act, F.tr("Missing"), AppTheme.warning())
-            else -> null
-        }
-        val sub = F.joinDot(if (m.optInt("year") > 0) m.optInt("year").toString() else "", F.runtime(m.optInt("runtime")))
-        return gridCell(poster(m, w), w, m.optString("title", "?"), sub, badge) { openMovie(m.optInt("id")) }
+    private fun movieCell(m: JSONObject): Cell {
+        val tag = if (!m.optBoolean("hasFile") && m.optBoolean("monitored") && m.optBoolean("isAvailable", true))
+            Tag("Missing", AppTheme.warning()) else null
+        val sub = dot(if (m.optInt("year") > 0) m.optInt("year").toString() else "", F.runtime(m.optInt("runtime")))
+        return Cell(m.optString("title", "?"), sub, poster(m), tag) { openMovie(m.optInt("id")) }
     }
 
-    private fun movieRow(m: JSONObject): View {
-        val row = listRow()
-        row.addView(poster(m, 40), posterLp(40))
-        val tx = UiKit.column(act)
-        tx.addView(rowTitle(titleYear(m)))
-        tx.addView(rowMeta(movieMeta(m)))
-        row.addView(tx, textLp())
-        row.addView(movieBadge(m))
+    private fun movieItem(m: JSONObject): Block.Item {
         val id = m.optInt("id")
-        row.setOnClickListener { openMovie(id) }
-        return row
+        return Block.Item(titleYear(m), subtitle = F.runtime(m.optInt("runtime")), meta = movieMeta(m), tag = movieTag(m),
+            poster = poster(m), posterW = 44, onClick = { openMovie(id) }, key = "m$id")
     }
 
     private fun movieMeta(m: JSONObject): String {
-        val runtime = F.runtime(m.optInt("runtime"))
         if (m.optBoolean("hasFile")) {
             val size = sizeOf(m)
-            return F.joinDot(runtime, qualityName(m.optJSONObject("movieFile")), if (size > 0) F.size(size) else "")
+            return dot(qualityName(m.optJSONObject("movieFile")), if (size > 0) num(F.size(size)) else "")
         }
-        return F.joinDot(runtime, str(m, "studio"), F.tr(statusLabel(str(m, "status"))))
+        return dot(str(m, "studio"), F.tr(statusLabel(str(m, "status"))))
     }
 
-    private fun movieBadge(m: JSONObject): View = when {
-        m.optBoolean("hasFile") -> UiKit.badge(act, F.tr("Downloaded"), AppTheme.success())
-        !m.optBoolean("monitored") -> UiKit.badge(act, F.tr("Unmonitored"), AppTheme.textMuted())
-        m.optBoolean("isAvailable", true) -> UiKit.badge(act, F.tr("Missing"), AppTheme.warning())
-        else -> UiKit.badge(act, F.tr("Not released"), AppTheme.textMuted())
+    private fun movieTag(m: JSONObject): Tag = when {
+        m.optBoolean("hasFile") -> Tag("Downloaded", AppTheme.success())
+        !m.optBoolean("monitored") -> Tag("Unmonitored", AppTheme.textMuted())
+        m.optBoolean("isAvailable", true) -> Tag("Missing", AppTheme.warning())
+        else -> Tag("Not released", AppTheme.textMuted())
     }
 
     private fun statusLabel(s: String) = when (s) {
@@ -395,7 +297,7 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     private fun loadDetail() {
         val g = gen
         val id = detailId
-        showLoading("Loading movie…")
+        show(listOf(Block.Loading("Loading movie…")), back = "Movies", key = "d$id")
         async({ api ->
             val pack = JSONObject()
             pack.put("movie", api.movie(id))
@@ -408,7 +310,7 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
                 movies = null
                 toast("This movie is no longer in Radarr.")
                 refresh()
-            } else showFailure(t, "Could not load the movie")
+            } else show(listOf(failureBlock(t, "Could not load the movie")), back = "Movies", key = "d$id")
         }) { pack ->
             if (g == gen && detailId == id) renderDetail(pack.optJSONObject("movie"), pack.optJSONArray("profiles"))
         }
@@ -416,146 +318,109 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
 
     private fun renderDetail(movie: JSONObject?, profiles: JSONArray?) {
         if (movie == null || movie.optInt("id") <= 0) {
-            showEmpty("Movie not found", "It may have been removed from Radarr.")
+            show(listOf(Block.Empty("Movie not found", "It may have been removed from Radarr.")), back = "Movies", key = "d$detailId")
             return
         }
         val id = movie.optInt("id")
         val title = titleYear(movie)
-        val shell = UiKit.column(act)
-        shell.addView(backChip())
-
-        // ---- hero
-        val hero = card()
-        val top = UiKit.row(act)
-        top.gravity = Gravity.TOP
-        top.addView(poster(movie, 96), posterLp(96))
-        val info = UiKit.column(act)
-        info.addView(UiKit.title(act, title).apply {
-            maxLines = 3
-            ellipsize = TextUtils.TruncateAt.END
-        })
+        val blocks = ArrayList<Block>()
         val tmdb = movie.optJSONObject("ratings")?.optJSONObject("tmdb")
         val rating = if (tmdb != null && tmdb.optDouble("value", 0.0) > 0) String.format(Locale.US, "TMDb %.1f", tmdb.optDouble("value")) else ""
-        info.addView(UiKit.caption(act, F.joinDot(F.runtime(movie.optInt("runtime")), str(movie, "certification"),
-            str(movie, "studio"), rating)).apply { setPadding(0, dp(4), 0, 0) })
-        val badges = UiKit.row(act)
-        badges.setPadding(0, dp(10), 0, 0)
-        badges.addView(movieBadge(movie))
-        info.addView(badges)
-        top.addView(info, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(14) })
-        hero.addView(top)
+        blocks.add(Block.Hero(poster(movie), title,
+            dot(F.runtime(movie.optInt("runtime")), str(movie, "certification"), str(movie, "studio"), rating),
+            listOf(movieTag(movie)), str(movie, "overview").ifEmpty { null }))
 
-        val ov = str(movie, "overview")
-        if (ov.isNotEmpty()) {
-            val o = UiKit.body(act, ov)
-            o.maxLines = 4
-            o.ellipsize = TextUtils.TruncateAt.END
-            o.setPadding(0, dp(12), 0, 0)
-            o.setOnClickListener { o.maxLines = if (o.maxLines == 4) Int.MAX_VALUE else 4 }
-            hero.addView(o)
-        }
+        blocks.add(Block.Panel(null, listOf(
+            Block.Buttons(listOf(
+                Act("Automatic search", PillStyle.PRIMARY, R.drawable.ic_search, key = "msearch-$id") {
+                    action("msearch-$id", "Search started. Radarr grabs the best release it finds.") { api -> api.searchMovie(id) }
+                },
+                Act("Manual search", PillStyle.OUTLINE) { if (!debounce()) showReleases(title) { api -> api.releasesForMovie(id) } },
+                Act("Refresh", PillStyle.OUTLINE, key = "mref-$id") {
+                    action("mref-$id", "Refreshing metadata…", { movies = null }) { api -> api.refreshMovie(id) }
+                },
+                Act("Rescan", PillStyle.OUTLINE, key = "mscan-$id") {
+                    action("mscan-$id", "Rescanning the movie folder…", { movies = null }) { api -> api.rescanMovie(id) }
+                },
+                Act("Delete", PillStyle.DANGER, R.drawable.ic_trash) { if (!debounce()) confirmDeleteMovie(movie) },
+            )),
+            monitorToggle("Monitored", "Radarr searches for monitored movies and upgrades them automatically.", movie.optBoolean("monitored"),
+                { api, on -> api.putMovie(copyWith(movie, "monitored", on)) }) { on ->
+                movie.put("monitored", on)
+                movies = null
+                toast(if (on) "Monitoring on" else "Monitoring off")
+            },
+        )))
 
-        val search = UiKit.primary(act, F.tr("Automatic search"), null)
-        search.setOnClickListener {
-            action(search, "Search started. Radarr grabs the best release it finds.") { api -> api.searchMovie(id) }
-        }
-        val manual = UiKit.outline(act, F.tr("Manual search")) {
-            if (!debounce()) showReleases(title) { api -> api.releasesForMovie(id) }
-        }
-        hero.addView(UiKit.buttonRow(act, search, manual))
-        val refreshB = UiKit.outline(act, F.tr("Refresh"), null)
-        refreshB.setOnClickListener { action(refreshB, "Refreshing metadata…", { movies = null }) { api -> api.refreshMovie(id) } }
-        val rescan = UiKit.outline(act, F.tr("Rescan"), null)
-        rescan.setOnClickListener { action(rescan, "Rescanning the movie folder…", { movies = null }) { api -> api.rescanMovie(id) } }
-        val del = UiKit.danger(act, F.tr("Delete")) { if (!debounce()) confirmDeleteMovie(movie) }
-        hero.addView(UiKit.buttonRow(act, refreshB, rescan, del))
-
-        val sw = switchRow(hero, "Monitored", "Radarr searches for monitored movies and upgrades them automatically.",
-            movie.optBoolean("monitored"))
-        bindMonitorSwitch(sw, { api, on -> api.putMovie(copyWith(movie, "monitored", on)) }) { on ->
-            movie.put("monitored", on)
-            movies = null
-            toast(if (on) "Monitoring on" else "Monitoring off")
-        }
-        shell.addView(hero)
-
-        // ---- file
         val file = movie.optJSONObject("movieFile")
-        val fc = card()
-        fc.addView(overline("File"))
+        val fileRows = ArrayList<Block>()
         if (movie.optBoolean("hasFile") && file != null) {
-            fc.addView(kv("Quality", qualityName(file)))
-            fc.addView(kv("Size", F.size(file.optLong("size"))))
+            fileRows.add(Block.KV("Quality", qualityName(file)))
+            fileRows.add(Block.KV("Size", F.size(file.optLong("size")), mono = true))
             file.optJSONObject("mediaInfo")?.let { mi ->
-                val video = F.joinDot(str(mi, "videoCodec"), str(mi, "resolution"), str(mi, "videoDynamicRangeType"))
-                val audio = F.joinDot(str(mi, "audioCodec"), str(mi, "audioChannels"), str(mi, "audioLanguages"))
+                val video = dot(str(mi, "videoCodec"), str(mi, "resolution"), str(mi, "videoDynamicRangeType"))
+                val audio = dot(str(mi, "audioCodec"), str(mi, "audioChannels"), str(mi, "audioLanguages"))
                 val subs = str(mi, "subtitles")
-                if (video.isNotEmpty()) fc.addView(kv("Video", video))
-                if (audio.isNotEmpty()) fc.addView(kv("Audio", audio))
-                if (subs.isNotEmpty()) fc.addView(kv("Subtitles", subs))
+                if (video.isNotEmpty()) fileRows.add(Block.KV("Video", video))
+                if (audio.isNotEmpty()) fileRows.add(Block.KV("Audio", audio))
+                if (subs.isNotEmpty()) fileRows.add(Block.KV("Subtitles", subs))
             }
             val added = F.dateTime(str(file, "dateAdded"))
-            if (added.isNotEmpty()) fc.addView(kv("Added", added))
+            if (added.isNotEmpty()) fileRows.add(Block.KV("Added", added))
             val rel = str(file, "relativePath")
-            if (rel.isNotEmpty()) fc.addView(UiKit.mono(act, rel).apply {
-                setTextColor(AppTheme.textSecondary())
-                setPadding(0, dp(6), 0, 0)
-            })
+            if (rel.isNotEmpty()) fileRows.add(Block.Body(rel, mono = true, small = true))
             val fileId = file.optInt("id")
-            val delFile = UiKit.danger(act, F.tr("Delete file"), null)
-            delFile.setOnClickListener {
+            fileRows.add(Block.Buttons(listOf(Act("Delete file", PillStyle.DANGER, key = "mfdel-$fileId") {
                 confirm("Delete file?",
-                    "The downloaded file is deleted from disk. The movie stays in Radarr and can be downloaded again.",
-                    "Delete file", true) {
-                    action(delFile, "File deleted", {
+                    "The downloaded file is deleted from disk. The movie stays in Radarr and can be downloaded again.", "Delete file", true) {
+                    action("mfdel-$fileId", "File deleted", {
                         movies = null
                         refresh()
                     }) { api -> api.deleteMovieFile(fileId) }
                 }
-            }
-            fc.addView(UiKit.buttonRow(act, delFile))
+            })))
         } else {
-            fc.addView(UiKit.body(act, F.tr(if (movie.optBoolean("isAvailable", true))
-                "No file yet. Use Search to look for a release." else "No file yet. The movie is not available for download yet.")))
+            fileRows.add(Block.Body(if (movie.optBoolean("isAvailable", true)) "No file yet. Use Search to look for a release."
+            else "No file yet. The movie is not available for download yet.", translate = true))
         }
-        shell.addView(fc)
+        blocks.add(Block.Panel("File", fileRows))
 
-        // ---- details
         val pid = movie.optInt("qualityProfileId")
         val profName = objects(profiles).firstOrNull { it.optInt("id") == pid }?.optString("name") ?: ""
-        val dc = card()
-        dc.addView(overline("Details"))
-        dc.addView(kv("Status", F.tr(statusLabel(str(movie, "status")))))
-        dc.addView(kv("Quality profile", profName.ifEmpty { if (pid > 0) "#$pid" else "" }))
-        dc.addView(kv("Minimum availability", F.tr(availabilityLabel(str(movie, "minimumAvailability")))))
+        val details = arrayListOf<Block>(
+            Block.KV("Status", F.tr(statusLabel(str(movie, "status")))),
+            Block.KV("Quality profile", profName.ifEmpty { if (pid > 0) "#$pid" else "" }),
+            Block.KV("Minimum availability", F.tr(availabilityLabel(str(movie, "minimumAvailability")))),
+        )
         for ((label, key) in listOf("In cinemas" to "inCinemas", "Digital release" to "digitalRelease", "Physical release" to "physicalRelease")) {
             val d = F.day(str(movie, key))
-            if (d.isNotEmpty()) dc.addView(kv(label, d))
+            if (d.isNotEmpty()) details.add(Block.KV(label, d))
         }
         val addedM = F.dateTime(str(movie, "added"))
-        if (addedM.isNotEmpty()) dc.addView(kv("Added to Radarr", addedM))
+        if (addedM.isNotEmpty()) details.add(Block.KV("Added to Radarr", addedM))
         val path = str(movie, "path")
-        if (path.isNotEmpty()) dc.addView(kvMono("Path", path))
-        shell.addView(dc)
-        showState(shell)
+        if (path.isNotEmpty()) details.add(Block.KV("Path", path, mono = true))
+        blocks.add(Block.Panel("Details", details))
+        show(blocks, back = "Movies", key = "d$id")
     }
 
     private fun confirmDeleteMovie(movie: JSONObject) {
         val s = Sheet("Delete movie?", titleYear(movie))
-        s.add(UiKit.body(act, F.tr("The movie is removed from Radarr.")))
-        val files = switchRow(s.box, "Also delete the files", "Removes the movie folder from disk.", false)
-        val excl = switchRow(s.box, "Don't add it again", "Adds an import list exclusion so lists cannot re-add it.", false)
-        var del: Button? = null
-        del = s.buttons("Delete", destructive = true) {
-            val id = movie.optInt("id")
-            val df = files.isChecked
-            val ex = excl.isChecked
-            action(del, "Movie deleted", {
+        val files = mutableStateOf(false)
+        val excl = mutableStateOf(false)
+        s.blocks = listOf(
+            Block.Body("The movie is removed from Radarr.", translate = true),
+            Block.Toggle("Also delete the files", "Removes the movie folder from disk.", files),
+            Block.Toggle("Don't add it again", "Adds an import list exclusion so lists cannot re-add it.", excl),
+        )
+        val id = movie.optInt("id")
+        s.confirmButtons("Delete", destructive = true, key = "mdel-$id") {
+            action("mdel-$id", "Movie deleted", {
                 s.dismiss()
                 movies = null
                 detailId = 0
                 refresh()
-            }, slow = true) { api -> api.deleteMovie(id, df, ex) }
+            }, slow = true) { api -> api.deleteMovie(id, files.value, excl.value) }
         }
         s.show()
     }
@@ -583,39 +448,22 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
                 byDay.getOrPut(day) { ArrayList() }.add(m to kind)
             }
             if (byDay.isEmpty()) {
-                showEmpty("Nothing scheduled", "No monitored movie is released between last week and the next two months.")
+                showEmpty("Nothing scheduled", "No monitored movie is released between last week and the next two months.", R.drawable.ic_calendar)
                 return@async
             }
-            val shell = UiKit.column(act)
+            val blocks = ArrayList<Block>()
             val today = f.format(Date())
             for ((day, items) in byDay) {
                 val isToday = day == today
-                val h = overline(if (isToday) F.tf("Today · {0}", F.day(day)) else F.day(day))
-                if (isToday) h.setTextColor(AppTheme.accent())
-                h.setPadding(dp(4), dp(6), 0, dp(8))
-                shell.addView(h)
-                val card = listCard()
-                items.forEachIndexed { i, (m, kind) ->
-                    if (i > 0) card.addView(separator(56))
-                    card.addView(calendarRow(m, kind))
+                blocks.add(Block.Label(if (isToday) F.tf("Today · {0}", F.day(day)) else F.day(day), accent = isToday))
+                items.forEach { (m, kind) ->
+                    val mid = m.optInt("id")
+                    blocks.add(Block.Item(titleYear(m), subtitle = dot(F.tr(kind), F.runtime(m.optInt("runtime"))), tag = movieTag(m),
+                        poster = poster(m), posterW = 36, onClick = if (mid > 0) ({ openItem(mid) }) else null))
                 }
-                shell.addView(card)
             }
-            showState(shell)
+            show(blocks)
         }
-    }
-
-    private fun calendarRow(m: JSONObject, kind: String): View {
-        val row = listRow()
-        row.addView(poster(m, 32), posterLp(32))
-        val tx = UiKit.column(act)
-        tx.addView(rowTitle(titleYear(m)))
-        tx.addView(rowMeta(F.joinDot(F.tr(kind), F.runtime(m.optInt("runtime")))))
-        row.addView(tx, textLp())
-        row.addView(movieBadge(m))
-        val mid = m.optInt("id")
-        if (mid > 0) row.setOnClickListener { openItem(mid) }
-        return row
     }
 
     // ================================================================== queue / history hooks
@@ -626,16 +474,17 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
 
     override fun showRemoveQueue(id: Int, title: String) {
         val s = Sheet("Remove from queue?", title)
-        val client = switchRow(s.box, "Remove from the download client", "Also deletes the torrent and its data in the download client.", true)
-        val block = switchRow(s.box, "Block this release", "Adds it to the blocklist so Radarr does not grab it again.", false)
-        var rm: Button? = null
-        rm = s.buttons("Remove", destructive = true) {
-            val rc = client.isChecked
-            val bl = block.isChecked
-            action(rm, "Removed from the queue", {
+        val client = mutableStateOf(true)
+        val block = mutableStateOf(false)
+        s.blocks = listOf(
+            Block.Toggle("Remove from the download client", "Also deletes the torrent and its data in the download client.", client),
+            Block.Toggle("Block this release", "Adds it to the blocklist so Radarr does not grab it again.", block),
+        )
+        s.confirmButtons("Remove", destructive = true, key = "qrm-$id") {
+            action("qrm-$id", "Removed from the queue", {
                 s.dismiss()
                 if (section == S_QUEUE) loadQueue(true)
-            }) { api -> api.removeQueueItem(id, rc, bl) }
+            }) { api -> api.removeQueueItem(id, client.value, block.value) }
         }
         s.show()
     }
@@ -667,47 +516,32 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
     }
 
     private fun renderWanted(o: JSONObject, pg: Int, cutoff: Boolean) {
-        val shell = UiKit.column(act)
+        val blocks = ArrayList<Block>()
         val total = o.optInt("totalRecords")
-        filterChips(shell, arrayOf("Missing", "Cutoff unmet"), { if (wantedCutoff) 1 else 0 }) {
+        blocks.add(Block.Segments(listOf("Missing", "Cutoff unmet"), if (wantedCutoff) 1 else 0) {
             wantedCutoff = it == 1
             page = 1
             refresh()
-        }
-        val bar = UiKit.row(act)
-        bar.setPadding(dp(2), dp(8), 0, dp(10))
-        bar.addView(UiKit.caption(act, F.tf("{0} movies", total)), LinearLayout.LayoutParams(0, -2, 1f))
-        val all = compact(UiKit.tonal(act, F.tr("Search all"), null))
-        all.isEnabled = total > 0
-        all.setOnClickListener {
+        })
+        blocks.add(Block.Label(F.tf("{0} movies", total), action = if (total > 0) Act("Search all", key = "wall") {
             confirm("Search all?", if (cutoff) "Radarr searches for an upgrade for every monitored movie below its quality cutoff."
             else "Radarr searches for every monitored missing movie. This can send many requests to your indexers.", "Search all") {
-                action(all, "Search started") { api -> if (cutoff) api.searchCutoffUnmet() else api.searchMissing() }
+                action("wall", "Search started") { api -> if (cutoff) api.searchCutoffUnmet() else api.searchMissing() }
             }
-        }
-        bar.addView(all, LinearLayout.LayoutParams(-2, dp(34)))
-        shell.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        } else null))
         val recs = objects(o.optJSONArray("records"))
         if (recs.isEmpty()) {
-            shell.addView(UiKit.empty(act, F.tr(if (cutoff) "Nothing below cutoff" else "Nothing missing"),
-                F.tr(if (cutoff) "Every monitored movie meets its quality cutoff." else "Every monitored, available movie has a file.")))
+            blocks.add(Block.Empty(if (cutoff) "Nothing below cutoff" else "Nothing missing",
+                if (cutoff) "Every monitored movie meets its quality cutoff." else "Every monitored, available movie has a file.",
+                R.drawable.ic_check_all))
         } else {
-            val card = listCard()
-            recs.forEachIndexed { i, m ->
-                if (i > 0) card.addView(separator(60))
-                card.addView(wantedRow(m, cutoff))
-            }
-            shell.addView(card)
-            pager(shell, pg, total, PAGE_SIZE) { goPage(it) }
+            recs.forEach { blocks.add(wantedItem(it, cutoff)) }
+            blocks.add(Block.Pager(pg, total, PAGE_SIZE) { goPage(it) })
         }
-        showState(shell)
+        show(blocks, key = "w$cutoff$pg")
     }
 
-    private fun wantedRow(m: JSONObject, cutoff: Boolean): View {
-        val row = listRow()
-        row.addView(poster(m, 36), posterLp(36))
-        val tx = UiKit.column(act)
-        tx.addView(rowTitle(titleYear(m)))
+    private fun wantedItem(m: JSONObject, cutoff: Boolean): Block.Item {
         val dig = F.day(str(m, "digitalRelease"))
         val phys = F.day(str(m, "physicalRelease"))
         val cin = F.day(str(m, "inCinemas"))
@@ -717,24 +551,26 @@ class RadarrTabView(activity: Activity) : ArrScreen<RadarrApi>(
             cin.isNotEmpty() -> F.tf("In cinemas {0}", cin)
             else -> F.tr(statusLabel(str(m, "status")))
         }
-        tx.addView(rowMeta(F.joinDot(if (cutoff) qualityName(m.optJSONObject("movieFile")) else "", whenS)))
-        row.addView(tx, textLp())
         val mid = m.optInt("id")
         val mtitle = titleYear(m)
-        val manual = compact(UiKit.outline(act, F.tr("Manual")) {
-            if (!debounce()) showReleases(mtitle) { api -> api.releasesForMovie(mid) }
-        })
-        row.addView(manual, LinearLayout.LayoutParams(-2, dp(32)).apply { marginEnd = dp(6) })
-        val auto = compact(UiKit.tonal(act, F.tr("Automatic"), null))
-        auto.setOnClickListener {
-            action(auto, "Search started", {
-                auto.text = F.tr("Queued")
-                setBusy(auto, true)
-            }) { api -> api.searchMovie(mid) }
-        }
-        row.addView(auto, LinearLayout.LayoutParams(-2, dp(32)))
-        if (mid > 0) row.setOnClickListener { openItem(mid) }
-        return row
+        return Block.Item(mtitle, subtitle = dot(if (cutoff) qualityName(m.optJSONObject("movieFile")) else "", whenS),
+            poster = poster(m), posterW = 36,
+            acts = listOf(
+                Act("Manual", PillStyle.OUTLINE) { if (!debounce()) showReleases(mtitle) { api -> api.releasesForMovie(mid) } },
+                Act("Automatic", key = "wauto-$mid") { action("wauto-$mid", "Search started") { api -> api.searchMovie(mid) } },
+            ),
+            onClick = if (mid > 0) ({ openItem(mid) }) else null)
+    }
+
+    /** Screenshot tests: show sample data without a server. */
+    internal fun preview(list: JSONArray, gridView: Boolean, detail: JSONObject? = null) {
+        movies = list
+        grid = gridView
+        version = "5.14.0"
+        if (detail != null) {
+            detailId = detail.optInt("id")
+            renderDetail(detail, null)
+        } else renderMovies()
     }
 
     // ================================================================== system hooks
