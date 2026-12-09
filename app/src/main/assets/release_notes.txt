@@ -1,3 +1,6 @@
-What's new in 4.35.0 (stable)
-- Stable release of the Kotlin conversion: the whole app is now Kotlin and the screens were reviewed after the move.
-- Appearance: choosing a mode or colour recolours the screen instantly, and the Appearance line in the settings list now shows the new choice at once.
+What's new in 4.36.0
+- Home has a new layout. A performance card at the top shows CPU use by the app and its services, memory, temperature, network speed, a short CPU graph and storage.
+- All unfinished downloads now share one bar on Home, with the overall percentage, the amount downloaded, the total speed and the time left.
+- Service tiles on Home are smaller: three per row, each with its logo, name and status.
+- While the server starts, its progress card appears near the top and pushes the other cards down. It goes away once startup is done.
+- The Jellyfin connection card is now the last card on Home; scroll down to reach it.
