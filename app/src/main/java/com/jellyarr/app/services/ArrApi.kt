@@ -133,11 +133,11 @@ object ArrApi {
         val isRadarr = "radarr".equals(forService, ignoreCase = true)
         val categoryField = if (isRadarr) "movieCategory" else "tvCategory"
         val dirField = if (isRadarr) "movieDirectory" else "tvDirectory"
-        // Category only, directory EMPTY. With a category and no directory Radarr / Sonarr tell Transmission to save into
-        // <download-dir>/radarr or <download-dir>/sonarr and each one lists only the torrents in its own sub-folder.
-        // A directory set on both (the old setup) makes both services claim every torrent: Sonarr "sees" movies, Radarr
-        // "sees" episodes, imports fail and finished torrents are removed or left stuck.
-        val dirVal = ""
+        // Each service has its OWN folder (Downloads/radarr, Downloads/sonarr) plus its category. Radarr / Sonarr tell
+        // Transmission to save there and list only the torrents inside their own folder. The same directory on both
+        // (the old setup) made both claim every torrent: Sonarr "saw" movies, Radarr "saw" episodes, imports stuck.
+        val sm = MediaStorageManager.getInstance(ctx)
+        val dirVal = (if (isRadarr) sm.radarrDownloadsDir else sm.sonarrDownloadsDir).absolutePath
         val categoryVal = if (isRadarr) "radarr" else "sonarr"
         return "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
             "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
@@ -197,15 +197,19 @@ object ArrApi {
                     if (client != null && "Transmission".equals(client.optString("name"), ignoreCase = true)) {
                         existingId = client.optInt("id", -1)
                         val dirField = if ("radarr".equals(forService, ignoreCase = true)) "movieDirectory" else "tvDirectory"
-                        // the shared-folder setup must go: the directory has to be empty (see transmissionClientJson)
+                        // the directory has to be this service's own folder (see transmissionClientJson)
+                        val own = MediaStorageManager.getInstance(ctx).let {
+                            if ("radarr".equals(forService, ignoreCase = true)) it.radarrDownloadsDir else it.sonarrDownloadsDir
+                        }.absolutePath.trimEnd('/')
                         val fields = client.optJSONArray("fields")
+                        var cur = ""
                         if (fields != null) {
                             for (j in 0 until fields.length()) {
                                 val f = fields.optJSONObject(j)
-                                if (f != null && dirField.equals(f.optString("name"), ignoreCase = true) &&
-                                    f.optString("value", "").trim().isNotEmpty()) needsUpdate = true
+                                if (f != null && dirField.equals(f.optString("name"), ignoreCase = true)) cur = f.optString("value", "").trim().trimEnd('/')
                             }
                         }
+                        if (!cur.equals(own, ignoreCase = true)) needsUpdate = true
                         break
                     }
                 }
