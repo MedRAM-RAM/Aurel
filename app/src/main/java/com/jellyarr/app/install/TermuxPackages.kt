@@ -188,6 +188,8 @@ object TermuxPackages {
             }
             "7zip" -> File(bin, "7z").exists()
             "transmission" -> File(bin, "transmission-daemon").exists()
+            "aria2" -> File(bin, "aria2c").exists()
+            "libssh2" -> l("libssh2.so")
             "libevent" -> l("libevent.so")
             "miniupnpc" -> l("libminiupnpc.so")
             "natpmpc" -> l("libnatpmp.so")

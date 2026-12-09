@@ -34,6 +34,7 @@ object ServiceInstaller {
         "libSystem.Security.Cryptography.Native.OpenSsl.so",
     )
 
+    private val ARIA2_DEPS = listOf("libc++", "c-ares", "libexpat", "libsqlite", "libssh2", "openssl", "zlib", "aria2")
     private val TRANSMISSION_DEPS = listOf("libc++", "libpsl", "libidn2", "libevent", "miniupnpc", "natpmpc", "transmission")
 
     private val MINIMAL_RUNTIME_CONFIG = """
@@ -105,6 +106,17 @@ object ServiceInstaller {
             executable(File(prefix, "bin/transmission-daemon"))
             msm.ensureServiceConfigSanitized("transmission")
             msm.autoWireStack(null)
+            svc.reconcileInstalledState()
+            return
+        }
+
+        if (id == "aria2") {
+            for (dep in ARIA2_DEPS) {
+                checkCancel(progress)
+                TermuxPackages.install(context, dep, prefix, progress, "Installing aria2 ($dep)...")
+            }
+            executable(File(prefix, "bin/aria2c"))
+            msm.ensureServiceConfigSanitized("aria2")
             svc.reconcileInstalledState()
             return
         }

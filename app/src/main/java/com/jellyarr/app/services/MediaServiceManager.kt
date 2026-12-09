@@ -200,7 +200,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         Log.i(TAG, "[LMKRecovery] Scheduling staggered background cold-start for persisted services: $active")
         serviceExecutor.execute {
             try {
-                for (sid in arrayOf("transmission", "prowlarr", "radarr", "sonarr")) {
+                for (sid in companionIds()) {
                     if (!active.contains(sid)) continue
                     try {
                         val s = getService(sid)
@@ -301,6 +301,11 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             }
             every(90, 60, TimeUnit.SECONDS, "AutoRecheck") {
                 if (AutomationPrefs.isAutoRecheckEnabled(appContext) && isServiceRunning("transmission")) TransmissionAutoRecheck.run(appContext)
+            }
+            // Many working trackers on the torrents that are still downloading (fresh list once a day).
+            every(3, 10, TimeUnit.MINUTES, "Trackers") {
+                TrackerList.refresh(appContext)
+                if (isServiceRunning("transmission")) TrackerList.applyToTransmission(appContext)
             }
             every(45, 30, TimeUnit.SECONDS, "DownloadHistory") {
                 if (isServiceRunning("transmission")) TransmissionHistoryTracker.run(appContext)
@@ -405,6 +410,15 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             File(prefix, "bin").absolutePath, File(prefix, "bin/transmission-daemon").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, File(home, "downloads").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, "Native ARM64 Bionic", false, 50, 24,
+        ))
+        // 6. Download client (experimental alternative to Transmission): aria2, JSON-RPC only
+        add(ServiceManifest(
+            "aria2", "aria2", "Downloads", "1.37.0",
+            "Experimental torrent engine: many connections per download, an alternative to Transmission.",
+            6800, "/jsonrpc", "/jsonrpc",
+            File(prefix, "bin").absolutePath, File(prefix, "bin/aria2c").absolutePath,
+            File(home, ".config/aria2").absolutePath, File(home, "downloads").absolutePath,
+            File(home, ".config/aria2").absolutePath, "Native ARM64 Bionic", false, 20, 24,
         ))
     }
 
@@ -698,6 +712,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         sanitizeTransmissionConfig(configDir)
                         if (target.exists()) makeExecutable(target)
                         pb = ProcessBuilder(target.absolutePath, "-f", "-g", configDir.absolutePath)
+                    } else if ("aria2".equals(id, ignoreCase = true)) {
+                        ServiceConfig.writeAria2Conf(appContext)
+                        if (target.exists()) makeExecutable(target)
+                        pb = ProcessBuilder(target.absolutePath, "--conf-path=" + File(configDir, "aria2.conf").absolutePath)
                     } else {
                         if (target.exists()) makeExecutable(target)
                         pb = ProcessBuilder(target.absolutePath)
@@ -1346,7 +1364,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     fun startAllServices() {
         serviceExecutor.execute {
             ensureForegroundServiceActive()
-            for (id in arrayOf("jellyfin", "transmission", "prowlarr", "radarr", "sonarr")) {
+            for (id in listOf("jellyfin") + companionIds()) {
                 val svc = services[id]
                 if (svc != null && svc.isEnabled && !svc.isBlocked && svc.isInstalled && !svc.isRunning) {
                     recordServiceActive(id, true)
@@ -1378,7 +1396,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     fun startCompanionServices() {
         serviceExecutor.execute {
             ensureForegroundServiceActive()
-            for (id in arrayOf("transmission", "prowlarr", "radarr", "sonarr")) {
+            for (id in companionIds()) {
                 val svc = services[id]
                 if (svc != null && svc.isEnabled && !svc.isBlocked && svc.isInstalled && !svc.isRunning) {
                     recordServiceActive(id, true)
@@ -1393,7 +1411,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     /** Stops only the companion services, never Jellyfin. */
     fun stopCompanionServices() {
-        for (cid in arrayOf("transmission", "prowlarr", "radarr", "sonarr")) recordServiceActive(cid, false)
+        for (cid in arrayOf("transmission", "aria2", "prowlarr", "radarr", "sonarr")) recordServiceActive(cid, false)
         serviceExecutor.execute {
             if (services["transmission"] != null) {
                 stopService("transmission")
@@ -1419,7 +1437,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 JellyfinController.getInstance().start(appContext)
                 try { Thread.sleep(2000) } catch (_: InterruptedException) {}
             }
-            for (id in arrayOf("transmission", "prowlarr", "radarr", "sonarr")) {
+            for (id in companionIds()) {
                 if (!targetIds.contains(id)) continue
                 val svc = services[id]
                 if (svc != null && svc.isEnabled && !svc.isBlocked && svc.isInstalled && !svc.isRunning && !svc.isStarting) {
@@ -1430,6 +1448,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             }
         }
     }
+
+    /** Companion services to start: only the chosen download engine (Transmission or aria2), plus the Arr apps. */
+    private fun companionIds(): List<String> =
+        listOf(DownloadEngine.get(appContext), "prowlarr", "radarr", "sonarr")
 
     val runningCount: Int get() = services.values.count { it.isRunning }
 
@@ -1447,6 +1469,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     "sonarr".equals(serviceId, true) -> wireSonarr(log)
                     "prowlarr".equals(serviceId, true) -> wireProwlarr(log)
                     "transmission".equals(serviceId, true) -> wireTransmission(log)
+                    "aria2".equals(serviceId, true) -> wiring().aria2(log)
                     else -> true
                 }
                 postCallback(callback, ok, log.toString().trim())
@@ -1532,6 +1555,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 }
             }
             sync("transmission", "Transmission", 9091) { wireTransmission(it) }
+            sync("aria2", "aria2", 6800) { wiring().aria2(it) }
             sync("radarr", "Radarr", 7878) { wireRadarr(it) }
             sync("sonarr", "Sonarr", 8989) { wireSonarr(it) }
             sync("prowlarr", "Prowlarr", 9696) { wireProwlarr(it) }
