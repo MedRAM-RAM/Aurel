@@ -1,6 +1,6 @@
-What's new in 4.36.0
-- Home has a new layout. A performance card at the top shows CPU use by the app and its services, memory, temperature, network speed, a short CPU graph and storage.
-- All unfinished downloads now share one bar on Home, with the overall percentage, the amount downloaded, the total speed and the time left.
-- Service tiles on Home are smaller: three per row, each with its logo, name and status.
-- While the server starts, its progress card appears near the top and pushes the other cards down. It goes away once startup is done.
-- The Jellyfin connection card is now the last card on Home; scroll down to reach it.
+What's new in 4.37.0
+- New default look across the whole app: "Control room", with graphite backgrounds, thin outlines and a signal-amber accent.
+- Corners are sharper by default. Settings > Appearance > Corners lets you choose Sharp, Soft or Round.
+- More appearance options: pick the style (Control room, or Navy for the earlier look), the new Signal accent, and a High contrast switch for brighter text and stronger outlines. "Reset to default" brings back the shipped look.
+- Home service tiles all have the same size, however many services you have.
+- A Stremio tile joins the services on Home. It shows whether the addon is running, and tapping it opens Settings > Addons (or offers to add it when it is not installed).

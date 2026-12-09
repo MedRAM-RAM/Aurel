@@ -855,6 +855,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun controller(): JellyfinController? = this@JellyarrActivity.controller
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
         override fun selectTab(tab: Int) = this@JellyarrActivity.selectTab(tab)
+        override fun openAddons() = openSettingsSectionByName("Addons")
         override fun startServer() = startFullServer()
         override fun stopServer() = stopFullServer()
         override fun showReinstall() = showReinstallConfirmation()
