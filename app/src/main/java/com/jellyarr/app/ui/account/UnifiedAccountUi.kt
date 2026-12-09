@@ -27,6 +27,39 @@ import com.jellyarr.app.UnifiedAccount
 import com.jellyarr.app.model.ManagedService
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.settings.SettingsKit
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jellyarr.app.ui.design.Badge
+import com.jellyarr.app.ui.design.Caption
+import com.jellyarr.app.ui.design.Jx
+import com.jellyarr.app.ui.design.JxCard
+import com.jellyarr.app.ui.design.JxDivider
+import com.jellyarr.app.ui.design.PillButton
+import com.jellyarr.app.ui.design.PillStyle
+import com.jellyarr.app.ui.design.SectionLabel
+import com.jellyarr.app.ui.design.jxShape
+import com.jellyarr.app.ui.design.tr
+import com.jellyarr.app.ui.page.Block
 import com.jellyarr.app.ui.Widgets
 import java.io.File
 
@@ -43,7 +76,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         fun refreshSecurity()
     }
 
-    private var body: LinearLayout? = null
+    private var version by mutableIntStateOf(0)
     private var firstRunShowing = false
     private var lastAutoApply = 0L
 
@@ -315,15 +348,11 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
     }
 
     /** The account sync card in the Media tab (hidden until SYNC ACCOUNTS is tapped). */
-    fun buildCard(): View {
-        val card = UiKit.column(act).apply { setPadding(0, 0, 0, dp(16)) }
-        card.addView(UiKit.text(act, "ACCOUNT SYNC", 11f, AppTheme.textMuted(), UiKit.BOLD).apply {
-            letterSpacing = 0.08f
-            setPadding(0, dp(2), 0, dp(10))
-        })
-        body = UiKit.column(act).also { card.addView(it) }
-        render()
-        return card
+    val block: Block get() = Block.Custom { Card() }
+
+    /** Redraws the card (it reads the account and the per-service results when it is composed). */
+    private fun render() {
+        version++
     }
 
     /**
@@ -331,81 +360,78 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
      * on one line, the error (if any) as a full-width selectable caption below. Buttons are disabled and a
      * progress line is shown while an apply runs.
      */
-    private fun render() {
-        val body = body ?: return
-        body.removeAllViews()
+    @Composable
+    private fun Card() {
+        version // read: a change redraws the card
         val busy = applyRunning
-        if (!UnifiedAccount.isConfigured(act)) {
-            body.addView(UiKit.body(act, I18n.tr("No unified account yet. One username and password for all services.")))
-            body.addView(UiKit.buttonRow(act, UiKit.primary(act, label("SIGN IN / CREATE")) { showDialog(false) }))
-            return
-        }
-        body.addView(UiKit.subtitle(act, I18n.tr("Signed in as") + " " + UnifiedAccount.getUsername(act)).apply { typeface = UiKit.BOLD })
-        body.addView(UiKit.caption(act, I18n.tr("This account is kept in sync for Jellyfin, Sonarr, Radarr, Prowlarr and Transmission."))
-            .apply { setPadding(0, dp(4), 0, dp(10)) })
-
-        if (busy) {
-            val prog = UiKit.row(act).apply { setPadding(0, 0, 0, dp(10)) }
-            prog.addView(ProgressBar(act).apply {
-                isIndeterminate = true
-                indeterminateTintList = ColorStateList.valueOf(AppTheme.accent())
-            }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) })
-            prog.addView(UiKit.text(act, I18n.tr("Syncing…"), 12.5f, AppTheme.accent(), UiKit.MEDIUM))
-            body.addView(prog)
-        }
-
-        val list = UiKit.inset(act)
-        val labels = arrayOf("Jellyfin", "Sonarr", "Radarr", "Prowlarr", "Transmission")
-        for (i in 0 until minOf(labels.size, UnifiedAccount.SERVICES.size)) {
-            val id = UnifiedAccount.SERVICES[i]
-            val st = UnifiedAccount.getStatus(act, id)
-            val msg = UnifiedAccount.getMessage(act, id)
-            val syncingRow = busy && id !in reportedThisRun && (applyForced || "ok" != st)
-            val (color, text) = when {
-                syncingRow -> AppTheme.accent() to I18n.tr("Syncing…")
-                "ok" == st -> AppTheme.success() to I18n.tr("Applied")
-                "failed" == st -> AppTheme.danger() to I18n.tr("Failed")
-                else -> AppTheme.warning() to I18n.tr("Pending")
-            }
-            if (i > 0) {
-                val div = UiKit.divider(act)
-                (div.layoutParams as LinearLayout.LayoutParams).apply { topMargin = dp(6); bottomMargin = dp(6) }
-                list.addView(div)
-            }
-            val r = UiKit.row(act).apply { setPadding(0, dp(2), 0, dp(2)) }
-            r.addView(UiKit.singleLine(UiKit.subtitle(act, labels[i])), LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(UiKit.badge(act, text, color))
-            list.addView(r)
-
-            if (!syncingRow && !msg.isNullOrEmpty() && "ok" != st) {
-                list.addView(UiKit.caption(act, I18n.tr(msg)).apply {
-                    setTextColor(if ("failed" == st) AppTheme.danger() else AppTheme.textMuted())
-                    setTextIsSelectable(true)
-                    textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                    setPadding(0, dp(4), 0, dp(2))
-                }, LinearLayout.LayoutParams(-1, -2))
-            }
-            // A failed sign-in can always be done by hand in the service's own web page.
-            if (!syncingRow && "failed" == st) {
-                val web = UiKit.tonal(act, label("OPEN WEB TO SIGN IN")) {
-                    val svc = MediaServiceManager.getInstance(act).getService(id)
-                    if (svc != null) host.openWeb(svc)
-                    else Toast.makeText(act, I18n.tr("Service not installed"), Toast.LENGTH_SHORT).show()
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            SectionLabel("ACCOUNT SYNC")
+            JxCard(Modifier.fillMaxWidth()) {
+                if (!UnifiedAccount.isConfigured(act)) {
+                    Text(tr("No unified account yet. One username and password for all services."), color = Jx.text2, fontSize = 14.sp)
+                    PillButton(label("SIGN IN / CREATE") ?: "", { showDialog(false) }, Modifier.padding(top = 12.dp), style = PillStyle.PRIMARY)
+                } else {
+                    Signed(busy)
                 }
-                web.textSize = 12.5f
-                list.addView(web, LinearLayout.LayoutParams(-2, dp(36)).apply { topMargin = dp(4) })
             }
         }
-        body.addView(list)
+    }
 
-        val edit = UiKit.primary(act, label("CHANGE")) { showDialog(false) }
-        val apply = UiKit.outline(act, if (busy) I18n.tr("Syncing…") else label("APPLY NOW")) { apply(true, true) }
-        val forget = UiKit.danger(act, label("FORGET")) { confirmForget() }
-        for (b in arrayOf<Button>(edit, apply, forget)) {
-            b.isEnabled = !busy
-            b.alpha = if (busy) 0.5f else 1f
+    @Composable
+    private fun Signed(busy: Boolean) {
+        Text(tr("Signed in as") + " " + UnifiedAccount.getUsername(act), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Caption(tr("This account is kept in sync for Jellyfin, Sonarr, Radarr, Prowlarr and Transmission."),
+            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+        if (busy) {
+            Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Jx.accent)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Syncing…"), color = Jx.accent, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+            }
         }
-        body.addView(UiKit.buttonRow(act, edit, apply, forget))
+
+        val labels = arrayOf("Jellyfin", "Sonarr", "Radarr", "Prowlarr", "Transmission")
+        Column(Modifier.fillMaxWidth().clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
+            for (i in 0 until minOf(labels.size, UnifiedAccount.SERVICES.size)) {
+                val id = UnifiedAccount.SERVICES[i]
+                val st = UnifiedAccount.getStatus(act, id)
+                val msg = UnifiedAccount.getMessage(act, id)
+                val syncingRow = busy && id !in reportedThisRun && (applyForced || "ok" != st)
+                val (color, text) = when {
+                    syncingRow -> Jx.accent to tr("Syncing…")
+                    "ok" == st -> Jx.ok to tr("Applied")
+                    "failed" == st -> Jx.bad to tr("Failed")
+                    else -> Jx.warn to tr("Pending")
+                }
+                if (i > 0) JxDivider(Modifier.padding(vertical = 6.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(labels[i], color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        modifier = Modifier.weight(1f))
+                    Badge(text, color)
+                }
+                if (!syncingRow && !msg.isNullOrEmpty() && "ok" != st) {
+                    SelectionContainer {
+                        Text(tr(msg), color = if ("failed" == st) Jx.bad else Jx.muted, fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+                    }
+                }
+                // A failed sign-in can always be done by hand in the service's own web page.
+                if (!syncingRow && "failed" == st) {
+                    PillButton(label("OPEN WEB TO SIGN IN") ?: "", {
+                        val svc = MediaServiceManager.getInstance(act).getService(id)
+                        if (svc != null) host.openWeb(svc)
+                        else Toast.makeText(act, I18n.tr("Service not installed"), Toast.LENGTH_SHORT).show()
+                    }, Modifier.padding(top = 4.dp), compact = true)
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton(label("CHANGE") ?: "", { showDialog(false) }, Modifier.weight(1f), style = PillStyle.PRIMARY, enabled = !busy)
+            PillButton(if (busy) tr("Syncing…") else label("APPLY NOW") ?: "", { apply(true, true) }, Modifier.weight(1f),
+                style = PillStyle.OUTLINE, enabled = !busy)
+            PillButton(label("FORGET") ?: "", { confirmForget() }, Modifier.weight(1f), style = PillStyle.DANGER, enabled = !busy)
+        }
     }
 
     private fun confirmForget() {

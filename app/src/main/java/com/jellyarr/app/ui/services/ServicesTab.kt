@@ -49,7 +49,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         fun triggerServerAction(action: String)
         fun syncAll()
         fun showPresets()
-        fun buildAccountCard(): View
+        fun buildAccountCard(): Block
         /** SYNC ACCOUNTS: apply the unified account, or ask for one. */
         fun syncAccounts()
         fun showInstall(svc: ManagedService)
@@ -62,7 +62,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     private val importNotice by lazy { ImportNoticeView(act) }
     private val libraries by lazy { MediaLibrariesView(act) }
     private val tools by lazy { MediaToolsView(act) }
-    private var accountCard: View? = null
+    private var accountCard: Block? = null
     private var accountShown = false
     private var lastSignature: String? = null
 
@@ -222,7 +222,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             Act("Sync accounts", PillStyle.OUTLINE, R.drawable.ic_check_all) { toggleAccounts() },
         )))
         blocks.add(importNotice.block)
-        if (accountShown) accountCard?.let { blocks.add(embed(it)) }
+        if (accountShown) accountCard?.let { blocks.add(it) }
 
         blocks.add(Block.Label("Companion services"))
         if (installed.isEmpty()) {

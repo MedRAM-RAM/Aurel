@@ -1,3 +1,2 @@
-What's new in 4.51.0
-- The Media tab's Libraries, Tools and "Downloads to the library" cards are redrawn with the same design as the rest of the app.
-- Behaviour is unchanged: the same buttons, dialogs and settings as before.
+What's new in 4.52.0
+- The account sync card in the Media tab is redrawn with the same design as the rest of the app. Same buttons and results as before.

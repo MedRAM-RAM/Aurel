@@ -41,6 +41,7 @@ import com.jellyarr.app.model.ManagedService
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.services.NativeFlareSolver
 import com.jellyarr.app.settings.SettingsKit
+import com.jellyarr.app.ui.page.Block
 import com.jellyarr.app.ui.account.UnifiedAccountUi
 import com.jellyarr.app.ui.home.ConnectCard
 import com.jellyarr.app.ui.home.ErrorDiagnosis
@@ -1054,7 +1055,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun triggerServerAction(action: String) = this@JellyarrActivity.triggerServerAction(action)
         override fun syncAll() = syncAndAutoWireAllServices()
         override fun showPresets() = showStackPresetsDialog()
-        override fun buildAccountCard(): View = unifiedAccount().buildCard()
+        override fun buildAccountCard(): Block = unifiedAccount().block
         override fun syncAccounts() = unifiedAccount().syncOrAsk()
         override fun showInstall(svc: ManagedService) = showServiceInstallCompatibilityDialog(svc)
         override fun confirmUninstall(svc: ManagedService) = confirmUninstallService(svc)
