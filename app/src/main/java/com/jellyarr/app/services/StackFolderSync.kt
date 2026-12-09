@@ -56,9 +56,6 @@ object StackFolderSync {
         val tv = sm.tvDir
         val dlRadarr = sm.radarrDownloadsDir
         val dlSonarr = sm.sonarrDownloadsDir
-        // No directory in the clients: the category alone puts each service's torrents in its own sub-folder of
-        // Transmission's download folder, and each service lists only its own.
-        val downloads = ""
         for (f in arrayOf(movies, tv, dlRadarr, dlSonarr)) {
             try { if (!f.exists()) f.mkdirs() } catch (_: Throwable) {}
         }
@@ -68,7 +65,7 @@ object StackFolderSync {
             val key = mgr.getServiceApiKey("radarr")
             if (!key.isNullOrEmpty()) {
                 ensureRootFolder(RADARR, key, movies.absolutePath, "Radarr", log)
-                fixClient(RADARR, key, "movie", downloads, "radarr", "Radarr", log)
+                fixClient(RADARR, key, "movie", dlRadarr.absolutePath, "radarr", "Radarr", log)
                 moveGrabbedTorrents(app, sm, RADARR, key, "radarr", "Radarr", log)
                 letServiceImport(RADARR, key, "renameMovies", "Radarr", log)
             }
@@ -77,7 +74,7 @@ object StackFolderSync {
             val key = mgr.getServiceApiKey("sonarr")
             if (!key.isNullOrEmpty()) {
                 ensureRootFolder(SONARR, key, tv.absolutePath, "Sonarr", log)
-                fixClient(SONARR, key, "tv", downloads, "sonarr", "Sonarr", log)
+                fixClient(SONARR, key, "tv", dlSonarr.absolutePath, "sonarr", "Sonarr", log)
                 moveGrabbedTorrents(app, sm, SONARR, key, "sonarr", "Sonarr", log)
                 letServiceImport(SONARR, key, "renameEpisodes", "Sonarr", log)
             }
@@ -124,9 +121,10 @@ object StackFolderSync {
     }
 
     /**
-     * Every Transmission download client of this service: directory = Transmission's download folder, category =
-     * "radarr" / "sonarr" (a sub-folder for Transmission), remove completed downloads after import. With a category,
-     * Radarr / Sonarr also import finished torrents they did not grab themselves when they sit in that folder.
+     * Every Transmission download client of this service: directory = the service's own folder
+     * (Downloads/radarr or Downloads/sonarr, never shared), category = "radarr" / "sonarr", remove completed downloads
+     * after import. Radarr / Sonarr list only the torrents inside their own folder, and also import finished torrents
+     * they did not grab themselves when they sit in it.
      */
     private fun fixClient(port: Int, key: String, prefix: String, dir: String, category: String, name: String, log: StringBuilder?) {
         try {
@@ -144,7 +142,7 @@ object StackFolderSync {
                 if (!cl.optBoolean("removeCompletedDownloads", false)) { cl.put("removeCompletedDownloads", true); change = true }
                 if (!change) continue
                 http("PUT", port, "/api/v3/downloadclient/${cl.optInt("id")}?forceSave=true", key, cl.toString())
-                append(log, "[OK] $name: Transmission client uses category \"$category\" (own sub-folder, no shared directory)")
+                append(log, "[OK] $name: Transmission downloads to $dir (category \"$category\")")
             }
         } catch (t: Throwable) {
             append(log, "[WARN] $name download client folder: ${t.message}")
@@ -152,10 +150,10 @@ object StackFolderSync {
     }
 
     /**
-     * Torrents this service grabbed while the client still had a shared directory sit in Transmission's folder itself,
-     * outside the category sub-folder, so the service no longer lists them and never imports them. They are moved
-     * (Transmission moves the data) into <download folder>/<category>, where the service finds them and imports
-     * them with its completed download handling. Only torrents in the service's own grab history are touched.
+     * Torrents this service grabbed while the client had a shared directory sit in Transmission's folder itself,
+     * outside the service's own folder, so the service does not list them and never imports them. They are moved
+     * (Transmission moves the data) into Downloads/radarr or Downloads/sonarr, where the service finds them and
+     * imports them with its completed download handling. Only torrents in the service's own grab history are touched.
      */
     private fun moveGrabbedTorrents(app: Context, sm: MediaStorageManager, port: Int, key: String, category: String, name: String, log: StringBuilder?) {
         if (!portOpen(9091)) return
@@ -169,7 +167,7 @@ object StackFolderSync {
             }
             if (grabbed.isEmpty()) return
             val root = norm(sm.transmissionDownloadsDir.absolutePath)
-            val target = File(sm.transmissionDownloadsDir, category)
+            val target = if (category == "radarr") sm.radarrDownloadsDir else sm.sonarrDownloadsDir
             val tr = TransmissionApi.get(app).torrentGet(arrayOf("id", "hashString", "downloadDir"), null)
             val ids = ArrayList<Int>()
             for (i in 0 until tr.length()) {
