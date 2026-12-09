@@ -1,3 +1,3 @@
-What's new in 4.33.0
-- Appearance rebuilt: one row for the mode (System, Light, Dark, AMOLED) and one row of accent colours. Changing either now recolours the screen you see at once, with no restart and no rebuild.
-- Under the hood: the service state and log holder is now Kotlin. No change in how it works.
+What's new in 4.34.0
+- Under the hood: the storage manager (media folders, staging cleanup, hardlinks, quarantine, Transmission queries) and the app start-up class are now Kotlin. No change in how the app looks or works.
+- The app code is now Kotlin throughout. Only the two small addon interface files stay in Java on purpose.
