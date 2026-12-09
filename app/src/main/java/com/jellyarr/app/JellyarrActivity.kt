@@ -743,6 +743,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         TAB_DOWNLOADS -> "Downloads"
         TAB_NOTIFICATIONS -> "Notifications"
         TAB_TRANSMISSION -> "Transmission"
+        6 -> "Sonarr"
+        TAB_RADARR -> "Radarr"
         1 -> "Media"
         2 -> "Activity"
         3 -> "Settings"
@@ -821,6 +823,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             returnTab = returnTo
         }
         override fun openNotice(kind: String) = openFromNotice(kind)
+        override fun openDiscover() = selectTab(TAB_DISCOVER)
         override fun showInstall(svc: ManagedService) = showServiceInstallCompatibilityDialog(svc)
         override fun startJellyfin() = triggerServerAction(JellyfinServerService.ACTION_START)
     }).also { screens = it }

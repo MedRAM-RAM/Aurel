@@ -30,7 +30,7 @@ import java.util.TreeMap
 class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
     activity, "Sonarr", "TV series",
     arrayOf("Series", "Calendar", "Queue", "History", "Wanted", "System", "Auto Search"),
-    "Sonarr", "sonarr", S_QUEUE,
+    "Sonarr", "sonarr", S_QUEUE, unified = true,
 ) {
 
     private companion object {
@@ -43,11 +43,6 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
         const val S_AUTO = 6
         val FILTERS = arrayOf("All", "Monitored", "Missing", "Continuing", "Ended")
         val SORTS = listOf("Title", "Recently added", "Next airing", "Size on disk")
-        val MONITOR_LABELS = listOf("All episodes", "Future episodes", "Missing episodes", "Existing episodes",
-            "Pilot episode", "First season", "Last season", "None")
-        val MONITOR_VALUES = listOf("all", "future", "missing", "existing", "pilot", "firstSeason", "lastSeason", "none")
-        val TYPE_LABELS = listOf("Standard", "Anime", "Daily")
-        val TYPE_VALUES = listOf("standard", "anime", "daily")
         const val PREFS = "sonarr_tab"
     }
 
@@ -68,7 +63,7 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
 
     init {
         sortMode = prefs().getInt("sort", 0).coerceIn(0, SORTS.size - 1)
-        addHeaderAction("Add series") { showAddDialog() }
+        addHeaderAction("Discover") { openDiscover?.run() }
     }
 
     override fun api(): SonarrApi = SonarrApi.get(act)
@@ -284,8 +279,8 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
         if (list.isEmpty()) {
             if (all.isEmpty()) {
                 val box = UiKit.column(act)
-                box.addView(UiKit.empty(act, F.tr("No series yet"), F.tr("Add a show and Sonarr will find its episodes.")))
-                box.addView(UiKit.tonal(act, F.tr("Add series")) { showAddDialog() },
+                box.addView(UiKit.empty(act, F.tr("No series yet"), F.tr("Add a show in Discover and Sonarr will find its episodes.")))
+                box.addView(UiKit.tonal(act, F.tr("Open Discover")) { openDiscover?.run() },
                     LinearLayout.LayoutParams(-2, dp(42)).apply {
                         gravity = Gravity.CENTER_HORIZONTAL
                         bottomMargin = dp(20)
@@ -619,111 +614,6 @@ class SonarrTabView(activity: Activity) : ArrScreen<SonarrApi>(
             else go()
         }
         sheet.show()
-    }
-
-    // ================================================================== add series
-
-    private fun showAddDialog() {
-        showLookupSheet("Add series", "Search by title or tvdb:12345", null, { api, q -> api.lookup(q) }) { r, parent ->
-            lookupRow(r, parent)
-        }
-    }
-
-    private fun lookupRow(r: JSONObject, parent: Sheet): View {
-        val row = listRow()
-        row.setPadding(dp(2), dp(10), dp(2), dp(10))
-        row.gravity = Gravity.TOP
-        row.addView(poster(r, 40), posterLp(40))
-        val tx = UiKit.column(act)
-        tx.addView(UiKit.text(act, r.optString("title", "?"), 14f, AppTheme.text(), UiKit.MEDIUM).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        })
-        val seasons = r.optJSONArray("seasons")?.length() ?: 0
-        tx.addView(rowMeta(F.joinDot(if (r.optInt("year") > 0) r.optInt("year").toString() else "", str(r, "network"),
-            if (seasons == 0) "" else if (seasons == 1) F.tr("1 season") else F.tf("{0} seasons", seasons))))
-        val ov = str(r, "overview")
-        if (ov.isNotEmpty()) tx.addView(UiKit.caption(act, ov).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(2), 0, 0)
-        })
-        row.addView(tx, textLp())
-        val exists = r.optInt("id") > 0
-        if (exists) row.addView(UiKit.badge(act, F.tr("In library"), AppTheme.success()))
-        row.setOnClickListener {
-            if (debounce()) return@setOnClickListener
-            if (exists) {
-                parent.dismiss()
-                openItem(r.optInt("id"))
-            } else showAddOptions(r, parent)
-        }
-        return row
-    }
-
-    private fun showAddOptions(lookup: JSONObject, parent: Sheet) {
-        val title = lookup.optString("title", "") + if (lookup.optInt("year") > 0) " (${lookup.optInt("year")})" else ""
-        val s = Sheet("Add series", title)
-        val body = UiKit.column(act)
-        body.addView(UiKit.loading(act, F.tr("Loading options…")))
-        s.add(body)
-        s.show()
-        async({ api -> JSONObject().put("roots", api.rootFolders()).put("profiles", api.qualityProfiles()) }, { t ->
-            if (!s.isShowing) return@async
-            body.removeAllViews()
-            body.addView(inlineError(t))
-        }) { o ->
-            if (!s.isShowing) return@async
-            body.removeAllViews()
-            val roots = objects(o.optJSONArray("roots")).map { str(it, "path") }.filter { it.isNotEmpty() }
-            val profiles = objects(o.optJSONArray("profiles"))
-            if (roots.isEmpty() || profiles.isEmpty()) {
-                body.addView(inlineError(Exception(if (roots.isEmpty())
-                    "No root folder is configured. Add one in the System section first." else "No quality profile found in Sonarr.")))
-                return@async
-            }
-            val sp = prefs()
-            val profIds = profiles.map { it.optInt("id") }
-            // Remembered folder, else the Jellyarr TV folder: the one Jellyfin reads and library auto-delete cleans.
-            var rootIdx = roots.indexOf(sp.getString("root", ""))
-            if (rootIdx < 0) rootIdx = jellyarrRootIndex(roots, false)
-            val selRoot = intArrayOf(rootIdx.coerceAtLeast(0))
-            val selProf = intArrayOf(profIds.indexOf(sp.getInt("profile", -1)).coerceAtLeast(0))
-            val selMon = intArrayOf(MONITOR_VALUES.indexOf(sp.getString("monitor", "all")).coerceAtLeast(0))
-            val selType = intArrayOf(TYPE_VALUES.indexOf(lookup.optString("seriesType", "standard")).coerceAtLeast(0))
-            pickField(body, "Root folder", roots, selRoot, mono = true)
-            pickField(body, "Quality profile", profiles.map { it.optString("name", "?") }, selProf)
-            pickField(body, "Monitor", MONITOR_LABELS.map { F.tr(it) }, selMon)
-            pickField(body, "Series type", TYPE_LABELS.map { F.tr(it) }, selType)
-            val folders = switchRow(body, "Season folders", null, sp.getBoolean("seasonFolders", true))
-            val search = switchRow(body, "Start searching for missing episodes", null, true)
-            var add: Button? = null
-            add = s.buttons("Add series") {
-                val root = roots[selRoot[0]]
-                val prof = profIds[selProf[0]]
-                val mon = MONITOR_VALUES[selMon[0]]
-                val sf = folders.isChecked
-                val type = TYPE_VALUES[selType[0]]
-                val sm = search.isChecked
-                if (add?.isEnabled == false) return@buttons
-                setBusy(add, true)
-                async({ api -> api.addSeries(lookup, root, prof, mon, sf, type, sm) }, { t ->
-                    setBusy(add, false)
-                    toast(errorText(t))
-                }, slow = true) { created ->
-                    prefs().edit().putString("root", root).putInt("profile", prof).putString("monitor", mon)
-                        .putBoolean("seasonFolders", sf).apply()
-                    s.dismiss()
-                    parent.dismiss()
-                    series = null
-                    toast("Series added.")
-                    // straight to the new series' page: seasons, episodes and actions
-                    val nid = created?.optInt("id") ?: 0
-                    section = S_SERIES
-                    if (nid > 0) openSeries(nid) else go(S_SERIES)
-                }
-            }
-        }
     }
 
     // ================================================================== calendar
