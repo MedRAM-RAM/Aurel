@@ -1,5 +1,6 @@
 package com.jellyarr.app.services
 
+import com.jellyarr.app.notifications.NotificationCenter
 import android.content.Context
 import android.util.Log
 import com.jellyarr.app.MediaStorageManager
@@ -252,6 +253,7 @@ object AutoImport {
                 .putString(ImportStore.K_LAST_SUMMARY, sum.text(total))
                 .apply()
             if (sum.any()) Log.i(TAG, sum.text(total))
+            if (sum.imported + sum.added > 0) NotificationCenter.post(c, NotificationCenter.IMPORT, "Files imported", "${sum.imported + sum.added}")
             setStatus("")
         }
     }

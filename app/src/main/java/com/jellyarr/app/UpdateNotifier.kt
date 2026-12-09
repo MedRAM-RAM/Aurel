@@ -1,5 +1,6 @@
 package com.jellyarr.app
 
+import com.jellyarr.app.notifications.NotificationCenter
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -169,6 +170,7 @@ object UpdateNotifier {
                 val big = Notification.BigTextStyle().bigText("v${sel.name}\n${sel.notes}")
                 if (notifyUser(ctx, 7401, "Jellyarr update available", "v${sel.name} - tap to see what's new and install", big)) {
                     p(ctx).edit().putInt("notified_stable", sel.code).apply()
+                    NotificationCenter.post(ctx, NotificationCenter.UPDATE, "Update available", "v${sel.name}")
                 }
             }
         } catch (_: Throwable) {

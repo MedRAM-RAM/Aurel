@@ -52,6 +52,7 @@ import com.jellyarr.app.ui.logs.ConsoleTab
 import com.jellyarr.app.ui.services.ServicesTab
 import com.jellyarr.app.ui.settings.SettingsTab
 import com.jellyarr.app.ui.setup.SetupOverlay
+import com.jellyarr.app.notifications.NotificationCenter
 import com.jellyarr.app.ui.shell.BottomNav
 import com.jellyarr.app.ui.shell.ServiceScreens
 import com.jellyarr.app.ui.shell.SideDrawer
@@ -440,6 +441,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
     override fun onDestroy() {
         unregisterUsbReceiver()
+        NotificationCenter.removeListener(bellListener)
         connectCard().stopMonitor()
         controller.removeLogListener(this)
         controller.removeListener(this)
@@ -483,6 +485,24 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             returnToDiscover = false
             screens().onBack(activeTab)
             activeTab = TAB_DISCOVER
+            updateBottomNavSelection()
+            renderActiveTab()
+            return
+        }
+        // A Transmission page opened from Downloads: Back returns to Downloads.
+        if (returnTab >= 0 && activeTab == TAB_TRANSMISSION) {
+            val to = returnTab
+            returnTab = -1
+            screens().onBack(activeTab)
+            activeTab = to
+            updateBottomNavSelection()
+            renderActiveTab()
+            return
+        }
+        if (activeTab == TAB_NOTIFICATIONS && notificationsFrom >= 0) {
+            val to = notificationsFrom
+            notificationsFrom = -1
+            activeTab = to
             updateBottomNavSelection()
             renderActiveTab()
             return
@@ -559,7 +579,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun updateContentInsetsForTab() {
         val content = contentContainer ?: return
         val bottom = floatingNavInset()
-        if (activeTab == 0 || isUpdateBannerShown()) {
+        if (headerBar?.visibility == View.VISIBLE || isUpdateBannerShown()) {
             content.setPadding(0, 0, 0, bottom)
         } else {
             content.setPadding(0, if (statusBarInsetTop > 0) statusBarInsetTop else dp(24), 0, bottom)
@@ -585,8 +605,10 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         // Persistent update bar (download progress / install): stays until the user closes it
         root.addView(updateUi().buildBanner())
 
-        val header = BottomNav.buildHeader(this) { sideDrawer().toggle() }
+        val header = BottomNav.buildHeader(this, { sideDrawer().toggle() }, { toggleNotifications() })
         headerBar = header
+        NotificationCenter.addListener(bellListener)
+        refreshBell()
         root.addView(header)
 
         // Slim loading indicator right under the header
@@ -688,6 +710,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun toggleDrawer() = sideDrawer().toggle()
         override fun switchTo(tab: Int) {
             returnToDiscover = false
+            returnTab = -1
+            notificationsFrom = -1
             this@JellyarrActivity.activeTab = tab
             updateBottomNavSelection()
             renderActiveTab()
@@ -702,6 +726,68 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
     /** True while a Radarr / Sonarr page opened from Discover is shown: Back then returns to Discover. */
     private var returnToDiscover = false
+
+    /** Tab to return to on Back (a Transmission page opened from Downloads), or -1. */
+    private var returnTab = -1
+
+    /** The tab that was showing when the bell opened the notification list, or -1. */
+    private var notificationsFrom = -1
+
+    // -- Header: screen title and the notification bell ----------------------------
+
+    private val bellListener: () -> Unit = { refreshBell() }
+
+    private fun headerTitleFor(tab: Int): String = when (tab) {
+        0 -> "Dashboard"
+        TAB_DISCOVER -> "Discover"
+        TAB_DOWNLOADS -> "Downloads"
+        TAB_NOTIFICATIONS -> "Notifications"
+        1 -> "Media"
+        2 -> "Activity"
+        3 -> "Settings"
+        else -> "Services"
+    }
+
+    private fun updateHeaderTitle() {
+        headerBar?.findViewWithTag<TextView>(BottomNav.TAG_TITLE)?.text = I18n.tr(headerTitleFor(activeTab))
+    }
+
+    private fun refreshBell() {
+        val badge = headerBar?.findViewWithTag<TextView>(BottomNav.TAG_BADGE) ?: return
+        val n = NotificationCenter.unread(this)
+        badge.visibility = if (n > 0) View.VISIBLE else View.GONE
+        badge.text = if (n > 99) "99+" else n.toString()
+    }
+
+    /** The bell: opens the notification list, and closes it again when it is already open. */
+    private fun toggleNotifications() {
+        sideDrawer().close()
+        if (activeTab == TAB_NOTIFICATIONS) {
+            val to = if (notificationsFrom >= 0) notificationsFrom else 0
+            notificationsFrom = -1
+            activeTab = to
+        } else {
+            val from = activeTab
+            returnToDiscover = false
+            returnTab = -1
+            activeTab = TAB_NOTIFICATIONS
+            notificationsFrom = from
+        }
+        updateBottomNavSelection()
+        renderActiveTab()
+    }
+
+    /** A notification was tapped: show the screen it is about. */
+    private fun openFromNotice(kind: String) {
+        val stack = isMediaStackEnabled()
+        notificationsFrom = -1
+        when (kind) {
+            NotificationCenter.DOWNLOAD -> selectTab(if (stack) TAB_DOWNLOADS else 0)
+            NotificationCenter.IMPORT -> selectTab(if (stack) 1 else 0)
+            NotificationCenter.UPDATE -> { selectTab(3); openSettingsSectionByName("Software Updates") }
+            else -> selectTab(0)
+        }
+    }
 
     /**
      * Opens the page of a title just added from Discover (or already in the library): the Radarr movie or the
@@ -729,6 +815,11 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun controller(): JellyfinController? = this@JellyarrActivity.controller
         override fun buildDownloadCenter(): View = downloadCenter().build()
         override fun refreshDownloadCenter() = downloadCenter().refresh()
+        override fun openFrom(tab: Int, returnTo: Int) {
+            selectTab(tab)
+            returnTab = returnTo
+        }
+        override fun openNotice(kind: String) = openFromNotice(kind)
         override fun showInstall(svc: ManagedService) = showServiceInstallCompatibilityDialog(svc)
         override fun startJellyfin() = triggerServerAction(JellyfinServerService.ACTION_START)
     }).also { screens = it }
@@ -740,10 +831,11 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         if (isSetupShowing()) {
             setChromeVisibilityForSetup(true)
         } else {
-            headerBar?.visibility = if (activeTab == 0) View.VISIBLE else View.GONE
+            headerBar?.visibility = View.VISIBLE
             bottomNavLayout?.visibility = View.VISIBLE
             navDivider?.visibility = View.VISIBLE
         }
+        updateHeaderTitle()
         updateContentInsetsForTab()
 
         cachedHomeView?.visibility = if (activeTab == 0) View.VISIBLE else View.GONE
@@ -771,6 +863,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             if (uMgr.currentState == UpdateManager.State.IDLE) uMgr.checkForUpdates(this, false)
             refreshUpdateUI()
         } else if (activeTab == 5 || activeTab == 6 || activeTab == TAB_RADARR || activeTab == TAB_PROWLARR) {
+            screens().onShown(activeTab)
+        } else if (activeTab == TAB_DOWNLOADS || activeTab == TAB_NOTIFICATIONS) {
             screens().onShown(activeTab)
         } else if (activeTab == TAB_TRANSMISSION) {
             screens().onShown(activeTab)
@@ -809,7 +903,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         } else {
             bottomNavLayout?.visibility = View.VISIBLE
             navDivider?.visibility = View.VISIBLE
-            headerBar?.visibility = if (activeTab == 0) View.VISIBLE else View.GONE
+            headerBar?.visibility = View.VISIBLE
             updateContentInsetsForTab()
         }
     }
@@ -875,6 +969,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         sideDrawer().close()
         if (activeTab == tab) return
         returnToDiscover = false
+        returnTab = -1
+        notificationsFrom = -1
         activeTab = tab
         updateBottomNavSelection()
         renderActiveTab()
@@ -929,7 +1025,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
                     refreshServicesTabUI()
                 }
             }
-            if (activeTab == 1 || activeTab == TAB_DISCOVER) activeTab = 0
+            if (activeTab == 1 || activeTab == TAB_DISCOVER || activeTab == TAB_DOWNLOADS) activeTab = 0
         }
         refreshBottomNavBar()
         renderActiveTab()
@@ -955,7 +1051,9 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun dispatchSuper(ev: MotionEvent): Boolean = super@JellyarrActivity.dispatchTouchEvent(ev)
     }).also { sideDrawer = it }
 
-    private fun isDrawerTab(tab: Int): Boolean = tab == 5 || tab == 6 || tab >= 10 || (tab == 2 && isMediaStackEnabled())
+    /** Screens reached from the menu (the Menu item of the bottom bar is highlighted for them). */
+    private fun isDrawerTab(tab: Int): Boolean =
+        tab == 5 || tab == 6 || (tab in 10..12) || ((tab == 1 || tab == 2) && isMediaStackEnabled())
 
     private fun isRtlLayout(): Boolean = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
 
@@ -1238,6 +1336,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         const val TAG = "JellyarrActivity"
         const val TAB_RADARR = 10
         const val TAB_TRANSMISSION = 12
+        const val TAB_DOWNLOADS = 13
+        const val TAB_NOTIFICATIONS = 14
         const val TAB_PROWLARR = 11
 
         /** Discover (movies and series to add): the main screen when the media stack is on. */

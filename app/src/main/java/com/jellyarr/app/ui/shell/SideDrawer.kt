@@ -110,6 +110,7 @@ class SideDrawer(private val act: Activity, private val host: Host) {
             items.add(DrawerMenu.Item(TAB_TRANSMISSION, R.drawable.logo_transmission, "Transmission", "Services", true))
         }
         items.add(DrawerMenu.Item(2, R.drawable.ic_activity, "Activity", "System"))
+        items.add(DrawerMenu.Item(TAB_NOTIFICATIONS, R.drawable.ic_bell, "Notifications", "System"))
         items.add(DrawerMenu.Item(3, R.drawable.ic_settings, "Settings", "System"))
         m.setItems(items)
         updateSelection()
@@ -247,5 +248,8 @@ class SideDrawer(private val act: Activity, private val host: Host) {
         const val TAB_RADARR = 10
         const val TAB_PROWLARR = 11
         const val TAB_TRANSMISSION = 12
+        /** The Downloads screen of the bottom bar, and the notification list opened by the bell. */
+        const val TAB_DOWNLOADS = 13
+        const val TAB_NOTIFICATIONS = 14
     }
 }

@@ -1,5 +1,6 @@
 package com.jellyarr.app.services
 
+import com.jellyarr.app.notifications.NotificationCenter
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -148,6 +149,7 @@ class NetworkRecovery private constructor(c: Context, private val manager: Media
             if (okStreak >= 2) break
         }
         Log.i(TAG, "Recovery finished")
+        NotificationCenter.post(ctx, NotificationCenter.NETWORK, "Internet is back", "Services were checked")
     }
 
     // ------------------------------------------------------------------ periodic check

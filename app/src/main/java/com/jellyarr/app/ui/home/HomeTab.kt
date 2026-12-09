@@ -97,7 +97,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
             }
             override fun openService(id: String) { act.runOnUiThread { host.selectTab(tabForService(id)) } }
             override fun openDownloads() {
-                act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) SideDrawer.TAB_TRANSMISSION else 2) }
+                act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) SideDrawer.TAB_DOWNLOADS else 2) }
             }
             override fun openMedia() { act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) 1 else 0) } }
             override fun openAddons() { act.runOnUiThread { host.openAddons() } }
