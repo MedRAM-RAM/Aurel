@@ -1,5 +1,7 @@
 package com.jellyarr.app
 
+import com.jellyarr.app.ui.shell.HeaderAction
+import com.termux.R
 import android.app.Activity
 import android.content.Context
 import android.text.InputType
@@ -29,6 +31,7 @@ import java.util.Locale
  */
 class LibraryTabView(activity: Activity) : ServiceScreen<Context>(
     activity, "Library", "Jellyfin movies and series", arrayOf("Movies", "Series", "Recently watched", "Auto-delete"),
+    primaryCount = 3,
 ) {
 
     private companion object {
@@ -55,14 +58,25 @@ class LibraryTabView(activity: Activity) : ServiceScreen<Context>(
     private var rowsBox: LinearLayout? = null
     private var countView: TextView? = null
 
+    private val gridPrefs = act.getSharedPreferences("library_tab", Activity.MODE_PRIVATE)
+    private var grid = gridPrefs.getBoolean("grid", false)
+    private var summaryBox: LinearLayout? = null
+
     init {
-        addHeaderAction("Scan") {
+        updateHeader()
+    }
+
+    override fun headerActions(): List<HeaderAction> {
+        val scan = HeaderAction(R.drawable.ic_sync, "Scan library", Runnable {
             async({ c -> JellyfinLibraryClient.refreshLibraries(c) }, { t -> toast(F.firstLine(t)) }) {
                 toast("Library scan started. New files appear in a few minutes.")
             }
-        }
-        updateHeader()
+        })
+        val all = super.headerActions()
+        return listOf(all[0], scan) + all.drop(1)
     }
+
+    override fun sectionIcon(i: Int): Int = R.drawable.ic_trash
 
     override fun api(): Context = act
 
@@ -78,6 +92,7 @@ class LibraryTabView(activity: Activity) : ServiceScreen<Context>(
     override fun clearRefs() {
         rowsBox = null
         countView = null
+        summaryBox = null
     }
 
     override fun onBack(): Boolean {
@@ -272,15 +287,13 @@ class LibraryTabView(activity: Activity) : ServiceScreen<Context>(
             crumbs.addView(UiKit.singleLine(UiKit.subtitle(act, path ?: "")), LinearLayout.LayoutParams(0, -2, 1f))
             shell.addView(crumbs, LinearLayout.LayoutParams(-1, -2))
         }
-        if (level == 0) {
-            shell.addView(searchField(if (section == MODE_MOVIES) "Search movies" else "Search series", filterText) {
-                filterText = it
-                listLimit = LIST_CHUNK
-                fillRows()
-            }, LinearLayout.LayoutParams(-1, -2))
-        }
         val hasWatchState = section == MODE_MOVIES || level == 2
-        if (hasWatchState) {
+        var summary: LinearLayout? = null
+        if (level == 0) {
+            summary = UiKit.column(act)
+            shell.addView(summary, LinearLayout.LayoutParams(-1, -2))
+        }
+        if (level == 2) {
             filterChips(shell, WATCH_FILTERS, { watchFilter }) {
                 watchFilter = it
                 listLimit = LIST_CHUNK
@@ -293,9 +306,42 @@ class LibraryTabView(activity: Activity) : ServiceScreen<Context>(
         val rows = UiKit.column(act)
         shell.addView(rows, LinearLayout.LayoutParams(-1, -2))
         showState(shell)
+        if (level == 0) {
+            val movies = section == MODE_MOVIES
+            val tb = listToolbar(if (movies) "Search movies" else "Search series", filterText, {
+                filterText = it
+                listLimit = LIST_CHUNK
+                fillRows()
+            }, null, grid, {
+                grid = !grid
+                gridPrefs.edit().putBoolean("grid", grid).apply()
+                listLimit = LIST_CHUNK
+                renderBrowse()
+            }, if (movies) WATCH_FILTERS else emptyArray(), { watchFilter }) {
+                watchFilter = it
+                listLimit = LIST_CHUNK
+                scroll.scrollTo(0, 0)
+                fillRows()
+            }
+            setToolbar(tb.view)
+        }
+        summaryBox = summary
         countView = count
         rowsBox = rows
         fillRows()
+    }
+
+    private fun fillSummary(all: List<LibItem>) {
+        val box = summaryBox ?: return
+        box.removeAllViews()
+        if (all.isEmpty()) return
+        val movies = section == MODE_MOVIES
+        val unwatched = all.count { !it.played }
+        val user = JellyfinLibraryClient.currentUserName()
+        box.addView(summaryCard(R.drawable.ic_service_jellyfin,
+            F.tf(if (movies) "{0} movies" else "{0} series", all.size),
+            if (movies) F.tf("{0} not watched", unwatched) else "",
+            F.joinDot("Jellyfin", user ?: "")))
     }
 
     private fun fillRows() {
@@ -315,6 +361,7 @@ class LibraryTabView(activity: Activity) : ServiceScreen<Context>(
             level == 1 -> "seasons"
             else -> "episodes"
         }
+        if (level == 0) fillSummary(all)
         count.text = if (list.size == all.size) F.tf("{0} $noun", all.size) else F.tf("{0} of {1} $noun", list.size, all.size)
         if (list.isEmpty()) {
             rows.addView(if (all.isEmpty())
@@ -322,20 +369,49 @@ class LibraryTabView(activity: Activity) : ServiceScreen<Context>(
             else UiKit.empty(act, F.tr("No matches"), F.tr("Try another search or filter.")))
             return
         }
-        val card = listCard()
         val n = minOf(list.size, listLimit)
         val posters = !(section == MODE_SERIES && level == 2)
-        for (i in 0 until n) {
-            if (i > 0) card.addView(separator(if (posters) 64 else 12))
-            card.addView(browseRow(list[i], posters))
+        if (grid && level == 0) {
+            rows.addView(gridOf(list.take(n).map { libCell(it) }))
+        } else {
+            val card = listCard()
+            for (i in 0 until n) {
+                if (i > 0) card.addView(separator(if (posters) 64 else 12))
+                card.addView(browseRow(list[i], posters))
+            }
+            rows.addView(card)
         }
-        rows.addView(card)
         if (list.size > n) {
             rows.addView(UiKit.outline(act, F.tf("Show {0} more", minOf(list.size - n, LIST_CHUNK))) {
                 listLimit += LIST_CHUNK
                 fillRows()
             }, LinearLayout.LayoutParams(-1, dp(42)))
         }
+    }
+
+    private fun libCell(item: LibItem): View {
+        val w = gridCellDp()
+        val key = if (item.imageTag.isNullOrEmpty()) null else "jf:${item.id}:${item.imageTag}"
+        val img = poster(key, w) { px -> JellyfinLibraryClient.loadPrimaryImage(act, item.id, item.imageTag, px) }
+        val year = if (item.year > 0) item.year.toString() else ""
+        val sub = if (item.type == "Series") F.joinDot(year, if (item.childCount > 0) F.tf("{0} seasons", item.childCount) else "") else year
+        val badge = if (item.played && item.type != "Series") UiKit.badge(act, "✓", AppTheme.success()) else null
+        var cell: View? = null
+        val c = gridCell(img, w, item.displayTitle(), sub, badge) {
+            if (item.type == "Series") {
+                seriesId = item.id
+                seriesName = item.name
+                level = 1
+                scroll.scrollTo(0, 0)
+                refresh()
+            } else cell?.let { v -> rowMenu(item, v) }
+        }
+        cell = c
+        c.setOnLongClickListener {
+            rowMenu(item, c)
+            true
+        }
+        return c
     }
 
     private fun browseRow(it: LibItem, withPoster: Boolean): View {

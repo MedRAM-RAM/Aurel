@@ -1,5 +1,5 @@
-What's new in 4.43.0
-- Sonarr and Radarr now look like the Downloads tab: a summary card (how many series or movies, how many are missing, how much is downloaded), then search, sort, a list / grid switch and a filter bar, then the titles.
-- Grid view: tap the switch next to the search field to see posters three to a row. Your choice is remembered.
-- The search field and filters slide away when you scroll down and return when you scroll up.
-- The settings button in the top bar opens a "More" list with Calendar, Queue, History, Wanted, System (and Auto Search in Sonarr). Each opens with a back row. The row of section tabs and the extra Discover button are gone from these screens; add titles in Discover.
+What's new in 4.44.0
+- The Jellyfin library now looks like the Downloads tab: a summary card, then search with a list / grid switch, then your titles. Grid view shows posters three to a row and your choice is remembered.
+- Library toolbar: refresh and "Scan library" sit in the top bar next to the bell; the other sections open from the More list.
+- Prowlarr: a summary card (indexers, failing, working, disabled), a search field with an All / Working / Failing / Disabled filter, and "Add indexer" moved to the top bar. Apps, Stats, History and System open from the More list.
+- The search field slides away when you scroll down and returns when you scroll up.
