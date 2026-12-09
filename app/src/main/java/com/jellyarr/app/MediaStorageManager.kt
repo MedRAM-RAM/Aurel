@@ -1827,7 +1827,7 @@ class MediaStorageManager private constructor(private val appContext: Context) {
         @JvmStatic
         fun isPathOnExternalStorage(path: String?): Boolean {
             if (path == null) return false
-            val normalized = StorageDriveHelper.normalizeStoragePath(path)
+            val normalized: String = StorageDriveHelper.normalizeStoragePath(path) ?: return false
             return normalized.startsWith("/storage/") && !normalized.startsWith("/storage/emulated/")
         }
 
