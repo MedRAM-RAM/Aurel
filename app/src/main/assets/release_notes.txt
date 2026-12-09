@@ -1,2 +1,2 @@
-What's new in 4.56.0
-- Radarr and Sonarr now share Transmission correctly: each uses only its own category (its own sub-folder), with no shared download directory. Before, both claimed every torrent, so Sonarr saw movies and Radarr saw episodes, and imports got stuck or failed. Existing setups are corrected automatically on the next sync.
+What's new in 4.57.0
+- Downloads that Radarr or Sonarr grabbed before 4.56.0 and that stayed in the torrents folder are moved into torrents/radarr or torrents/sonarr automatically, so Radarr / Sonarr find them and import them into Movies / TV.
