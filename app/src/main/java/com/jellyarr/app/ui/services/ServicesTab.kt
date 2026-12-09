@@ -122,7 +122,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         lastSignature = sig
         when (section) {
             1 -> show(listOf(embed(libraries.view)))
-            2 -> show(listOf(embed(tools.view)))
+            2 -> show(listOf(tools.block))
             else -> showServices()
         }
         JellyarrWidgetProvider.updateAllWidgets(act)
@@ -221,7 +221,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             Act("Setup presets", PillStyle.OUTLINE, R.drawable.ic_tune) { host.showPresets() },
             Act("Sync accounts", PillStyle.OUTLINE, R.drawable.ic_check_all) { toggleAccounts() },
         )))
-        blocks.add(embed(importNotice.view))
+        blocks.add(importNotice.block)
         if (accountShown) accountCard?.let { blocks.add(embed(it)) }
 
         blocks.add(Block.Label("Companion services"))

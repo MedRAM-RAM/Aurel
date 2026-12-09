@@ -3,14 +3,41 @@ package com.jellyarr.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.view.View
-import android.widget.Button
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.Switch
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jellyarr.app.ui.design.Caption
+import com.jellyarr.app.ui.design.Jx
+import com.jellyarr.app.ui.design.JxCard
+import com.jellyarr.app.ui.design.PillButton
+import com.jellyarr.app.ui.design.PillStyle
+import com.jellyarr.app.ui.design.tr
+import com.jellyarr.app.ui.page.Block
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.services.RadarrApi
 import com.jellyarr.app.services.SonarrApi
@@ -33,19 +60,21 @@ import java.util.concurrent.RejectedExecutionException
  */
 class MediaToolsView(private val act: Activity) {
 
-    private val root: LinearLayout = UiKit.column(act)
     private val bg = Executors.newSingleThreadExecutor()
     private val panels = ArrayList<Panel>()
     private var lastLoad = 0L
 
     init {
-        root.setPadding(0, dp(12f), 0, 0)
         panels.add(Panel(RadarrArr()))
         panels.add(Panel(SonarrArr()))
-        for (p in panels) root.addView(p.card)
     }
 
-    val view: View get() = root
+    /** The cards for the Media tab: one per installed service. */
+    val block: Block get() = Block.Custom {
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            panels.forEach { it.Card() }
+        }
+    }
 
     /** Reloads the settings of every installed service (at most every 20 s unless forced). */
     fun refresh(force: Boolean) {
@@ -172,24 +201,19 @@ class MediaToolsView(private val act: Activity) {
 
     // ------------------------------------------------------------------ one service card
 
+    private enum class Phase { HIDDEN, STOPPED, LOADING, FAILED, READY }
+
     private inner class Panel(val arr: Arr) {
-        val card: LinearLayout = UiKit.card(act)
-        val body: LinearLayout = UiKit.column(act)
-        val stateBadge: TextView
-        val inputs = LinkedHashMap<Field, View>()
+        var phase by mutableStateOf(Phase.HIDDEN)
+        var error by mutableStateOf("")
+        val switches = LinkedHashMap<Field, MutableState<Boolean>>()
+        val texts = LinkedHashMap<Field, MutableState<String>>()
+        var shownFields by mutableStateOf<List<Field>>(emptyList())
         var mmCfg: JSONObject? = null
         var namingCfg: JSONObject? = null
-        var saveBtn: Button? = null
         var gen = 0
 
         init {
-            val head = UiKit.row(act)
-            head.addView(UiKit.overline(act, I18n.tr(arr.title())), LinearLayout.LayoutParams(0, -2, 1.0f))
-            stateBadge = UiKit.caption(act, "")
-            head.addView(stateBadge)
-            card.addView(head)
-            card.addView(body, LinearLayout.LayoutParams(-1, -2))
-            card.visibility = View.GONE
             reload()
         }
 
@@ -199,21 +223,15 @@ class MediaToolsView(private val act: Activity) {
 
         fun reload() {
             if (!installed()) {
-                card.visibility = View.GONE
+                phase = Phase.HIDDEN
                 return
             }
-            card.visibility = View.VISIBLE
             val my = ++gen
-            body.removeAllViews()
             if (!running()) {
-                stateBadge.text = I18n.tr("Stopped")
-                stateBadge.setTextColor(AppTheme.textMuted())
-                body.addView(UiKit.caption(act, I18n.tr("Start the service from Home to manage its files.")))
+                phase = Phase.STOPPED
                 return
             }
-            stateBadge.text = I18n.tr("Running")
-            stateBadge.setTextColor(AppTheme.success())
-            body.addView(UiKit.loading(act, I18n.tr("Loading settings…")))
+            phase = Phase.LOADING
             try {
                 bg.execute {
                     var mm: JSONObject? = null
@@ -227,7 +245,7 @@ class MediaToolsView(private val act: Activity) {
                     }
                     act.runOnUiThread {
                         if (act.isFinishing || act.isDestroyed || my != gen) return@runOnUiThread
-                        render(mm, nm, err)
+                        load(mm, nm, err)
                     }
                 }
             } catch (_: RejectedExecutionException) {
@@ -235,57 +253,86 @@ class MediaToolsView(private val act: Activity) {
             }
         }
 
-        private fun render(mm: JSONObject?, nm: JSONObject?, err: String?) {
-            body.removeAllViews()
-            inputs.clear()
+        private fun load(mm: JSONObject?, nm: JSONObject?, err: String?) {
             if (err != null || mm == null || nm == null) {
-                body.addView(UiKit.error(act, I18n.tr("Could not load settings"), err ?: "", I18n.tr("Retry")) { reload() })
+                error = err ?: ""
+                phase = Phase.FAILED
                 return
             }
             mmCfg = mm
             namingCfg = nm
-
-            val sec = UiKit.caption(act, I18n.tr("How files are handled"))
-            sec.setPadding(0, dp(8f), 0, dp(2f))
-            body.addView(sec)
-            for (f in arr.fields()) {
+            switches.clear()
+            texts.clear()
+            val fields = arr.fields().filter { (if (it.naming) nm else mm).has(it.key) }
+            for (f in fields) {
                 val src = if (f.naming) nm else mm
-                if (!src.has(f.key)) continue
-                body.addView(if (f.bool) boolRow(f, src.optBoolean(f.key)) else textRow(f, src.optString(f.key, "")))
+                if (f.bool) switches[f] = mutableStateOf(src.optBoolean(f.key)) else texts[f] = mutableStateOf(src.optString(f.key, ""))
             }
-
-            val save = UiKit.primary(act, I18n.tr("Save")) { save() }
-            saveBtn = save
-            val organize = UiKit.outline(act, I18n.tr("Organize files")) { confirmOrganize() }
-            body.addView(UiKit.buttonRow(act, save, organize))
-            val importBtn = UiKit.tonal(act, I18n.tr("Import files…")) { showImportDialog() }
-            val rescan = UiKit.outline(act, I18n.tr("Rescan folders")) { runAction(I18n.tr("Rescan started")) { arr.rescanAll() } }
-            body.addView(UiKit.buttonRow(act, importBtn, rescan))
+            shownFields = fields
+            phase = Phase.READY
         }
 
-        private fun boolRow(f: Field, value: Boolean): View {
-            val row = UiKit.row(act)
-            row.setPadding(0, dp(8f), 0, dp(8f))
-            val col = UiKit.column(act)
-            col.addView(UiKit.text(act, I18n.tr(f.label), 14f, AppTheme.text(), UiKit.MEDIUM))
-            col.addView(UiKit.caption(act, I18n.tr(f.hint)))
-            row.addView(col, LinearLayout.LayoutParams(0, -2, 1.0f))
-            val sw = UiStyle.newSwitch(act)
-            sw.isChecked = value
-            row.addView(sw)
-            inputs[f] = sw
-            return row
+        @Composable
+        fun Card() {
+            if (phase == Phase.HIDDEN) return
+            val running = phase != Phase.STOPPED
+            JxCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(arr.title()), color = Jx.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Caption(tr(if (running) "Running" else "Stopped"), if (running) Jx.ok else Jx.muted)
+                }
+                when (phase) {
+                    Phase.STOPPED -> Caption(tr("Start the service from Home to manage its files."), modifier = Modifier.padding(top = 6.dp))
+                    Phase.LOADING -> Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Jx.accent)
+                        Spacer(Modifier.width(10.dp))
+                        Caption(tr("Loading settings…"))
+                    }
+                    Phase.FAILED -> Column(Modifier.padding(top = 8.dp)) {
+                        Text(tr("Could not load settings"), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        if (error.isNotEmpty()) Caption(error)
+                        PillButton(tr("Retry"), { reload() }, Modifier.padding(top = 8.dp), compact = true)
+                    }
+                    else -> Body()
+                }
+            }
         }
 
-        private fun textRow(f: Field, value: String): View {
-            val col = UiKit.column(act)
-            col.setPadding(0, dp(8f), 0, dp(4f))
-            col.addView(UiKit.text(act, I18n.tr(f.label), 14f, AppTheme.text(), UiKit.MEDIUM))
-            val e = UiKit.input(act, f.hint)
-            e.setText(value)
-            col.addView(e, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(4f) })
-            inputs[f] = e
-            return col
+        @Composable
+        private fun Body() {
+            Caption(tr("How files are handled"), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            for (f in shownFields) {
+                val sw = switches[f]
+                val tx = texts[f]
+                if (sw != null) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr(f.label), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Caption(tr(f.hint))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = sw.value, onCheckedChange = { sw.value = it },
+                            colors = SwitchDefaults.colors(checkedTrackColor = Jx.accent, checkedThumbColor = Jx.onAccent),
+                        )
+                    }
+                } else if (tx != null) {
+                    OutlinedTextField(
+                        value = tx.value, onValueChange = { tx.value = it }, label = { Text(tr(f.label)) },
+                        placeholder = { Text(f.hint, maxLines = 1) }, singleLine = true,
+                        textStyle = TextStyle(fontSize = 14.sp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(tr("Save"), { save() }, Modifier.weight(1f), style = PillStyle.PRIMARY)
+                PillButton(tr("Organize files"), { confirmOrganize() }, Modifier.weight(1f), style = PillStyle.OUTLINE)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(tr("Import files…"), { showImportDialog() }, Modifier.weight(1f))
+                PillButton(tr("Rescan folders"), { runAction(I18n.tr("Rescan started")) { arr.rescanAll() } }, Modifier.weight(1f),
+                    style = PillStyle.OUTLINE)
+            }
         }
 
         private fun save() {
@@ -294,11 +341,8 @@ class MediaToolsView(private val act: Activity) {
             val mmBefore = mm.toString()
             val nmBefore = nm.toString()
             try {
-                for ((f, v) in inputs) {
-                    val dst = if (f.naming) nm else mm
-                    if (f.bool) dst.put(f.key, (v as Switch).isChecked)
-                    else dst.put(f.key, (v as EditText).text.toString().trim())
-                }
+                for ((f, v) in switches) (if (f.naming) nm else mm).put(f.key, v.value)
+                for ((f, v) in texts) (if (f.naming) nm else mm).put(f.key, v.value.trim())
             } catch (t: Throwable) {
                 toast(t.message.toString())
                 return

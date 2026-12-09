@@ -5,10 +5,33 @@ import android.app.AlertDialog
 import android.text.InputType
 import android.text.format.DateUtils
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jellyarr.app.ui.design.Caption
+import com.jellyarr.app.ui.design.Jx
+import com.jellyarr.app.ui.design.JxCard
+import com.jellyarr.app.ui.design.JxDivider
+import com.jellyarr.app.ui.design.PillButton
+import com.jellyarr.app.ui.design.PillStyle
+import com.jellyarr.app.ui.design.ltr
+import com.jellyarr.app.ui.design.tr
+import com.jellyarr.app.ui.page.Block
 import com.jellyarr.app.services.AutoImport
 import com.jellyarr.app.services.MediaNameParser
 import org.json.JSONArray
@@ -24,91 +47,76 @@ import java.util.concurrent.RejectedExecutionException
  */
 class ImportNoticeView(private val act: Activity) {
 
-    private val card: LinearLayout = UiKit.card(act)
-    private val list: LinearLayout
-    private val title: TextView
-    private val state: TextView
-    private val check: Button
     private val bg = Executors.newSingleThreadExecutor()
     @Volatile private var busy = false
 
+    private var items by mutableStateOf<List<AutoImport.Pending>>(emptyList())
+    private var running by mutableStateOf("")
+    private var isBusy by mutableStateOf(false)
+    private var lastRun by mutableLongStateOf(0L)
+
     init {
-        val head = UiKit.row(act)
-        title = UiKit.text(act, I18n.tr("Downloads to the library"), 14f, AppTheme.text(), UiKit.BOLD)
-        head.addView(title, LinearLayout.LayoutParams(0, -2, 1.0f))
-        check = UiKit.primary(act, I18n.tr("Check")) { checkNow() }
-        check.textSize = 12f
-        head.addView(check, LinearLayout.LayoutParams(-2, UiKit.dp(act, 36f)))
-        card.addView(head)
-        state = UiKit.caption(act, "")
-        state.setPadding(0, UiKit.dp(act, 4f), 0, UiKit.dp(act, 4f))
-        card.addView(state)
-        val organize = UiKit.tonal(act, I18n.tr("Organize files…")) { OrganizeScreen(act).show() }
-        organize.textSize = 12f
-        card.addView(organize, LinearLayout.LayoutParams(-1, UiKit.dp(act, 40f)).also { it.bottomMargin = UiKit.dp(act, 4f) })
-        list = UiKit.column(act)
-        card.addView(list, LinearLayout.LayoutParams(-1, -2))
         AutoImport.setListener { act.runOnUiThread { refresh() } }
     }
 
-    val view: View get() = card
+    /** The card for the Media tab. */
+    val block: Block get() = Block.Custom { Card() }
 
     fun refresh() {
         if (act.isFinishing || act.isDestroyed) return
-        val items = AutoImport.pending(act)
-        list.removeAllViews()
-        val running = AutoImport.status()
-        check.isEnabled = running.isEmpty() && !busy
-        check.text = I18n.tr(if (running.isEmpty() && !busy) "Check" else "Checking…")
-        if (running.isNotEmpty()) {
-            state.text = I18n.tr(running)
-            state.setTextColor(AppTheme.accent())
-        } else if (items.isNotEmpty()) {
-            state.text = I18n.tr("Not moved to the library") + " (" + items.size + "). " + I18n.tr("Confirm what each one is to move it.")
-            state.setTextColor(AppTheme.warning())
-        } else {
-            val last = AutoImport.lastRun(act)
-            state.text = if (last <= 0) I18n.tr("Finished downloads that Radarr / Sonarr leave in Downloads are found here. Tap CHECK.")
-            else I18n.tr("Every finished download is in the library.") + " " + I18n.tr("Last check:") + " " +
-                DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), 60_000L)
-            state.setTextColor(AppTheme.textSecondary())
+        items = AutoImport.pending(act)
+        running = AutoImport.status()
+        isBusy = busy
+        lastRun = AutoImport.lastRun(act)
+    }
+
+    @Composable
+    private fun Card() {
+        val idle = running.isEmpty() && !isBusy
+        val (stateText, stateColor) = when {
+            running.isNotEmpty() -> tr(running) to Jx.accent
+            items.isNotEmpty() ->
+                (tr("Not moved to the library") + " (" + items.size + "). " + tr("Confirm what each one is to move it.")) to Jx.warn
+            lastRun <= 0 -> tr("Finished downloads that Radarr / Sonarr leave in Downloads are found here. Tap CHECK.") to Jx.text2
+            else -> (tr("Every finished download is in the library.") + " " + tr("Last check:") + " " +
+                DateUtils.getRelativeTimeSpanString(lastRun, System.currentTimeMillis(), 60_000L)) to Jx.text2
         }
-        if (items.isEmpty()) return
-        items.take(MAX_SHOWN).forEachIndexed { i, p ->
-            if (i > 0) list.addView(UiKit.divider(act))
-            list.addView(itemRow(p))
-        }
-        if (items.size > MAX_SHOWN) {
-            list.addView(UiKit.caption(act, I18n.tr("More files are waiting:") + " " + (items.size - MAX_SHOWN)))
+        JxCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Downloads to the library"), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f))
+                PillButton(tr(if (idle) "Check" else "Checking…"), { checkNow() }, style = PillStyle.PRIMARY,
+                    enabled = idle, compact = true)
+            }
+            Text(stateText, color = stateColor, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+            PillButton(tr("Organize files…"), { OrganizeScreen(act).show() }, Modifier.fillMaxWidth(), compact = true)
+            items.take(MAX_SHOWN).forEachIndexed { i, p ->
+                if (i > 0) JxDivider()
+                ItemRow(p)
+            }
+            if (items.size > MAX_SHOWN) {
+                Caption(tr("More files are waiting:") + " " + (items.size - MAX_SHOWN), modifier = Modifier.padding(top = 6.dp))
+            }
         }
     }
 
-    private fun itemRow(p: AutoImport.Pending): View {
-        val col = UiKit.column(act)
-        col.setPadding(0, UiKit.dp(act, 8f), 0, UiKit.dp(act, 6f))
-        val name = UiKit.text(act, p.name, 13f, AppTheme.text(), UiKit.MEDIUM)
-        name.textDirection = View.TEXT_DIRECTION_LTR
-        col.addView(name)
+    @Composable
+    private fun ItemRow(p: AutoImport.Pending) {
         val svc = if ("sonarr" == p.service) "Sonarr" else "Radarr"
-        val what = if (p.guessLabel.isEmpty()) I18n.tr("Not identified") else I18n.tr("Looks like:") + " " + p.guessLabel
-        col.addView(UiKit.caption(act, "$svc · $what"))
-        if (p.reason.isNotEmpty()) {
-            val r = UiKit.caption(act, I18n.tr(p.reason))
-            r.setTextColor(AppTheme.textMuted())
-            col.addView(r)
+        val what = if (p.guessLabel.isEmpty()) tr("Not identified") else tr("Looks like:") + " " + p.guessLabel
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp)) {
+            Text(ltr(p.name), color = Jx.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Caption("$svc · $what")
+            if (p.reason.isNotEmpty()) Caption(tr(p.reason))
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (p.hasGuess()) PillButton(tr("Move"), { confirmMove(p) }, style = PillStyle.PRIMARY, compact = true)
+                PillButton(tr("Choose…"), { chooseDialog(p) }, style = PillStyle.OUTLINE, compact = true)
+                PillButton(tr("Ignore"), {
+                    AutoImport.ignore(act, p.path)
+                    refresh()
+                }, style = PillStyle.OUTLINE, compact = true)
+            }
         }
-        val move = UiKit.primary(act, I18n.tr("Move")) { confirmMove(p) }
-        val choose = UiKit.outline(act, I18n.tr("Choose…")) { chooseDialog(p) }
-        val ignore = UiKit.outline(act, I18n.tr("Ignore")) {
-            AutoImport.ignore(act, p.path)
-            refresh()
-        }
-        move.textSize = 12f
-        choose.textSize = 12f
-        ignore.textSize = 12f
-        if (!p.hasGuess()) move.visibility = View.GONE
-        col.addView(UiKit.buttonRow(act, move, choose, ignore))
-        return col
     }
 
     private fun confirmMove(p: AutoImport.Pending) {
