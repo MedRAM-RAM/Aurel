@@ -78,7 +78,7 @@ object AutoImport {
     // ---------------------------------------------------------------- settings
 
     @JvmStatic
-    fun isEnabled(c: Context): Boolean = ImportStore.prefs(c).getBoolean(ImportStore.K_ENABLED, true)
+    fun isEnabled(c: Context): Boolean = false // off since 4.59.0: Radarr / Sonarr import on their own
 
     @JvmStatic
     fun setEnabled(c: Context, on: Boolean) {

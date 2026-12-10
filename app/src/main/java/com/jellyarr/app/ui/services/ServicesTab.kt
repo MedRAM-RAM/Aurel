@@ -89,7 +89,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         refresh()
         tools.refresh(false)
         libraries.refresh(false)
-        importNotice.refresh()
     }
 
     /** Forces the next [refresh] to redraw. */
@@ -221,7 +220,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             Act("Setup presets", PillStyle.OUTLINE, R.drawable.ic_tune) { host.showPresets() },
             Act("Sync accounts", PillStyle.OUTLINE, R.drawable.ic_check_all) { toggleAccounts() },
         )))
-        blocks.add(importNotice.block)
         if (accountShown) accountCard?.let { blocks.add(it) }
 
         installed.forEach { blocks.add(serviceItem(it)) }
