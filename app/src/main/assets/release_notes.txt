@@ -1,3 +1,2 @@
-What's new in 4.64.0
-- Moving finished downloads is now done only by Radarr and Sonarr. Jellyarr no longer imports, moves or deletes downloads on its own: the automatic import, the downloads cleanup and the duplicate purge are switched off.
-- Radarr / Sonarr copy each finished download into Movies / TV, then remove the torrent and its files from the download app after a successful import.
+What's new in 4.65.0
+- Fixes Radarr / Sonarr / Prowlarr failing every import with "DllNotFoundException: Mono.Unix": the native helper they need (libMono.Unix.so) is now provided. This was why finished downloads stayed in Downloads (and an upgrade could remove the old file without the new one arriving). Cover images download again too.
