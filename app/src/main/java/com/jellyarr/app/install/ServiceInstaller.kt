@@ -224,6 +224,10 @@ object ServiceInstaller {
         val mono = File(dir, "libMonoPosixHelper.so")
         if (prefixMono.exists()) runCatching { Files.copy(prefixMono, mono) }
         executable(mono)
+        // Mono.Unix 7 (Radarr 7 / Sonarr 5) looks for the helper as libMono.Unix.so
+        val monoUnix = File(dir, "libMono.Unix.so")
+        if (prefixMono.exists()) runCatching { Files.copy(prefixMono, monoUnix) }
+        executable(monoUnix)
 
         val jfConfig = File(prefix, "lib/jellyfin/jellyfin.runtimeconfig.json")
         val cfg = File(dir, "$base.runtimeconfig.json")

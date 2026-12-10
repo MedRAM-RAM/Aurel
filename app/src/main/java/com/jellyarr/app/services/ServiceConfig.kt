@@ -101,6 +101,11 @@ object ServiceConfig {
             }
             copyIfDifferent(prefixMono, File(parent, "libMonoPosixHelper.so"))
             File(parent, "libMonoPosixHelper.so").let { if (it.exists()) makePublic(it) }
+            // Radarr / Sonarr / Prowlarr built on Mono.Unix 7 load the same helper under the name "Mono.Unix"
+            // (libMono.Unix.so). The glibc copy shipped with them was deleted above, so give them the Bionic one:
+            // without it every disk check fails ("DllNotFoundException: Mono.Unix") and no import or cover download works.
+            copyIfDifferent(prefixMono, File(parent, "libMono.Unix.so"))
+            File(parent, "libMono.Unix.so").let { if (it.exists()) makePublic(it) }
 
             // 5. Ensure runtimeconfig uses net10.0 and Bionic frameworks
             val jfConfig = File(prefixLib, "jellyfin/jellyfin.runtimeconfig.json")
