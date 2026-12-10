@@ -19,7 +19,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -56,7 +55,7 @@ import com.jellyarr.app.ui.setup.SetupOverlay
 import com.jellyarr.app.notifications.NotificationCenter
 import com.jellyarr.app.ui.shell.BottomNav
 import com.jellyarr.app.ui.shell.ServiceScreens
-import com.jellyarr.app.ui.shell.SideDrawer
+import com.jellyarr.app.ui.shell.RadialMenu
 import com.jellyarr.app.update.UpdateUi
 import com.jellyarr.app.widget.JellyarrWidgetProvider
 import java.io.File
@@ -450,8 +449,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (sideDrawer().isOpen) {
-            sideDrawer().close()
+        if (radialMenu().isOpen) {
+            radialMenu().close()
             return
         }
         // A Radarr / Sonarr page opened from Discover: Back closes it and returns to Discover.
@@ -509,7 +508,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         bars.isAppearanceLightNavigationBars = !AppTheme.isDark()
 
         window.statusBarColor = AppTheme.bg()
-        window.navigationBarColor = AppTheme.card()
+        window.navigationBarColor = if (AppTheme.getNavStyle(this) == AppTheme.NAV_LINE) AppTheme.bg() else AppTheme.card()
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout!!) { _, insets ->
             val statusBarInset = insets.getInsets(WindowInsetsCompat.Type.statusBars())
@@ -518,14 +517,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             statusBarInsetTop = statusBarInset.top
             statusBarInsetBottom = navBarInset.bottom
             applyTopInsets()
-            sideDrawer().applyInsets(statusBarInset.top)
-            bottomNavLayout?.let { nav ->
-                val blp = nav.layoutParams
-                if (blp is FrameLayout.LayoutParams) {
-                    blp.bottomMargin = navBarInset.bottom + dp(10)
-                    nav.layoutParams = blp
-                }
-            }
+            if (bottomNavLayout != null) bottomNav().applyInsets(navBarInset.bottom)
             setupOverlay?.applyInsets()
             updateContentInsetsForTab()
             insets
@@ -546,8 +538,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun floatingNavInset(): Int {
         val nav = bottomNavLayout
         if (nav == null || nav.visibility != View.VISIBLE) return 0
-        val h = if (nav.height > 0) nav.height else dp(72)
-        return h + dp(10) + statusBarInsetBottom + dp(6)
+        return bottomNav().takenHeight()
     }
 
     private fun updateContentInsetsForTab() {
@@ -579,7 +570,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         // Persistent update bar (download progress / install): stays until the user closes it
         root.addView(updateUi().buildBanner())
 
-        val header = BottomNav.buildHeader(this, { sideDrawer().toggle() }, { toggleNotifications() })
+        val header = BottomNav.buildHeader(this, { radialMenu().toggle() }, { toggleNotifications() })
         headerBar = header
         NotificationCenter.addListener(bellListener)
         refreshBell()
@@ -650,7 +641,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         bottomNavLayout = nav
         nav.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
             if (b - t != ob - ot) {
-                sideDrawer().syncBottomMargin()
                 updateContentInsetsForTab()
             }
         }
@@ -659,10 +649,9 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
         val shell = FrameLayout(this)
         shell.addView(root, FrameLayout.LayoutParams(-1, -1))
-        val navLp = FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-        navLp.setMargins(dp(14), 0, dp(14), dp(10) + statusBarInsetBottom)
-        shell.addView(nav, navLp)
-        sideDrawer().build(shell)
+        shell.addView(nav, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        bottomNav().applyInsets(statusBarInsetBottom)
+        radialMenu().build(shell)
         return shell
     }
 
@@ -681,7 +670,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun activeTab(): Int = this@JellyarrActivity.activeTab
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
         override fun isDrawerTab(tab: Int): Boolean = this@JellyarrActivity.isDrawerTab(tab)
-        override fun toggleDrawer() = sideDrawer().toggle()
+        override fun toggleDrawer() = radialMenu().toggle()
         override fun switchTo(tab: Int) {
             returnToDiscover = false
             returnTab = -1
@@ -694,7 +683,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     }).also { bottomNav = it }
 
     private fun updateBottomNavSelection() {
-        sideDrawer().updateSelection()
+        radialMenu().updateSelection()
         if (bottomNavLayout != null) bottomNav().updateSelection()
     }
 
@@ -745,7 +734,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
     /** The bell: opens the notification list, and closes it again when it is already open. */
     private fun toggleNotifications() {
-        sideDrawer().close()
+        radialMenu().close()
         if (activeTab == TAB_NOTIFICATIONS) {
             val to = if (notificationsFrom >= 0) notificationsFrom else 0
             notificationsFrom = -1
@@ -931,7 +920,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun serviceAction(id: String, action: String) {
             // logs and details are sheets of the Services tab: show that tab first
             if (id == "aria2" && action == com.jellyarr.app.ui.home.QuickAction.WEB) {
-                selectTab(com.jellyarr.app.ui.shell.SideDrawer.TAB_DOWNLOADS)
+                selectTab(com.jellyarr.app.ui.shell.RadialMenu.TAB_DOWNLOADS)
                 return
             }
             // logs and details are sheets of Settings > Companion services: open that page first
@@ -957,7 +946,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
     /** Shows one tab (drawer, dashboard tiles). */
     private fun selectTab(tab: Int) {
-        sideDrawer().close()
+        radialMenu().close()
         if (activeTab == tab) return
         returnToDiscover = false
         returnTab = -1
@@ -1022,33 +1011,26 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun refreshBottomNavBar() {
         if (bottomNavLayout == null) return
         bottomNav().rebuild()
-        sideDrawer().rebuildItems()
-        sideDrawer().updateSelection()
+        radialMenu().rebuildItems()
+        radialMenu().updateSelection()
     }
 
-    // -- Side drawer and swipe gesture: ui/shell/SideDrawer.kt -----------------------------------------
+    // -- Radial menu behind the Menu item: ui/shell/RadialMenu.kt -----------------------------------------
 
-    private var sideDrawer: SideDrawer? = null
+    private var radialMenu: RadialMenu? = null
 
-    private fun sideDrawer(): SideDrawer = sideDrawer ?: SideDrawer(this, object : SideDrawer.Host {
+    private fun radialMenu(): RadialMenu = radialMenu ?: RadialMenu(this, object : RadialMenu.Host {
         override fun selectTab(tab: Int) = this@JellyarrActivity.selectTab(tab)
         override fun activeTab(): Int = this@JellyarrActivity.activeTab
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
-        override fun isSetupShowing(): Boolean = this@JellyarrActivity.isSetupShowing()
-        override fun bottomInset(): Int = if (bottomNavLayout == null) 0 else floatingNavInset()
-        override fun dispatchSuper(ev: MotionEvent): Boolean = super@JellyarrActivity.dispatchTouchEvent(ev)
-    }).also { sideDrawer = it }
+        override fun menuAnchor(): View? = if (bottomNavLayout == null) null else bottomNav().menuItem()
+    }).also { radialMenu = it }
 
     /** Screens reached from the menu (the Menu item of the bottom bar is highlighted for them). */
     private fun isDrawerTab(tab: Int): Boolean =
         tab == 5 || tab == 6 || (tab in 10..12) || ((tab == 1 || tab == 2) && isMediaStackEnabled())
 
     private fun isRtlLayout(): Boolean = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (sideDrawer().onTouch(ev)) return true
-        return super.dispatchTouchEvent(ev)
-    }
 
     // -- Media tab (Radarr / Sonarr import, libraries, tools): ui/media/MediaTab.kt ----------------------
 
@@ -1187,7 +1169,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             bars.isAppearanceLightStatusBars = !AppTheme.isDark()
             bars.isAppearanceLightNavigationBars = !AppTheme.isDark()
             window.statusBarColor = AppTheme.bg()
-            window.navigationBarColor = AppTheme.card()
+            window.navigationBarColor = if (AppTheme.getNavStyle(this) == AppTheme.NAV_LINE) AppTheme.bg() else AppTheme.card()
             root.postDelayed({ themeRestarting = false }, 800)
             return
         }

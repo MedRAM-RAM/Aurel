@@ -26,6 +26,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
     private val swatches = ArrayList<Pair<Int, FrameLayout>>()
     private val styleButtons = ArrayList<TextView>()
     private val cornerButtons = ArrayList<TextView>()
+    private val navButtons = ArrayList<TextView>()
 
     private fun dp(v: Int) = kit.dp(v)
 
@@ -34,6 +35,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         swatches.clear()
         styleButtons.clear()
         cornerButtons.clear()
+        navButtons.clear()
         val section = UiKit.column(act)
 
         section.addView(kit.sectionHeader("LANGUAGE"))
@@ -127,6 +129,18 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         section.addView(shapeCard)
 
+        section.addView(kit.sectionHeader("BOTTOM BAR"))
+        val navCard = kit.sectionCard()
+        navCard.addView(segmentRow(AppTheme.NAV_NAMES, navButtons) { i ->
+            if (i != AppTheme.getNavStyle(act)) {
+                AppTheme.setNavStyle(act, i)
+                act.recreate()
+            }
+        })
+        navCard.addView(UiKit.caption(act, I18n.tr("Floating: a rounded card above the screen. Line: flat along the bottom edge, with a small glowing mark on the open screen.")),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        section.addView(navCard)
+
         val reset = Widgets.button(act, "RESET TO DEFAULT", AppTheme.card(), AppTheme.textSecondary())
         reset.setOnClickListener {
             AppTheme.resetAll(act)
@@ -173,6 +187,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         }
         mark(styleButtons, AppTheme.getStyle())
         mark(cornerButtons, AppTheme.getCorners())
+        mark(navButtons, AppTheme.getNavStyle(act))
         val current = AppTheme.getAccentIndex()
         swatches.forEach { (id, dot) ->
             val color = AppTheme.accentPreview(act, id)

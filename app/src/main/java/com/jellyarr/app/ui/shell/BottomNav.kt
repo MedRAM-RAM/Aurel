@@ -4,6 +4,8 @@ import com.jellyarr.app.Retheme
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -20,7 +22,11 @@ import com.jellyarr.app.UiKit
 import com.jellyarr.app.ui.Widgets
 import com.termux.R
 
-/** The floating bottom bar (Menu, Home, Discover, Downloads, Settings) and the screen header with the bell above the content. */
+/**
+ * The bottom bar (Menu, Home, Discover, Downloads, Settings) and the screen header with the bell above the content.
+ * Two looks, chosen in Settings > Appearance: a floating rounded card, or a flat line along the bottom edge with a
+ * small glowing mark over the open screen.
+ */
 class BottomNav(private val act: Activity, private val host: Host) {
 
     interface Host {
@@ -39,22 +45,53 @@ class BottomNav(private val act: Activity, private val host: Host) {
     lateinit var view: LinearLayout
         private set
 
+    /** The flat "line" look instead of the floating card. */
+    val isLine: Boolean = AppTheme.getNavStyle(act) == AppTheme.NAV_LINE
+
+    private var systemInset = 0
+
     fun build(): LinearLayout {
         val nav = LinearLayout(act)
         view = nav
         nav.orientation = LinearLayout.HORIZONTAL
         nav.gravity = Gravity.CENTER_VERTICAL
-        // Rounded (not fully pill-shaped) floating bar: reads as one surface on every width and keeps the
-        // selected-item pill visually inside it.
-        nav.background = UiKit.shape(act, AppTheme.card(), AppTheme.outline(), 26)
-        nav.setPadding(dp(6), dp(6), dp(6), dp(6))
-        nav.elevation = dp(8).toFloat()
-        nav.clipToOutline = true
-        nav.outlineProvider = ViewOutlineProvider.BACKGROUND
-        nav.minimumHeight = dp(64)
+        if (isLine) {
+            // Flat on the screen's background, a hairline on top; it runs under the system navigation bar.
+            nav.background = LayerDrawable(arrayOf(ColorDrawable(AppTheme.outline()), ColorDrawable(AppTheme.bg()))).apply {
+                setLayerInset(1, 0, dp(1), 0, 0)
+            }
+            nav.minimumHeight = dp(60)
+        } else {
+            // Rounded (not fully pill-shaped) floating bar: reads as one surface on every width and keeps the
+            // selected-item pill visually inside it.
+            nav.background = UiKit.shape(act, AppTheme.card(), AppTheme.outline(), 26)
+            nav.elevation = dp(8).toFloat()
+            nav.clipToOutline = true
+            nav.outlineProvider = ViewOutlineProvider.BACKGROUND
+            nav.minimumHeight = dp(64)
+        }
+        applyInsets(0)
         populate()
         return nav
     }
+
+    /** Places the bar for a system navigation bar [inset] px tall (margins for the card, padding for the line). */
+    fun applyInsets(inset: Int) {
+        systemInset = inset
+        if (isLine) view.setPadding(dp(4), dp(2), dp(4), inset) else view.setPadding(dp(6), dp(6), dp(6), dp(6))
+        val lp = view.layoutParams as? android.widget.FrameLayout.LayoutParams ?: return
+        if (isLine) lp.setMargins(0, 0, 0, 0) else lp.setMargins(dp(14), 0, dp(14), dp(10) + inset)
+        view.layoutParams = lp
+    }
+
+    /** Height the bar takes from the bottom of the content area. */
+    fun takenHeight(): Int {
+        val h = if (view.height > 0) view.height else if (isLine) dp(62) + systemInset else dp(72)
+        return if (isLine) h else h + dp(10) + systemInset + dp(6)
+    }
+
+    /** The Menu item, where the radial menu opens from. */
+    fun menuItem(): View? = view.findViewWithTag(-1)
 
     /** Rebuild the items (the media stack was switched on or off). */
     fun rebuild() {
@@ -65,15 +102,15 @@ class BottomNav(private val act: Activity, private val host: Host) {
 
     /**
      * Navigation, ordered by what you do: control the server (Home), find titles (Discover), follow the downloads,
-     * configure (Settings); the Menu item opens the drawer with Media, the service screens and Activity.
+     * configure (Settings); the Menu item opens the radial menu with Media, the service screens and Activity.
      */
     private fun populate() {
         addTab(-1, R.drawable.ic_menu, "Menu")
         addTab(0, R.drawable.ic_home, "Home")
         val stack = host.isMediaStackEnabled()
         if (stack) {
-            addTab(SideDrawer.TAB_DISCOVER, R.drawable.ic_discover, "Discover")
-            addTab(SideDrawer.TAB_DOWNLOADS, R.drawable.ic_downloads, "Downloads")
+            addTab(RadialMenu.TAB_DISCOVER, R.drawable.ic_discover, "Discover")
+            addTab(RadialMenu.TAB_DOWNLOADS, R.drawable.ic_downloads, "Downloads")
         }
         // Activity lives in the menu so the bar keeps five destinations.
         if (!stack) addTab(2, R.drawable.ic_activity, "Activity")
@@ -88,7 +125,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
         tab.isClickable = true
         tab.isFocusable = true
         tab.contentDescription = I18n.tr(label)
-        tab.setPadding(0, dp(4), 0, dp(4))
+        tab.setPadding(0, if (isLine) 0 else dp(4), 0, dp(4))
         tab.minimumHeight = dp(52)
         tab.background = RippleDrawable(
             ColorStateList.valueOf(AppTheme.withAlpha(AppTheme.accent(), 0x30)), null,
@@ -99,6 +136,18 @@ class BottomNav(private val act: Activity, private val host: Host) {
                 host.activeTab() == index -> host.reselected(index)
                 else -> host.switchTo(index)
             }
+        }
+
+        if (isLine) {
+            // The glowing mark above the open screen's icon: a soft halo around a thin accent bar.
+            val mark = View(act)
+            mark.tag = "mark"
+            mark.background = LayerDrawable(arrayOf(
+                UiKit.shape(act, AppTheme.withAlpha(AppTheme.accent(), 0x38), 0, UiKit.R_PILL),
+                UiKit.shape(act, AppTheme.accent(), 0, UiKit.R_PILL),
+            )).apply { setLayerInset(1, dp(5), dp(2), dp(5), dp(3)) }
+            mark.visibility = View.INVISIBLE
+            tab.addView(mark, LinearLayout.LayoutParams(dp(30), dp(8)).apply { bottomMargin = dp(4) })
         }
 
         // Active indicator ("pill") that holds the icon.
@@ -129,6 +178,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
         for (i in 0 until view.childCount) {
             val tab = view.getChildAt(i) as? LinearLayout ?: continue
             val pill = tab.findViewWithTag<View>("pill")
+            val mark = tab.findViewWithTag<View>("mark")
             val icon = tab.findViewWithTag<ImageView>("icon")
             val label = tab.findViewWithTag<TextView>("label")
             val index = (tab.tag as? Int) ?: i
@@ -137,7 +187,14 @@ class BottomNav(private val act: Activity, private val host: Host) {
             val was = java.lang.Boolean.TRUE == tab.getTag(R.id.nav_selected_state)
             tab.setTag(R.id.nav_selected_state, selected)
             tab.isSelected = selected
-            if (pill != null) {
+            if (mark != null) {
+                mark.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+                if (selected && !was) {
+                    mark.scaleX = 0.2f
+                    mark.animate().scaleX(1f).setDuration(200).start()
+                }
+            }
+            if (pill != null && !isLine) {
                 pill.background = if (selected) Widgets.rounded(act, AppTheme.accentContainer(), dp(15)) else null
                 // Only the item that just became selected animates; the others stay still.
                 if (selected && !was) {
@@ -150,9 +207,17 @@ class BottomNav(private val act: Activity, private val host: Host) {
                     pill.alpha = 1f
                 }
             }
-            icon?.let { Retheme.tint(it) { if (selected) AppTheme.onAccentContainer() else AppTheme.textSecondary() } }
+            icon?.let {
+                Retheme.tint(it) {
+                    when {
+                        !selected -> AppTheme.textSecondary()
+                        isLine -> AppTheme.accent()
+                        else -> AppTheme.onAccentContainer()
+                    }
+                }
+            }
             label?.let {
-                it.setTextColor(if (selected) AppTheme.text() else AppTheme.textMuted())
+                it.setTextColor(if (selected) (if (isLine) AppTheme.accent() else AppTheme.text()) else AppTheme.textMuted())
                 it.typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
             }
         }

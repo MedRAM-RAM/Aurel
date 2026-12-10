@@ -53,6 +53,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `GET /api/v3/manualimport` for a folder, lets the user pick the movie / series + episodes, and sends the `ManualImport`
   command (copy or move). Parsing and the command entries live in `services/ArrManualImport.kt` (keep
   `ArrManualImportTest` green). Media tab sections: Import, Libraries, Tools.
+- Navigation: bottom bar `ui/shell/BottomNav.kt` (Floating or Line, Settings > Appearance, `AppTheme.getNavStyle`); its
+  Menu item opens the radial menu `ui/shell/RadialMenu.kt` (icons only, service status dots, long-press = name). There is
+  no side drawer and no edge swipe; keep bottom-bar screens out of the radial menu.
 - Installed services (start/stop/install/remove) live in Settings > Companion services (`ui/services/ServicesTab.kt`,
   shown full page by `SettingsTab`), not in the Media tab.
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep

@@ -1,5 +1,5 @@
-What's new in 4.68.0
+What's new in 4.69.0
 
-- New logo: a house holding two server units, in the app's launcher icon, notifications, quick-settings tile, widget and TV banner. Android 13 themed icons use it too.
-- New default look, "Jellyarr": the logo's deep indigo background with a violet accent, in dark, light and AMOLED. It is now the default and what Settings > Appearance > Reset returns to.
-- Control room and Navy are still in Settings > Appearance > Style, and the earlier amber accent is still there as "Signal". A look you picked before is kept.
+- New menu: the side drawer is replaced by a radial menu. Tap Menu in the bottom bar and the screens fan out around it as icons: Jellyfin, Sonarr, Radarr, Prowlarr and Transmission with a dot that is green while the service runs, then Media, Activity and Notifications. Screens already in the bottom bar are not repeated. Long-press an icon to see its name.
+- Settings > Appearance > Bottom bar: choose Floating (the rounded card) or Line, a flat bar along the bottom edge with a small glowing mark over the open screen.
+- The side swipe that opened the old drawer is gone, so sideways gestures inside screens are no longer intercepted.
