@@ -65,7 +65,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
                 paint()
             }
         })
-        styleCard.addView(UiKit.caption(act, I18n.tr("Control room: graphite and hairlines. Navy: the earlier deep-blue look.")),
+        styleCard.addView(UiKit.caption(act, I18n.tr("Jellyarr: the logo's indigo and violet. Control room: graphite and hairlines. Navy: the earlier deep-blue look.")),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         section.addView(styleCard)
 
