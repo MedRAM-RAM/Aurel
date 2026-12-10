@@ -1,3 +1,3 @@
-What's new in 4.59.0
+What's new in 4.64.0
 - Moving finished downloads is now done only by Radarr and Sonarr. Jellyarr no longer imports, moves or deletes downloads on its own: the automatic import, the downloads cleanup and the duplicate purge are switched off.
-- Radarr / Sonarr copy each finished download into Movies / TV, then remove the torrent and its files from Transmission after a successful import.
+- Radarr / Sonarr copy each finished download into Movies / TV, then remove the torrent and its files from the download app after a successful import.

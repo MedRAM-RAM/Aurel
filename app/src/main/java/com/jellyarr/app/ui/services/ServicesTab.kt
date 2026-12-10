@@ -183,6 +183,24 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         afterAction()
     }
 
+    private fun restart(svc: ManagedService) {
+        if (isJellyfin(svc)) host.controller()?.restart(act) else mgr.restartService(svc.id)
+        afterAction()
+    }
+
+    /** An action from a Home tile's pop-up ([com.jellyarr.app.ui.home.QuickAction]). */
+    fun quickAction(id: String, action: String) {
+        val svc = mgr.getService(id) ?: return
+        when (action) {
+            "web" -> openWeb(svc)
+            "start" -> start(svc)
+            "stop" -> stop(svc)
+            "restart" -> restart(svc)
+            "logs" -> if (isJellyfin(svc)) showDetails(svc) else showLogs(svc)
+            "details" -> showDetails(svc)
+        }
+    }
+
     private fun startAll(installed: List<ManagedService>) {
         toast("Starting companion media stack...")
         installed.filter { !it.isRunning && !it.isStarting }.forEach { mgr.startService(it.id) }
@@ -310,7 +328,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val webPath = svc.manifest.webPath ?: "/"
         val out = ArrayList<Block>()
 
-        if (installed && running) {
+        if (installed && running && id != "aria2") {
             out.add(Block.Buttons(listOf(Act("Web UI", PillStyle.PRIMARY) { sheet.dismiss(); openWeb(svc) })))
         }
         out.add(Block.Item(F.tr(st.text), tag = Tag(st.text, st.color), icon = ServiceLooks.iconRes(id)))
