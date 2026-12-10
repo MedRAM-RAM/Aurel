@@ -8,7 +8,7 @@ import com.jellyarr.app.services.AutomationPrefs
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.services.NetworkPolicyEnforcer
 
-/** Settings > Automation: cleanup after import, auto-recheck, moving finished downloads, Wi-Fi only per service. */
+/** Settings > Automation: auto-recheck and Wi-Fi only per service (finished downloads are Radarr / Sonarr's job). */
 class AutomationSettings(private val kit: SettingsKit) {
     private val act = kit.act
 

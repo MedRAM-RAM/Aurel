@@ -104,7 +104,7 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         fun openLimits()
         fun openHistory()
         fun openDetail(id: Int)
-        fun organizeFiles()
+        fun openImport()
     }
 
     class State(
@@ -132,7 +132,7 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         val add: () -> Unit,
         val limits: () -> Unit,
         val history: () -> Unit,
-        val organize: () -> Unit,
+        val openImport: () -> Unit,
         val pauseIds: (List<Int>) -> Unit,
         val resumeIds: (List<Int>) -> Unit,
         val switchEngine: (String) -> Unit,
@@ -178,7 +178,7 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         add = { host.openAdd() },
         limits = { host.openLimits() },
         history = { if (api().hasTransmissionPages) host.openHistory() else toast("Not available with aria2.") },
-        organize = { host.organizeFiles() },
+        openImport = { host.openImport() },
         pauseIds = { ids -> run("Paused.") { a -> a.stop(ids.toIntArray()) } },
         resumeIds = { ids -> run("Resumed.") { a -> a.start(ids.toIntArray()) } },
         switchEngine = { target -> switchTo(target) },
@@ -551,8 +551,8 @@ private fun QueueSheet(sort: DSort, a: DownloadsView.Actions, isAria2: Boolean, 
                 }
             }
             if (!isAria2) SheetRow(R.drawable.ic_activity, tr("History"), tr("Everything that happened to your downloads")) { onClose(); a.history() }
-            SheetRow(R.drawable.ic_folder_move, tr("Organize in library"), tr("Sort finished files into movie and series folders")) {
-                onClose(); a.organize()
+            SheetRow(R.drawable.ic_folder_move, tr("Import to library"), tr("Radarr / Sonarr import the finished files they have not picked up")) {
+                onClose(); a.openImport()
             }
         }
     }

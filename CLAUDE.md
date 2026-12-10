@@ -47,16 +47,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
   Sonarr's add options overwrite the seasons' flags. Choices live in `DiscoverPrefs`.
 - No tunnel: the addon is for the home network only (removed in 3.2.0; a one-time cleanup in
   `LegacyCleanup.removeTunnel` deletes old cloudflared installs). Do not bring a public address back.
-- Finished downloads: `services/AutoImport.java` (every 10 min and CHECK in the Media tab card `ImportNoticeView`)
-  looks at files in Downloads/radarr|sonarr that are not in an unfinished torrent and not in Radarr/Sonarr's import
-  history; imports with importMode "copy", waits for the command and checks the movie/episode got a file, else the app
-  copies it into the movie/season folder and rescans. Unknown files: `services/MediaNameParser.java` (old Fishbowl
-  parser), added only on the same title + year when not in the library; the rest waits for the user. Downloads are
-  deleted only after import, by `TransmissionAutoCleanup` per `AutomationPrefs.getAfterImport` (one setting).
-  Keep `MediaNameParserTest` green.
-- Organizer (Media tab > Organize files, `OrganizeScreen`): `OrganizePlanner` decides destinations (old script's season
-  rule + library-aware), `OrganizeExecutor` moves/copies with conflict policy, `OrganizeJournal` records for undo; the
-  "Radarr / Sonarr first" engine is `AutoImport.organizeOne`. Keep `OrganizePlannerTest` / `OrganizeExecutorTest` green.
+- Importing finished downloads is Radarr / Sonarr's job only (they copy, then remove the download themselves). The old
+  organizer, AutoImport, MediaNameParser, the duplicate purge and the folder quarantine were deleted in 4.66.0; do not
+  bring an app-side mover back. Media tab > Import (`ui/media/MediaTab.kt`) is their manual import: it lists
+  `GET /api/v3/manualimport` for a folder, lets the user pick the movie / series + episodes, and sends the `ManualImport`
+  command (copy or move). Parsing and the command entries live in `services/ArrManualImport.kt` (keep
+  `ArrManualImportTest` green). Media tab sections: Import, Libraries, Tools.
+- Installed services (start/stop/install/remove) live in Settings > Companion services (`ui/services/ServicesTab.kt`,
+  shown full page by `SettingsTab`), not in the Media tab.
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
   `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,
@@ -65,7 +63,8 @@ The owner wants every app build published as a GitHub **release**, not left as a
   stays broken (3 bad rounds). The same check runs every 10 min while online (20 min restart cooldown). Jellyfin is never
   restarted for lack of internet; it is restarted only if it answers on 127.0.0.1 but not on the phone's LAN address.
   Icon buttons (`UiKit.icon*`) draw their icon as an image span inside the button text.
-- Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool).
+- Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool). Only keys inside
+  its `exact` and `templates` objects are loaded; a top-level key is ignored.
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly
   better match, otherwise the file is returned unchanged. The reference is never guessed: only the library file,
