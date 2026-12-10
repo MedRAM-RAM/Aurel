@@ -233,7 +233,7 @@ object BugReportHelper {
         val fullReport = buildBugReportMarkdown(activity, null, logExcerpt)
         val targetUrl = buildGitHubIssueUrl(activity, customTitle, logExcerpt)
 
-        val dialog = Dialog(activity)
+        val dialog = androidx.activity.ComponentDialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
         val density = activity.resources.displayMetrics.density
@@ -418,7 +418,7 @@ object BugReportHelper {
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
 
-        val errDialog = Dialog(activity)
+        val errDialog = androidx.activity.ComponentDialog(activity)
         errDialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
         val root = LinearLayout(activity).apply {

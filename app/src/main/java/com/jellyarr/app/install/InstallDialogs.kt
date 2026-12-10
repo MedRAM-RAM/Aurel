@@ -101,7 +101,7 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
 
     private fun showUninstallOptions(svc: ManagedService, binBytes: Long, cfgBytes: Long) {
         val name = svc.displayName
-        val d = Dialog(act)
+        val d = androidx.activity.ComponentDialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val root = UiKit.column(act).apply {
             setPadding(dp(20), dp(18), dp(20), dp(18))
@@ -241,7 +241,7 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
 
         fun show() {
             if (preselect) candidates.forEach { selected.add(it.id) }
-            val d = Dialog(act)
+            val d = androidx.activity.ComponentDialog(act)
             d.requestWindowFeature(Window.FEATURE_NO_TITLE)
             val root = UiKit.column(act).apply {
                 setPadding(dp(18), dp(18), dp(18), dp(18))

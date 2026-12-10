@@ -1,7 +1,3 @@
-What's new in 4.66.0
+What's new in 4.66.1
 
-- New Import section in the Media tab: Radarr / Sonarr's manual import in one screen. Pick a folder, see every file they did not import and why, choose the movie or series and episodes, then copy or move.
-- The old file organizer and the app's own importer are gone. Radarr and Sonarr are now the only ones that move files.
-- The app no longer moves "orphan" media folders into a quarantine folder at startup.
-- Installed services moved from the Media tab to Settings > Companion services.
-- Fixed Arabic texts that were not showing.
+- Fixed a crash ("ViewTreeLifecycleOwner not found") when opening dialogs that contain the app's newer screens.

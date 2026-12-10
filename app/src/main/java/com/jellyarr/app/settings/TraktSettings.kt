@@ -1,6 +1,6 @@
 package com.jellyarr.app.settings
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
@@ -310,7 +310,7 @@ class TraktSettings(private val kit: SettingsKit) {
             kit.toast(I18n.tr("Connect your Trakt account first."))
             return
         }
-        val d = Dialog(act)
+        val d = androidx.activity.ComponentDialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val root = UiKit.column(act)
         root.setPadding(dp(18), dp(16), dp(18), dp(12))
