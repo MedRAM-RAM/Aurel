@@ -19,16 +19,16 @@ import java.util.Locale
  *  - Folders: Downloads/radarr and Downloads/sonarr (where Transmission downloads for Radarr / Sonarr),
  *    Movies and TV (the libraries).
  *  - Radarr / Sonarr: the library folder is a root folder, and the Transmission download client uses the
- *    Transmission download folder with category "radarr" / "sonarr" (= Downloads/radarr, Downloads/sonarr),
+ *    Transmission download folder (= Downloads/radarr, Downloads/sonarr; no category, see fixClient),
  *    corrected when it points elsewhere.
  *  - Jellyfin: the same Movies / TV folders are libraries (added to an existing library of that type, or a new
  *    library is created).
  *  - Jellyfin API keys "Radarr" and "Sonarr" are created and each service gets an "Emby / Jellyfin"
  *    connection with its key, so every import or rename refreshes the Jellyfin library.
  *  - Moving is done by Radarr / Sonarr themselves, never by the app: completed download handling is on, and
- *    they rename and move each finished download from their Transmission category folder into their root
+ *    they rename and move each finished download from their own Transmission download folder into their root
  *    folder (renaming on). Torrents saved by hand in Downloads/radarr or Downloads/sonarr are picked up too,
- *    because Radarr / Sonarr import non-grabbed downloads that sit in their category.
+ *    because Radarr / Sonarr import non-grabbed downloads that sit in their folder.
  *
  * API keys travel only in headers and request bodies, never in a URL or a log line.
  */
@@ -122,8 +122,9 @@ object StackFolderSync {
 
     /**
      * Every Transmission download client of this service: directory = the service's own folder
-     * (Downloads/radarr or Downloads/sonarr, never shared), category = "radarr" / "sonarr", remove completed downloads
-     * after import. Radarr / Sonarr list only the torrents inside their own folder, and also import finished torrents
+     * (Downloads/radarr or Downloads/sonarr, never shared), no category (Radarr / Sonarr reject a client with both a
+     * category and a directory: "Cannot use Category and Directory"), remove completed downloads after import.
+     * Radarr / Sonarr list only the torrents inside their own folder, and also import finished torrents
      * they did not grab themselves when they sit in it.
      */
     private fun fixClient(port: Int, key: String, prefix: String, dir: String, category: String, name: String, log: StringBuilder?) {
@@ -137,12 +138,15 @@ object StackFolderSync {
                     setField(cl, prefix + "Directory", dir)
                     change = true
                 }
-                change = setField(cl, prefix + "Category", category) or change
+                if (fieldValue(cl, prefix + "Category").isNotEmpty()) {
+                    setField(cl, prefix + "Category", "")
+                    change = true
+                }
                 if (!cl.optBoolean("enable", true)) { cl.put("enable", true); change = true }
                 if (!cl.optBoolean("removeCompletedDownloads", false)) { cl.put("removeCompletedDownloads", true); change = true }
                 if (!change) continue
                 http("PUT", port, "/api/v3/downloadclient/${cl.optInt("id")}?forceSave=true", key, cl.toString())
-                append(log, "[OK] $name: Transmission downloads to $dir (category \"$category\")")
+                append(log, "[OK] $name: Transmission downloads to $dir")
             }
         } catch (t: Throwable) {
             append(log, "[WARN] $name download client folder: ${t.message}")

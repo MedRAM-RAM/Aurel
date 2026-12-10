@@ -1539,14 +1539,27 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             MediaStorageManager.getInstance(appContext)?.initializeOnLaunch(appContext)
 
             val wired = ArrayList<String>()
+            val failed = ArrayList<String>()
             fun sync(id: String, name: String, port: Int, wire: (StringBuilder) -> Boolean) {
                 val s = getService(id)
                 if (s != null && s.isInstalled && isPortOccupied(port)) {
                     ensureServiceConfigSanitized(id)
                     wireStep(progress, "… Syncing $name")
-                    wire(log)
-                    wired.add(name)
-                    wireStep(progress, "✓ $name synchronized")
+                    val from = log.length
+                    val ok = try { wire(log) } catch (t: Throwable) {
+                        log.append("[FAIL] $name: ${t.message}\n")
+                        false
+                    }
+                    // Show what went wrong (the services' own reason), not only a tick.
+                    val problems = log.substring(from).lineSequence().filter { it.startsWith("[FAIL]") }.toList()
+                    problems.forEach { wireStep(progress, "✗ " + it.removePrefix("[FAIL]").trim()) }
+                    if (ok && problems.isEmpty()) {
+                        wired.add(name)
+                        wireStep(progress, "✓ $name synchronized")
+                    } else {
+                        failed.add(name)
+                        wireStep(progress, "✗ $name not fully synchronized")
+                    }
                 }
             }
             sync("transmission", "Transmission", 9091) { wireTransmission(it) }
@@ -1563,7 +1576,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
             // Unified account: only services that are not signed in with it yet are touched.
             if (UnifiedAccount.isConfigured(appContext)) {
-                if (UnifiedAccount.hasDue(appContext)) {
+                if (UnifiedAccount.hasDue(appContext) && (callback != null || AutomationPrefs.isAccountAutoSync(appContext))) {
                     wireStep(progress, "… Checking the unified account")
                     UnifiedAccount.applyAll(appContext, false, null)
                 }
@@ -1572,8 +1585,13 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 wireStep(progress, (if (ok == total) "✓ " else "• ") + "Unified account signed in on $ok / $total services")
             }
 
-            val summary = if (wired.isNotEmpty()) "Stack synchronized (${wired.joinToString(", ")})" else "No active companion services running to sync"
-            postCallback(callback, true, summary)
+            val summary = when {
+                failed.isNotEmpty() -> "Not synchronized: ${failed.joinToString(", ")}" +
+                    (if (wired.isNotEmpty()) " (synchronized: ${wired.joinToString(", ")})" else "")
+                wired.isNotEmpty() -> "Stack synchronized (${wired.joinToString(", ")})"
+                else -> "No active companion services running to sync"
+            }
+            postCallback(callback, failed.isEmpty(), summary)
         } catch (t: Throwable) {
             Log.e(TAG, "[AutoWire] Error during autoWireStack", t)
             postCallback(callback, false, "Auto-wire notice: ${t.message}")
@@ -1585,7 +1603,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         pendingAutoWireRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable {
             pendingAutoWireRunnable = null
-            autoWireStack(null, null)
+            if (AutomationPrefs.isStackAutoSync(appContext)) autoWireStack(null, null)
         }
         pendingAutoWireRunnable = r
         mainHandler.postDelayed(r, delayMs)

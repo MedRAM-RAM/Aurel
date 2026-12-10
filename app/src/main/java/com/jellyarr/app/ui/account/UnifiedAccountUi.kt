@@ -123,7 +123,8 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
                 prefs().edit().putBoolean("services_choice_pending", false).apply()
                 host.showOptionalServices()
             }
-            if (UnifiedAccount.hasDue(act) && !firstRunShowing && System.currentTimeMillis() - lastAutoApply > 45000L) {
+            if (com.jellyarr.app.services.AutomationPrefs.isAccountAutoSync(act) && UnifiedAccount.hasDue(act) &&
+                !firstRunShowing && System.currentTimeMillis() - lastAutoApply > 45000L) {
                 lastAutoApply = System.currentTimeMillis()
                 apply(false, false)
             }
@@ -290,7 +291,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         apply(true, true)
     }
 
-    /** SYNC ACCOUNTS in the Media tab: apply the saved account, or ask for one. */
+    /** SYNC ACCOUNTS (Settings > Sync): apply the saved account, or ask for one. */
     fun syncOrAsk() {
         if (UnifiedAccount.isConfigured(act)) apply(true, true) else showDialog(false)
     }
@@ -347,7 +348,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         }
     }
 
-    /** The account sync card in the Media tab (hidden until SYNC ACCOUNTS is tapped). */
+    /** The account sync card (Settings > Sync). */
     val block: Block get() = Block.Custom { Card() }
 
     /** Redraws the card (it reads the account and the per-service results when it is composed). */

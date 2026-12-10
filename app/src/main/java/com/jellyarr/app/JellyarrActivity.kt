@@ -1079,10 +1079,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun showUninstallServices() = showSelectiveUninstallDialog()
         override fun refreshHomeServicesBadge() = this@JellyarrActivity.refreshHomeServicesBadge()
         override fun triggerServerAction(action: String) = this@JellyarrActivity.triggerServerAction(action)
-        override fun syncAll() = syncAndAutoWireAllServices()
-        override fun showPresets() = showStackPresetsDialog()
-        override fun buildAccountCard(): Block = unifiedAccount().block
-        override fun syncAccounts() = unifiedAccount().syncOrAsk()
         override fun showInstall(svc: ManagedService) = showServiceInstallCompatibilityDialog(svc)
         override fun confirmUninstall(svc: ManagedService) = confirmUninstallService(svc)
         override fun lanIp(): String? = this@JellyarrActivity.lanIp()
@@ -1120,8 +1116,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun confirmUninstallService(svc: ManagedService) = installDialogs().confirmUninstall(svc)
     private fun showSelectiveInstallDialog(firstRun: Boolean = false) = installDialogs().showSelectiveInstall(firstRun)
     private fun showSelectiveUninstallDialog() = installDialogs().showSelectiveUninstall()
-    private fun showStackPresetsDialog() = installDialogs().showPresets()
-    private fun syncAndAutoWireAllServices() = installDialogs().syncAll()
 
     // -- Logs --------------------------------------------------------------------------------------------
 
@@ -1152,6 +1146,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun restartForTheme() = this@JellyarrActivity.restartForTheme()
         override fun companionServicesView(): View = servicesTab().build()
         override fun onCompanionServicesShown() { servicesTab().onShown() }
+        override fun accountCard(): Block = unifiedAccount().block
         override fun pickBackupFile() = launchFilePickerForRestore()
         override fun requestBatteryExemption() = requestIgnoreBatteryOptimizationsIfNeeded()
         override fun applyUnifiedAccount() = unifiedAccount().applyNow()

@@ -71,8 +71,9 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
 
         // 4. Link the chosen download engine (Transmission or aria2) if running
         val engine = DownloadEngine.get(ctx)
+        var clientOk = true
         if (up(if (engine == DownloadEngine.ARIA2) Aria2Rpc.PORT else 9091)) {
-            ArrApi.useEngine(ctx, port, apiKey, id, engine, log)
+            clientOk = ArrApi.useEngine(ctx, port, apiKey, id, engine, log)
             ArrApi.repairIndexerDownloadClients(port, apiKey, log)
         }
 
@@ -86,7 +87,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         } else {
             quality(apiKey)
         }
-        return true
+        return clientOk
     }
 
     fun radarr(log: StringBuilder): Boolean = wireArr(

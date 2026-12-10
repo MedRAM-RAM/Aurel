@@ -28,7 +28,7 @@ class SecuritySettings(private val kit: SettingsKit, private val host: Host) {
     fun build(): View {
         val content = UiKit.column(act)
         // the unified account and its sync status live in the Media tab
-        content.addView(UiKit.caption(act, I18n.tr("Account sync (one username and password for all services) is in the Media tab, next to FULL SYNC."))
+        content.addView(UiKit.caption(act, I18n.tr("Account sync (one username and password for all services) is in Settings > Sync."))
             .apply { setPadding(0, 0, 0, dp(12)) })
 
         val hdr = UiKit.row(act)

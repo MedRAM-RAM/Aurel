@@ -129,16 +129,23 @@ object ArrApi {
             ",{\"name\":\"password\",\"value\":${JSONObject.quote(UnifiedAccount.getPassword(ctx))}}"
     }
 
-    private fun transmissionClientJson(ctx: Context, forService: String): String {
+    /**
+     * The Transmission client of one Radarr / Sonarr. Each service has its OWN folder (Downloads/radarr,
+     * Downloads/sonarr): they tell Transmission to save there and list only the torrents inside it. The same directory
+     * on both (the old setup) made both claim every torrent. The category is sent EMPTY: Radarr / Sonarr reject a
+     * client that has both ("Cannot use Category and Directory"), and leaving the field out gives the default
+     * ("radarr" / "tv-sonarr"), which is rejected the same way.
+     */
+    internal fun transmissionClientJson(ctx: Context, forService: String): String {
         val isRadarr = "radarr".equals(forService, ignoreCase = true)
+        val sm = MediaStorageManager.getInstance(ctx)
+        val dir = (if (isRadarr) sm.radarrDownloadsDir else sm.sonarrDownloadsDir).absolutePath
+        return transmissionClientJson(isRadarr, dir, transmissionAuthFields(ctx))
+    }
+
+    internal fun transmissionClientJson(isRadarr: Boolean, dir: String, authFields: String = ""): String {
         val categoryField = if (isRadarr) "movieCategory" else "tvCategory"
         val dirField = if (isRadarr) "movieDirectory" else "tvDirectory"
-        // Each service has its OWN folder (Downloads/radarr, Downloads/sonarr) plus its category. Radarr / Sonarr tell
-        // Transmission to save there and list only the torrents inside their own folder. The same directory on both
-        // (the old setup) made both claim every torrent: Sonarr "saw" movies, Radarr "saw" episodes, imports stuck.
-        val sm = MediaStorageManager.getInstance(ctx)
-        val dirVal = (if (isRadarr) sm.radarrDownloadsDir else sm.sonarrDownloadsDir).absolutePath
-        val categoryVal = if (isRadarr) "radarr" else "sonarr"
         return "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
             "\"removeCompletedDownloads\":true,\"removeFailedDownloads\":true," +
             "\"name\":\"Transmission\",\"implementation\":\"Transmission\"," +
@@ -147,10 +154,27 @@ object ArrApi {
             "{\"name\":\"host\",\"value\":\"127.0.0.1\"}," +
             "{\"name\":\"port\",\"value\":9091}," +
             "{\"name\":\"urlBase\",\"value\":\"/transmission/\"}," +
-            "{\"name\":\"$categoryField\",\"value\":\"$categoryVal\"}," +
-            "{\"name\":\"$dirField\",\"value\":\"$dirVal\"}," +
-            "{\"name\":\"useSsl\",\"value\":false}" + transmissionAuthFields(ctx) + "]," +
+            "{\"name\":\"$categoryField\",\"value\":\"\"}," +
+            "{\"name\":\"$dirField\",\"value\":${JSONObject.quote(dir)}}," +
+            "{\"name\":\"useSsl\",\"value\":false}" + authFields + "]," +
             "\"tags\":[]}"
+    }
+
+    /** True when an existing client must be rewritten: wrong folder, or a category (which Radarr / Sonarr reject). */
+    internal fun transmissionNeedsUpdate(client: JSONObject, isRadarr: Boolean, ownDir: String): Boolean {
+        val dirField = if (isRadarr) "movieDirectory" else "tvDirectory"
+        val catField = if (isRadarr) "movieCategory" else "tvCategory"
+        var dir = ""
+        var cat = ""
+        val fields = client.optJSONArray("fields") ?: return true
+        for (j in 0 until fields.length()) {
+            val f = fields.optJSONObject(j) ?: continue
+            when (f.optString("name")) {
+                dirField -> dir = f.optString("value", "").trim().trimEnd('/')
+                catField -> cat = f.optString("value", "").trim()
+            }
+        }
+        return cat.isNotEmpty() || !dir.equals(ownDir.trimEnd('/'), ignoreCase = true) || !client.optBoolean("enable", true)
     }
 
     private const val ARIA2_CLIENT_JSON = "{\"enable\":true,\"protocol\":\"torrent\",\"priority\":1," +
@@ -164,14 +188,19 @@ object ArrApi {
      * when missing and switched on, the other engine's client is switched off (kept, so switching back is instant).
      */
     @JvmStatic
-    fun useEngine(ctx: Context, port: Int, apiKey: String, forService: String, engine: String, log: StringBuilder?) {
-        try {
+    fun useEngine(ctx: Context, port: Int, apiKey: String, forService: String, engine: String, log: StringBuilder?): Boolean {
+        return try {
             val base = local(port)
-            if (engine == DownloadEngine.ARIA2) {
-                if (findClient(base, apiKey, "Aria2") == null) ArrHttp.post("$base/downloadclient?apiKey=$apiKey", ARIA2_CLIENT_JSON)
+            val linked = if (engine == DownloadEngine.ARIA2) {
+                if (findClient(base, apiKey, "Aria2") != null) true else {
+                    val err = ArrHttp.submit("POST", "$base/downloadclient?apiKey=$apiKey", ARIA2_CLIENT_JSON)
+                    if (err != null) log?.append("[FAIL] Could not link aria2 into ")?.append(forService)?.append(": ")?.append(err)?.append("\n")
+                    err == null
+                }
             } else {
                 ensureTransmissionClient(ctx, port, apiKey, forService, log)
             }
+            if (!linked) return false
             for ((name, mine) in listOf("Transmission" to (engine == DownloadEngine.TRANSMISSION), "Aria2" to (engine == DownloadEngine.ARIA2))) {
                 val c = findClient(base, apiKey, name) ?: continue
                 if (c.optBoolean("enable") == mine) continue
@@ -179,8 +208,10 @@ object ArrApi {
                 ArrHttp.put("$base/downloadclient/${c.optInt("id")}?apiKey=$apiKey", c.toString())
             }
             log?.append("[OK] ")?.append(engine)?.append(" is the download client of ")?.append(forService)?.append("\n")
+            true
         } catch (t: Throwable) {
             Log.w(TAG, "useEngine failed for $forService: ${t.message}")
+            false
         }
     }
 
@@ -224,51 +255,46 @@ object ArrApi {
         }
     }
 
+    /**
+     * Makes sure this Radarr / Sonarr has a working Transmission client. Returns false (and logs [FAIL] with the
+     * server's reason) when it could not be created or updated: the sync must not report success then.
+     */
     @JvmStatic
-    fun ensureTransmissionClient(ctx: Context, port: Int, apiKey: String, forService: String, log: StringBuilder?) {
-        try {
+    fun ensureTransmissionClient(ctx: Context, port: Int, apiKey: String, forService: String, log: StringBuilder?): Boolean {
+        val label = if ("radarr".equals(forService, ignoreCase = true)) "Radarr" else "Sonarr"
+        return try {
             val base = local(port)
-            val arr = arrayOrNull("$base/downloadclient?apiKey=$apiKey")
-            var existingId = -1
-            var needsUpdate = false
-            if (arr != null) {
-                for (i in 0 until arr.length()) {
-                    val client = arr.optJSONObject(i)
-                    if (client != null && "Transmission".equals(client.optString("name"), ignoreCase = true)) {
-                        existingId = client.optInt("id", -1)
-                        val dirField = if ("radarr".equals(forService, ignoreCase = true)) "movieDirectory" else "tvDirectory"
-                        // the directory has to be this service's own folder (see transmissionClientJson)
-                        val own = MediaStorageManager.getInstance(ctx).let {
-                            if ("radarr".equals(forService, ignoreCase = true)) it.radarrDownloadsDir else it.sonarrDownloadsDir
-                        }.absolutePath.trimEnd('/')
-                        val fields = client.optJSONArray("fields")
-                        var cur = ""
-                        if (fields != null) {
-                            for (j in 0 until fields.length()) {
-                                val f = fields.optJSONObject(j)
-                                if (f != null && dirField.equals(f.optString("name"), ignoreCase = true)) cur = f.optString("value", "").trim().trimEnd('/')
-                            }
-                        }
-                        if (!cur.equals(own, ignoreCase = true)) needsUpdate = true
-                        break
-                    }
+            val isRadarr = label == "Radarr"
+            val sm = MediaStorageManager.getInstance(ctx)
+            val own = (if (isRadarr) sm.radarrDownloadsDir else sm.sonarrDownloadsDir).absolutePath
+            val existing = findClient(base, apiKey, "Transmission")
+            val body = transmissionClientJson(ctx, forService)
+            val error: String? = when {
+                existing == null -> ArrHttp.submit("POST", "$base/downloadclient?apiKey=$apiKey", body)
+                transmissionNeedsUpdate(existing, isRadarr, own) -> {
+                    // Update in place (keeps the id that indexers may point to); never delete first.
+                    val id = existing.optInt("id")
+                    ArrHttp.submit("PUT", "$base/downloadclient/$id?apiKey=$apiKey", JSONObject(body).put("id", id).toString())
+                }
+                else -> {
+                    log?.append("[OK] Transmission verified in ")?.append(label)?.append("\n")
+                    return true
                 }
             }
-            val body = transmissionClientJson(ctx, forService)
-            if (existingId > 0 && needsUpdate) {
-                ArrHttp.delete("$base/downloadclient/$existingId?apiKey=$apiKey")
-                if (ArrHttp.post("$base/downloadclient?apiKey=$apiKey", body)) log?.append("[OK] Transmission updated in ")?.append(forService)?.append("\n")
-            } else if (existingId <= 0) {
-                if (ArrHttp.post("$base/downloadclient?apiKey=$apiKey", body)) log?.append("[OK] Transmission linked into ")?.append(forService)?.append("\n")
+            if (error == null) {
+                log?.append("[OK] Transmission ")?.append(if (existing == null) "linked into " else "updated in ")?.append(label)?.append("\n")
+                true
             } else {
-                log?.append("[OK] Transmission verified in ")?.append(forService)?.append("\n")
+                log?.append("[FAIL] Could not link Transmission into ")?.append(label)?.append(": ")?.append(error)?.append("\n")
+                false
             }
         } catch (t: Throwable) {
             Log.w(TAG, "ensureTransmissionClient failed for $forService: ${t.message}")
+            log?.append("[FAIL] Could not link Transmission into ")?.append(label)?.append(": ")?.append(t.message)?.append("\n")
+            false
         }
     }
 
-    /** Remove a mis-mapped The Pirate Bay indexer Radarr may still hold from an old sync. */
     @JvmStatic
     fun cleanupRadarrCorruptIndexers(radarrKey: String?) {
         if (radarrKey == null) return

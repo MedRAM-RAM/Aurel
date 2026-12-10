@@ -33,6 +33,8 @@ import com.jellyarr.app.settings.BackupSettings
 import com.jellyarr.app.settings.CacheCleaner
 import com.jellyarr.app.settings.GeneralSettings
 import com.jellyarr.app.settings.PermissionsSettings
+import com.jellyarr.app.settings.PresetsSettings
+import com.jellyarr.app.settings.SyncSettings
 import com.jellyarr.app.settings.SecuritySettings
 import com.jellyarr.app.settings.SettingsKit
 import com.jellyarr.app.settings.StorageSettings
@@ -57,6 +59,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         /** The companion services page (start, stop, details, install, uninstall): a full page, not a card. */
         fun companionServicesView(): View
         fun onCompanionServicesShown()
+        /** The unified account card shown in Settings > Sync. */
+        fun accountCard(): com.jellyarr.app.ui.page.Block
         fun pickBackupFile()
         fun requestBatteryExemption()
         fun applyUnifiedAccount()
@@ -91,6 +95,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     private var storage: StorageSettings? = null
     private var addons: AddonsSettings? = null
     private var trakt: TraktSettings? = null
+    private var sync: SyncSettings? = null
     private var security: SecuritySettings? = null
     private var backup: BackupSettings? = null
     private var permissions: PermissionsSettings? = null
@@ -122,6 +127,11 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         row("Automation", "Auto-recheck, Wi-Fi only", AutomationSettings(kit).build())
         row("Download engine", "Transmission or aria2 (experimental), public trackers", DownloadEngineSettings(kit).build())
         row("Companion services", "Start, stop, install and remove Radarr, Sonarr, Prowlarr and Transmission", host.companionServicesView())
+        val account = host.accountCard() as? com.jellyarr.app.ui.page.Block.Custom
+        row("Sync", "Full sync of the services, automatic sync, unified account",
+            SyncSettings(kit, { account?.content?.invoke() }, { host.onCompanionServicesShown() }).also { sync = it }.build())
+        row("Setup presets", "Ready-made indexers and quality profiles for Prowlarr, Radarr and Sonarr",
+            PresetsSettings(kit) { host.onCompanionServicesShown() }.build())
         row("Playback & Streaming", "Codecs and transcoding", aboutSettings().buildStreaming())
         row("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", addonsSection())
         row("Trakt", "Account, watched history with Jellyfin and the Stremio addon, lists for Radarr / Sonarr",
@@ -205,6 +215,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             "Storage" -> 0 to R.drawable.ic_storage
             "Automation" -> 1 to R.drawable.ic_bolt
             "Companion services" -> 1 to R.drawable.ic_services
+            "Sync" -> 1 to R.drawable.ic_sync
+            "Setup presets" -> 1 to R.drawable.ic_tune
             "Playback & Streaming" -> 1 to R.drawable.ic_play
             "Addons" -> 2 to R.drawable.ic_puzzle
             "Trakt" -> 2 to R.drawable.ic_refresh
@@ -235,7 +247,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         if (full) page.addView(section, FrameLayout.LayoutParams(-1, -1)) else body.addView(section)
         detailScroll?.visibility = if (full) View.GONE else View.VISIBLE
         page.visibility = if (full) View.VISIBLE else View.GONE
-        detailTitle?.text = name
+        detailTitle?.text = I18n.tr(name)
         openName = name
         detailScroll?.scrollTo(0, 0)
         try {
@@ -245,6 +257,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
                 "Backup & Restore" -> refreshBackup()
                 "Addons" -> addons?.refresh()
                 "Companion services" -> host.onCompanionServicesShown()
+                "Sync" -> sync?.refresh()
             }
         } catch (ignored: Throwable) {}
         (menu?.parent as? View)?.visibility = View.GONE
