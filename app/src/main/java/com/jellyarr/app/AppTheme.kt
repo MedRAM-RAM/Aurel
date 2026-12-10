@@ -34,6 +34,12 @@ object AppTheme {
     private const val KEY_STYLE = "theme_style"
     private const val KEY_CORNERS = "theme_corners"
     private const val KEY_CONTRAST = "theme_contrast"
+    private const val KEY_NAV = "nav_style"
+
+    /** Bottom bar: a floating rounded card, or a flat line along the bottom edge (the website's bar). */
+    const val NAV_FLOATING = 0
+    const val NAV_LINE = 1
+    @JvmField val NAV_NAMES = arrayOf("Floating", "Line")
 
     const val STYLE_CONTROL = 0
     const val STYLE_NAVY = 1
@@ -168,6 +174,16 @@ object AppTheme {
     }
 
     @JvmStatic
+    fun getNavStyle(ctx: Context): Int =
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_NAV, NAV_FLOATING)
+            .let { if (it == NAV_LINE) NAV_LINE else NAV_FLOATING }
+
+    @JvmStatic
+    fun setNavStyle(ctx: Context, v: Int) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_NAV, v).apply()
+    }
+
+    @JvmStatic
     fun setHighContrast(ctx: Context, on: Boolean) {
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CONTRAST, on).apply()
         init(ctx)
@@ -178,7 +194,7 @@ object AppTheme {
     fun resetAll(ctx: Context) {
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_MODE, MODE_DARK).putInt(KEY_ACCENT, ACCENT_BRAND).putInt(KEY_STYLE, STYLE_JELLYARR)
-            .putInt(KEY_CORNERS, CORNERS_SOFT).putBoolean(KEY_CONTRAST, false).apply()
+            .putInt(KEY_CORNERS, CORNERS_SOFT).putBoolean(KEY_CONTRAST, false).putInt(KEY_NAV, NAV_FLOATING).apply()
         init(ctx)
     }
 
