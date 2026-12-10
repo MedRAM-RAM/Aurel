@@ -95,7 +95,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         blockOnUnsupportedCpu()
         bridgeJellyfinController()
         reconcileRunningServices()
-        startDeduplicationWatcher()
+        // startDeduplicationWatcher(): off since 4.59.0, Radarr / Sonarr alone move and clean downloads
         startAutomationWatchers()
     }
 
@@ -296,9 +296,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     /** Built-in automations: Transmission cleanup/recheck, library auto-delete, Sonarr search, imports, Trakt, network policy. */
     private fun startAutomationWatchers() {
         try {
-            every(2, 10, TimeUnit.MINUTES, "AutoCleanup") {
-                if (AutomationPrefs.afterImportDelayMs(AutomationPrefs.getAfterImport(appContext)) >= 0) TransmissionAutoCleanup.run(appContext, false)
-            }
             every(90, 60, TimeUnit.SECONDS, "AutoRecheck") {
                 if (AutomationPrefs.isAutoRecheckEnabled(appContext) && isServiceRunning("transmission")) TransmissionAutoRecheck.run(appContext)
             }
@@ -317,10 +314,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     val intervalMs = AutomationPrefs.getSonarrMissingMinutes(appContext) * 60_000L
                     if (!(last > 0 && System.currentTimeMillis() - last < intervalMs)) SonarrMissingSearch.run(appContext, false)
                 }
-            }
-            // Finished downloads left in Downloads/radarr|sonarr: force the import, identify unknown files by name.
-            every(3, 10, TimeUnit.MINUTES, "AutoImport") {
-                if (AutoImport.isEnabled(appContext) && (isServiceRunning("radarr") || isServiceRunning("sonarr"))) AutoImport.run(appContext)
             }
             // Trakt: watched history every minute, lists when each one is due
             every(1, 1, TimeUnit.MINUTES, "Trakt sync") { TraktSync.tick(appContext) }
