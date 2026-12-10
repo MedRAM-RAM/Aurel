@@ -2,7 +2,7 @@ package com.jellyarr.app.settings
 
 import com.jellyarr.app.Retheme
 import android.app.Activity
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager

@@ -90,7 +90,7 @@ class DiagnosticsCentre(private val act: Activity) {
     }
 
     fun show() {
-        val dialog = Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val dialog = androidx.activity.ComponentDialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val scroll = ScrollView(act).apply {
             setBackgroundColor(AppTheme.bg())
             setPadding(dp(16), dp(10), dp(16), dp(20))

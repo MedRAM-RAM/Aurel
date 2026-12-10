@@ -142,7 +142,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
     }
 
     private fun showRestoreDialog(backup: File) {
-        val d = Dialog(act)
+        val d = androidx.activity.ComponentDialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         d.setCancelable(false)
         val root = dialogRoot()
@@ -186,7 +186,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
             if (firstRun) firstRunShowing = false
             return
         }
-        val d = Dialog(act)
+        val d = androidx.activity.ComponentDialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         d.setCancelable(!firstRun)
         val sv = ScrollView(act).apply { isVerticalScrollBarEnabled = false }

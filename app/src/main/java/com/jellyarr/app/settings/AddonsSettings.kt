@@ -1,6 +1,6 @@
 package com.jellyarr.app.settings
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.view.View

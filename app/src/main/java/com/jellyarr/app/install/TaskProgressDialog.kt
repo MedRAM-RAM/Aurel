@@ -120,7 +120,7 @@ class TaskProgressDialog private constructor(
         @JvmStatic
         @JvmOverloads
         fun show(act: Activity, title: String, initialMessage: String, cancellable: Boolean = true): TaskProgressDialog {
-            val d = Dialog(act)
+            val d = androidx.activity.ComponentDialog(act)
             d.requestWindowFeature(Window.FEATURE_NO_TITLE)
             d.setCancelable(false)
             val dp = { v: Int -> UiKit.dp(act, v.toFloat()) }

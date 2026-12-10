@@ -1,7 +1,7 @@
 package com.jellyarr.app
 
 import android.app.Activity
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
