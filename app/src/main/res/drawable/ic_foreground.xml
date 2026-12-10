@@ -1,27 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive launcher icon foreground: Jellyarr logo v11-1, same proportions as the 512 px design mapped onto the 72 dp visible area. -->
+<!-- Adaptive launcher icon foreground: Jellyarr logo v15 (art/logo/jellyarr_logo.svg), the 512 px design scaled into the 66 dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:scaleX="0.140625" android:scaleY="0.140625" android:translateX="18" android:translateY="18">
-        <group android:scaleY="-1" android:pivotY="256">
-            <path
-                android:fillColor="#FFFFFFFF"
-                android:strokeColor="#FFFFFFFF"
-                android:strokeWidth="28"
-                android:strokeLineJoin="round"
-                android:pathData="M152,196 L152,316 L244,256 Z" />
-            <path
-                android:strokeColor="#FFFFFFFF"
-                android:strokeWidth="36"
-                android:strokeLineCap="round"
-                android:strokeLineJoin="round"
-                android:pathData="M216,163 L356,256 L150,393" />
-            <path
-                android:fillColor="#FFFFFFFF"
-                android:pathData="M138,123 A18,18 0 1,0 174,123 A18,18 0 1,0 138,123 Z" />
-        </group>
+    <group android:scaleX="0.125" android:scaleY="0.125" android:translateX="22" android:translateY="22">
+        <path
+            android:strokeWidth="14"
+            android:strokeLineJoin="round"
+            android:fillType="evenOdd"
+            android:pathData="M256,88 L424,232 L424,392 Q424,428 388,428 L124,428 Q88,428 88,392 L88,232 Z M161,255 L351,255 Q373,255 373,277 L373,299 Q373,321 351,321 L161,321 Q139,321 139,299 L139,277 Q139,255 161,255 Z M161,325 L351,325 Q373,325 373,347 L373,369 Q373,391 351,391 L161,391 Q139,391 139,369 L139,347 Q139,325 161,325 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="90" android:startY="90" android:endX="420" android:endY="430">
+                    <item android:offset="0" android:color="#FF8B6CFF" />
+                    <item android:offset="1" android:color="#FF14C8E8" />
+                </gradient>
+            </aapt:attr>
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="90" android:startY="90" android:endX="420" android:endY="430">
+                    <item android:offset="0" android:color="#FF8B6CFF" />
+                    <item android:offset="1" android:color="#FF14C8E8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M173,288 A9,9 0 1,0 191,288 A9,9 0 1,0 173,288 Z M173,358 A9,9 0 1,0 191,358 A9,9 0 1,0 173,358 Z" />
     </group>
 </vector>

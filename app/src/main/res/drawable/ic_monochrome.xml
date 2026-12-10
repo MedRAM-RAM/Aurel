@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive launcher icon monochrome layer (Android 13 themed icons): the v15 house glyph, same placement as ic_foreground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.125" android:scaleY="0.125" android:translateX="22" android:translateY="22">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="14"
+            android:strokeLineJoin="round"
+            android:fillType="evenOdd"
+            android:pathData="M256,88 L424,232 L424,392 Q424,428 388,428 L124,428 Q88,428 88,392 L88,232 Z M161,255 L351,255 Q373,255 373,277 L373,299 Q373,321 351,321 L161,321 Q139,321 139,299 L139,277 Q139,255 161,255 Z M161,325 L351,325 Q373,325 373,347 L373,369 Q373,391 351,391 L161,391 Q139,391 139,369 L139,347 Q139,325 161,325 Z" />
+    </group>
+</vector>

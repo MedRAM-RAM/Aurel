@@ -1,27 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Jellyarr logo v11-1 (glyph only, white; tinted in the app, used as notification icon). Source: art/jellyarr_logo_v11-1_dark.svg -->
+<!-- Jellyarr logo v15 (home server: a house holding two server units; glyph only, white; tinted in the app, used as notification icon). Source: art/logo/jellyarr_logo.svg -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="28dp"
     android:height="28dp"
-    android:viewportWidth="324"
-    android:viewportHeight="324">
-    <group android:translateX="-91" android:translateY="-101">
-        <group android:scaleY="-1" android:pivotY="256">
-            <path
-                android:fillColor="#FFFFFFFF"
-                android:strokeColor="#FFFFFFFF"
-                android:strokeWidth="28"
-                android:strokeLineJoin="round"
-                android:pathData="M152,196 L152,316 L244,256 Z" />
-            <path
-                android:strokeColor="#FFFFFFFF"
-                android:strokeWidth="36"
-                android:strokeLineCap="round"
-                android:strokeLineJoin="round"
-                android:pathData="M216,163 L356,256 L150,393" />
-            <path
-                android:fillColor="#FFFFFFFF"
-                android:pathData="M138,123 A18,18 0 1,0 174,123 A18,18 0 1,0 138,123 Z" />
-        </group>
-    </group>
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="14"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd"
+        android:pathData="M256,88 L424,232 L424,392 Q424,428 388,428 L124,428 Q88,428 88,392 L88,232 Z M161,255 L351,255 Q373,255 373,277 L373,299 Q373,321 351,321 L161,321 Q139,321 139,299 L139,277 Q139,255 161,255 Z M161,325 L351,325 Q373,325 373,347 L373,369 Q373,391 351,391 L161,391 Q139,391 139,369 L139,347 Q139,325 161,325 Z" />
 </vector>
