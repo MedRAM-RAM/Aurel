@@ -66,7 +66,12 @@ object ArrHttp {
         }
     }
 
-    private fun send(method: String, url: String, body: String, timeoutMs: Int): Boolean {
+    private fun send(method: String, url: String, body: String, timeoutMs: Int): Boolean =
+        submit(method, url, body, timeoutMs) == null
+
+    /** Sends [body]; null when the server accepted it, otherwise the reason (the server's validation message). */
+    @JvmStatic
+    fun submit(method: String, url: String, body: String, timeoutMs: Int = 15000): String? {
         var conn: HttpURLConnection? = null
         return try {
             conn = open(url, method, timeoutMs, true)
@@ -76,14 +81,25 @@ object ArrHttp {
             if (code < 200 || code >= 300) {
                 val err = readStreamSafe(conn.errorStream)
                 Log.w(TAG, "${method.lowercase()}Json failed HTTP $code for ${safe(url)} (response: $err)")
-                false
-            } else true
+                reason(code, err)
+            } else null
         } catch (e: Exception) {
             Log.w(TAG, "${method.lowercase()}Json error: ${safe(url)}", e)
-            false
+            e.message ?: e.javaClass.simpleName
         } finally {
             conn?.disconnect()
         }
+    }
+
+    /** "HTTP 400: Cannot use Category and Directory" from a Servarr validation array, or the raw text. */
+    internal fun reason(code: Int, err: String): String {
+        val msgs = try {
+            val a = org.json.JSONArray(err)
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("errorMessage")?.takeIf { m -> m.isNotBlank() } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return "HTTP $code" + (if (msgs.isNotEmpty()) ": " + msgs.joinToString("; ") else if (err.isNotBlank()) ": " + err.take(200) else "")
     }
 
     @JvmStatic

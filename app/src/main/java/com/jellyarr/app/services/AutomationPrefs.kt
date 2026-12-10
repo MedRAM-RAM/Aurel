@@ -28,6 +28,25 @@ object AutomationPrefs {
 
     private fun normalize(id: String?): String = id?.trim()?.lowercase(Locale.ROOT) ?: ""
 
+    // ---- Automatic sync (Settings > Sync, both default on) ----
+
+    private const val KEY_STACK_AUTO_SYNC = "stack_auto_sync"
+    private const val KEY_ACCOUNT_AUTO_SYNC = "account_auto_sync"
+
+    /** Re-run the stack sync by itself when a service starts or stops. */
+    @JvmStatic fun isStackAutoSync(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_STACK_AUTO_SYNC, true)
+
+    @JvmStatic fun setStackAutoSync(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_STACK_AUTO_SYNC, on).apply()
+    }
+
+    /** Sign a service in with the unified account by itself when it is not signed in yet. */
+    @JvmStatic fun isAccountAutoSync(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ACCOUNT_AUTO_SYNC, true)
+
+    @JvmStatic fun setAccountAutoSync(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_ACCOUNT_AUTO_SYNC, on).apply()
+    }
+
     // ---- Transmission auto-recheck on error (default on) ----
 
     @JvmStatic fun isAutoRecheckEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_RECHECK, true)

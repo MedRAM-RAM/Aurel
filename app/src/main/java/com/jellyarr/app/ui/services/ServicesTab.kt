@@ -45,11 +45,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         fun showUninstallServices()
         fun refreshHomeServicesBadge()
         fun triggerServerAction(action: String)
-        fun syncAll()
-        fun showPresets()
-        fun buildAccountCard(): Block
-        /** SYNC ACCOUNTS: apply the unified account, or ask for one. */
-        fun syncAccounts()
         fun showInstall(svc: ManagedService)
         fun confirmUninstall(svc: ManagedService)
         fun lanIp(): String?
@@ -57,8 +52,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
 
     private val mgr: MediaServiceManager get() = MediaServiceManager.getInstance(act)
 
-    private var accountCard: Block? = null
-    private var accountShown = false
     private var lastSignature: String? = null
 
     override fun api() = Unit
@@ -91,7 +84,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
 
     private fun signature(): String? = try {
         val sb = StringBuilder()
-        sb.append(host.isMediaStackEnabled()).append('|').append(section).append('|').append(accountShown).append('|')
+        sb.append(host.isMediaStackEnabled()).append('|').append(section).append('|')
         sb.append(host.controller()?.state ?: "-").append('|')
         for (s in mgr.allServices) {
             sb.append(s.id).append(':').append(s.state).append(':')
@@ -220,15 +213,9 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
 
         val master = ArrayList<Act>()
         if (!anyActive) master.add(Act("Start all", PillStyle.PRIMARY, R.drawable.ic_play, enabled = installed.isNotEmpty()) { startAll(installed) })
-        master.add(Act("Full sync", PillStyle.OUTLINE, R.drawable.ic_sync) { host.syncAll() })
+        master.add(Act("Install services", PillStyle.TONAL, R.drawable.ic_add, enabled = available.any { !it.isBlocked }) { host.showInstallServices() })
         blocks.add(Block.Buttons(master))
         blocks.add(Block.Buttons(listOf(
-            Act("Setup presets", PillStyle.OUTLINE, R.drawable.ic_tune) { host.showPresets() },
-            Act("Sync accounts", PillStyle.OUTLINE, R.drawable.ic_check_all) { toggleAccounts() },
-        )))
-        if (accountShown) accountCard?.let { blocks.add(it) }
-        blocks.add(Block.Buttons(listOf(
-            Act("Install services", PillStyle.TONAL, R.drawable.ic_add, enabled = available.any { !it.isBlocked }) { host.showInstallServices() },
             Act("Uninstall services", PillStyle.OUTLINE, R.drawable.ic_trash, enabled = installed.isNotEmpty()) { host.showUninstallServices() },
         )))
 
@@ -239,16 +226,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             available.forEach { blocks.add(serviceItem(it)) }
         }
         show(blocks, Block.Summary(0, "$running / ${installed.size}", null, "Services active"))
-    }
-
-    private fun toggleAccounts() {
-        accountShown = !accountShown
-        if (accountShown) {
-            if (accountCard == null) accountCard = host.buildAccountCard()
-            host.syncAccounts()
-        }
-        invalidate()
-        refresh()
     }
 
     private fun serviceItem(svc: ManagedService): Block {
