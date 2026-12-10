@@ -931,6 +931,15 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun controller(): JellyfinController? = this@JellyarrActivity.controller
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
         override fun selectTab(tab: Int) = this@JellyarrActivity.selectTab(tab)
+        override fun serviceAction(id: String, action: String) {
+            // logs and details are sheets of the Services tab: show that tab first
+            if (id == "aria2" && action == com.jellyarr.app.ui.home.QuickAction.WEB) {
+                selectTab(com.jellyarr.app.ui.shell.SideDrawer.TAB_DOWNLOADS)
+                return
+            }
+            if (action == com.jellyarr.app.ui.home.QuickAction.LOGS || action == com.jellyarr.app.ui.home.QuickAction.DETAILS) selectTab(1)
+            servicesTab().quickAction(id, action)
+        }
         override fun openAddons() = openSettingsSectionByName("Addons")
         override fun startServer() = startFullServer()
         override fun stopServer() = stopFullServer()

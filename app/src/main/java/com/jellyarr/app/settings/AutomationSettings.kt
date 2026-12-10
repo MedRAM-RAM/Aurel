@@ -21,7 +21,7 @@ class AutomationSettings(private val kit: SettingsKit) {
 
         card.addView(UiKit.overline(act, I18n.tr("Finished downloads")))
         card.addView(kit.caption(I18n.tr(
-            "Radarr and Sonarr alone handle finished downloads: they rename each one, copy it into Movies / TV and then remove the torrent and its files from Transmission. Jellyarr no longer moves or deletes anything itself.",
+            "Radarr and Sonarr alone handle finished downloads: they rename each one, copy it into Movies / TV and then remove the torrent and its files from the download app. Jellyarr no longer moves or deletes anything itself.",
         ), 4, 6))
         card.addView(kit.divider())
 

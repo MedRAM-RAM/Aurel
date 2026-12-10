@@ -30,6 +30,7 @@ import com.jellyarr.app.settings.AboutSettings
 import com.jellyarr.app.settings.AddonsSettings
 import com.jellyarr.app.settings.AppearanceSettings
 import com.jellyarr.app.settings.AutomationSettings
+import com.jellyarr.app.settings.DownloadEngineSettings
 import com.jellyarr.app.settings.BackupSettings
 import com.jellyarr.app.settings.CacheCleaner
 import com.jellyarr.app.settings.GeneralSettings
@@ -120,6 +121,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         row("General & Startup", "Auto-start, keep screen on, media stack", generalSection())
         row("Storage", "Jellyarr footprint and disk usage", storageSection())
         row("Automation", "Import, cleanup after import, auto-recheck, Wi-Fi only", AutomationSettings(kit).build())
+        row("Download engine", "Transmission or aria2 (experimental), public trackers", DownloadEngineSettings(kit).build())
         row("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", companionSection())
         row("Playback & Streaming", "Codecs and transcoding", aboutSettings().buildStreaming())
         row("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", addonsSection())

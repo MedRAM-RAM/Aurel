@@ -42,6 +42,7 @@ class ManagedService(val manifest: ServiceManifest) {
     private fun computeInstalled(): Boolean {
             val id = manifest.id
             if (id.equals("jellyfin", true) || id.equals("flaresolverr", true)) return true
+            if (id.equals("aria2", true)) return File(TermuxConstants.TERMUX_PREFIX_DIR, "bin/aria2c").exists()
             if (id.equals("transmission", true)) return File(TermuxConstants.TERMUX_PREFIX_DIR, "bin/transmission-daemon").exists()
             if (File(manifest.executableOrDllPath).exists()) return true
             val dir = File(manifest.installDir)

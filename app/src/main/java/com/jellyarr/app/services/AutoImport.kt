@@ -509,6 +509,7 @@ object AutoImport {
     /** Folders / files of torrents that are not finished yet. */
     private fun unfinishedTorrentPaths(c: Context): List<String> {
         val out = ArrayList<String>()
+        if (isPortOpen(Aria2Rpc.PORT)) runCatching { out.addAll(Aria2Rpc.unfinishedPaths()) }
         try {
             if (!isPortOpen(9091)) return out
             val ts = TransmissionApi.get(c).torrentGet(arrayOf("name", "downloadDir", "percentDone", "leftUntilDone"), null)

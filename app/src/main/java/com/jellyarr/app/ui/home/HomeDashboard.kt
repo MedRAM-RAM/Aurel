@@ -70,6 +70,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         fun openMedia()
         /** Settings > Addons (the Stremio tile). */
         fun openAddons()
+        /** One of [QuickAction] for a service, from the tile's pop-up. */
+        fun serviceAction(id: String, action: String)
     }
 
     class Service(val id: String, val name: String, val icon: Int, val state: Int, val detail: String, val status: String? = null)
@@ -90,8 +92,44 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
     @Volatile private var loading = false
     private val stats = SystemStats(act)
 
+    /** The service whose pop-up is open (tapped tile), or null. */
+    private var quick by mutableStateOf<String?>(null)
+
+    /** Tiles open the pop-up instead of jumping to the service's tab. */
+    private val tileHost = object : Host by host {
+        override fun openService(id: String) { quick = id }
+    }
+
     val view: ComposeView = ComposeView(act).apply {
-        setContent { JxTheme { Dashboard(snapshot, host) } }
+        setContent {
+            JxTheme {
+                Dashboard(snapshot, tileHost)
+                val id = quick
+                val sv = if (id != null) snapshot.services.firstOrNull { it.id == id } else null
+                if (sv != null) {
+                    ServiceQuickSheet(
+                        sv, addressOf(sv.id),
+                        onAction = { a -> quick = null; host.serviceAction(sv.id, a); main.postDelayed({ refresh() }, 1500) },
+                        onCopy = { copy(it) },
+                        onDismiss = { quick = null },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun addressOf(id: String): String {
+        val m = MediaServiceManager.getInstance(act).getService(id)?.manifest
+        val port = m?.defaultPort ?: 8096
+        val path = m?.webPath
+        val lan = try { com.jellyarr.app.NetworkUtils.getAllAvailableLanEndpoints().firstOrNull() } catch (_: Throwable) { null }
+        return lan?.getUrl(port, path) ?: ("http://127.0.0.1:" + port + (if (path == null || path == "/") "" else path))
+    }
+
+    private fun copy(text: String) {
+        val cm = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("address", text))
+        android.widget.Toast.makeText(act, tr("Copied"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private val tick = object : Runnable {
@@ -137,7 +175,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         services.add(Service("jellyfin", "Jellyfin", R.drawable.logo_jellyfin, js, ""))
         for ((id, icon) in listOf(
             "sonarr" to R.drawable.logo_sonarr, "radarr" to R.drawable.logo_radarr,
-            "prowlarr" to R.drawable.logo_prowlarr, "transmission" to R.drawable.logo_transmission,
+            "prowlarr" to R.drawable.logo_prowlarr, "transmission" to R.drawable.logo_transmission, "aria2" to R.drawable.logo_aria2,
         )) {
             val s = mgr?.getService(id) ?: continue
             if (!s.isInstalled) continue
@@ -159,6 +197,11 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
                 if (ts.isNotEmpty()) downloads = DownloadTotals.of(ts.map { Triple(it.sizeWhenDone, it.leftUntilDone, it.rateDownload) })
             } catch (_: Throwable) {
             }
+        }
+        if (downloads == null && services.any { it.id == "aria2" && it.state == 2 }) {
+            val ts = runCatching { com.jellyarr.app.services.Aria2Downloads.list() }.getOrNull().orEmpty()
+                .filter { !it.finished && !it.isMetadataOnly && it.status != "error" }
+            if (ts.isNotEmpty()) downloads = DownloadTotals.of(ts.map { Triple(it.total, (it.total - it.done).coerceAtLeast(0), it.down) })
         }
         val perf = try { stats.sample() } catch (_: Throwable) { PerfSample() }
         return Snapshot(used, total, services, downloads, perf, AutoImport.pendingCount(act), AutoImport.status(), true)
@@ -182,14 +225,14 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
     }
 }
 
-private fun stateColor(state: Int): Color = when (state) {
+internal fun stateColor(state: Int): Color = when (state) {
     2 -> Jx.ok
     1 -> Jx.warn
     3 -> Jx.bad
     else -> Jx.muted
 }
 
-private fun stateText(state: Int): String = tr(
+internal fun stateText(state: Int): String = tr(
     when (state) {
         2 -> "Running"
         1 -> "Starting"
