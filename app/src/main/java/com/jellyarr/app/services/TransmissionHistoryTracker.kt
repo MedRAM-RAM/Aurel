@@ -70,7 +70,7 @@ object TransmissionHistoryTracker {
             val prev = old[k]
             if (prev == null) {
                 if (!firstRun) {
-                    TransmissionHistory.append(app, TransmissionHistory.ADDED, s.name, "Size " + TransmissionAutoCleanup.formatBytes(s.size))
+                    TransmissionHistory.append(app, TransmissionHistory.ADDED, s.name, "Size " + com.jellyarr.app.util.Fmt.bytes(s.size))
                     if (s.complete) {
                         TransmissionHistory.append(app, TransmissionHistory.COMPLETED, s.name, "Already complete when added")
                     }
@@ -78,7 +78,7 @@ object TransmissionHistoryTracker {
                 continue
             }
             if (!prev.complete && s.complete) {
-                TransmissionHistory.append(app, TransmissionHistory.COMPLETED, s.name, TransmissionAutoCleanup.formatBytes(s.size))
+                TransmissionHistory.append(app, TransmissionHistory.COMPLETED, s.name, com.jellyarr.app.util.Fmt.bytes(s.size))
             }
             if (prev.err.isEmpty() && s.err.isNotEmpty()) {
                 TransmissionHistory.append(app, TransmissionHistory.FAILED, s.name, s.err)

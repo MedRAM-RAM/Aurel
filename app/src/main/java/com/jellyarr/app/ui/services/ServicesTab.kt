@@ -7,13 +7,10 @@ import android.view.ViewGroup
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.viewinterop.AndroidView
 import com.jellyarr.app.AppTheme
-import com.jellyarr.app.ImportNoticeView
 import com.jellyarr.app.JellyfinController
 import com.jellyarr.app.JellyfinServerService
 import com.jellyarr.app.JellyfinWebActivity
-import com.jellyarr.app.MediaLibrariesView
 import com.jellyarr.app.MediaStorageManager
-import com.jellyarr.app.MediaToolsView
 import com.jellyarr.app.NetworkUtils
 import com.jellyarr.app.UnifiedAccount
 import com.jellyarr.app.model.ManagedService
@@ -33,18 +30,19 @@ import java.io.File
 import java.util.Locale
 
 /**
- * The Media tab in the Downloads style: Services (stack controls, the companion services and the ones that can be
- * installed), Libraries and Tools. Every service opens a details sheet with its addresses, credentials, storage
- * and logs. The Libraries and Tools sections still hold their older views until they are rewritten.
+ * Settings > Companion services: stack controls, the companion services and the ones that can be installed. Every
+ * service opens a details sheet with its addresses, credentials, storage and logs (also reached from the Home tiles).
  */
-class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, arrayOf("Services", "Libraries", "Tools")) {
+class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, arrayOf("Services")) {
     interface Host {
         fun controller(): JellyfinController?
-        /** True while the Media tab is the one on screen. */
+        /** True while Settings > Companion services is the page on screen. */
         fun isShown(): Boolean
         fun isMediaStackEnabled(): Boolean
         fun setMediaStackEnabled(enabled: Boolean)
-        fun refreshCompanionButtons()
+        /** Install several services at once / remove several at once. */
+        fun showInstallServices()
+        fun showUninstallServices()
         fun refreshHomeServicesBadge()
         fun triggerServerAction(action: String)
         fun syncAll()
@@ -59,9 +57,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
 
     private val mgr: MediaServiceManager get() = MediaServiceManager.getInstance(act)
 
-    private val importNotice by lazy { ImportNoticeView(act) }
-    private val libraries by lazy { MediaLibrariesView(act) }
-    private val tools by lazy { MediaToolsView(act) }
     private var accountCard: Block? = null
     private var accountShown = false
     private var lastSignature: String? = null
@@ -87,8 +82,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     fun onShown() {
         lastSignature = null
         refresh()
-        tools.refresh(false)
-        libraries.refresh(false)
     }
 
     /** Forces the next [refresh] to redraw. */
@@ -110,7 +103,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     }
 
     override fun refresh() {
-        host.refreshCompanionButtons()
         // hidden tabs are refreshed when they are opened
         if (!host.isShown() && lastSignature != null) {
             lastSignature = null
@@ -119,11 +111,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val sig = signature()
         if (sig != null && sig == lastSignature) return
         lastSignature = sig
-        when (section) {
-            1 -> show(listOf(libraries.block))
-            2 -> show(listOf(tools.block))
-            else -> showServices()
-        }
+        showServices()
         JellyarrWidgetProvider.updateAllWidgets(act)
     }
 
@@ -239,6 +227,10 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             Act("Sync accounts", PillStyle.OUTLINE, R.drawable.ic_check_all) { toggleAccounts() },
         )))
         if (accountShown) accountCard?.let { blocks.add(it) }
+        blocks.add(Block.Buttons(listOf(
+            Act("Install services", PillStyle.TONAL, R.drawable.ic_add, enabled = available.any { !it.isBlocked }) { host.showInstallServices() },
+            Act("Uninstall services", PillStyle.OUTLINE, R.drawable.ic_trash, enabled = installed.isNotEmpty()) { host.showUninstallServices() },
+        )))
 
         installed.forEach { blocks.add(serviceItem(it)) }
 

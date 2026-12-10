@@ -49,6 +49,7 @@ import com.jellyarr.app.ui.home.HomeTab
 import com.jellyarr.app.ui.home.PasswordResetBanner
 import com.jellyarr.app.ui.home.ServerStatus
 import com.jellyarr.app.ui.logs.ConsoleTab
+import com.jellyarr.app.ui.media.MediaTab
 import com.jellyarr.app.ui.services.ServicesTab
 import com.jellyarr.app.ui.settings.SettingsTab
 import com.jellyarr.app.ui.setup.SetupOverlay
@@ -389,13 +390,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         resetBanner().update(PasswordResetManager.getActiveResetInfo())
         refreshHomeAccountsUI()
 
-        // Background cleanup of orphan media folders (movies deleted in Jellyfin leaving only .nfo or empty folders)
-        runBg {
-            try {
-                MediaStorageManager.getInstance(this@JellyarrActivity).cleanupOrphanMediaFolders()
-            } catch (_: Throwable) {
-            }
-        }
         if (!JellyfinBootstrapper.isInitialized(this)) {
             showSetupOverlay(false)
             ensureBootstrapStartedIfNeeded()
@@ -734,7 +728,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     }
 
     private fun updateHeaderActions() {
-        BottomNav.setActions(headerBar, this, screens().headerActionsFor(activeTab))
+        val actions = if (activeTab == 1) mediaTab?.headerActions().orEmpty() else screens().headerActionsFor(activeTab)
+        BottomNav.setActions(headerBar, this, actions)
     }
 
     private fun updateHeaderTitle() {
@@ -810,6 +805,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun openDiscover() = selectTab(TAB_DISCOVER)
         override fun showInstall(svc: ManagedService) = showServiceInstallCompatibilityDialog(svc)
         override fun startJellyfin() = triggerServerAction(JellyfinServerService.ACTION_START)
+        override fun openImport() = openMediaImport()
     }).also { screens = it }
 
     private fun renderActiveTab() {
@@ -841,7 +837,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             refreshHomeAccountsUI()
             restartHealthPolling()
         } else if (activeTab == 1) {
-            servicesTab?.onShown()
+            mediaTab?.onShown()
         } else if (activeTab == 2) {
             consoleTab?.onShown()
         } else if (activeTab == 3) {
@@ -931,13 +927,17 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun controller(): JellyfinController? = this@JellyarrActivity.controller
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
         override fun selectTab(tab: Int) = this@JellyarrActivity.selectTab(tab)
+        override fun openImport() = openMediaImport()
         override fun serviceAction(id: String, action: String) {
             // logs and details are sheets of the Services tab: show that tab first
             if (id == "aria2" && action == com.jellyarr.app.ui.home.QuickAction.WEB) {
                 selectTab(com.jellyarr.app.ui.shell.SideDrawer.TAB_DOWNLOADS)
                 return
             }
-            if (action == com.jellyarr.app.ui.home.QuickAction.LOGS || action == com.jellyarr.app.ui.home.QuickAction.DETAILS) selectTab(1)
+            // logs and details are sheets of Settings > Companion services: open that page first
+            if (action == com.jellyarr.app.ui.home.QuickAction.LOGS || action == com.jellyarr.app.ui.home.QuickAction.DETAILS) {
+                openSettingsSectionByName("Companion services")
+            }
             servicesTab().quickAction(id, action)
         }
         override fun openAddons() = openSettingsSectionByName("Addons")
@@ -1050,16 +1050,33 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         return super.dispatchTouchEvent(ev)
     }
 
-    // -- Media tab (services): ui/services/ServicesTab.kt ----------------------------------------------
+    // -- Media tab (Radarr / Sonarr import, libraries, tools): ui/media/MediaTab.kt ----------------------
+
+    private var mediaTab: MediaTab? = null
+
+    private fun mediaTab(): MediaTab = mediaTab ?: MediaTab(this, object : MediaTab.Host {
+        override fun isShown(): Boolean = activeTab == 1
+        override fun openCompanionServices() = openSettingsSectionByName("Companion services")
+    }).also { mediaTab = it }
+
+    /** Downloads > Import to library and the Home card: the Import section of the Media tab. */
+    private fun openMediaImport() {
+        if (!isMediaStackEnabled()) return
+        selectTab(1)
+        mediaTab().openImport()
+    }
+
+    // -- Companion services (Settings > Companion services): ui/services/ServicesTab.kt ----------------
 
     private var servicesTab: ServicesTab? = null
 
     private fun servicesTab(): ServicesTab = servicesTab ?: ServicesTab(this, object : ServicesTab.Host {
         override fun controller(): JellyfinController? = this@JellyarrActivity.controller
-        override fun isShown(): Boolean = activeTab == 1
+        override fun isShown(): Boolean = activeTab == 3 && settingsTab().openName == "Companion services"
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
         override fun setMediaStackEnabled(enabled: Boolean) = this@JellyarrActivity.setMediaStackEnabled(enabled)
-        override fun refreshCompanionButtons() = this@JellyarrActivity.refreshCompanionButtons()
+        override fun showInstallServices() = showSelectiveInstallDialog()
+        override fun showUninstallServices() = showSelectiveUninstallDialog()
         override fun refreshHomeServicesBadge() = this@JellyarrActivity.refreshHomeServicesBadge()
         override fun triggerServerAction(action: String) = this@JellyarrActivity.triggerServerAction(action)
         override fun syncAll() = syncAndAutoWireAllServices()
@@ -1071,11 +1088,10 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun lanIp(): String? = this@JellyarrActivity.lanIp()
     }).also { servicesTab = it }
 
-    private fun buildServicesTab(): View = servicesTab().build()
+    private fun buildServicesTab(): View = mediaTab().build()
 
     private fun refreshServicesTabUI() {
-        val t = servicesTab
-        if (t != null) t.refresh() else refreshCompanionButtons()
+        servicesTab?.refresh()
     }
 
     private fun openServiceWeb(svc: ManagedService) = servicesTab().openWeb(svc)
@@ -1134,8 +1150,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
         override fun setMediaStackEnabled(enabled: Boolean) = this@JellyarrActivity.setMediaStackEnabled(enabled)
         override fun restartForTheme() = this@JellyarrActivity.restartForTheme()
-        override fun showInstallServices() = showSelectiveInstallDialog()
-        override fun showUninstallServices() = showSelectiveUninstallDialog()
+        override fun companionServicesView(): View = servicesTab().build()
+        override fun onCompanionServicesShown() { servicesTab().onShown() }
         override fun pickBackupFile() = launchFilePickerForRestore()
         override fun requestBatteryExemption() = requestIgnoreBatteryOptimizationsIfNeeded()
         override fun applyUnifiedAccount() = unifiedAccount().applyNow()
@@ -1156,7 +1172,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun closeSettingsSection(): Boolean = settingsTab().closeSection()
     private fun updateStorageInfoText() = settingsTab().updateStorageInfo()
     private fun showClearCacheConfirmation() = settingsTab().showClearCache()
-    private fun refreshCompanionButtons() = settingsTab().refreshCompanionButtons()
     private fun refreshSecurityUsersUI() = settingsTab().refreshSecurity()
     private fun refreshPermissionsUI() = settingsTab().refreshPermissions()
     private fun refreshRuntimeStatusUI() = settingsTab().refreshRuntimeStatus()

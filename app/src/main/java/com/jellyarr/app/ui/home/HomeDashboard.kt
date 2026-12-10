@@ -41,7 +41,9 @@ import com.jellyarr.app.MediaStorageManager
 import com.termux.R
 import com.jellyarr.app.model.ServiceState
 import com.jellyarr.app.services.AddonManager
-import com.jellyarr.app.services.AutoImport
+import com.jellyarr.app.services.ArrManualImport
+import com.jellyarr.app.services.RadarrApi
+import com.jellyarr.app.services.SonarrApi
 import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.ui.design.Caption
 import com.jellyarr.app.ui.design.Jx
@@ -81,8 +83,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         val services: List<Service> = emptyList(),
         val downloads: DownloadTotals? = null,
         val perf: PerfSample = PerfSample(),
+        /** Radarr / Sonarr downloads that finished but wait for an import. */
         val pendingImports: Int = 0,
-        val importStatus: String = "",
         val loaded: Boolean = false,
     )
 
@@ -204,7 +206,23 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
             if (ts.isNotEmpty()) downloads = DownloadTotals.of(ts.map { Triple(it.total, (it.total - it.done).coerceAtLeast(0), it.down) })
         }
         val perf = try { stats.sample() } catch (_: Throwable) { PerfSample() }
-        return Snapshot(used, total, services, downloads, perf, AutoImport.pendingCount(act), AutoImport.status(), true)
+        val running = services.filter { it.state == 2 }.map { it.id }.toSet()
+        return Snapshot(used, total, services, downloads, perf, waitingImports(running), true)
+    }
+
+    @Volatile private var waitingCount = 0
+    @Volatile private var waitingAt = 0L
+
+    /** Queue items of Radarr / Sonarr that wait for an import, asked at most once a minute. */
+    private fun waitingImports(running: Set<String>): Int {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (waitingAt != 0L && now - waitingAt < 60_000L) return waitingCount
+        waitingAt = now
+        var n = 0
+        if ("radarr" in running) n += runCatching { ArrManualImport.waiting(RadarrApi.get(act).queue(1, 200)).size }.getOrDefault(0)
+        if ("sonarr" in running) n += runCatching { ArrManualImport.waiting(SonarrApi.get(act).queue(1, 200)).size }.getOrDefault(0)
+        waitingCount = n
+        return n
     }
 
     /** The Stremio & Nuvio addon as one more tile: running, stopped, or not installed (tap to add it). */
@@ -249,18 +267,18 @@ private fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
             Spacer(Modifier.height(10.dp))
             DownloadsBar(d, host::openDownloads)
         }
-        if (s.pendingImports > 0 || s.importStatus.isNotEmpty()) {
+        if (s.pendingImports > 0) {
             Spacer(Modifier.height(10.dp))
             JxCard(onClick = host::openMedia, padding = 14.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusDot(if (s.importStatus.isNotEmpty()) Jx.accent else Jx.warn, 10.dp)
+                    StatusDot(Jx.warn, 10.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (s.importStatus.isNotEmpty()) tr(s.importStatus) else "${s.pendingImports} " + tr("files are waiting for you"),
+                            "${s.pendingImports} " + tr("downloads wait for an import"),
                             color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        Caption(tr("Finished downloads that need a decision"))
+                        Caption(tr("Radarr / Sonarr did not import them: open Import"))
                     }
                     Text("›", color = Jx.muted, fontSize = 20.sp)
                 }

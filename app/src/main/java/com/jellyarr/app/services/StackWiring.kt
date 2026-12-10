@@ -67,7 +67,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         importExisting(apiKey)
 
         // 3. Configure Media Management (atomic move / hardlinks)
-        ArrApi.configureMediaManagement(port, apiKey, storage().isHardlinkSupported)
+        ArrApi.configureMediaManagement(port, apiKey, false) // plain copy: hard links do not work on phone storage
 
         // 4. Link the chosen download engine (Transmission or aria2) if running
         val engine = DownloadEngine.get(ctx)

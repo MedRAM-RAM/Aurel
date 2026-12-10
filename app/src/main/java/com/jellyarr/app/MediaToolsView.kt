@@ -3,9 +3,6 @@ package com.jellyarr.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,8 +48,10 @@ import java.util.concurrent.RejectedExecutionException
  *
  *  - how imported files are named / renamed / hard-linked / cleaned up (Radarr and Sonarr media management
  *    and naming settings, edited through their own APIs),
- *  - Organize: rename every existing file to the current naming format,
- *  - Import files from a folder with Move or Copy (Radarr / Sonarr "Manual Import").
+ *  - Rename files: rename every existing file to the current naming format (Radarr / Sonarr's own rename),
+ *  - Rescan: let them look at their folders again.
+ *
+ * Importing files is the Import section of the Media tab ([com.jellyarr.app.ui.media.MediaTab]).
  *
  * Everything is delegated to the two services, so the result is exactly what their own web UIs would do.
  * Network calls run off the UI thread; a service that is not installed is hidden and one that is not running
@@ -92,44 +91,21 @@ class MediaToolsView(private val act: Activity) {
     private interface Arr {
         fun id(): String
         fun title(): String
-        fun defaultImportFolder(): String
         fun fields(): List<Field>
         fun mediaManagement(): JSONObject
         fun saveMediaManagement(o: JSONObject)
         fun naming(): JSONObject
         fun saveNaming(o: JSONObject)
-        fun candidates(folder: String): JSONArray
-        fun doImport(files: JSONArray, mode: String)
         fun organize(): Int
         fun rescanAll()
-
-        /** Turns one manual-import candidate into the command's file entry, or null when it cannot be imported. */
-        fun toFile(candidate: JSONObject): JSONObject?
     }
-
-    private fun hasPermanentRejection(c: JSONObject): Boolean {
-        val rej = c.optJSONArray("rejections") ?: return false
-        for (i in 0 until rej.length()) {
-            val r = rej.optJSONObject(i)
-            if (r != null && "permanent".equals(r.optString("type", "permanent"), ignoreCase = true)) return true
-        }
-        return false
-    }
-
-    private fun copyKey(from: JSONObject, to: JSONObject, key: String) {
-        if (from.has(key) && !from.isNull(key)) to.put(key, from.get(key))
-    }
-
-    private fun downloadsDir(): String = MediaStorageManager.getInstance(act).downloadsDir.absolutePath
 
     private inner class RadarrArr : Arr {
         override fun id() = "radarr"
         override fun title() = "Radarr · Movies"
-        override fun defaultImportFolder() = downloadsDir()
         override fun fields() = listOf(
             Field(true, "renameMovies", "Rename movies on import", "Use the naming format below", true),
             Field(true, "replaceIllegalCharacters", "Replace illegal characters", "Needed for FAT / exFAT storage", true),
-            Field(false, "copyUsingHardlinks", "Hardlink instead of copy", "Not supported on shared phone storage", true),
             Field(false, "deleteEmptyFolders", "Delete empty folders", "After a movie is moved out", true),
             Field(false, "importExtraFiles", "Import extra files", "Subtitles and other files next to the movie", true),
             Field(true, "standardMovieFormat", "File name format", "{Movie Title} ({Release Year})", false),
@@ -139,32 +115,16 @@ class MediaToolsView(private val act: Activity) {
         override fun saveMediaManagement(o: JSONObject) = RadarrApi.get(act).saveMediaManagementConfig(o)
         override fun naming(): JSONObject = RadarrApi.get(act).namingConfig()
         override fun saveNaming(o: JSONObject) = RadarrApi.get(act).saveNamingConfig(o)
-        override fun candidates(folder: String): JSONArray = RadarrApi.get(act).manualImportCandidates(folder)
-        override fun doImport(files: JSONArray, mode: String) { RadarrApi.get(act).manualImport(files, mode) }
         override fun organize(): Int = RadarrApi.get(act).renameAllMovies()
         override fun rescanAll() { RadarrApi.get(act).simpleCommand("RescanMovie") }
-        override fun toFile(candidate: JSONObject): JSONObject? = try {
-            val movie = candidate.optJSONObject("movie")
-            val path = candidate.optString("path", "")
-            if (movie == null || path.isEmpty() || hasPermanentRejection(candidate)) null
-            else JSONObject().also { f ->
-                f.put("path", path)
-                f.put("movieId", movie.optInt("id"))
-                for (k in arrayOf("quality", "languages", "releaseGroup", "indexerFlags", "downloadId")) copyKey(candidate, f, k)
-            }
-        } catch (_: Throwable) {
-            null
-        }
     }
 
     private inner class SonarrArr : Arr {
         override fun id() = "sonarr"
         override fun title() = "Sonarr · TV Shows"
-        override fun defaultImportFolder() = downloadsDir()
         override fun fields() = listOf(
             Field(true, "renameEpisodes", "Rename episodes on import", "Use the naming format below", true),
             Field(true, "replaceIllegalCharacters", "Replace illegal characters", "Needed for FAT / exFAT storage", true),
-            Field(false, "copyUsingHardlinks", "Hardlink instead of copy", "Not supported on shared phone storage", true),
             Field(false, "deleteEmptyFolders", "Delete empty folders", "After an episode is moved out", true),
             Field(false, "importExtraFiles", "Import extra files", "Subtitles and other files next to the episode", true),
             Field(true, "standardEpisodeFormat", "Episode file format", "{Series Title} - S{season:00}E{episode:00}", false),
@@ -175,28 +135,8 @@ class MediaToolsView(private val act: Activity) {
         override fun saveMediaManagement(o: JSONObject) = SonarrApi.get(act).saveMediaManagementConfig(o)
         override fun naming(): JSONObject = SonarrApi.get(act).namingConfig()
         override fun saveNaming(o: JSONObject) = SonarrApi.get(act).saveNamingConfig(o)
-        override fun candidates(folder: String): JSONArray = SonarrApi.get(act).manualImportCandidates(folder)
-        override fun doImport(files: JSONArray, mode: String) { SonarrApi.get(act).manualImport(files, mode) }
         override fun organize(): Int = SonarrApi.get(act).renameAllSeries()
         override fun rescanAll() { SonarrApi.get(act).simpleCommand("RescanSeries") }
-        override fun toFile(candidate: JSONObject): JSONObject? = try {
-            val series = candidate.optJSONObject("series")
-            val eps = candidate.optJSONArray("episodes")
-            val path = candidate.optString("path", "")
-            if (series == null || eps == null || eps.length() == 0 || path.isEmpty() || hasPermanentRejection(candidate)) null
-            else {
-                val epIds = JSONArray()
-                for (i in 0 until eps.length()) eps.optJSONObject(i)?.let { epIds.put(it.optInt("id")) }
-                JSONObject().also { f ->
-                    f.put("path", path)
-                    f.put("seriesId", series.optInt("id"))
-                    f.put("episodeIds", epIds)
-                    for (k in arrayOf("quality", "languages", "releaseGroup", "releaseType", "downloadId")) copyKey(candidate, f, k)
-                }
-            }
-        } catch (_: Throwable) {
-            null
-        }
     }
 
     // ------------------------------------------------------------------ one service card
@@ -326,13 +266,10 @@ class MediaToolsView(private val act: Activity) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton(tr("Save"), { save() }, Modifier.weight(1f), style = PillStyle.PRIMARY)
-                PillButton(tr("Organize files"), { confirmOrganize() }, Modifier.weight(1f), style = PillStyle.OUTLINE)
+                PillButton(tr("Rename files"), { confirmOrganize() }, Modifier.weight(1f), style = PillStyle.OUTLINE)
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(tr("Import files…"), { showImportDialog() }, Modifier.weight(1f))
-                PillButton(tr("Rescan folders"), { runAction(I18n.tr("Rescan started")) { arr.rescanAll() } }, Modifier.weight(1f),
-                    style = PillStyle.OUTLINE)
-            }
+            PillButton(tr("Rescan folders"), { runAction(I18n.tr("Rescan started")) { arr.rescanAll() } },
+                Modifier.fillMaxWidth().padding(top = 8.dp), style = PillStyle.OUTLINE)
         }
 
         private fun save() {
@@ -361,9 +298,9 @@ class MediaToolsView(private val act: Activity) {
 
         private fun confirmOrganize() {
             AlertDialog.Builder(act)
-                .setTitle(I18n.tr("Organize files"))
+                .setTitle(I18n.tr("Rename files"))
                 .setMessage(I18n.tr("Rename every existing file and folder to the current naming format? Files stay where they are; only their names change."))
-                .setPositiveButton(I18n.tr("Organize")) { _, _ ->
+                .setPositiveButton(I18n.tr("Rename")) { _, _ ->
                     runAction(null) {
                         val n = arr.organize()
                         act.runOnUiThread { toast(if (n == 0) I18n.tr("No files to rename") else I18n.tr("Renaming started for ") + n) }
@@ -374,83 +311,6 @@ class MediaToolsView(private val act: Activity) {
         }
 
         // ---- manual import (Move / Copy)
-
-        private fun showImportDialog() {
-            val box = UiKit.column(act)
-            box.setPadding(dp(20f), dp(8f), dp(20f), 0)
-            box.addView(UiKit.caption(act, I18n.tr("Folder to import from (video files are matched to your library)")))
-            val path = UiKit.input(act, arr.defaultImportFolder())
-            path.setText(arr.defaultImportFolder())
-            box.addView(path, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6f) })
-            val mode = RadioGroup(act)
-            val move = RadioButton(act)
-            move.text = I18n.tr("Move (the original is removed)")
-            move.setTextColor(AppTheme.text())
-            move.id = View.generateViewId()
-            val copy = RadioButton(act)
-            copy.text = I18n.tr("Copy (the original stays)")
-            copy.setTextColor(AppTheme.text())
-            copy.id = View.generateViewId()
-            mode.addView(move)
-            mode.addView(copy)
-            mode.check(move.id)
-            box.addView(mode, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10f) })
-            AlertDialog.Builder(act)
-                .setTitle(I18n.tr("Import files"))
-                .setView(box)
-                .setPositiveButton(I18n.tr("Scan")) { _, _ -> scan(path.text.toString().trim(), if (copy.isChecked) "copy" else "move") }
-                .setNegativeButton(I18n.tr("Cancel"), null)
-                .show()
-        }
-
-        private fun scan(folder: String, mode: String) {
-            if (folder.isEmpty()) return
-            toast(I18n.tr("Scanning…"))
-            try {
-                bg.execute {
-                    val files = JSONArray()
-                    var total = 0
-                    var err: String? = null
-                    try {
-                        val cands = arr.candidates(folder)
-                        total = cands.length()
-                        for (i in 0 until cands.length()) {
-                            val f = cands.optJSONObject(i)?.let { arr.toFile(it) }
-                            if (f != null) files.put(f)
-                        }
-                    } catch (t: Throwable) {
-                        err = t.message ?: t.javaClass.simpleName
-                    }
-                    val ft = total
-                    act.runOnUiThread {
-                        if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                        if (err != null) {
-                            toast(err)
-                            return@runOnUiThread
-                        }
-                        if (files.length() == 0) {
-                            toast(if (ft == 0) I18n.tr("No video files found in that folder") else I18n.tr("Nothing could be matched to your library"))
-                            return@runOnUiThread
-                        }
-                        confirmImport(files, ft, mode)
-                    }
-                }
-            } catch (_: RejectedExecutionException) {
-                // shutting down
-            }
-        }
-
-        private fun confirmImport(files: JSONArray, total: Int, mode: String) {
-            val move = "move" == mode
-            val msg = files.length().toString() + " / " + total + " " + I18n.tr("files matched your library.") +
-                if (total > files.length()) "\n" + I18n.tr("The rest are skipped.") else ""
-            AlertDialog.Builder(act)
-                .setTitle(I18n.tr(if (move) "Move files" else "Copy files"))
-                .setMessage(msg)
-                .setPositiveButton(I18n.tr(if (move) "Move" else "Copy")) { _, _ -> runAction(I18n.tr("Import started")) { arr.doImport(files, mode) } }
-                .setNegativeButton(I18n.tr("Cancel"), null)
-                .show()
-        }
 
         private fun runAction(okMessage: String?, call: () -> Unit) {
             try {

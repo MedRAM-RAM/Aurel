@@ -24,8 +24,6 @@ import com.jellyarr.app.UiKit
 import com.jellyarr.app.UiStyle
 import com.jellyarr.app.diagnostics.BugReportHelper
 import com.jellyarr.app.diagnostics.DiagnosticsCentre
-import com.jellyarr.app.model.ManagedService
-import com.jellyarr.app.services.MediaServiceManager
 import com.jellyarr.app.settings.AboutSettings
 import com.jellyarr.app.settings.AddonsSettings
 import com.jellyarr.app.settings.AppearanceSettings
@@ -56,8 +54,9 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         fun isMediaStackEnabled(): Boolean
         fun setMediaStackEnabled(enabled: Boolean)
         fun restartForTheme()
-        fun showInstallServices()
-        fun showUninstallServices()
+        /** The companion services page (start, stop, details, install, uninstall): a full page, not a card. */
+        fun companionServicesView(): View
+        fun onCompanionServicesShown()
         fun pickBackupFile()
         fun requestBatteryExemption()
         fun applyUnifiedAccount()
@@ -78,6 +77,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     private var detailBody: LinearLayout? = null
     private var detailScroll: ScrollView? = null
     private var detailTitle: TextView? = null
+    /** Holds a section that scrolls by itself ([FULL_PAGE]) instead of [detailScroll]. */
+    private var detailPage: FrameLayout? = null
     private var menuUi: SettingsMenu? = null
     private val entries = ArrayList<SettingsMenu.Entry>()
     private val sections = HashMap<String, View>()
@@ -93,8 +94,6 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     private var security: SecuritySettings? = null
     private var backup: BackupSettings? = null
     private var permissions: PermissionsSettings? = null
-    private var installBtn: Button? = null
-    private var uninstallBtn: Button? = null
     private var runtimeStatus: TextView? = null
     private var retryBtn: Button? = null
     private var reinstallBtn: Button? = null
@@ -120,9 +119,9 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             }).build())
         row("General & Startup", "Auto-start, keep screen on, media stack", generalSection())
         row("Storage", "Jellyarr footprint and disk usage", storageSection())
-        row("Automation", "Import, cleanup after import, auto-recheck, Wi-Fi only", AutomationSettings(kit).build())
+        row("Automation", "Auto-recheck, Wi-Fi only", AutomationSettings(kit).build())
         row("Download engine", "Transmission or aria2 (experimental), public trackers", DownloadEngineSettings(kit).build())
-        row("Companion services", "Install or uninstall Radarr, Sonarr, Prowlarr and Transmission", companionSection())
+        row("Companion services", "Start, stop, install and remove Radarr, Sonarr, Prowlarr and Transmission", host.companionServicesView())
         row("Playback & Streaming", "Codecs and transcoding", aboutSettings().buildStreaming())
         row("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", addonsSection())
         row("Trakt", "Account, watched history with Jellyfin and the Stremio addon, lists for Radarr / Sonarr",
@@ -186,6 +185,9 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         body.setPadding(dp(16), dp(8), dp(16), dp(24))
         sc.addView(body)
         d.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+        val page = FrameLayout(act).also { detailPage = it }
+        page.visibility = View.GONE
+        d.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
         r.addView(d, FrameLayout.LayoutParams(-1, -1))
 
         refreshStorage()
@@ -225,9 +227,14 @@ class SettingsTab(private val act: Activity, private val host: Host) {
 
     private fun openSection(name: String, section: View) {
         val body = detailBody ?: return
+        val page = detailPage ?: return
         body.removeAllViews()
+        page.removeAllViews()
         (section.parent as? ViewGroup)?.removeView(section)
-        body.addView(section)
+        val full = name in FULL_PAGE
+        if (full) page.addView(section, FrameLayout.LayoutParams(-1, -1)) else body.addView(section)
+        detailScroll?.visibility = if (full) View.GONE else View.VISIBLE
+        page.visibility = if (full) View.VISIBLE else View.GONE
         detailTitle?.text = name
         openName = name
         detailScroll?.scrollTo(0, 0)
@@ -237,6 +244,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
                 "Security & Identity" -> refreshSecurity()
                 "Backup & Restore" -> refreshBackup()
                 "Addons" -> addons?.refresh()
+                "Companion services" -> host.onCompanionServicesShown()
             }
         } catch (ignored: Throwable) {}
         (menu?.parent as? View)?.visibility = View.GONE
@@ -251,6 +259,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         d.visibility = View.GONE
         (menu?.parent as? View)?.visibility = View.VISIBLE
         detailBody?.removeAllViews()
+        detailPage?.removeAllViews()
         openName = null
         isSectionOpen = false
         return true
@@ -260,7 +269,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     fun backOrScrollTop(): Boolean {
         val sc = detailScroll
         if (isSectionOpen && sc != null) {
-            if (sc.scrollY > 0) sc.smoothScrollTo(0, 0) else closeSection()
+            if (sc.visibility == View.VISIBLE && sc.scrollY > 0) sc.smoothScrollTo(0, 0) else closeSection()
             return true
         }
         (menu?.parent as? ScrollView)?.smoothScrollTo(0, 0)
@@ -311,45 +320,6 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             updateStorageInfo()
             refreshStorage()
         }
-    }
-
-    private fun companionSection(): View {
-        val section = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        section.addView(header("COMPANION SERVICES"))
-        val card = UiKit.card(act)
-
-        card.addView(UiKit.text(act, I18n.tr("Install"), 13.5f, AppTheme.text(), UiKit.BOLD))
-        card.addView(UiKit.caption(act, I18n.tr("Choose the services to add to your media stack.")).apply { setPadding(0, dp(2), 0, dp(8)) })
-        installBtn = UiKit.primary(act, SettingsKit.buttonLabel("INSTALL SERVICES")) { host.showInstallServices() }
-        card.addView(installBtn, LinearLayout.LayoutParams(-1, dp(42)))
-
-        card.addView(divider())
-
-        card.addView(UiKit.text(act, I18n.tr("Uninstall"), 13.5f, AppTheme.text(), UiKit.BOLD))
-        card.addView(UiKit.caption(act, I18n.tr("Remove installed services and free their storage. Your settings are kept.")).apply { setPadding(0, dp(2), 0, dp(8)) })
-        uninstallBtn = UiKit.danger(act, SettingsKit.buttonLabel("UNINSTALL SERVICES")) { host.showUninstallServices() }
-        card.addView(uninstallBtn, LinearLayout.LayoutParams(-1, dp(42)))
-
-        section.addView(card)
-        refreshCompanionButtons()
-        return section
-    }
-
-    fun refreshCompanionButtons() {
-        val i = installBtn ?: return
-        val u = uninstallBtn ?: return
-        var canInstall = false
-        var canUninstall = false
-        try {
-            for (s: ManagedService in MediaServiceManager.getInstance(act).allServices) {
-                if ("jellyfin".equals(s.id, ignoreCase = true)) continue
-                if (s.isInstalled) canUninstall = true else canInstall = true
-            }
-        } catch (ignored: Throwable) {}
-        i.isEnabled = canInstall
-        i.alpha = if (canInstall) 1f else 0.38f
-        u.isEnabled = canUninstall
-        u.alpha = if (canUninstall) 1f else 0.38f
     }
 
     private fun addonsSection(): View {
@@ -519,5 +489,10 @@ class SettingsTab(private val act: Activity, private val host: Host) {
                 Toast.makeText(act, I18n.tr("Beginning clean runtime extraction..."), Toast.LENGTH_SHORT).show()
                 host.controller().reinstallRuntime(act)
             }, "CANCEL", null)
+    }
+
+    companion object {
+        /** Sections that bring their own scrolling list. */
+        private val FULL_PAGE = setOf("Companion services")
     }
 }

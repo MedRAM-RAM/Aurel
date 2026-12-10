@@ -95,7 +95,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         blockOnUnsupportedCpu()
         bridgeJellyfinController()
         reconcileRunningServices()
-        // startDeduplicationWatcher(): off since 4.59.0, Radarr / Sonarr alone move and clean downloads
         startAutomationWatchers()
     }
 
@@ -334,19 +333,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to start automation watchers: ${t.message}")
         }
-    }
-
-    private fun startDeduplicationWatcher() {
-        dedupScheduler.scheduleWithFixedDelay({
-            try {
-                val cleaned = MediaStorageManager.getInstance(appContext)?.autoPurgeVerifiedDuplicates() ?: 0
-                if (cleaned > 0) {
-                    Log.i(TAG, "[DeduplicationWatcher] Auto-purged $cleaned duplicate staging file(s) across Downloads/radarr and Downloads/sonarr")
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "DeduplicationWatcher cycle error: ${t.message}")
-            }
-        }, 15, 30, TimeUnit.SECONDS)
     }
 
     /** The service builds are ARM64 only: on any other CPU they are marked blocked, so the app says so instead of failing. */

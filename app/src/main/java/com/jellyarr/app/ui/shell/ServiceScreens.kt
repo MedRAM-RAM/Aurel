@@ -24,7 +24,6 @@ import com.jellyarr.app.TransmissionTabView
 import com.jellyarr.app.UiKit
 import com.jellyarr.app.discover.DiscoverView
 import com.jellyarr.app.model.ManagedService
-import com.jellyarr.app.OrganizeScreen
 import com.jellyarr.app.model.ServiceState
 import com.jellyarr.app.ui.downloads.DownloadsView
 import com.jellyarr.app.ui.notifications.NotificationsView
@@ -53,6 +52,8 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         fun openNotice(kind: String)
         fun showInstall(svc: ManagedService)
         fun startJellyfin()
+        /** The Import section of the Media tab (Radarr / Sonarr manual import). */
+        fun openImport()
     }
 
     private fun dp(v: Int) = UiKit.dp(act, v.toFloat())
@@ -127,7 +128,7 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         override fun openLimits() { transmission()?.showSettings(); host.openFrom(SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS) }
         override fun openHistory() { transmission()?.showHistory(); host.openFrom(SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS) }
         override fun openDetail(id: Int) { transmission()?.showTorrent(id); host.openFrom(SideDrawer.TAB_TRANSMISSION, SideDrawer.TAB_DOWNLOADS) }
-        override fun organizeFiles() { OrganizeScreen(act).show() }
+        override fun openImport() = host.openImport()
     }
 
     private fun addUnderOverlay(c: FrameLayout, v: View) {

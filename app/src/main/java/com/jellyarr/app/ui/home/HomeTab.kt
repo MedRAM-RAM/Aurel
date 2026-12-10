@@ -31,6 +31,8 @@ class HomeTab(private val act: Activity, private val host: Host) {
         fun controller(): JellyfinController?
         fun isMediaStackEnabled(): Boolean
         fun selectTab(tab: Int)
+        /** The Import section of the Media tab. */
+        fun openImport()
         /** A [QuickAction] from a Home tile's pop-up (web page, start, stop, restart, logs, details). */
         fun serviceAction(id: String, action: String)
         /** Settings > Addons. */
@@ -97,7 +99,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
             override fun openDownloads() {
                 act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) SideDrawer.TAB_DOWNLOADS else 2) }
             }
-            override fun openMedia() { act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) 1 else 0) } }
+            override fun openMedia() { act.runOnUiThread { host.openImport() } }
             override fun openAddons() { act.runOnUiThread { host.openAddons() } }
         }).also { dashboard = it }
         layout.addView(d.view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
