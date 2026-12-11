@@ -387,7 +387,7 @@ class MediaLibrariesView(private val act: Activity) {
 
     private fun confirmCreateLibrary(type: String, folder: String) {
         val name = I18n.tr(if (MOVIES == type) "Movies" else "TV Shows")
-        AlertDialog.Builder(act)
+        com.jellyarr.app.ui.ThemedAlert(act)
             .setTitle(I18n.tr("Create library"))
             .setMessage(tf("Create the Jellyfin library \"{0}\" for:\n{1}", name, folder))
             .setPositiveButton(I18n.tr("Create")) { _, _ ->
@@ -407,7 +407,7 @@ class MediaLibrariesView(private val act: Activity) {
         val input = UiKit.input(act, defaultFolder(lib.type, null))
         input.setText(defaultFolder(lib.type, null))
         box.addView(input, topMargin(6))
-        AlertDialog.Builder(act)
+        com.jellyarr.app.ui.ThemedAlert(act)
             .setTitle(lib.name)
             .setView(box)
             .setPositiveButton(I18n.tr("Add")) { _, _ ->
@@ -426,13 +426,13 @@ class MediaLibrariesView(private val act: Activity) {
 
     private fun showLocMenu(lib: Lib, l: Loc) {
         val items = arrayOf(I18n.tr("Copy path"), I18n.tr("Remove from library (files stay)"))
-        AlertDialog.Builder(act)
+        com.jellyarr.app.ui.ThemedAlert(act)
             .setTitle(l.path)
             .setItems(items) { _, which ->
                 if (which == 0) {
                     copy(l.path)
                 } else {
-                    AlertDialog.Builder(act)
+                    com.jellyarr.app.ui.ThemedAlert(act)
                         .setTitle(I18n.tr("Remove from library"))
                         .setMessage(tf("Jellyfin stops showing this folder in \"{0}\". The files are not deleted.", lib.name))
                         .setPositiveButton(I18n.tr("Remove")) { _, _ ->
@@ -515,7 +515,7 @@ class MediaLibrariesView(private val act: Activity) {
         }
         group.check(if (buttons.isNotEmpty()) buttons[0].id else other.id)
 
-        AlertDialog.Builder(act)
+        com.jellyarr.app.ui.ThemedAlert(act)
             .setTitle(I18n.tr("Move media"))
             .setView(box)
             .setPositiveButton(I18n.tr("Move")) { _, _ ->
@@ -523,7 +523,7 @@ class MediaLibrariesView(private val act: Activity) {
                 if (dest.isEmpty()) return@setPositiveButton
                 val problem = checkMove(s, src, dest)
                 if (problem != null) {
-                    AlertDialog.Builder(act).setTitle(I18n.tr("Cannot move")).setMessage(problem)
+                    com.jellyarr.app.ui.ThemedAlert(act).setTitle(I18n.tr("Cannot move")).setMessage(problem)
                         .setPositiveButton(I18n.tr("OK"), null).show()
                     return@setPositiveButton
                 }
@@ -572,7 +572,7 @@ class MediaLibrariesView(private val act: Activity) {
         current.setPadding(0, dp(6), 0, 0)
         box.addView(current)
         val cancel = AtomicBoolean(false)
-        val dlg = AlertDialog.Builder(act)
+        val dlg = com.jellyarr.app.ui.ThemedAlert(act)
             .setTitle(I18n.tr("Moving media"))
             .setView(box)
             .setCancelable(false)
@@ -618,7 +618,7 @@ class MediaLibrariesView(private val act: Activity) {
             act.runOnUiThread {
                 if (dead()) return@runOnUiThread
                 try { dlg.dismiss() } catch (ignored: Throwable) {}
-                AlertDialog.Builder(act)
+                com.jellyarr.app.ui.ThemedAlert(act)
                     .setTitle(I18n.tr(if (r.ok()) "Move finished" else "Move incomplete"))
                     .setMessage(report.toString())
                     .setPositiveButton(I18n.tr("OK"), null)

@@ -238,10 +238,9 @@ class LibraryTabView(activity: Activity) : PageScreen<Context>(
         val summary = if (level == 0 && all.isNotEmpty()) {
             val user = JellyfinLibraryClient.currentUserName()
             val unwatched = all.count { !it.played }
-            Block.Summary(R.drawable.ic_service_jellyfin, ltr(all.size.toString()),
+            Block.Summary(0, F.tf(if (movies) "{0} movies" else "{0} series", all.size),
                 if (movies) F.tf("{0} not watched", ltr(unwatched.toString())) else null,
-                F.joinDot(F.tf(if (movies) "{0} movies" else "{0} series", all.size),
-                    if (user.isNullOrEmpty()) "Jellyfin" else F.tf("Signed in as {0}", user)))
+                if (user.isNullOrEmpty()) "Jellyfin" else user)
         } else null
 
         val toolbar = if (level == 0) Toolbar(if (movies) "Search movies" else "Search series", query, { query = it; renderBrowse() },

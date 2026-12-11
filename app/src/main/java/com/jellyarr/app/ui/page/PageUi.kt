@@ -80,6 +80,7 @@ import com.jellyarr.app.ui.design.SheetRow
 import com.jellyarr.app.ui.design.SheetTitle
 import com.jellyarr.app.ui.design.StatusDot
 import com.jellyarr.app.ui.design.SummaryCard
+import com.jellyarr.app.ui.design.SearchToggle
 import com.jellyarr.app.ui.design.collapseHost
 import com.jellyarr.app.ui.design.collapsing
 import com.jellyarr.app.ui.design.jxShape
@@ -111,14 +112,16 @@ private fun PageBody(s: PageScreen<*>) {
         page.summary?.let { SummaryCard(it.icon, it.value, it.second, tr(it.caption)) }
         val tb = page.toolbar
         val showSections = back == null && sections.size > 1
+        // The search field stays hidden until the search button is tapped (or a search is in progress).
+        var searchOpen by remember(s, s.section) { mutableStateOf(false) }
         if (showSections || tb != null) {
             Column(Modifier.collapsing(collapse)) {
-                if (showSections) {
-                    if (page.summary != null) Spacer(Modifier.height(12.dp))
-                    FilterBar(sections.map { tr(it) }, s.section, { s.pickSection(it) })
-                }
-                if (tb != null) {
-                    if (page.summary != null || showSections) Spacer(Modifier.height(12.dp))
+                if (page.summary != null) Spacer(Modifier.height(10.dp))
+                if (tb != null && !tb.collapsible) {
+                    if (showSections) {
+                        FilterBar(sections.map { tr(it) }, s.section, { s.pickSection(it) })
+                        Spacer(Modifier.height(10.dp))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SearchField(tb.query, tb.onQuery, tr(tb.hint), Modifier.weight(1f), tb.onSubmit)
                         tb.icons.forEach {
@@ -129,6 +132,48 @@ private fun PageBody(s: PageScreen<*>) {
                     if (tb.filters.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         FilterBar(tb.filters.map { tr(it) }, tb.filter, tb.onFilter)
+                    }
+                } else {
+                    val shown = tb != null && (searchOpen || tb.query.isNotEmpty())
+                    // One row: the sections (or the filters when there are no sections), then the screen's buttons.
+                    val filtersOnTop = !showSections && tb != null && tb.filters.isNotEmpty()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        when {
+                            showSections -> FilterBar(sections.map { tr(it) }, s.section, { s.pickSection(it) }, Modifier.weight(1f))
+                            filtersOnTop -> FilterBar(tb!!.filters.map { tr(it) }, tb.filter, tb.onFilter, Modifier.weight(1f))
+                            else -> Spacer(Modifier.weight(1f))
+                        }
+                        if (tb != null) {
+                            tb.icons.forEach {
+                                Spacer(Modifier.width(4.dp))
+                                RoundIconButton(it.icon, tr(it.label), it.onClick, selected = it.selected)
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            SearchToggle(shown) {
+                                if (shown) {
+                                    tb.onQuery("")
+                                    searchOpen = false
+                                } else searchOpen = true
+                            }
+                        }
+                    }
+                    if (tb != null) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = shown,
+                            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+                        ) {
+                            Column {
+                                Spacer(Modifier.height(10.dp))
+                                SearchField(tb.query, tb.onQuery, tr(tb.hint), Modifier.fillMaxWidth(), tb.onSubmit,
+                                    autoFocus = searchOpen && tb.query.isEmpty(),
+                                    onClose = { tb.onQuery(""); searchOpen = false })
+                            }
+                        }
+                        if (tb.filters.isNotEmpty() && !filtersOnTop) {
+                            Spacer(Modifier.height(10.dp))
+                            FilterBar(tb.filters.map { tr(it) }, tb.filter, tb.onFilter)
+                        }
                     }
                 }
             }

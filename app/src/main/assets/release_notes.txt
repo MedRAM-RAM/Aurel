@@ -1,5 +1,13 @@
-What's new in 4.68.0
+What's new in 4.70.0
 
-- New logo: a house holding two server units, in the app's launcher icon, notifications, quick-settings tile, widget and TV banner. Android 13 themed icons use it too.
-- New default look, "Jellyarr": the logo's deep indigo background with a violet accent, in dark, light and AMOLED. It is now the default and what Settings > Appearance > Reset returns to.
-- Control room and Navy are still in Settings > Appearance > Style, and the earlier amber accent is still there as "Signal". A look you picked before is kept.
+- Appearance, reworked: a theme change now rebuilds every screen behind a short cross-fade, so the new colour reaches all of the app, including screens that were not open. Before, some parts kept the old colour (violet after picking amber, for example).
+- The background, cards and lines now take the hue of the accent you pick, so no violet is left with another colour. With the Jellyarr violet it is still the logo's indigo.
+- Sliders, text fields, chips, sheets and dialogs no longer fall back to the default Material purple.
+- AMOLED is fully black: background, cards, bottom bar, sheets and dialogs. Only lines and inner boxes keep a trace of colour.
+- Styles are now clearly different, each with a preview: Jellyarr (tinted ground, outlined cards), Tonal (replaces Navy: filled tinted cards, almost no borders) and Control room (neutral graphite, hairlines).
+- Accent colours are round circles in a grid, with the chosen name under them.
+- Bottom bar: icons only (long-press for the name), and a third look, Island: a compact bar in the middle. Its corners follow the corner setting.
+- The Menu button's three lines fold smoothly into an X when the radial menu opens, and back when it closes.
+- Library, Sonarr, Radarr, Prowlarr, Transmission and Downloads: the search box stays hidden until you tap the search button, and the summary at the top is a single line. The Jellyfin badge on the Library summary is gone.
+- Home: new Settings > Appearance > Home services. Layout: Balanced (rows always fill the width: 5 services = 3 + 2), Grid, Compact or List. Order: Default, Running first, A–Z, or Custom with up / down buttons.
+- System dialogs (confirmations, pickers) and the bug report window follow the theme.
