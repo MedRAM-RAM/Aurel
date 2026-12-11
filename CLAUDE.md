@@ -64,6 +64,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Service screens (`ui/page/PageScreen` + `PageUi`): the summary is one line; the search field opens from a search button
   (`Toolbar.collapsible = false` keeps it always visible, e.g. Prowlarr search). Home tiles: `ui/home/ServiceTiles`
   (layout and order from Settings > Appearance > Home services; keep `ServiceTilesTest` green).
+- No aria2: it was an experimental second torrent engine (4.59-4.70) and was removed in 4.71.0. Transmission is the only
+  download client; `LegacyCleanup.removeAria2` cleans old installs (binary, config, engine pref, Arr client). Do not bring an
+  engine switch back.
 - Installed services (start/stop/install/remove) live in Settings > Companion services (`ui/services/ServicesTab.kt`,
   shown full page by `SettingsTab`), not in the Media tab.
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep

@@ -297,7 +297,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val webPath = svc.manifest.webPath ?: "/"
         val out = ArrayList<Block>()
 
-        if (installed && running && id != "aria2") {
+        if (installed && running) {
             out.add(Block.Buttons(listOf(Act("Web UI", PillStyle.PRIMARY) { sheet.dismiss(); openWeb(svc) })))
         }
         out.add(Block.Item(F.tr(st.text), tag = Tag(st.text, st.color), icon = ServiceLooks.iconRes(id)))

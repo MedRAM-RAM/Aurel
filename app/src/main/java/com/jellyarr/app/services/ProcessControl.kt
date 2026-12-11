@@ -88,8 +88,7 @@ internal class PortReclaimer(private val mgr: MediaServiceManager) {
         "radarr" to listOf("Radarr.dll", "radarr"),
         "sonarr" to listOf("Sonarr.dll", "sonarr"),
         "prowlarr" to listOf("Prowlarr.dll", "prowlarr"),
-        "transmission" to listOf("transmission-daemon"),
-        "aria2" to listOf("aria2c")
+        "transmission" to listOf("transmission-daemon")
     )
 
     fun reclaim(port: Int, serviceId: String?): Boolean {

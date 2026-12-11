@@ -28,13 +28,13 @@ import com.jellyarr.app.settings.AboutSettings
 import com.jellyarr.app.settings.AddonsSettings
 import com.jellyarr.app.settings.AppearanceSettings
 import com.jellyarr.app.settings.AutomationSettings
-import com.jellyarr.app.settings.DownloadEngineSettings
 import com.jellyarr.app.settings.BackupSettings
 import com.jellyarr.app.settings.CacheCleaner
 import com.jellyarr.app.settings.GeneralSettings
 import com.jellyarr.app.settings.PermissionsSettings
 import com.jellyarr.app.settings.PresetsSettings
 import com.jellyarr.app.settings.SyncSettings
+import com.jellyarr.app.settings.TrackerSettings
 import com.jellyarr.app.settings.SecuritySettings
 import com.jellyarr.app.settings.SettingsKit
 import com.jellyarr.app.settings.StorageSettings
@@ -132,7 +132,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         row("General & Startup", "Auto-start, keep screen on, media stack", generalSection())
         row("Storage", "Jellyarr footprint and disk usage", storageSection())
         row("Automation", "Auto-recheck, Wi-Fi only", AutomationSettings(kit).build())
-        row("Download engine", "Transmission or aria2 (experimental), public trackers", DownloadEngineSettings(kit).build())
+        row("Trackers", "Public trackers added to every torrent", TrackerSettings(kit).build())
         row("Companion services", "Start, stop, install and remove Radarr, Sonarr, Prowlarr and Transmission", host.companionServicesView())
         val account = host.accountCard() as? com.jellyarr.app.ui.page.Block.Custom
         row("Sync", "Full sync of the services, automatic sync, unified account",

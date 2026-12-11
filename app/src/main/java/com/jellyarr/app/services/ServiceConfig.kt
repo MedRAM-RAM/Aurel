@@ -47,10 +47,6 @@ object ServiceConfig {
             sanitizeTransmission(ctx, File(TermuxConstants.TERMUX_HOME_DIR, ".config/transmission-daemon"))
             return
         }
-        if ("aria2".equals(serviceId, ignoreCase = true)) {
-            writeAria2Conf(ctx)
-            return
-        }
         val (baseName, port) = when {
             "radarr".equals(serviceId, ignoreCase = true) -> "Radarr" to 7878
             "sonarr".equals(serviceId, ignoreCase = true) -> "Sonarr" to 8989
@@ -335,38 +331,6 @@ object ServiceConfig {
         "  \"cache-size-mb\": 32,\n" +
         "  \"port-forwarding-enabled\": true\n" +
         "}\n"
-
-    /** aria2's config: RPC on 127.0.0.1 only, downloads into the same folder as Transmission, the shared tracker list. */
-    @JvmStatic
-    fun writeAria2Conf(ctx: Context) {
-        try {
-            val dir = File(TermuxConstants.TERMUX_HOME_DIR, ".config/aria2").apply { mkdirs() }
-            val downloads = MediaStorageManager.getInstance(ctx).transmissionDownloadsDir.apply { mkdirs() }
-            val session = File(dir, "aria2.session").apply { if (!exists()) createNewFile() }
-            val ca = File(TermuxConstants.TERMUX_PREFIX_DIR, "etc/tls/cert.pem")
-            val sb = StringBuilder()
-            sb.append("dir=").append(downloads.absolutePath).append('\n')
-            sb.append("enable-rpc=true\nrpc-listen-port=").append(Aria2Rpc.PORT).append("\nrpc-listen-all=false\nrpc-allow-origin-all=true\n")
-            sb.append("input-file=").append(session.absolutePath).append("\nsave-session=").append(session.absolutePath)
-            sb.append("\nsave-session-interval=30\nforce-save=true\n")
-            sb.append("dht-file-path=").append(File(dir, "dht.dat").absolutePath).append("\n")
-            sb.append("continue=true\nfile-allocation=none\nasync-dns=false\ndisable-ipv6=true\n")
-            val lim = DownloadEngine.limits(ctx).toAria2()
-            for (k in lim.keys()) sb.append(k).append('=').append(lim.getString(k)).append('\n')
-            sb.append("max-connection-per-server=8\nsplit=8\nmin-split-size=5M\n")
-            sb.append("bt-request-peer-speed-limit=2M\nbt-detach-seed-only=true\nrpc-save-upload-metadata=true\n")
-            sb.append("enable-dht=true\nenable-peer-exchange=true\nbt-enable-lpd=false\n")
-            sb.append("listen-port=51413-51420\ndht-listen-port=51413-51420\n")
-            sb.append("seed-time=0\nseed-ratio=0.0\n")
-            sb.append("bt-save-metadata=true\nbt-load-saved-metadata=true\nbt-tracker-connect-timeout=10\n")
-            sb.append("console-log-level=warn\nsummary-interval=0\n")
-            if (ca.exists()) sb.append("ca-certificate=").append(ca.absolutePath).append('\n')
-            sb.append("bt-tracker=").append(TrackerList.forAria2(ctx)).append('\n')
-            File(dir, "aria2.conf").writeText(sb.toString(), Charsets.UTF_8)
-        } catch (t: Throwable) {
-            Log.w(TAG, "aria2.conf failed: ${t.message}")
-        }
-    }
 
     @JvmStatic
     fun sanitizeTransmission(ctx: Context, configDir: File) {

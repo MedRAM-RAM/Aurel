@@ -89,9 +89,7 @@ internal fun ServiceQuickSheet(
             Spacer(Modifier.height(14.dp))
             val running = sv.state == 2 || sv.state == 1
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                // aria2 has no web page of its own: its downloads are in the Downloads tab
-                if (sv.id == "aria2") QuickIcon(R.drawable.ic_downloads, "Downloads", Jx.accent) { onAction(QuickAction.WEB) }
-                else QuickIcon(R.drawable.ic_open_in_browser, "Web UI", Jx.accent) { onAction(QuickAction.WEB) }
+                QuickIcon(R.drawable.ic_open_in_browser, "Web UI", Jx.accent) { onAction(QuickAction.WEB) }
                 if (running) QuickIcon(R.drawable.ic_stop, "Stop", Jx.bad) { onAction(QuickAction.STOP) }
                 else QuickIcon(R.drawable.ic_play, "Start", Jx.ok) { onAction(QuickAction.START) }
                 QuickIcon(R.drawable.ic_restart, "Restart", Jx.text2) { onAction(QuickAction.RESTART) }

@@ -34,7 +34,6 @@ object ServiceInstaller {
         "libSystem.Security.Cryptography.Native.OpenSsl.so",
     )
 
-    private val ARIA2_DEPS = listOf("libc++", "zlib", "c-ares", "openssl", "libiconv", "libandroid-glob", "libxml2", "aria2")
     private val TRANSMISSION_DEPS = listOf("libc++", "libpsl", "libidn2", "libevent", "miniupnpc", "natpmpc", "transmission")
 
     private val MINIMAL_RUNTIME_CONFIG = """
@@ -88,24 +87,6 @@ object ServiceInstaller {
         runCatching { Os.chmod(f.absolutePath, "755".toInt(8)) }
     }
 
-    /**
-     * Downloads whatever aria2 still misses (aria2c and the exact libraries it links: libxml2.so.16, libz.so.1, ...).
-     * Also called before each aria2 start, so an install made with an older, incomplete list repairs itself.
-     * Returns the packages it had to install.
-     */
-    @JvmStatic
-    @JvmOverloads
-    @Throws(Exception::class)
-    fun ensureAria2Libs(context: Context, progress: InstallProgress? = null): List<String> {
-        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
-        val missing = ARIA2_DEPS.filter { !TermuxPackages.isInstalled(it, prefix) }
-        for (dep in missing) {
-            checkCancel(progress)
-            TermuxPackages.install(context, dep, prefix, progress, "Installing aria2 ($dep)...")
-        }
-        return missing
-    }
-
     /** Installs one service on the calling (background) thread. */
     @JvmStatic
     @Throws(Exception::class)
@@ -124,14 +105,6 @@ object ServiceInstaller {
             executable(File(prefix, "bin/transmission-daemon"))
             msm.ensureServiceConfigSanitized("transmission")
             msm.autoWireStack(null)
-            svc.reconcileInstalledState()
-            return
-        }
-
-        if (id == "aria2") {
-            ensureAria2Libs(context, progress)
-            executable(File(prefix, "bin/aria2c"))
-            msm.ensureServiceConfigSanitized("aria2")
             svc.reconcileInstalledState()
             return
         }

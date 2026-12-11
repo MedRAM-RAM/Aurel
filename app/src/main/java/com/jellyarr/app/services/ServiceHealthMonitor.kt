@@ -45,8 +45,6 @@ class ServiceHealthMonitor @JvmOverloads constructor(
         if ("transmission".equals(serviceId, ignoreCase = true) && (statusCode == 409 || statusCode == 401)) {
             return true
         }
-        // aria2 answers a bodiless GET on its JSON-RPC path with 400: that is a running daemon.
-        if ("aria2".equals(serviceId, ignoreCase = true) && statusCode in 400..499) return true
         return false
     }
 

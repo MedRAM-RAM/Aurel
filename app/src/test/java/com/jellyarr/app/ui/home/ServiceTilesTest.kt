@@ -32,17 +32,17 @@ class ServiceTilesTest {
 
     private data class S(val id: String, val name: String, val on: Boolean)
 
-    private val items = listOf(S("jellyfin", "Jellyfin", true), S("sonarr", "Sonarr", false), S("radarr", "Radarr", true), S("aria2", "aria2", false))
+    private val items = listOf(S("jellyfin", "Jellyfin", true), S("sonarr", "Sonarr", false), S("radarr", "Radarr", true), S("prowlarr", "Prowlarr", false))
 
     private fun ids(mode: Int, custom: List<String> = emptyList()) =
         ServiceTiles.order(items, mode, custom, { it.id }, { it.name }, { it.on }).map { it.id }
 
     @Test
     fun ordering() {
-        assertEquals(listOf("jellyfin", "sonarr", "radarr", "aria2"), ids(ServiceTiles.ORDER_DEFAULT))
-        assertEquals(listOf("jellyfin", "radarr", "sonarr", "aria2"), ids(ServiceTiles.ORDER_RUNNING))
-        assertEquals(listOf("aria2", "jellyfin", "radarr", "sonarr"), ids(ServiceTiles.ORDER_NAME))
-        assertEquals(listOf("radarr", "aria2", "jellyfin", "sonarr"), ids(ServiceTiles.ORDER_CUSTOM, listOf("radarr", "aria2")))
+        assertEquals(listOf("jellyfin", "sonarr", "radarr", "prowlarr"), ids(ServiceTiles.ORDER_DEFAULT))
+        assertEquals(listOf("jellyfin", "radarr", "sonarr", "prowlarr"), ids(ServiceTiles.ORDER_RUNNING))
+        assertEquals(listOf("jellyfin", "prowlarr", "radarr", "sonarr"), ids(ServiceTiles.ORDER_NAME))
+        assertEquals(listOf("radarr", "prowlarr", "jellyfin", "sonarr"), ids(ServiceTiles.ORDER_CUSTOM, listOf("radarr", "prowlarr")))
     }
 
     @Test

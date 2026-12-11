@@ -8,8 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Public trackers added to every public torrent, for both engines (Transmission's `default-trackers`, aria2's
- * `bt-tracker`). The list is a fresh "best" list from the ngosang/trackerslist project (refreshed once a day, only
+ * Public trackers added to every public torrent (Transmission's `default-trackers`). The list is a fresh "best" list from the ngosang/trackerslist project (refreshed once a day, only
  * trackers that answered its checks) merged with a built-in list, which is the fallback when the phone is offline.
  */
 object TrackerList {
@@ -168,8 +167,4 @@ object TrackerList {
     /** Transmission's `default-trackers` value: one URL per line. */
     @JvmStatic
     fun forTransmissionSettings(ctx: Context): String = current(ctx).joinToString("\n")
-
-    /** aria2's `bt-tracker` value: comma separated. */
-    @JvmStatic
-    fun forAria2(ctx: Context): String = current(ctx).joinToString(",")
 }
