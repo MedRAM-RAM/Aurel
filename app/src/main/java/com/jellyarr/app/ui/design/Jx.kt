@@ -77,30 +77,48 @@ fun jxShapes(): Shapes = Shapes(
 
 fun tr(s: String): String = I18n.tr(s) ?: s
 
+/**
+ * Every Material 3 colour role taken from [AppTheme]. Roles left unset fall back to Material's baseline purple
+ * (secondary, tertiary, surfaceTint, the highest surface container...), which showed up as violet on sliders,
+ * text fields, chips and sheets whatever accent was chosen, so all of them are set here.
+ */
+fun jxColorScheme(): androidx.compose.material3.ColorScheme {
+    val c = { v: Int -> Color(v) }
+    val accent = AppTheme.accent()
+    val onAccent = AppTheme.onAccent()
+    val soft = AppTheme.accentContainer()
+    val onSoft = AppTheme.onAccentContainer()
+    val bg = AppTheme.bg()
+    val card = AppTheme.card()
+    val inner = AppTheme.inner()
+    val raised = AppTheme.mix(inner, AppTheme.outline(), 0.5f)
+    val text = AppTheme.text()
+    val text2 = AppTheme.textSecondary()
+    val danger = AppTheme.danger()
+    val dangerSoft = AppTheme.dangerContainer()
+    val base = if (AppTheme.isDark()) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = c(accent), onPrimary = c(onAccent), primaryContainer = c(soft), onPrimaryContainer = c(onSoft),
+        inversePrimary = c(accent),
+        secondary = c(accent), onSecondary = c(onAccent), secondaryContainer = c(soft), onSecondaryContainer = c(onSoft),
+        tertiary = c(accent), onTertiary = c(onAccent), tertiaryContainer = c(soft), onTertiaryContainer = c(onSoft),
+        background = c(bg), onBackground = c(text), surface = c(bg), onSurface = c(text),
+        surfaceVariant = c(card), onSurfaceVariant = c(text2), surfaceTint = c(bg),
+        inverseSurface = c(text), inverseOnSurface = c(bg),
+        error = c(danger), onError = c(AppTheme.onDanger()), errorContainer = c(dangerSoft), onErrorContainer = c(danger),
+        outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), scrim = Color.Black,
+        surfaceBright = c(inner), surfaceDim = c(bg),
+        surfaceContainerLowest = c(bg), surfaceContainerLow = c(card), surfaceContainer = c(card),
+        surfaceContainerHigh = c(inner), surfaceContainerHighest = c(raised),
+    )
+}
+
 /** Material 3 colours taken from [AppTheme], so Compose screens match the View screens. */
 @Composable
 fun JxTheme(content: @Composable () -> Unit) {
     val themeVersion = com.jellyarr.app.Retheme.version.intValue
     androidx.compose.runtime.key(themeVersion) {
-    val c = { v: Int -> Color(v) }
-    val scheme = if (AppTheme.isDark()) darkColorScheme(
-        primary = c(AppTheme.accent()), onPrimary = c(AppTheme.onAccent()),
-        primaryContainer = c(AppTheme.accentContainer()), onPrimaryContainer = c(AppTheme.onAccentContainer()),
-        secondaryContainer = c(AppTheme.accentContainer()), onSecondaryContainer = c(AppTheme.onAccentContainer()),
-        background = c(AppTheme.bg()), surface = c(AppTheme.bg()), onBackground = c(AppTheme.text()), onSurface = c(AppTheme.text()),
-        surfaceVariant = c(AppTheme.card()), surfaceContainer = c(AppTheme.card()), surfaceContainerHigh = c(AppTheme.inner()),
-        surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
-        outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
-    ) else lightColorScheme(
-        primary = c(AppTheme.accent()), onPrimary = c(AppTheme.onAccent()),
-        primaryContainer = c(AppTheme.accentContainer()), onPrimaryContainer = c(AppTheme.onAccentContainer()),
-        secondaryContainer = c(AppTheme.accentContainer()), onSecondaryContainer = c(AppTheme.onAccentContainer()),
-        background = c(AppTheme.bg()), surface = c(AppTheme.bg()), onBackground = c(AppTheme.text()), onSurface = c(AppTheme.text()),
-        surfaceVariant = c(AppTheme.card()), surfaceContainer = c(AppTheme.card()), surfaceContainerHigh = c(AppTheme.inner()),
-        surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
-        outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
-    )
-    MaterialTheme(colorScheme = scheme, shapes = jxShapes(), content = content)
+        MaterialTheme(colorScheme = jxColorScheme(), shapes = jxShapes(), content = content)
     }
 }
 

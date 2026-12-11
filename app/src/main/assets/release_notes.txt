@@ -1,5 +1,13 @@
-What's new in 4.69.0
+What's new in 4.70.0
 
-- New menu: the side drawer is replaced by a radial menu. Tap Menu in the bottom bar and the screens fan out around it as icons: Jellyfin, Sonarr, Radarr, Prowlarr and Transmission with a dot that is green while the service runs, then Media, Activity and Notifications. Screens already in the bottom bar are not repeated. Long-press an icon to see its name.
-- Settings > Appearance > Bottom bar: choose Floating (the rounded card) or Line, a flat bar along the bottom edge with a small glowing mark over the open screen.
-- The side swipe that opened the old drawer is gone, so sideways gestures inside screens are no longer intercepted.
+- Appearance, reworked: a theme change now rebuilds every screen behind a short cross-fade, so the new colour reaches all of the app, including screens that were not open. Before, some parts kept the old colour (violet after picking amber, for example).
+- The background, cards and lines now take the hue of the accent you pick, so no violet is left with another colour. With the Jellyarr violet it is still the logo's indigo.
+- Sliders, text fields, chips, sheets and dialogs no longer fall back to the default Material purple.
+- AMOLED is fully black: background, cards, bottom bar, sheets and dialogs. Only lines and inner boxes keep a trace of colour.
+- Styles are now clearly different, each with a preview: Jellyarr (tinted ground, outlined cards), Tonal (replaces Navy: filled tinted cards, almost no borders) and Control room (neutral graphite, hairlines).
+- Accent colours are round circles in a grid, with the chosen name under them.
+- Bottom bar: icons only (long-press for the name), and a third look, Island: a compact bar in the middle. Its corners follow the corner setting.
+- The Menu button's three lines fold smoothly into an X when the radial menu opens, and back when it closes.
+- Library, Sonarr, Radarr, Prowlarr, Transmission and Downloads: the search box stays hidden until you tap the search button, and the summary at the top is a single line. The Jellyfin badge on the Library summary is gone.
+- Home: new Settings > Appearance > Home services. Layout: Balanced (rows always fill the width: 5 services = 3 + 2), Grid, Compact or List. Order: Default, Running first, A–Z, or Custom with up / down buttons.
+- System dialogs (confirmations, pickers) and the bug report window follow the theme.

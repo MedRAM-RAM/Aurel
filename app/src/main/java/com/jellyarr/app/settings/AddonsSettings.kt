@@ -269,7 +269,7 @@ class AddonsSettings(private val kit: SettingsKit, private val restartJellyfin: 
             go()
             return
         }
-        AlertDialog.Builder(act).setMessage(confirm)
+        com.jellyarr.app.ui.ThemedAlert(act).setMessage(confirm)
             .setPositiveButton(a.optString("label")) { _, _ -> go() }
             .setNegativeButton(I18n.tr("Cancel"), null).show()
     }

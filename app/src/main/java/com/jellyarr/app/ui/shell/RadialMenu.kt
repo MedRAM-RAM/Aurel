@@ -34,6 +34,8 @@ class RadialMenu(private val act: Activity, private val host: Host) {
         fun isMediaStackEnabled(): Boolean
         /** The bottom bar's Menu item, where the menu opens from (null: the bottom-start corner). */
         fun menuAnchor(): View?
+        /** The menu opened or closed (the bar's menu icon morphs to an X and back). */
+        fun onMenuOpenChanged(open: Boolean) {}
     }
 
     private class Item(val tab: Int, val icon: Int, val label: String, val logo: Boolean, val serviceId: String?)
@@ -42,6 +44,7 @@ class RadialMenu(private val act: Activity, private val host: Host) {
 
     private var overlay: FrameLayout? = null
     private var closeButton: FrameLayout? = null
+    private var closeIcon: MenuMorphDrawable? = null
     private var bubble: TextView? = null
     private val itemViews = ArrayList<Pair<Item, FrameLayout>>()
     private var inner = emptyList<Item>()
@@ -140,9 +143,10 @@ class RadialMenu(private val act: Activity, private val host: Host) {
         }
         f.setOnClickListener { close() }
         val x = ImageView(act)
-        x.setImageResource(R.drawable.ic_close)
-        x.setColorFilter(AppTheme.onAccent())
-        f.addView(x, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        val m = MenuMorphDrawable(dp(2).toFloat(), AppTheme.textSecondary(), AppTheme.onAccent())
+        closeIcon = m
+        x.setImageDrawable(m)
+        f.addView(x, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
         return f
     }
 
@@ -215,9 +219,16 @@ class RadialMenu(private val act: Activity, private val host: Host) {
         val (cx, cy) = center(o)
         val inward = if (cx < o.width / 2f) 1f else -1f
         val half = dp(ITEM_DP) / 2f
-        place(closeButton!!, cx - half, cy - half)
-        closeButton!!.rotation = -90f
-        closeButton!!.animate().rotation(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
+        val cb = closeButton!!
+        place(cb, cx - half, cy - half)
+        // The menu icon becomes the X: the bars fold into a cross while the accent circle grows under them.
+        cb.background?.alpha = 255
+        cb.scaleX = 0.55f
+        cb.scaleY = 0.55f
+        cb.animate().scaleX(1f).scaleY(1f).setDuration(300).setInterpolator(OvershootInterpolator(1.6f)).start()
+        closeIcon?.progress = 0f
+        closeIcon?.animateTo(true, 320)
+        host.onMenuOpenChanged(true)
 
         var order = 0
         fun arc(list: List<Item>, radiusDp: Int, from: Float, to: Float) {
@@ -261,7 +272,9 @@ class RadialMenu(private val act: Activity, private val host: Host) {
                 .scaleX(0.3f).scaleY(0.3f).alpha(0f).setStartDelay(0).setDuration(160)
                 .setInterpolator(DecelerateInterpolator()).start()
         }
-        closeButton?.animate()?.rotation(-90f)?.setDuration(160)?.start()
+        closeButton?.animate()?.scaleX(0.55f)?.scaleY(0.55f)?.setDuration(200)?.start()
+        closeIcon?.animateTo(false, 220)
+        host.onMenuOpenChanged(false)
         o.animate().alpha(0f).setDuration(180).withEndAction { if (!isOpen) o.visibility = View.GONE }.start()
     }
 

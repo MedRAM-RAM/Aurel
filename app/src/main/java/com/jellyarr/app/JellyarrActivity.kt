@@ -235,6 +235,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         resetBanner().start()
 
         setContentView(I18n.attach(buildMainPixelShell()))
+        ThemeSwitch.reveal(this)
         screens().schedulePrebuild()
         // Native in-app Cloudflare solver (headless WebView on port 8191)
         NativeFlareSolver.getInstance().init(this)
@@ -251,7 +252,10 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             activeTab = savedInstanceState.getInt("activeTab", 0)
             updateBottomNavSelection()
             renderActiveTab()
-            savedInstanceState.getString("settingsSection")?.let { openSettingsSectionByName(it) }
+            savedInstanceState.getString("settingsSection")?.let {
+                openSettingsSectionByName(it)
+                settingsTab?.detailScrollY = savedInstanceState.getInt("settingsScroll", 0)
+            }
         }
 
         // Auto-start the server on app launch only if enabled in preferences; first run sets the runtime up
@@ -435,6 +439,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         super.onSaveInstanceState(outState)
         outState.putInt("activeTab", activeTab)
         settingsTab?.openName?.let { outState.putString("settingsSection", it) }
+        settingsTab?.let { outState.putInt("settingsScroll", it.detailScrollY) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -508,7 +513,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         bars.isAppearanceLightNavigationBars = !AppTheme.isDark()
 
         window.statusBarColor = AppTheme.bg()
-        window.navigationBarColor = if (AppTheme.getNavStyle(this) == AppTheme.NAV_LINE) AppTheme.bg() else AppTheme.card()
+        window.navigationBarColor = AppTheme.bg()
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout!!) { _, insets ->
             val statusBarInset = insets.getInsets(WindowInsetsCompat.Type.statusBars())
@@ -1024,6 +1029,9 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun activeTab(): Int = this@JellyarrActivity.activeTab
         override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
         override fun menuAnchor(): View? = if (bottomNavLayout == null) null else bottomNav().menuItem()
+        override fun onMenuOpenChanged(open: Boolean) {
+            if (bottomNavLayout != null) bottomNav().setMenuOpen(open)
+        }
     }).also { radialMenu = it }
 
     /** Screens reached from the menu (the Menu item of the bottom bar is highlighted for them). */
@@ -1162,19 +1170,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
      */
     private fun restartForTheme() {
         themeRestarting = true
-        AppTheme.applyNightMode()
-        val root = rootLayout
-        if (root != null && Retheme.applyTo(root)) {
-            val bars = WindowInsetsControllerCompat(window, window.decorView)
-            bars.isAppearanceLightStatusBars = !AppTheme.isDark()
-            bars.isAppearanceLightNavigationBars = !AppTheme.isDark()
-            window.statusBarColor = AppTheme.bg()
-            window.navigationBarColor = if (AppTheme.getNavStyle(this) == AppTheme.NAV_LINE) AppTheme.bg() else AppTheme.card()
-            root.postDelayed({ themeRestarting = false }, 800)
-            return
-        }
-        recreate()
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        ThemeSwitch.restart(this)
     }
 
     private var themeRestarting = false
