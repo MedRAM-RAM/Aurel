@@ -75,6 +75,7 @@ import com.jellyarr.app.ui.design.PillButton
 import com.jellyarr.app.ui.design.PillStyle
 import com.jellyarr.app.ui.design.RoundIconButton
 import com.jellyarr.app.ui.design.SearchField
+import com.jellyarr.app.ui.design.SearchToggle
 import com.jellyarr.app.ui.design.SheetRow
 import com.jellyarr.app.ui.design.SheetTitle
 import com.jellyarr.app.ui.design.SummaryCard
@@ -293,6 +294,7 @@ private fun metaLine(i: DownloadItem): String {
 internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsView.Actions, queueRequest: Int) {
     var filter by remember { mutableStateOf(DFilter.ALL) }
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var queueSheet by remember { mutableStateOf(false) }
     LaunchedEffect(queueRequest) { if (queueRequest > 0) queueSheet = true }
     val collapse = rememberCollapseState()
@@ -314,14 +316,27 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
         SummaryCard(R.drawable.ic_downloads, ltr("↓ " + F.speed(totals.down)), ltr("↑ " + F.speed(totals.up)),
             "${totals.active} " + tr("active") + " · ${totals.queued} " + tr("in queue") + " · ${totals.paused} " + tr("paused"))
         Spacer(Modifier.height(10.dp))
-        EngineSwitch(s.engine, s.switching) { confirmEngine = it }
+        val searchShown = searchOpen || query.isNotEmpty()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { EngineSwitch(s.engine, s.switching) { confirmEngine = it } }
+            Spacer(Modifier.width(4.dp))
+            SearchToggle(searchShown) {
+                if (searchShown) { query = ""; searchOpen = false } else searchOpen = true
+            }
+            RoundIconButton(R.drawable.ic_add, tr("Add download"), onAdd)
+        }
         // The search field and the filters slide away while the list scrolls down and return when it scrolls up.
         Column(Modifier.collapsing(collapse)) {
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SearchField(query, { query = it }, tr("Search downloads"), Modifier.weight(1f))
-                Spacer(Modifier.width(4.dp))
-                RoundIconButton(R.drawable.ic_add, tr("Add download"), onAdd)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = searchShown,
+                enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+            ) {
+                Column {
+                    Spacer(Modifier.height(10.dp))
+                    SearchField(query, { query = it }, tr("Search downloads"), Modifier.fillMaxWidth(),
+                        autoFocus = searchOpen && query.isEmpty(), onClose = { query = ""; searchOpen = false })
+                }
             }
             Spacer(Modifier.height(10.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

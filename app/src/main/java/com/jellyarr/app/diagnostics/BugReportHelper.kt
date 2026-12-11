@@ -1,5 +1,6 @@
 package com.jellyarr.app.diagnostics
 
+import com.jellyarr.app.AppTheme
 import android.app.Activity
 import android.app.Dialog
 import android.content.ClipData
@@ -243,8 +244,8 @@ object BugReportHelper {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(18))
             val bg = GradientDrawable().apply {
-                setColor(Color.BLACK)
-                setStroke(dp(1), Color.parseColor("#27272A"))
+                setColor(AppTheme.card())
+                setStroke(dp(1), AppTheme.outline())
                 cornerRadius = dp(14).toFloat()
             }
             background = bg
@@ -254,7 +255,7 @@ object BugReportHelper {
             text = "REPORT A BUG"
             textSize = 14f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(AppTheme.text())
         }
         root.addView(titleTv)
 
@@ -262,13 +263,13 @@ object BugReportHelper {
             text = "Automatic device diagnostic detection"
             textSize = 10.5f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#A1A1AA"))
+            setTextColor(AppTheme.textMuted())
             setPadding(0, dp(2), 0, 0)
         }
         root.addView(subTv)
 
         val divider = View(activity).apply {
-            setBackgroundColor(Color.parseColor("#18181B"))
+            setBackgroundColor(AppTheme.outline())
             val lp = LinearLayout.LayoutParams(-1, dp(1)).apply {
                 topMargin = dp(10)
                 bottomMargin = dp(10)
@@ -289,7 +290,7 @@ object BugReportHelper {
         val noticeTv = TextView(activity).apply {
             text = "Technical hardware and software specifications have been detected to assist debugging. No personal identifiers (IMEI, accounts, phone numbers, or credentials) are collected."
             textSize = 11.5f
-            setTextColor(Color.parseColor("#D4D4D8"))
+            setTextColor(AppTheme.textSecondary())
             setLineSpacing(dp(2).toFloat(), 1.15f)
         }
         contentBox.addView(noticeTv)
@@ -298,8 +299,8 @@ object BugReportHelper {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
             val cardBg = GradientDrawable().apply {
-                setColor(Color.parseColor("#090A0D"))
-                setStroke(dp(1), Color.parseColor("#1F242C"))
+                setColor(AppTheme.inner())
+                setStroke(dp(1), AppTheme.outline())
                 cornerRadius = dp(8).toFloat()
             }
             background = cardBg
@@ -320,7 +321,7 @@ object BugReportHelper {
             }
             textSize = 11f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(AppTheme.accent())
             setLineSpacing(dp(2).toFloat(), 1.15f)
         }
         specsCard.addView(specsText)
@@ -334,7 +335,7 @@ object BugReportHelper {
                 "Review the detected parameters. Tap [COPY REPORT] to copy the diagnostic report, or tap [OPEN GITHUB] to pre-fill the issue in your browser."
             }
             textSize = 10.5f
-            setTextColor(if (isLongLog) Color.parseColor("#F59E0B") else Color.parseColor("#71717A"))
+            setTextColor(if (isLongLog) AppTheme.warning() else AppTheme.textMuted())
             setPadding(0, dp(2), 0, dp(4))
             setLineSpacing(dp(1).toFloat(), 1.15f)
         }
@@ -368,19 +369,19 @@ object BugReportHelper {
             }
         }
 
-        val btnCancel = createPixelBtn("CANCEL", Color.parseColor("#18191E"), Color.parseColor("#A1A1AA")).apply {
+        val btnCancel = createPixelBtn("CANCEL", AppTheme.inner(), AppTheme.textSecondary()).apply {
             setOnClickListener { dialog.dismiss() }
         }
         btnRow.addView(btnCancel, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(8) })
 
-        val btnCopy = createPixelBtn("COPY REPORT", Color.parseColor("#27272A"), Color.WHITE).apply {
+        val btnCopy = createPixelBtn("COPY REPORT", AppTheme.inner(), AppTheme.text()).apply {
             setOnClickListener {
                 copyReportToClipboard(activity, fullReport)
             }
         }
         btnRow.addView(btnCopy, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(8) })
 
-        val btnOpen = createPixelBtn("OPEN GITHUB", Color.parseColor("#0EA5E9"), Color.WHITE).apply {
+        val btnOpen = createPixelBtn("OPEN GITHUB", AppTheme.accent(), AppTheme.onAccent()).apply {
             setOnClickListener {
                 dialog.dismiss()
                 // Copy full report to clipboard upon confirming report action so long logs can be pasted
@@ -425,8 +426,8 @@ object BugReportHelper {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(18))
             val bg = GradientDrawable().apply {
-                setColor(Color.BLACK)
-                setStroke(dp(1), Color.parseColor("#DC2626"))
+                setColor(AppTheme.card())
+                setStroke(dp(1), AppTheme.danger())
                 cornerRadius = dp(14).toFloat()
             }
             background = bg
@@ -436,14 +437,14 @@ object BugReportHelper {
             text = "COULD NOT LAUNCH BROWSER"
             textSize = 13.5f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(Color.parseColor("#EF4444"))
+            setTextColor(AppTheme.danger())
         }
         root.addView(titleTv)
 
         val msgTv = TextView(activity).apply {
             text = "No compatible web browser was detected on this device. The complete formatted bug report with device diagnostics has been copied to your clipboard.\n\nYou can manually paste it on GitHub:\nhttps://github.com/MedRAM-RAM/Jellyarr/issues"
             textSize = 11f
-            setTextColor(Color.parseColor("#D4D4D8"))
+            setTextColor(AppTheme.textSecondary())
             setPadding(0, dp(8), 0, dp(12))
             setLineSpacing(dp(2).toFloat(), 1.15f)
         }
@@ -458,9 +459,9 @@ object BugReportHelper {
             text = "COPY AGAIN"
             textSize = 10f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(AppTheme.text())
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#27272A"))
+                setColor(AppTheme.inner())
                 cornerRadius = dp(8).toFloat()
             }
             setOnClickListener {
@@ -473,9 +474,9 @@ object BugReportHelper {
             text = "DISMISS"
             textSize = 10f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(AppTheme.textSecondary())
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#18191E"))
+                setColor(AppTheme.inner())
                 cornerRadius = dp(8).toFloat()
             }
             setOnClickListener { errDialog.dismiss() }

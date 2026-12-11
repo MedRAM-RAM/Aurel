@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -71,8 +72,23 @@ fun RoundIconButton(res: Int, label: String, onClick: () -> Unit, tint: Color = 
     ) { Glyph(res, if (selected) Jx.onAccentSoft else tint, 22.dp, label) }
 }
 
+/**
+ * The search box. [autoFocus]: take the focus (and the keyboard) when it appears. [onClose]: the X is always
+ * shown and closes the search (it opened from a search button); without it the X only clears the text.
+ */
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, onSubmit: (() -> Unit)? = null) {
+fun SearchField(
+    value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, onSubmit: (() -> Unit)? = null,
+    autoFocus: Boolean = false, onClose: (() -> Unit)? = null,
+) {
+    val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    if (autoFocus) {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+    }
     Row(
         modifier.height(48.dp).clip(jxShape(12)).background(Jx.inner).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -84,46 +100,50 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
                 textStyle = TextStyle(color = Jx.text, fontSize = 14.sp),
-                cursorBrush = SolidColor(Jx.accent), modifier = Modifier.fillMaxWidth(),
+                cursorBrush = SolidColor(Jx.accent),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 keyboardOptions = KeyboardOptions(imeAction = if (onSubmit != null) ImeAction.Search else ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit?.invoke() }),
             )
         }
-        if (value.isNotEmpty()) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_close, Jx.muted, 18.dp, tr("Clear"))
+        if (value.isNotEmpty() || onClose != null) {
+            val close = if (onClose != null) ({ keyboard?.hide(); onClose() }) else ({ onChange("") })
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = close), contentAlignment = Alignment.Center) {
+                Glyph(R.drawable.ic_close, Jx.muted, 18.dp, tr(if (onClose != null) "Close search" else "Clear"))
             }
         }
     }
 }
 
-/** Round icon, a large monospace figure (with an optional second one) and a caption: the top card of a screen. */
+/**
+ * The strip at the top of a screen: the main figure, an optional second one and a caption, on one line so the list
+ * below gets the room. ([icon] is kept for the callers and not drawn.)
+ */
 @Composable
-fun SummaryCard(icon: Int, value: String, second: String?, caption: String) {
-    // icon 0: no round icon and a smaller card
-    val small = icon == 0
-    JxCard(padding = if (small) 10.dp else 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!small) {
-                Box(Modifier.size(52.dp).clip(CircleShape).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
-                    Glyph(icon, Jx.onAccentSoft, 26.dp)
-                }
-                Spacer(Modifier.width(14.dp))
+fun SummaryCard(@Suppress("UNUSED_PARAMETER") icon: Int, value: String, second: String?, caption: String) {
+    JxCard(padding = 0.dp) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(value, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (!second.isNullOrEmpty()) {
+                Spacer(Modifier.width(10.dp))
+                Text(second, color = Jx.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            Column(Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(value, color = Jx.text, fontSize = if (small) 16.sp else 18.sp, fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!second.isNullOrEmpty()) Text(second, color = Jx.text2, fontSize = 18.sp, fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (caption.isNotEmpty()) {
-                    Spacer(Modifier.height(2.dp))
-                    Caption(caption)
-                }
+            if (caption.isNotEmpty()) {
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(3.dp).clip(CircleShape).background(Jx.muted))
+                Spacer(Modifier.width(10.dp))
+                Text(caption, color = Jx.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
             }
         }
     }
+}
+
+/** The round search button that opens a [SearchField]; [open] shows it highlighted. */
+@Composable
+fun SearchToggle(open: Boolean, onToggle: () -> Unit) {
+    RoundIconButton(R.drawable.ic_search, tr(if (open) "Close search" else "Search"), onToggle, selected = open)
 }
 
 /** The joined segmented bar of the Downloads screen; scrolls sideways when the labels do not fit. */

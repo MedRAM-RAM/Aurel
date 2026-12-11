@@ -31,6 +31,8 @@ class Toolbar(
     val filter: Int = 0,
     val onFilter: (Int) -> Unit = {},
     val onSubmit: (() -> Unit)? = null,
+    /** false: the search field is the screen's main control and always shows; true: a search button opens it. */
+    val collapsible: Boolean = true,
 )
 
 /** A pill button. [key] names it for the busy spinner while its job runs ([PageScreen.action]). */

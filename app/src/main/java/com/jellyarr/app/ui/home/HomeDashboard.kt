@@ -86,6 +86,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         /** Radarr / Sonarr downloads that finished but wait for an import. */
         val pendingImports: Int = 0,
         val loaded: Boolean = false,
+        /** One of [ServiceTiles] LAYOUT_*. */
+        val tileLayout: Int = ServiceTiles.LAYOUT_BALANCED,
     )
 
     private var snapshot by mutableStateOf(Snapshot())
@@ -207,7 +209,9 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         }
         val perf = try { stats.sample() } catch (_: Throwable) { PerfSample() }
         val running = services.filter { it.state == 2 }.map { it.id }.toSet()
-        return Snapshot(used, total, services, downloads, perf, waitingImports(running), true)
+        val ordered = ServiceTiles.order(services, ServiceTiles.orderMode(act), ServiceTiles.custom(act),
+            { it.id }, { it.name }, { it.state == 2 })
+        return Snapshot(used, total, ordered, downloads, perf, waitingImports(running), true, ServiceTiles.layout(act))
     }
 
     @Volatile private var waitingCount = 0
@@ -285,7 +289,7 @@ private fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
             }
         }
         SectionLabel(tr("Services"))
-        ServiceGrid(s.services, host)
+        ServiceGrid(s.services, s.tileLayout, host)
     }
 }
 
@@ -392,31 +396,87 @@ private fun DownloadsBar(d: DownloadTotals, onClick: () -> Unit) {
 }
 
 /**
- * Service tiles: three equal columns, every tile the same fixed size whatever the count, so a short last row keeps
- * the same tile shape and lines up with the rows above.
+ * Service tiles in the layout chosen in Settings > Appearance ([ServiceTiles]): rows that fill the width whatever
+ * the count, a fixed three-column grid, two columns of short tiles, or a list.
  */
 @Composable
-private fun ServiceGrid(services: List<HomeDashboard.Service>, host: HomeDashboard.Host) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        services.chunked(3).forEach { row ->
+private fun ServiceGrid(services: List<HomeDashboard.Service>, layout: Int, host: HomeDashboard.Host) {
+    val rows = ServiceTiles.rows(services.size, layout)
+    val gap = if (layout == ServiceTiles.LAYOUT_LIST) 6.dp else 8.dp
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        var from = 0
+        rows.forEach { n ->
+            val row = services.subList(from, from + n)
+            from += n
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { sv ->
                     val open = { if (sv.id == HomeDashboard.STREMIO_TILE) host.openAddons() else host.openService(sv.id) }
-                    JxCard(Modifier.weight(1f).height(84.dp), padding = 10.dp, onClick = open) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.weight(1f))
-                            StatusDot(if (sv.status != null) Jx.accent else stateColor(sv.state))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Text(sv.name, color = Jx.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
-                        Text(tr(sv.status ?: stateText(sv.state)), color = if (sv.status != null) Jx.accent else Jx.muted,
-                            fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val m = Modifier.weight(1f)
+                    when (layout) {
+                        ServiceTiles.LAYOUT_COMPACT -> CompactTile(sv, m, open)
+                        ServiceTiles.LAYOUT_LIST -> ListTile(sv, m, open)
+                        else -> Tile(sv, m, wide = n < 3 && layout == ServiceTiles.LAYOUT_BALANCED, open = open)
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                if (layout == ServiceTiles.LAYOUT_GRID) repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
+}
+
+private fun tileStatusColor(sv: HomeDashboard.Service): Color = if (sv.status != null) Jx.accent else stateColor(sv.state)
+
+private fun tileStatus(sv: HomeDashboard.Service): String = tr(sv.status ?: stateText(sv.state))
+
+@Composable
+private fun Tile(sv: HomeDashboard.Service, modifier: Modifier, wide: Boolean, open: () -> Unit) {
+    JxCard(modifier.height(84.dp), padding = 10.dp, onClick = open) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(if (wide) 24.dp else 20.dp))
+            Spacer(Modifier.weight(1f))
+            StatusDot(tileStatusColor(sv))
+        }
+        Spacer(Modifier.weight(1f))
+        Text(sv.name, color = Jx.text, fontSize = if (wide) 14.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        val status = if (wide && sv.detail.isNotEmpty()) tileStatus(sv) + " · " + sv.detail else tileStatus(sv)
+        Text(status, color = if (sv.status != null) Jx.accent else Jx.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun CompactTile(sv: HomeDashboard.Service, modifier: Modifier, open: () -> Unit) {
+    JxCard(modifier.height(58.dp), padding = 0.dp, onClick = open) {
+        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(sv.name, color = Jx.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tileStatus(sv), color = if (sv.status != null) Jx.accent else Jx.muted, fontSize = 11.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+            StatusDot(tileStatusColor(sv))
+        }
+    }
+}
+
+@Composable
+private fun ListTile(sv: HomeDashboard.Service, modifier: Modifier, open: () -> Unit) {
+    JxCard(modifier.height(60.dp), padding = 0.dp, onClick = open) {
+        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(sv.name, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (sv.detail.isNotEmpty()) {
+                Text(sv.detail, color = Jx.muted, fontSize = 11.sp, fontFamily = Mono, maxLines = 1)
+                Spacer(Modifier.width(10.dp))
+            }
+            StatusDot(tileStatusColor(sv))
+            Spacer(Modifier.width(6.dp))
+            Text(tileStatus(sv), color = if (sv.status != null) Jx.accent else Jx.text2, fontSize = 12.sp, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            Text("›", color = Jx.muted, fontSize = 20.sp)
         }
     }
 }

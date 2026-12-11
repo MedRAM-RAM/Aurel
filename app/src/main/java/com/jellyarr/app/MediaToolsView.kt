@@ -297,7 +297,7 @@ class MediaToolsView(private val act: Activity) {
         }
 
         private fun confirmOrganize() {
-            AlertDialog.Builder(act)
+            com.jellyarr.app.ui.ThemedAlert(act)
                 .setTitle(I18n.tr("Rename files"))
                 .setMessage(I18n.tr("Rename every existing file and folder to the current naming format? Files stay where they are; only their names change."))
                 .setPositiveButton(I18n.tr("Rename")) { _, _ ->

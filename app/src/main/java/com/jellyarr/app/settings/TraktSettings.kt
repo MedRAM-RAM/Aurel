@@ -229,13 +229,14 @@ class TraktSettings(private val kit: SettingsKit) {
         body.setPadding(dp(20), dp(12), dp(20), 0)
         body.addView(UiKit.body(act, I18n.tr("Allow the app on Trakt, copy the code it shows and paste it here.")))
         body.addView(code)
-        val dlg = AlertDialog.Builder(act)
+        val dlg = com.jellyarr.app.ui.ThemedAlert(act)
             .setTitle(I18n.tr("Connect to Trakt"))
             .setView(body)
             .setPositiveButton(I18n.tr("CONNECT"), null)
             .setNegativeButton(I18n.tr("CANCEL"), null)
             .create()
         dlg.setOnShowListener {
+            com.jellyarr.app.ui.ThemedAlert.paint(dlg)
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val typed = code.text.toString()
                 kit.runBg {
@@ -264,7 +265,7 @@ class TraktSettings(private val kit: SettingsKit) {
         var cur = current
         row.setOnClickListener {
             val labels = choices.map { I18n.tr(it[1]) }.toTypedArray()
-            AlertDialog.Builder(act).setTitle(I18n.tr(title))
+            com.jellyarr.app.ui.ThemedAlert(act).setTitle(I18n.tr(title))
                 .setSingleChoiceItems(labels, choices.indexOfFirst { it[0] == cur }) { d, which ->
                     cur = choices[which][0]
                     value.text = labels[which]
@@ -437,7 +438,7 @@ class TraktSettings(private val kit: SettingsKit) {
                         val labels = ls.map { x ->
                             if (liked) x[0] + " · @" + x[1] else x[0] + if (x[2].isEmpty()) "" else " · " + I18n.tr(x[2])
                         }.toTypedArray()
-                        AlertDialog.Builder(act).setTitle(I18n.tr("CHOOSE THE LIST"))
+                        com.jellyarr.app.ui.ThemedAlert(act).setTitle(I18n.tr("CHOOSE THE LIST"))
                             .setItems(labels) { _, which ->
                                 val x = ls[which]
                                 w.set("list_name", x[0])
@@ -509,7 +510,7 @@ class TraktSettings(private val kit: SettingsKit) {
         tv.setOnClickListener {
             val labels = tags.map { it[1] }.toTypedArray()
             val checked = BooleanArray(tags.size) { selected(tags[it][0]) }
-            AlertDialog.Builder(act).setTitle(I18n.tr("Tags"))
+            com.jellyarr.app.ui.ThemedAlert(act).setTitle(I18n.tr("Tags"))
                 .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
                 .setPositiveButton(I18n.tr("OK")) { _, _ ->
                     val a = JSONArray()
