@@ -58,11 +58,11 @@ In accordance with Section 6 of the GNU General Public License v3.0 (*Conveying 
 - **Source:** <https://github.com/termux/termux-app>
 - **Notice:** Jellyarr incorporates modified components from the Termux project for POSIX process management and terminal session handling. Termux is a trademark of its respective authors.
 
-### Fishbowl (upstream project)
-- **Copyright:** (c) Sujal Achari and Fishbowl contributors
+### Upstream project (original copyright notice)
+- **Copyright:** (c) Sujal Achari and contributors
 - **License:** GNU General Public License v3.0 (GPLv3)
 - **Source:** <https://github.com/Suz41/Fishbowl>
-- **Notice:** Jellyarr began as a derivative of Fishbowl and has since evolved into an independent project. The original copyright and license notices are retained.
+- **Notice:** Parts of Jellyarr derive from this GPLv3 project. The original copyright and license notices are retained as the license requires.
 
 ### Terminal Emulator for Android
 - **Copyright:** (c) 2011–2016 Jack Palevich

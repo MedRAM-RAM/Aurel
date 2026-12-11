@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Your phone becomes the whole home cinema: library, search, downloads and streaming, managed from one screen.</b><br>
-  <i>Jellyfin, Radarr, Sonarr, Prowlarr, Transmission and a Stremio addon, set up and kept in sync for you.</i>
+  <i>Jellyfin, Radarr, Sonarr, Prowlarr, Transmission (or aria2) and a Stremio addon, set up and kept in sync for you.</i>
 </p>
 
 <p align="center">
@@ -23,11 +23,11 @@ runs the full stack natively, without root, containers or a cloud account, then 
 
 - **Set up in minutes, not evenings.** One account for every service, ready-made indexers and quality profiles,
   and a single **FULL SYNC** that wires downloads, indexers, API keys and folders together.
-- **Run it all from the app.** Native screens for Radarr, Sonarr, Prowlarr and Transmission, file naming and
-  organizing, storage across drives, backups and automation. No web dashboards to juggle.
+- **Run it all from the app.** Native screens for Radarr, Sonarr, Prowlarr, Transmission and your Jellyfin library,
+  a Discover screen to find and add titles, storage across drives, backups and automation. No web dashboards to juggle.
 - **Watch anywhere at home.** Jellyfin for every device, plus a built-in Stremio addon for Stremio and Nuvio:
   your library with direct play, and subtitles that are checked and synced automatically. Just copy the addon URL; nothing to configure on a router or a domain.
-- **Arabic and English**, right-to-left done properly, Material 3 themes.
+- **Arabic and English**, right-to-left done properly, and a theme you can really change: styles, accent colours, AMOLED black.
 
 ## Services
 
@@ -37,57 +37,88 @@ runs the full stack natively, without root, containers or a cloud account, then 
 | **Sonarr** | `8989` | TV shows: monitoring, search, import and renaming |
 | **Radarr** | `7878` | Movies: monitoring, search, import and renaming |
 | **Prowlarr** | `9696` | Indexer manager, synced to Sonarr and Radarr |
-| **Transmission** | `9091` | BitTorrent download client |
+| **Transmission** | `9091` | BitTorrent download client (switchable to **aria2** from the Downloads tab) |
 | **Jellyarr addon** *(optional)* | `7070` | Stremio addon for Stremio and Nuvio on your home network (built into the app) |
 
 All services listen on the phone and on your local network only.
 
 ## Features
 
+### Everyday use
 - **One app, one account.** A single username and password for Jellyfin, Sonarr, Radarr, Prowlarr and
-  Transmission, kept in sync from the Media tab (**SYNC ACCOUNTS**, next to FULL SYNC and SETUP PRESETS). With an account set, the web interfaces always ask for it, so
-  signing out really signs out.
-- **Built-in clients.** Full Sonarr, Radarr, Prowlarr and Transmission screens inside the app (library, add,
-  interactive search, calendar, queue, history, wanted, system), plus a Jellyfin library browser.
+  Transmission, kept in sync from **Settings › Sync** (next to FULL SYNC and SETUP PRESETS). With an account set, the
+  web interfaces always ask for it, so signing out really signs out.
+- **Discover.** Browse and search movies and series, see whether a title is already in your library or wanted, and add it to
+  Radarr or Sonarr in one tap. For a series you choose which episodes to monitor: everything, latest season, future
+  episodes, missing, the first season or seasons you pick.
+- **Downloads.** One list for everything that is downloading, with pause / start all, selection, limits and an engine
+  switch between Transmission and aria2 that carries your downloads, limits and trackers over. Radarr and Sonarr
+  download into their own folders by label and import the finished files themselves.
+- **Built-in clients.** Full Sonarr, Radarr, Prowlarr and Transmission screens (library, add, interactive search,
+  calendar, queue, history, wanted, system) and a Jellyfin library browser. Every screen has the same one-line summary and
+  a search button that opens the search box only when you need it.
+- **Home dashboard.** CPU, memory, temperature, network and storage at a glance, every unfinished download in one bar,
+  and a tile per service. Tap a tile for its address and quick actions (web page, start / stop, restart, logs, details).
+- **Radial menu.** Tap **Menu** in the bottom bar and the screens fan out as icons (the three bars fold into an X): the
+  services with a dot that is green while they run, Media, Activity and Notifications. Long-press an icon for its name.
+
+### Set-up and management
 - **FULL SYNC.** One tap connects everything: download folders, Transmission as the download client,
   Prowlarr indexers pushed to Sonarr/Radarr, API keys and existing media.
 - **Setup presets.** Ready-made Prowlarr indexers (public, grouped by general / movies / TV / anime, each tested when
   added) and Radarr/Sonarr quality profiles with sensible size limits (*Saver 720p*, *Balanced 1080p*, *High 4K*),
   plus smart filters that block CAM, 3D and hardcoded-subtitle releases. Pick what you want in one screen
-  (Media tab › **SETUP PRESETS**); re-applying updates what Jellyarr created and never touches your own profiles.
+  (Settings › **Setup presets**); re-applying updates what Jellyarr created and never touches your own profiles.
+- **Manual import.** Media › **Import** is Radarr's and Sonarr's own manual import: pick a folder, choose the movie or
+  series and episodes for each file, and copy or move them in. Finished downloads are otherwise imported by Radarr and
+  Sonarr, never by the app.
 - **Media storage.** Movies and TV libraries as Jellyfin sees them, with their folders, sizes and the drive
   they live on. Move a library folder to another path or another drive; Jellyfin, Radarr and Sonarr are
   updated automatically.
-- **File management.** Radarr and Sonarr naming and import options in one place, *Organize* (rename every file to
-  the current format) and import from a folder with Move or Copy.
-- **Stremio addon.** Built into the app (Settings › Stremio & Nuvio; OPEN IN NUVIO hands the address to Nuvio). Add its URL to Stremio, or to any
-  app that takes Stremio addons, and you get your Jellyfin library with direct play and subtitles from Jellyfin,
-  SubDL, Wyzie, SubSource, OpenSubtitles.com (your own keys), OpenSubtitles V3 and any other Stremio subtitle addon
-  (shown in turn so no source fills the list), in the languages you pick,
-  with the ones that match the playing file first (old Arabic/Hebrew/Cyrillic files are converted to UTF-8).
+- **Companion services.** Install, start, stop and remove Sonarr, Radarr, Prowlarr, Transmission and aria2 from
+  Settings › **Companion services**.
+- **Trakt.** Use your own Trakt app to sync watched history and send Trakt lists to Radarr and Sonarr.
+- **Automation and recovery.** Transmission auto-cleanup and auto-recheck, automatic missing-episode search, Wi-Fi-only mode.
+  When the internet comes back after an outage, the services that were running are checked and restarted if they stay
+  broken, so downloads resume without you opening the app.
+- **Updates in the app.** Stable and beta channels, fast parallel download that resumes, install from the notification.
+- **Backup & restore** of every service configuration and database.
+
+### Appearance (Settings › Appearance)
+- **Styles:** *Jellyarr* (a deep ground tinted with your accent, outlined cards), *Tonal* (filled, tinted cards, almost no
+  borders) and *Control room* (neutral graphite). Each has a preview, and every one follows the accent you pick, so no
+  leftover colour from another accent.
+- **Modes:** System, Light, Dark and **AMOLED**, which is pure black for the background, cards, bars and dialogs.
+- **Accent:** ten round colour swatches and, on Android 12+, dynamic colours from your wallpaper. Plus corners
+  (sharp / soft / round) and a high-contrast option.
+- **Bottom bar:** icons only, in three looks: *Floating* card, flat *Line* with a glowing mark, or a compact *Island*.
+- **Home services:** lay the service tiles out as *Balanced* (rows that always fill the width, 5 services = 3 + 2), *Grid*,
+  *Compact* or *List*, ordered by default, running first, A–Z or your own order.
+- **Arabic and English**, full right-to-left layout. **Home screen widgets** and a quick-settings tile.
+
+### Streaming and subtitles
+- **Stremio addon.** Installed from Settings › **Addons** (it is downloaded from
+  [jellyarr-addons](https://github.com/MedRAM-RAM/jellyarr-addons) and kept up to date). Add its URL to Stremio, or to
+  any app that takes Stremio addons (OPEN IN NUVIO hands the address to Nuvio), and you get your Jellyfin library with
+  direct play, plus subtitles from Jellyfin, SubDL, Wyzie, SubSource, OpenSubtitles.com (your own keys), OpenSubtitles V3
+  and any other Stremio subtitle addon (shown in turn so no source fills the list), in the languages you pick, with the
+  ones that match the playing file first (old Arabic/Hebrew/Cyrillic files are converted to UTF-8). Titles that are not
+  in your library are shown by their own addons; ours only adds subtitles to them.
   **Automatic subtitle sync:** the best subtitles of each language are downloaded while the list is built and checked
   (really the right script, then timing against something known to fit the video: a subtitle that matched the file's
-  hash, or a text track of the library file). A clearly out-of-sync subtitle is
-  shifted (offset, 23.976/24/25/30 fps conversions, one cut point) and anything doubtful is left untouched. Each
-  subtitle's `title` (shown by Nuvio and other players) says the source, the fit percentage and what was done.
-  Options: subtitles per language, how many to check, time limit, minimum fit, apply/check-only/off, hearing-impaired
-  handling, per-source switches. Works with Stremio and Nuvio.
-  Everything (video, subtitles, posters, torrents) is served through the addon's single port, and Jellyfin's key
-  never appears in a URL. It works on your home network: the device that plays must be on the same Wi-Fi as the
-  phone. No tunnel, account or domain is needed.
+  hash, or a text track of the library file). A clearly out-of-sync subtitle is shifted (offset, 23.976/24/25/30 fps
+  conversions, one cut point) and anything doubtful is left untouched. Each subtitle's `title` (shown by Nuvio and other
+  players) says the source, the fit percentage and what was done. Jellyfin's key never appears in a URL.
+  It works on your home network: the device that plays must be on the same Wi-Fi as the phone. No tunnel, account or
+  domain is needed.
 - **Subtitles inside Jellyfin.** A small Jellyfin plugin, *Jellyarr Subtitles* (`jellyfin-plugin/`, built in CI; its
   structure follows [subbuzz](https://github.com/josdion/subbuzz) by josdion, GPLv3), adds a Jellyarr source to Jellyfin's own
   *Search for subtitles*. It asks the app on the same phone, so Jellyfin gets the same sources, ranking and sync as the
-  Stremio addon. The app installs and updates it by itself and manages it from Settings › Stremio & Nuvio.
-- **Automation.** Transmission auto-cleanup and auto-recheck, automatic missing-episode search, Wi-Fi-only mode.
-- **Updates in the app.** Stable and beta channels, background download, install from the notification.
-- **Backup & restore** of every service configuration and database.
-- **Arabic and English**, full right-to-left layout, Material 3 themes including AMOLED black and dynamic colours.
-- **Home screen widgets** and a quick-settings tile.
+  Stremio addon. The app installs and updates it by itself and manages it from Settings › Addons.
 
 ## Setup presets
 
-**SETUP PRESETS** (Media tab) applies a curated configuration to Prowlarr, Radarr and Sonarr. The services must be
+**Setup presets** (Settings) applies a curated configuration to Prowlarr, Radarr and Sonarr. The services must be
 installed and running.
 
 | Profile | Qualities |
@@ -131,8 +162,9 @@ You are responsible for what you download; check the laws that apply to you.
    - **Unrestricted battery usage**, so Android does not stop the server in the background.
 3. Open Jellyarr and wait for the first-run setup (the runtime is unpacked once).
 4. Create the unified account when asked, then tap **START SERVER**.
-5. Install the companion services from the **Media** tab and tap **FULL SYNC**.
-6. Optional: tap **SETUP PRESETS** to add indexers and a quality profile (see *Setup presets* below).
+5. Install the companion services from Settings › **Companion services** and tap **FULL SYNC**.
+6. Optional: open **Setup presets** to add indexers and a quality profile (see *Setup presets* above), and Settings ›
+   **Addons** for the Stremio addon and the Jellyfin subtitles plugin.
 
 Jellyfin is then available at `http://<phone-ip>:8096` from any device on your network.
 
@@ -142,12 +174,12 @@ Jellyfin is then available at `http://<phone-ip>:8096` from any device on your n
 /storage/emulated/0/JellyarrMedia/
 ├── Movies/      Radarr and Jellyfin movies
 ├── TV/          Sonarr and Jellyfin TV shows
-├── Downloads/   Transmission download staging
+├── Downloads/   download staging (one folder per Radarr / Sonarr label)
 └── Backups/     configuration and database backups
 ```
 
 Folders on an SD card or USB drive can be added as library paths and media can be moved between drives from
-**Media › Media storage**.
+**Media › Libraries**.
 
 ## Building from source
 
@@ -172,9 +204,11 @@ Termux, Microsoft or Google.
 
 ## Credits
 
-- Based on [Fishbowl](https://github.com/Suz41/Fishbowl) by Sujal Achari (GPLv3) · Developed by MedRAM.
+- Developed by MedRAM.
 - [Jellyfin](https://jellyfin.org), [Sonarr, Radarr and Prowlarr](https://wiki.servarr.com),
-  [Transmission](https://transmissionbt.com), [Termux](https://termux.dev) and [.NET](https://dotnet.microsoft.com).
+  [Transmission](https://transmissionbt.com), [aria2](https://aria2.github.io), [Termux](https://termux.dev) and
+  [.NET](https://dotnet.microsoft.com). The full list, with the licenses we must carry, is in
+  [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## License
 
