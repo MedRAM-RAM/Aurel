@@ -236,7 +236,7 @@ class SettingsKit(@JvmField val act: Activity) {
             setPadding(dp(18), dp(10), dp(18), dp(10))
         }
         val sv = ScrollView(act).apply { addView(tv) }
-        AlertDialog.Builder(act).setTitle(title).setView(sv).setPositiveButton(I18n.tr("OK"), null).show()
+        com.jellyarr.app.ui.ThemedAlert(act).setTitle(title).setView(sv).setPositiveButton(I18n.tr("OK"), null).show()
     }
 
 

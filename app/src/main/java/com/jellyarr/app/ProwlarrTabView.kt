@@ -593,7 +593,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
                         renderSearch()
                     }
                 }),
-            filters = CAT_NAMES, filter = searchCat,
+            filters = CAT_NAMES, filter = searchCat, collapsible = false,
             onFilter = {
                 searchCat = it
                 if (searchQuery.isNotBlank()) runSearch() else renderSearch()

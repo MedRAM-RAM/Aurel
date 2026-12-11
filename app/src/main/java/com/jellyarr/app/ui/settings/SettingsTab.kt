@@ -92,6 +92,13 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     var openName: String? = null
         private set
 
+    /** Scroll position of the open section, kept across a theme rebuild. */
+    var detailScrollY: Int
+        get() = detailScroll?.scrollY ?: 0
+        set(v) {
+            detailScroll?.let { sc -> sc.post { sc.scrollTo(0, v) } }
+        }
+
     private var storage: StorageSettings? = null
     private var addons: AddonsSettings? = null
     private var trakt: TraktSettings? = null

@@ -72,8 +72,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -142,25 +140,7 @@ class DiscoverView(private val act: Activity) {
 private fun DiscoverTheme(content: @Composable () -> Unit) {
     val themeVersion = com.jellyarr.app.Retheme.version.intValue
     androidx.compose.runtime.key(themeVersion) {
-    val dark = AppTheme.isDark()
-    val c = { v: Int -> Color(v) }
-    val scheme = if (dark) darkColorScheme(
-        primary = c(AppTheme.accent()), onPrimary = c(AppTheme.onAccent()),
-        primaryContainer = c(AppTheme.accentContainer()), onPrimaryContainer = c(AppTheme.onAccentContainer()),
-        secondaryContainer = c(AppTheme.accentContainer()), onSecondaryContainer = c(AppTheme.onAccentContainer()),
-        background = c(AppTheme.bg()), surface = c(AppTheme.bg()), onBackground = c(AppTheme.text()), onSurface = c(AppTheme.text()),
-        surfaceVariant = c(AppTheme.card()), surfaceContainer = c(AppTheme.card()), surfaceContainerHigh = c(AppTheme.inner()),
-        surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
-        outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
-    ) else lightColorScheme(
-        primary = c(AppTheme.accent()), onPrimary = c(AppTheme.onAccent()),
-        primaryContainer = c(AppTheme.accentContainer()), onPrimaryContainer = c(AppTheme.onAccentContainer()),
-        secondaryContainer = c(AppTheme.accentContainer()), onSecondaryContainer = c(AppTheme.onAccentContainer()),
-        background = c(AppTheme.bg()), surface = c(AppTheme.bg()), onBackground = c(AppTheme.text()), onSurface = c(AppTheme.text()),
-        surfaceVariant = c(AppTheme.card()), surfaceContainer = c(AppTheme.card()), surfaceContainerHigh = c(AppTheme.inner()),
-        surfaceContainerLow = c(AppTheme.card()), onSurfaceVariant = c(AppTheme.textSecondary()),
-        outline = c(AppTheme.outlineStrong()), outlineVariant = c(AppTheme.outline()), error = c(AppTheme.danger()),
-    )
+    val scheme = com.jellyarr.app.ui.design.jxColorScheme()
     MaterialTheme(colorScheme = scheme, shapes = com.jellyarr.app.ui.design.jxShapes(), content = content)
     }
 }
