@@ -50,6 +50,35 @@ internal class LegacyCleanup(private val ctx: Context, private val mgr: MediaSer
         }
     }
 
+    /**
+     * aria2 (an experimental alternative to Transmission) is gone. On phones that had it: stop it, delete its binary,
+     * config and session, forget the engine choice, drop its client from Radarr / Sonarr and make sure Transmission
+     * is the download client and is running.
+     */
+    fun removeAria2() {
+        try {
+            if (done.getBoolean("aria2_removed", false)) return
+            val bin = File(TermuxConstants.TERMUX_PREFIX_DIR, "bin/aria2c")
+            val cfg = File(TermuxConstants.TERMUX_HOME_DIR, ".config/aria2")
+            val engine = ctx.getSharedPreferences("jellyarr_download_engine", Context.MODE_PRIVATE)
+            val usedAria2 = engine.getString("engine", "transmission") == "aria2" || bin.exists() || cfg.exists()
+            mgr.recordServiceActive("aria2", false)
+            if (bin.exists() || cfg.exists()) mgr.killProcessByPattern("aria2c")
+            if (bin.exists() && !bin.delete()) Log.w(TAG, "could not delete $bin")
+            cfg.deleteRecursively()
+            engine.edit().clear().apply()
+            if (usedAria2) {
+                mgr.recordServiceActive("transmission", true)
+                mgr.startService("transmission")
+            }
+            done.edit().putBoolean("aria2_removed", true).apply()
+            // Radarr / Sonarr: the stale Aria2 client is deleted and Transmission linked on the next sync.
+            if (usedAria2) mgr.autoWireStack(null, null)
+        } catch (t: Throwable) {
+            Log.w(TAG, "aria2 cleanup: " + t.message)
+        }
+    }
+
     private companion object {
         const val TAG = "LegacyCleanup"
     }

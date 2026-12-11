@@ -923,11 +923,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun selectTab(tab: Int) = this@JellyarrActivity.selectTab(tab)
         override fun openImport() = openMediaImport()
         override fun serviceAction(id: String, action: String) {
-            // logs and details are sheets of the Services tab: show that tab first
-            if (id == "aria2" && action == com.jellyarr.app.ui.home.QuickAction.WEB) {
-                selectTab(com.jellyarr.app.ui.shell.RadialMenu.TAB_DOWNLOADS)
-                return
-            }
             // logs and details are sheets of Settings > Companion services: open that page first
             if (action == com.jellyarr.app.ui.home.QuickAction.LOGS || action == com.jellyarr.app.ui.home.QuickAction.DETAILS) {
                 openSettingsSectionByName("Companion services")

@@ -27,7 +27,7 @@ object ServiceTiles {
     /** Every tile Home can show, in the default order, with its name. */
     @JvmField val KNOWN = listOf(
         "jellyfin" to "Jellyfin", "sonarr" to "Sonarr", "radarr" to "Radarr", "prowlarr" to "Prowlarr",
-        "transmission" to "Transmission", "aria2" to "aria2", "stremio" to "Stremio",
+        "transmission" to "Transmission", "stremio" to "Stremio",
     )
 
     private const val PREFS = "fishbowl_settings"

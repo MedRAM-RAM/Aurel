@@ -1,10 +1,10 @@
-<p align="center"><img src="art/jellyarr_logo_v11-1_dark.svg" width="112" alt="Jellyarr logo" /></p>
+<p align="center"><img src="art/logo/jellyarr_logo.svg" width="112" alt="Jellyarr logo" /></p>
 
 <h1 align="center">Jellyarr</h1>
 
 <p align="center">
   <b>Your phone becomes the whole home cinema: library, search, downloads and streaming, managed from one screen.</b><br>
-  <i>Jellyfin, Radarr, Sonarr, Prowlarr, Transmission (or aria2) and a Stremio addon, set up and kept in sync for you.</i>
+  <i>Jellyfin, Radarr, Sonarr, Prowlarr, Transmission and a Stremio addon, set up and kept in sync for you.</i>
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ runs the full stack natively, without root, containers or a cloud account, then 
 | **Sonarr** | `8989` | TV shows: monitoring, search, import and renaming |
 | **Radarr** | `7878` | Movies: monitoring, search, import and renaming |
 | **Prowlarr** | `9696` | Indexer manager, synced to Sonarr and Radarr |
-| **Transmission** | `9091` | BitTorrent download client (switchable to **aria2** from the Downloads tab) |
+| **Transmission** | `9091` | BitTorrent download client |
 | **Jellyarr addon** *(optional)* | `7070` | Stremio addon for Stremio and Nuvio on your home network (built into the app) |
 
 All services listen on the phone and on your local network only.
@@ -51,8 +51,7 @@ All services listen on the phone and on your local network only.
 - **Discover.** Browse and search movies and series, see whether a title is already in your library or wanted, and add it to
   Radarr or Sonarr in one tap. For a series you choose which episodes to monitor: everything, latest season, future
   episodes, missing, the first season or seasons you pick.
-- **Downloads.** One list for everything that is downloading, with pause / start all, selection, limits and an engine
-  switch between Transmission and aria2 that carries your downloads, limits and trackers over. Radarr and Sonarr
+- **Downloads.** One list for everything that is downloading, with pause / start all, selection and limits. Radarr and Sonarr
   download into their own folders by label and import the finished files themselves.
 - **Built-in clients.** Full Sonarr, Radarr, Prowlarr and Transmission screens (library, add, interactive search,
   calendar, queue, history, wanted, system) and a Jellyfin library browser. Every screen has the same one-line summary and
@@ -75,7 +74,7 @@ All services listen on the phone and on your local network only.
 - **Media storage.** Movies and TV libraries as Jellyfin sees them, with their folders, sizes and the drive
   they live on. Move a library folder to another path or another drive; Jellyfin, Radarr and Sonarr are
   updated automatically.
-- **Companion services.** Install, start, stop and remove Sonarr, Radarr, Prowlarr, Transmission and aria2 from
+- **Companion services.** Install, start, stop and remove Sonarr, Radarr, Prowlarr and Transmission from
   Settings › **Companion services**.
 - **Trakt.** Use your own Trakt app to sync watched history and send Trakt lists to Radarr and Sonarr.
 - **Automation and recovery.** Transmission auto-cleanup and auto-recheck, automatic missing-episode search, Wi-Fi-only mode.
@@ -206,7 +205,7 @@ Termux, Microsoft or Google.
 
 - Developed by MedRAM.
 - [Jellyfin](https://jellyfin.org), [Sonarr, Radarr and Prowlarr](https://wiki.servarr.com),
-  [Transmission](https://transmissionbt.com), [aria2](https://aria2.github.io), [Termux](https://termux.dev) and
+  [Transmission](https://transmissionbt.com), [Termux](https://termux.dev) and
   [.NET](https://dotnet.microsoft.com). The full list, with the licenses we must carry, is in
   [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 

@@ -63,9 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jellyarr.app.I18n
 import com.jellyarr.app.MediaStorageManager
-import com.jellyarr.app.services.Aria2Downloads
-import com.jellyarr.app.services.DownloadEngine
-import com.jellyarr.app.services.EngineSwitcher
 import com.jellyarr.app.ui.F
 import com.jellyarr.app.ui.design.Caption
 import com.jellyarr.app.ui.design.Jx
@@ -112,10 +109,6 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         val items: List<DownloadItem> = emptyList(),
         val loaded: Boolean = false,
         val offline: Boolean = false,
-        /** DownloadEngine.TRANSMISSION or DownloadEngine.ARIA2. */
-        val engine: String = DownloadEngine.TRANSMISSION,
-        /** Progress of an engine switch, or null when none is running. */
-        val switching: String? = null,
     )
 
     /** What the screen can ask for; implemented below so the composables stay stateless. */
@@ -136,11 +129,6 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         val openImport: () -> Unit,
         val pauseIds: (List<Int>) -> Unit,
         val resumeIds: (List<Int>) -> Unit,
-        val switchEngine: (String) -> Unit,
-        /** aria2 only: add a magnet or link / change the shared limits. */
-        val addLink: (String) -> Unit,
-        val saveLimits: (DownloadEngine.Limits) -> Unit,
-        val currentLimits: () -> DownloadEngine.Limits,
     )
 
     private var state by mutableStateOf(State())
@@ -155,10 +143,7 @@ class DownloadsView(private val act: Activity, private val host: Host) {
     @Volatile private var loading = false
 
     private val transmission = TransmissionBackend(act)
-    private val aria2 = Aria2Backend()
-    private fun engine() = DownloadEngine.get(act)
-    private fun api(): DownloadsBackend = if (engine() == DownloadEngine.ARIA2) aria2 else transmission
-    @Volatile private var switching: String? = null
+    private fun api(): DownloadsBackend = transmission
 
     private fun toast(msg: String) = Toast.makeText(act, I18n.tr(msg), Toast.LENGTH_SHORT).show()
 
@@ -175,47 +160,14 @@ class DownloadsView(private val act: Activity, private val host: Host) {
             if (ids.isEmpty()) toast("Nothing to clear.") else run("Cleared the finished downloads.") { a -> a.remove(ids, false) }
         },
         setSort = { s -> sort = s; prefs.edit().putString("sort", s.name).apply() },
-        details = { i -> if (api().hasTransmissionPages) host.openDetail(i.id) else toast("Not available with aria2.") },
+        details = { i -> host.openDetail(i.id) },
         add = { host.openAdd() },
         limits = { host.openLimits() },
-        history = { if (api().hasTransmissionPages) host.openHistory() else toast("Not available with aria2.") },
+        history = { host.openHistory() },
         openImport = { host.openImport() },
         pauseIds = { ids -> run("Paused.") { a -> a.stop(ids.toIntArray()) } },
         resumeIds = { ids -> run("Resumed.") { a -> a.start(ids.toIntArray()) } },
-        switchEngine = { target -> switchTo(target) },
-        addLink = { link ->
-            val dir = MediaStorageManager.getInstance(act).transmissionDownloadsDir.absolutePath
-            bg.execute {
-                val gid = Aria2Downloads.addUri(link.trim(), dir, false)
-                main.post { toast(if (gid != null) "Download added." else "aria2 did not accept the link."); refresh() }
-            }
-        },
-        saveLimits = { l ->
-            bg.execute {
-                val ok = runCatching { EngineSwitcher.applyLimits(act, engine(), l) }.isSuccess
-                main.post { toast(if (ok) "Limits saved." else "aria2 did not accept the command.") }
-            }
-        },
-        currentLimits = { DownloadEngine.limits(act) },
     )
-
-    private fun switchTo(target: String) {
-        if (switching != null || target == engine()) return
-        switching = I18n.tr("Preparing…")
-        state = State(state.items, state.loaded, state.offline, engine(), switching)
-        Thread {
-            val r = EngineSwitcher.switchTo(act, target) { msg ->
-                switching = I18n.tr(msg)
-                main.post { state = State(state.items, state.loaded, state.offline, engine(), switching) }
-            }
-            switching = null
-            main.post {
-                Toast.makeText(act, I18n.tr(r.message), Toast.LENGTH_LONG).show()
-                state = State(emptyList(), false, false, engine(), null)
-                refresh()
-            }
-        }.start()
-    }
 
     val view: ComposeView = ComposeView(act).apply {
         setContent { JxTheme { DownloadsScreen(state, sort, actions, queueRequest) } }
@@ -235,11 +187,10 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         if (loading) return
         loading = true
         bg.execute {
-            val e = engine()
             val next = try {
-                State(api().list(), loaded = true, engine = e, switching = switching)
+                State(api().list(), loaded = true)
             } catch (t: Throwable) {
-                State(if (state.engine == e) state.items else emptyList(), loaded = true, offline = true, engine = e, switching = switching)
+                State(state.items, loaded = true, offline = true)
             }
             main.post {
                 state = next
@@ -252,7 +203,7 @@ class DownloadsView(private val act: Activity, private val host: Host) {
         bg.execute {
             val err = try { job(api()); null } catch (t: Throwable) { t }
             main.post {
-                toast(if (err == null) ok else if (engine() == DownloadEngine.ARIA2) "aria2 did not accept the command." else "Transmission did not accept the command.")
+                toast(if (err == null) ok else "Transmission did not accept the command.")
                 refresh()
             }
         }
@@ -302,12 +253,8 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<Int>()) }
     val item = picked?.let { id -> s.items.firstOrNull { it.id == id } }
-    val isAria2 = s.engine == DownloadEngine.ARIA2
-    var confirmEngine by remember { mutableStateOf<String?>(null) }
-    var addDialog by remember { mutableStateOf(false) }
-    var limitsDialog by remember { mutableStateOf(false) }
-    val onAdd: () -> Unit = { if (isAria2) addDialog = true else a.add() }
-    val onLimits: () -> Unit = { if (isAria2) limitsDialog = true else a.limits() }
+    val onAdd: () -> Unit = { a.add() }
+    val onLimits: () -> Unit = { a.limits() }
     val shown = remember(s.items, filter, query, sort) { DownloadsModel.view(s.items, filter, query, sort) }
     val totals = remember(s.items) { DownloadsModel.totals(s.items) }
     LaunchedEffect(filter, shown.isEmpty()) { collapse.show() }
@@ -318,8 +265,7 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
         Spacer(Modifier.height(10.dp))
         val searchShown = searchOpen || query.isNotEmpty()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { EngineSwitch(s.engine, s.switching) { confirmEngine = it } }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.weight(1f))
             SearchToggle(searchShown) {
                 if (searchShown) { query = ""; searchOpen = false } else searchOpen = true
             }
@@ -382,8 +328,8 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
                 CircularProgressIndicator()
             }
             s.offline && s.items.isEmpty() -> EmptyCard(
-                tr(if (isAria2) "aria2 is not responding" else "Transmission is not responding"),
-                tr(if (isAria2) "Start it from the Services tab, or switch back to Transmission above." else "Start it from the menu, then come back."),
+                tr("Transmission is not responding"),
+                tr("Start it from the menu, then come back."),
             )
             shown.isEmpty() -> if (s.items.isEmpty()) {
                 EmptyCard(tr("No downloads yet"), tr("Paste a link or magnet to start. Direct files and torrents are handled in one place."),
@@ -403,96 +349,8 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
         }
     }
 
-    if (queueSheet) QueueSheet(sort, a, isAria2, onLimits, onClose = { queueSheet = false })
-    if (item != null) ItemSheet(item, a, isAria2, onClose = { picked = null })
-    confirmEngine?.let { target ->
-        AlertDialog(
-            onDismissRequest = { confirmEngine = null },
-            title = { Text(tr("Switch to") + " " + DownloadEngine.displayName(target) + "?") },
-            text = {
-                Text(tr("Every download moves over with its files, paused ones stay paused, and data already on the phone is checked instead of downloaded again. Speed limits, trackers and the Radarr / Sonarr link move too. The other engine stops."))
-            },
-            confirmButton = { TextButton(onClick = { a.switchEngine(target); confirmEngine = null }) { Text(tr("Switch")) } },
-            dismissButton = { TextButton(onClick = { confirmEngine = null }) { Text(tr("Cancel")) } },
-        )
-    }
-    if (addDialog) AddLinkDialog(onAdd = { a.addLink(it); addDialog = false }, onClose = { addDialog = false })
-    if (limitsDialog) LimitsDialog(a.currentLimits(), onSave = { a.saveLimits(it); limitsDialog = false }, onClose = { limitsDialog = false })
-}
-
-/** Transmission | aria2, always on top of the list; shows the switch's progress while it runs. */
-@Composable
-private fun EngineSwitch(engine: String, switching: String?, onPick: (String) -> Unit) {
-    if (switching != null) {
-        JxCard(padding = 12.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Jx.accent)
-                Spacer(Modifier.width(10.dp))
-                Text(switching, color = Jx.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        return
-    }
-    val engines = listOf(DownloadEngine.TRANSMISSION, DownloadEngine.ARIA2)
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        engines.forEachIndexed { i, e ->
-            SegmentedButton(
-                selected = engine == e,
-                onClick = { if (engine != e) onPick(e) },
-                shape = SegmentedButtonDefaults.itemShape(i, engines.size),
-            ) { Text(DownloadEngine.displayName(e), maxLines = 1, fontSize = 13.sp) }
-        }
-    }
-}
-
-@Composable
-private fun AddLinkDialog(onAdd: (String) -> Unit, onClose: () -> Unit) {
-    var link by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(tr("Add download")) },
-        text = {
-            OutlinedTextField(link, { link = it }, singleLine = false, maxLines = 4, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("magnet:?xt=… / https://…") })
-        },
-        confirmButton = { TextButton(onClick = { onAdd(link) }, enabled = link.isNotBlank()) { Text(tr("Add")) } },
-        dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } },
-    )
-}
-
-/** aria2's limits; the same values are given to Transmission when switching back. */
-@Composable
-private fun LimitsDialog(cur: DownloadEngine.Limits, onSave: (DownloadEngine.Limits) -> Unit, onClose: () -> Unit) {
-    var down by remember { mutableStateOf(cur.downKBps.toString()) }
-    var up by remember { mutableStateOf(cur.upKBps.toString()) }
-    var active by remember { mutableStateOf(cur.maxActive.toString()) }
-    var peers by remember { mutableStateOf(cur.peers.toString()) }
-    @Composable
-    fun field(label: String, v: String, set: (String) -> Unit) = OutlinedTextField(
-        v, { t -> set(t.filter { it.isDigit() }.take(7)) }, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-    )
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(tr("Speed and queue limits")) },
-        text = {
-            Column {
-                Caption(tr("0 = no limit. Kept when you switch engines."))
-                Spacer(Modifier.height(8.dp))
-                field(tr("Download limit (KB/s)"), down) { down = it }
-                field(tr("Upload limit (KB/s)"), up) { up = it }
-                field(tr("Downloads at once"), active) { active = it }
-                field(tr("Peers per download"), peers) { peers = it }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(DownloadEngine.Limits(down.toIntOrNull() ?: 0, up.toIntOrNull() ?: 0,
-                    (active.toIntOrNull() ?: cur.maxActive).coerceIn(1, 50), (peers.toIntOrNull() ?: cur.peers).coerceIn(10, 1000)))
-            }) { Text(tr("Save")) }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } },
-    )
+    if (queueSheet) QueueSheet(sort, a, onLimits, onClose = { queueSheet = false })
+    if (item != null) ItemSheet(item, a, onClose = { picked = null })
 }
 
 @Composable
@@ -536,7 +394,7 @@ private val SORT_LABELS = mapOf(
 )
 
 @Composable
-private fun QueueSheet(sort: DSort, a: DownloadsView.Actions, isAria2: Boolean, onLimits: () -> Unit, onClose: () -> Unit) {
+private fun QueueSheet(sort: DSort, a: DownloadsView.Actions, onLimits: () -> Unit, onClose: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sorting by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = Jx.card) {
@@ -547,7 +405,7 @@ private fun QueueSheet(sort: DSort, a: DownloadsView.Actions, isAria2: Boolean, 
             SheetRow(R.drawable.ic_check_all, tr("Clear finished"), tr("Removes completed and failed downloads from the list. Files stay.")) {
                 a.clearFinished(); onClose()
             }
-            SheetRow(R.drawable.ic_settings, tr("Speed and queue limits"), tr(if (isAria2) "aria2 settings" else "Transmission settings")) { onClose(); onLimits() }
+            SheetRow(R.drawable.ic_settings, tr("Speed and queue limits"), tr("Transmission settings")) { onClose(); onLimits() }
             SheetRow(R.drawable.ic_sort, tr("Order"), tr(SORT_LABELS.getValue(sort))) { sorting = !sorting }
             if (sorting) {
                 Column(Modifier.padding(start = 58.dp, bottom = 4.dp)) {
@@ -565,7 +423,7 @@ private fun QueueSheet(sort: DSort, a: DownloadsView.Actions, isAria2: Boolean, 
                     }
                 }
             }
-            if (!isAria2) SheetRow(R.drawable.ic_activity, tr("History"), tr("Everything that happened to your downloads")) { onClose(); a.history() }
+            SheetRow(R.drawable.ic_activity, tr("History"), tr("Everything that happened to your downloads")) { onClose(); a.history() }
             SheetRow(R.drawable.ic_folder_move, tr("Import to library"), tr("Radarr / Sonarr import the finished files they have not picked up")) {
                 onClose(); a.openImport()
             }
@@ -574,7 +432,7 @@ private fun QueueSheet(sort: DSort, a: DownloadsView.Actions, isAria2: Boolean, 
 }
 
 @Composable
-private fun ItemSheet(i: DownloadItem, a: DownloadsView.Actions, isAria2: Boolean, onClose: () -> Unit) {
+private fun ItemSheet(i: DownloadItem, a: DownloadsView.Actions, onClose: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var confirmFiles by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = Jx.card) {
@@ -590,10 +448,8 @@ private fun ItemSheet(i: DownloadItem, a: DownloadsView.Actions, isAria2: Boolea
                 SheetRow(R.drawable.ic_bolt, tr("Force start"), tr("Ignores the queue limit")) { a.forceStart(i); onClose() }
                 SheetRow(R.drawable.ic_arrow_up, tr("Move to top")) { a.moveTop(i); onClose() }
             }
-            if (!isAria2) {
-                SheetRow(R.drawable.ic_verify, tr("Verify data"), tr("Checks the downloaded pieces")) { a.verify(i); onClose() }
-                SheetRow(R.drawable.ic_info_outline, tr("Details"), tr("Files, peers and trackers")) { onClose(); a.details(i) }
-            }
+            SheetRow(R.drawable.ic_verify, tr("Verify data"), tr("Checks the downloaded pieces")) { a.verify(i); onClose() }
+            SheetRow(R.drawable.ic_info_outline, tr("Details"), tr("Files, peers and trackers")) { onClose(); a.details(i) }
             SheetRow(R.drawable.ic_close, tr("Remove from list"), tr("Files stay on the phone")) { a.remove(i, false); onClose() }
             SheetRow(R.drawable.ic_trash, tr("Delete with files"), danger = true) { confirmFiles = true }
         }

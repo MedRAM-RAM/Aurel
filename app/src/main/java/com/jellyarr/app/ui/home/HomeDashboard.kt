@@ -179,7 +179,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         services.add(Service("jellyfin", "Jellyfin", R.drawable.logo_jellyfin, js, ""))
         for ((id, icon) in listOf(
             "sonarr" to R.drawable.logo_sonarr, "radarr" to R.drawable.logo_radarr,
-            "prowlarr" to R.drawable.logo_prowlarr, "transmission" to R.drawable.logo_transmission, "aria2" to R.drawable.logo_aria2,
+            "prowlarr" to R.drawable.logo_prowlarr, "transmission" to R.drawable.logo_transmission,
         )) {
             val s = mgr?.getService(id) ?: continue
             if (!s.isInstalled) continue
@@ -201,11 +201,6 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
                 if (ts.isNotEmpty()) downloads = DownloadTotals.of(ts.map { Triple(it.sizeWhenDone, it.leftUntilDone, it.rateDownload) })
             } catch (_: Throwable) {
             }
-        }
-        if (downloads == null && services.any { it.id == "aria2" && it.state == 2 }) {
-            val ts = runCatching { com.jellyarr.app.services.Aria2Downloads.list() }.getOrNull().orEmpty()
-                .filter { !it.finished && !it.isMetadataOnly && it.status != "error" }
-            if (ts.isNotEmpty()) downloads = DownloadTotals.of(ts.map { Triple(it.total, (it.total - it.done).coerceAtLeast(0), it.down) })
         }
         val perf = try { stats.sample() } catch (_: Throwable) { PerfSample() }
         val running = services.filter { it.state == 2 }.map { it.id }.toSet()

@@ -172,8 +172,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     fun isServiceHealthy(s: ManagedService?): Boolean {
         if (s == null) return false
-        // aria2 has no web page: it is ready when its JSON-RPC answers (a plain GET is not a reliable probe).
-        if ("aria2".equals(s.id, ignoreCase = true)) return activeProcesses.containsKey(s.id) && Aria2Rpc.call("aria2.getVersion") != null
         val port = s.manifest.defaultPort
         var endpoint = s.manifest.healthCheckPath
         if (endpoint.isNullOrBlank()) endpoint = "/"
@@ -330,6 +328,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             ExitDiagnostics.install(appContext, this)
             serviceExecutor.execute { LegacyCleanup(appContext, this).removeTunnel() }
             serviceExecutor.execute { LegacyCleanup(appContext, this).removeTorrServer() }
+            serviceExecutor.execute { LegacyCleanup(appContext, this).removeAria2() }
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to start automation watchers: ${t.message}")
         }
@@ -391,15 +390,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             File(prefix, "bin").absolutePath, File(prefix, "bin/transmission-daemon").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, File(home, "downloads").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, "Native ARM64 Bionic", false, 50, 24,
-        ))
-        // 6. Download client (experimental alternative to Transmission): aria2, JSON-RPC only
-        add(ServiceManifest(
-            "aria2", "aria2", "Downloads", "1.37.0",
-            "Experimental torrent engine: many connections per download, an alternative to Transmission.",
-            6800, "/jsonrpc", "/jsonrpc",
-            File(prefix, "bin").absolutePath, File(prefix, "bin/aria2c").absolutePath,
-            File(home, ".config/aria2").absolutePath, File(home, "downloads").absolutePath,
-            File(home, ".config/aria2").absolutePath, "Native ARM64 Bionic", false, 20, 24,
         ))
     }
 
@@ -693,16 +683,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         sanitizeTransmissionConfig(configDir)
                         if (target.exists()) makeExecutable(target)
                         pb = ProcessBuilder(target.absolutePath, "-f", "-g", configDir.absolutePath)
-                    } else if ("aria2".equals(id, ignoreCase = true)) {
-                        try {
-                            val fixed = com.jellyarr.app.install.ServiceInstaller.ensureAria2Libs(appContext)
-                            if (fixed.isNotEmpty()) ms.appendLog("Installed missing aria2 libraries: " + fixed.joinToString(", "))
-                        } catch (t: Throwable) {
-                            ms.appendLog("Could not fetch aria2 libraries: " + t.message)
-                        }
-                        ServiceConfig.writeAria2Conf(appContext)
-                        if (target.exists()) makeExecutable(target)
-                        pb = ProcessBuilder(target.absolutePath, "--conf-path=" + File(configDir, "aria2.conf").absolutePath)
                     } else {
                         if (target.exists()) makeExecutable(target)
                         pb = ProcessBuilder(target.absolutePath)
@@ -752,7 +732,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         env["SSL_CERT_DIR"] = certFile.parentFile!!.absolutePath
                     }
                     env["OPENSSL_CONF"] = "/dev/null"
-                    // Termux's OpenSSL looks for its modules under com.termux; aria2 loads the "legacy" one at start-up
+                    // Termux's OpenSSL looks for its modules under com.termux
                     env["OPENSSL_MODULES"] = File(prefix, "lib/ossl-modules").absolutePath
                     env["DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER"] = "1"
                     env["DOTNET_SYSTEM_GLOBALIZATION_PREFER_USER_OVERRIDE"] = "0"
@@ -1406,7 +1386,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     /** Stops only the companion services, never Jellyfin. */
     fun stopCompanionServices() {
-        for (cid in arrayOf("transmission", "aria2", "prowlarr", "radarr", "sonarr")) recordServiceActive(cid, false)
+        for (cid in arrayOf("transmission", "prowlarr", "radarr", "sonarr")) recordServiceActive(cid, false)
         serviceExecutor.execute {
             if (services["transmission"] != null) {
                 stopService("transmission")
@@ -1444,9 +1424,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         }
     }
 
-    /** Companion services to start: only the chosen download engine (Transmission or aria2), plus the Arr apps. */
-    private fun companionIds(): List<String> =
-        listOf(DownloadEngine.get(appContext), "prowlarr", "radarr", "sonarr")
+    /** Companion services to start: Transmission plus the Arr apps. */
+    private fun companionIds(): List<String> = listOf("transmission", "prowlarr", "radarr", "sonarr")
 
     val runningCount: Int get() = services.values.count { it.isRunning }
 
@@ -1464,7 +1443,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     "sonarr".equals(serviceId, true) -> wireSonarr(log)
                     "prowlarr".equals(serviceId, true) -> wireProwlarr(log)
                     "transmission".equals(serviceId, true) -> wireTransmission(log)
-                    "aria2".equals(serviceId, true) -> wiring().aria2(log)
                     else -> true
                 }
                 postCallback(callback, ok, log.toString().trim())
@@ -1563,7 +1541,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 }
             }
             sync("transmission", "Transmission", 9091) { wireTransmission(it) }
-            sync("aria2", "aria2", 6800) { wiring().aria2(it) }
             sync("radarr", "Radarr", 7878) { wireRadarr(it) }
             sync("sonarr", "Sonarr", 8989) { wireSonarr(it) }
             sync("prowlarr", "Prowlarr", 9696) { wireProwlarr(it) }
