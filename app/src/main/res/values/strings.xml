@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="application_name">Jellyarr</string>
-    <string name="jellyarr_name">Jellyarr</string>
-    <string name="shared_user_label">Jellyarr user</string>
+    <string name="application_name">Aurel Server</string>
+    <string name="jellyarr_name">Aurel Server</string>
+    <string name="shared_user_label">Aurel Server user</string>
     <string name="jellyarr_widget_desc">Server status with uptime and address, start / restart / stop buttons and the service logos. Resize it for more or less detail.</string>
-    <string name="jellyarr_services_widget_name">Jellyarr Services</string>
-    <string name="jellyarr_downloads_widget_name">Jellyarr Downloads</string>
+    <string name="jellyarr_services_widget_name">Aurel Server Services</string>
+    <string name="jellyarr_downloads_widget_name">Aurel Server Downloads</string>
     <string name="jellyarr_downloads_widget_desc">Live download speed and progress from Transmission. Resize it to see more torrents.</string>
     <string name="jellyarr_services_widget_desc">One tile per installed service with its state. Tap a tile to start or stop it. Resize it to show names and states.</string>
     <string name="quick_settings_tile_label">Jellyfin</string>

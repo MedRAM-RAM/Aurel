@@ -1,6 +1,6 @@
-<p align="center"><img src="art/logo/jellyarr_logo.svg" width="112" alt="Jellyarr logo" /></p>
+<p align="center"><img src="art/logo/jellyarr_logo.svg" width="112" alt="Aurel Server logo" /></p>
 
-<h1 align="center">Jellyarr</h1>
+<h1 align="center">Aurel Server</h1>
 
 <p align="center">
   <b>Your phone becomes the whole home cinema: library, search, downloads and streaming, managed from one screen.</b><br>
@@ -18,7 +18,7 @@
 
 ## What it is
 
-Jellyarr is a home media server you carry in your pocket. Install one APK on an Android phone or TV box and it
+Aurel Server is a home media server you carry in your pocket. Install one APK on an Android phone or TV box and it
 runs the full stack natively, without root, containers or a cloud account, then does the tedious part for you:
 
 - **Set up in minutes, not evenings.** One account for every service, ready-made indexers and quality profiles,
@@ -38,7 +38,7 @@ runs the full stack natively, without root, containers or a cloud account, then 
 | **Radarr** | `7878` | Movies: monitoring, search, import and renaming |
 | **Prowlarr** | `9696` | Indexer manager, synced to Sonarr and Radarr |
 | **Transmission** | `9091` | BitTorrent download client |
-| **Jellyarr addon** *(optional)* | `7070` | Stremio addon for Stremio and Nuvio on your home network (built into the app) |
+| **Aurel Server addon** *(optional)* | `7070` | Stremio addon for Stremio and Nuvio on your home network (built into the app) |
 
 All services listen on the phone and on your local network only.
 
@@ -67,7 +67,7 @@ All services listen on the phone and on your local network only.
 - **Setup presets.** Ready-made Prowlarr indexers (public, grouped by general / movies / TV / anime, each tested when
   added) and Radarr/Sonarr quality profiles with sensible size limits (*Saver 720p*, *Balanced 1080p*, *High 4K*),
   plus smart filters that block CAM, 3D and hardcoded-subtitle releases. Pick what you want in one screen
-  (Settings › **Setup presets**); re-applying updates what Jellyarr created and never touches your own profiles.
+  (Settings › **Setup presets**); re-applying updates what Aurel Server created and never touches your own profiles.
 - **Manual import.** Media › **Import** is Radarr's and Sonarr's own manual import: pick a folder, choose the movie or
   series and episodes for each file, and copy or move them in. Finished downloads are otherwise imported by Radarr and
   Sonarr, never by the app.
@@ -84,7 +84,7 @@ All services listen on the phone and on your local network only.
 - **Backup & restore** of every service configuration and database.
 
 ### Appearance (Settings › Appearance)
-- **Styles:** *Jellyarr* (a deep ground tinted with your accent, outlined cards), *Tonal* (filled, tinted cards, almost no
+- **Styles:** *Aurel Server* (a deep ground tinted with your accent, outlined cards), *Tonal* (filled, tinted cards, almost no
   borders) and *Control room* (neutral graphite). Each has a preview, and every one follows the accent you pick, so no
   leftover colour from another accent.
 - **Modes:** System, Light, Dark and **AMOLED**, which is pure black for the background, cards, bars and dialogs.
@@ -111,7 +111,7 @@ All services listen on the phone and on your local network only.
   It works on your home network: the device that plays must be on the same Wi-Fi as the phone. No tunnel, account or
   domain is needed.
 - **Subtitles inside Jellyfin.** A small Jellyfin plugin, *Jellyarr Subtitles* (`jellyfin-plugin/`, built in CI; its
-  structure follows [subbuzz](https://github.com/josdion/subbuzz) by josdion, GPLv3), adds a Jellyarr source to Jellyfin's own
+  structure follows [subbuzz](https://github.com/josdion/subbuzz) by josdion, GPLv3), adds an Aurel Server source to Jellyfin's own
   *Search for subtitles*. It asks the app on the same phone, so Jellyfin gets the same sources, ranking and sync as the
   Stremio addon. The app installs and updates it by itself and manages it from Settings › Addons.
 
@@ -134,7 +134,7 @@ Size limits are set per resolution, for every quality of that resolution:
 | FHD 1080p | 700 MB – 4 GB (≈ 1.5 GB) | 150 MB – 1 GB (≈ 400 MB) |
 | 4K | 2 GB – 12 GB (≈ 5 GB) | 400 MB – 3 GB (≈ 1.2 GB) |
 
-- Profiles are created as `Jellyarr <name>`; applying again updates them in place. Your own profiles are never changed.
+- Profiles are created as `Aurel Server <name>`; applying again updates them in place. Your own profiles are never changed.
 - *Radarr and Sonarr store sizes in MB per minute*; the app converts using a typical runtime of 120 minutes per
   movie and 45 minutes per episode. Turn them off in the dialog if you manage them yourself.
 - Once presets are applied, FULL SYNC no longer applies its built-in quality rules (no 4K, 100 MB/min cap).
@@ -159,7 +159,7 @@ You are responsible for what you download; check the laws that apply to you.
 2. Install it and allow:
    - **All files access**, so the services can read and write your media folders;
    - **Unrestricted battery usage**, so Android does not stop the server in the background.
-3. Open Jellyarr and wait for the first-run setup (the runtime is unpacked once).
+3. Open Aurel Server and wait for the first-run setup (the runtime is unpacked once).
 4. Create the unified account when asked, then tap **START SERVER**.
 5. Install the companion services from Settings › **Companion services** and tap **FULL SYNC**.
 6. Optional: open **Setup presets** to add indexers and a quality profile (see *Setup presets* above), and Settings ›
@@ -170,7 +170,7 @@ Jellyfin is then available at `http://<phone-ip>:8096` from any device on your n
 ## Storage layout
 
 ```text
-/storage/emulated/0/JellyarrMedia/
+/storage/emulated/0/AurelServerMedia/
 ├── Movies/      Radarr and Jellyfin movies
 ├── TV/          Sonarr and Jellyfin TV shows
 ├── Downloads/   download staging (one folder per Radarr / Sonarr label)
@@ -184,21 +184,21 @@ Folders on an SD card or USB drive can be added as library paths and media can b
 
 ```bash
 git clone https://github.com/MedRAM-RAM/Jellyarr.git
-cd Jellyarr
+cd Aurel Server
 
 ./gradlew testDebugUnitTest   # unit tests
 ./gradlew assembleDebug       # debug APK (arm64-v8a)
 ```
 
 Requirements: JDK 17+, Android SDK 36, NDK 29. Every push is built by GitHub Actions; pre-releases are published by
-the *Build APK (Jellyarr)* workflow.
+the *Build APK (Aurel Server)* workflow.
 
 ## Legal
 
-Jellyarr does not host, index or distribute any media. The companion services are general-purpose tools; you are
+Aurel Server does not host, index or distribute any media. The companion services are general-purpose tools; you are
 responsible for using them only with content you are allowed to download and keep.
 
-Jellyarr is an independent project and is not affiliated with Jellyfin, the Servarr projects, Transmission,
+Aurel Server is an independent project and is not affiliated with Jellyfin, the Servarr projects, Transmission,
 Termux, Microsoft or Google.
 
 ## Credits
