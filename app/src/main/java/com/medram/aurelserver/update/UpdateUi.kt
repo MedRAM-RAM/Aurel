@@ -186,6 +186,14 @@ class UpdateUi(private val act: Activity, private val host: Host) {
     }
 
     /** Once after each update: show the summary of the new version. */
+    /** First run: this version's notes describe nothing the user has seen before, so they are never shown. */
+    fun markWhatsNewSeen() {
+        try {
+            UpdateNotifier.setLastSeenVersion(act, mgr.getCurrentVersionCode(act))
+        } catch (_: Throwable) {
+        }
+    }
+
     fun maybeShowWhatsNew() {
         try {
             val cur = mgr.getCurrentVersionCode(act)

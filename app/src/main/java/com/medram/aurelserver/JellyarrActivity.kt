@@ -52,6 +52,7 @@ import com.medram.aurelserver.ui.media.MediaTab
 import com.medram.aurelserver.ui.services.ServicesTab
 import com.medram.aurelserver.ui.settings.SettingsTab
 import com.medram.aurelserver.ui.setup.SetupOverlay
+import com.medram.aurelserver.ui.setup.SetupState
 import com.medram.aurelserver.notifications.NotificationCenter
 import com.medram.aurelserver.ui.shell.BottomNav
 import com.medram.aurelserver.ui.shell.ServiceScreens
@@ -258,10 +259,14 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
             }
         }
 
-        // Auto-start the server on app launch only if enabled in preferences; first run sets the runtime up
-        if (!JellyfinBootstrapper.isInitialized(this)) {
-            Log.i(TAG, "Aurel Server runtime uninitialized on app launch. Automatically initiating initial setup & extraction.")
+        // First run: the setup screen leads through permissions, runtime, services, account and sync.
+        // Otherwise auto-start the server on app launch if enabled in preferences.
+        if (!SetupState.isDone(this)) {
+            Log.i(TAG, "First-run setup not finished: showing the setup")
             showSetupOverlay(false)
+            ensureBootstrapStartedIfNeeded()
+        } else if (!JellyfinBootstrapper.isInitialized(this)) {
+            setupOverlay().showRuntimeRepair()
             ensureBootstrapStartedIfNeeded()
         } else {
             triggerAutoStartOnAppLaunchIfEnabled()
@@ -383,10 +388,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         UpdateNotifier.schedule(this)
         UpdateManager.getInstance(this).restoreSavedState(this)
         refreshUpdateBanner()
-        updateUi().maybeShowWhatsNew()
-        com.medram.aurelserver.services.Announcements.check(this)
-        updateUi().startupCheck()
-        updateUi().scheduleInstallPrompt()
+        // Nothing pops up over the first-run setup: release notes, messages and update prompts wait for its end.
+        if (SetupState.isDone(this)) showStartupPrompts() else updateUi().markWhatsNewSeen()
         handleUpdateIntent(intent)
         refreshHomeServicesBadge()
         restartHealthPolling()
@@ -394,12 +397,24 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         resetBanner().update(PasswordResetManager.getActiveResetInfo())
         refreshHomeAccountsUI()
 
-        if (!JellyfinBootstrapper.isInitialized(this)) {
+        if (!SetupState.isDone(this)) {
             showSetupOverlay(false)
+            ensureBootstrapStartedIfNeeded()
+            setupOverlay().refreshPermissions()
+        } else if (!JellyfinBootstrapper.isInitialized(this)) {
+            setupOverlay().showRuntimeRepair()
             ensureBootstrapStartedIfNeeded()
         } else {
             triggerAutoStartOnAppLaunchIfEnabled()
         }
+    }
+
+    /** What's new, announcements and update prompts: only once the first-run setup is behind. */
+    private fun showStartupPrompts() {
+        updateUi().maybeShowWhatsNew()
+        com.medram.aurelserver.services.Announcements.check(this)
+        updateUi().startupCheck()
+        updateUi().scheduleInstallPrompt()
     }
 
     override fun onStop() {
@@ -904,6 +919,16 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun renderActiveTab() = this@JellyarrActivity.renderActiveTab()
         override fun triggerServerAction(action: String) = this@JellyarrActivity.triggerServerAction(action)
         override fun showReinstallConfirmation() = this@JellyarrActivity.showReinstallConfirmation()
+        override fun restoreBackup(file: File) = confirmAndRestoreFromFile(file)
+        override fun pickBackupFile() = launchFilePickerForRestore()
+        override fun openSettings(section: String) = openSettingsSectionByName(section)
+        override fun onSetupFinished() {
+            refreshServicesTabUI()
+            refreshHomeServicesBadge()
+            refreshHomeAccountsUI()
+            triggerAutoStartOnAppLaunchIfEnabled()
+            showStartupPrompts()
+        }
     }).also { setupOverlay = it }
 
     private fun isSetupShowing(): Boolean = setupOverlay?.isShowing == true
@@ -1083,8 +1108,6 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var unifiedAccount: UnifiedAccountUi? = null
 
     private fun unifiedAccount(): UnifiedAccountUi = unifiedAccount ?: UnifiedAccountUi(this, object : UnifiedAccountUi.Host {
-        override fun showOptionalServices() = showSelectiveInstallDialog(true)
-        override fun restoreBackup(file: File) = confirmAndRestoreFromFile(file)
         override fun openWeb(svc: ManagedService) = openServiceWeb(svc)
         override fun refreshSecurity() = refreshSecurityUsersUI()
     }).also { unifiedAccount = it }
@@ -1228,7 +1251,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
         // Real-time server error diagnosis card
         errorDiagnosis().update(state)
-        errorDiagnosis().maybePopup(state, controller.lastError)
+        if (!isSetupShowing()) errorDiagnosis().maybePopup(state, controller.lastError)
 
         // Power / restart circles and emergency buttons on Home
         homeTab().render(state)

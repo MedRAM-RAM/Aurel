@@ -1,0 +1,206 @@
+package com.medram.aurelserver.ui.setup
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.medram.aurelserver.UnifiedAccount
+import com.medram.aurelserver.install.InstallProgress
+import com.medram.aurelserver.install.ServiceInstaller
+import com.medram.aurelserver.services.MediaServiceManager
+
+/**
+ * The long jobs of the first-run setup: installing the companion services, starting everything and signing it in
+ * with the account, and the full sync. They live here, outside the screen, so a rebuilt activity (theme, rotation)
+ * finds a running job and its progress instead of starting it twice. All state changes happen on the main thread.
+ */
+object SetupTasks {
+    private const val TAG = "SetupTasks"
+    private val main = Handler(Looper.getMainLooper())
+    private fun ui(r: () -> Unit) { main.post(r) }
+
+    /** The companion services in setup order, with the port each one answers on. */
+    val COMPANIONS = listOf("transmission" to 9091, "radarr" to 7878, "sonarr" to 8989, "prowlarr" to 9696)
+    const val JELLYFIN_PORT = 8096
+
+    fun companions(c: Context) = COMPANIONS.mapNotNull { (id, _) -> MediaServiceManager.getInstance(c).getService(id) }
+
+    // ------------------------------------------------------------------ install
+
+    var installRunning by mutableStateOf(false)
+        private set
+    var installCurrent by mutableStateOf<String?>(null)
+        private set
+    var installPercent by mutableIntStateOf(0)
+        private set
+    var installMessage by mutableStateOf("")
+        private set
+    /** id -> null when it installed, the reason when it failed. */
+    val installResults = mutableStateMapOf<String, String?>()
+    @Volatile private var installCancel = false
+
+    fun cancelInstall() { installCancel = true }
+
+    fun install(ctx: Context, ids: List<String>) {
+        if (installRunning || ids.isEmpty()) return
+        val app = ctx.applicationContext
+        installRunning = true
+        installCancel = false
+        ids.forEach { installResults.remove(it) }
+        Thread({
+            val mgr = MediaServiceManager.getInstance(app)
+            for (id in ids) {
+                if (installCancel) break
+                val svc = mgr.getService(id) ?: continue
+                ui {
+                    installCurrent = id
+                    installPercent = 0
+                    installMessage = "Preparing…"
+                }
+                val progress = object : InstallProgress {
+                    override val isCancelled: Boolean get() = installCancel
+                    override fun setTitle(title: String) {}
+                    override fun setMessage(msg: String) = ui { installMessage = msg }
+                    override fun setProgress(pct: Int) = ui { installPercent = pct.coerceIn(0, 100) }
+                    override fun setStep(stepDescription: String?, stats: String?) =
+                        ui { if (!stepDescription.isNullOrEmpty()) installMessage = stepDescription }
+                    override fun updateDownloadProgress(stepDescription: String?, currentBytes: Long, totalBytes: Long, speedKbps: Double) = ui {
+                        if (!stepDescription.isNullOrEmpty()) installMessage = stepDescription
+                        if (totalBytes > 0) installPercent = (currentBytes * 100 / totalBytes).toInt().coerceIn(0, 100)
+                    }
+                }
+                val error: String? = try {
+                    ServiceInstaller.install(app, svc, progress)
+                    svc.reconcileInstalledState()
+                    if (svc.isInstalled) null else "Not installed"
+                } catch (t: Throwable) {
+                    ServiceInstaller.cleanupPartial(app, id)
+                    svc.reconcileInstalledState()
+                    if (installCancel || t is InterruptedException) "Cancelled" else (t.message ?: t.javaClass.simpleName)
+                }
+                if (error != null) Log.w(TAG, "install $id: $error")
+                ui { installResults[id] = error }
+            }
+            ui {
+                installRunning = false
+                installCurrent = null
+            }
+        }, "setup-install").start()
+    }
+
+    // ------------------------------------------------------------------ start + account
+
+    enum class Phase { IDLE, STARTING, APPLYING, DONE }
+
+    var accountPhase by mutableStateOf(Phase.IDLE)
+        private set
+    /** Bumped whenever a service reports its account status. */
+    var accountTick by mutableIntStateOf(0)
+        private set
+    /** id -> answering on its port. */
+    val serviceUp = mutableStateMapOf<String, Boolean>()
+
+    /** Ids (Jellyfin first) that the setup waits for: Jellyfin and every installed companion. */
+    fun startTargets(c: Context): List<Pair<String, Int>> =
+        listOf("jellyfin" to JELLYFIN_PORT) + COMPANIONS.filter { (id, _) -> MediaServiceManager.getInstance(c).getService(id)?.isInstalled == true }
+
+    /** Blocking: waits until every target answers or [timeoutMs] passes. Updates [serviceUp] as they come up. */
+    private fun waitForServices(app: Context, timeoutMs: Long): Boolean {
+        val mgr = MediaServiceManager.getInstance(app)
+        val targets = startTargets(app)
+        val end = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            var all = true
+            for ((id, port) in targets) {
+                val up = mgr.isPortOccupied(port)
+                ui { serviceUp[id] = up }
+                if (!up) all = false
+            }
+            if (all) return true
+            if (System.currentTimeMillis() > end) return false
+            try { Thread.sleep(2000) } catch (_: InterruptedException) { return false }
+        }
+    }
+
+    /**
+     * Starts everything ([startAll] is called on the main thread and starts Jellyfin and the companions), waits for
+     * them, then signs every running service in with the saved account. Services still busy creating their API key
+     * are retried for a short while.
+     */
+    fun startAndApplyAccount(ctx: Context, startAll: () -> Unit) {
+        if (accountPhase == Phase.STARTING || accountPhase == Phase.APPLYING) return
+        val app = ctx.applicationContext
+        accountPhase = Phase.STARTING
+        serviceUp.clear()
+        startAll()
+        Thread({
+            waitForServices(app, 240_000L)
+            if (UnifiedAccount.isConfigured(app)) {
+                ui { accountPhase = Phase.APPLYING }
+                val cb = UnifiedAccount.Progress { _, _, _ -> ui { accountTick++ } }
+                try {
+                    UnifiedAccount.applyAll(app, true, cb)
+                    var tries = 0
+                    while (tries < 8 && pendingRunning(app)) {
+                        Thread.sleep(8000)
+                        UnifiedAccount.applyAll(app, false, cb)
+                        tries++
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "account apply: " + t.message)
+                }
+            }
+            ui {
+                accountPhase = Phase.DONE
+                accountTick++
+            }
+        }, "setup-account").start()
+    }
+
+    /** A service that runs but has not taken the account yet (usually: its API key is not written yet). */
+    private fun pendingRunning(app: Context): Boolean {
+        val mgr = MediaServiceManager.getInstance(app)
+        return startTargets(app).any { (id, port) -> "pending" == UnifiedAccount.getStatus(app, id) && mgr.isPortOccupied(port) }
+    }
+
+    fun resetAccountPhase() {
+        if (accountPhase == Phase.DONE) accountPhase = Phase.IDLE
+    }
+
+    // ------------------------------------------------------------------ full sync
+
+    var syncRunning by mutableStateOf(false)
+        private set
+    var syncWaiting by mutableStateOf(false)
+        private set
+    val syncLines = mutableStateListOf<String>()
+    var syncResult by mutableStateOf<Pair<Boolean, String>?>(null)
+        private set
+
+    /** Starts the services when needed, waits for them, then runs the full sync with live steps. */
+    fun runSync(ctx: Context, startAll: () -> Unit) {
+        if (syncRunning) return
+        val app = ctx.applicationContext
+        syncRunning = true
+        syncWaiting = true
+        syncResult = null
+        syncLines.clear()
+        startAll()
+        Thread({
+            waitForServices(app, 240_000L)
+            ui { syncWaiting = false }
+            MediaServiceManager.getInstance(app).autoWireStack({ ok, message ->
+                ui {
+                    syncRunning = false
+                    syncResult = ok to message
+                }
+            }, { line -> ui { syncLines.add(line) } })
+        }, "setup-sync").start()
+    }
+}

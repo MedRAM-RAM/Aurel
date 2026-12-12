@@ -37,8 +37,6 @@ class JellyarrApplication : TermuxApplication(), coil.ImageLoaderFactory {
         try { AddonUpdater.checkInBackground(context, false, null) } catch (ignored: Throwable) {}
         // After a restore every service is checked again with the restored account (statuses in the backup are stale).
         try { UnifiedAccount.afterRestoreIfNeeded(context) } catch (ignored: Throwable) {}
-        // Must run before the media folders are scaffolded and before any service starts.
-        MediaRootMigration.run(context)
         try {
             // Scaffold and ensure core unified external storage paths
             MediaStorageManager.getInstance(context).initializeOnLaunch(context)

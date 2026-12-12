@@ -86,21 +86,30 @@ object BackupRestoreManager {
 
     // ---- package-path rewrite (old app name inside restored files) ----
 
+    /** Earlier package names of the app (Fishbowl, then Jellyarr); restored files may still name them in paths. */
+    @JvmField
+    val OLD_PACKAGES = arrayOf(OLD_PACKAGE, "com.jellyarr.app")
+
+    private const val MAX_TEXT_REWRITE_BYTES = 20L * 1024 * 1024
+
     /**
-     * Replaces "/com.fishbowl.app/" with "/<current package>/" in every file under dir. Both names have the same length,
-     * so binary files (SQLite databases) keep their layout; nothing is done when the lengths would differ.
-     * Returns the number of files changed.
+     * Replaces "/<old package>/" with "/<current package>/" in every file under dir, for every earlier package name.
+     * A name of the same length is patched byte for byte (binary files keep their layout). A name of another length is
+     * replaced through SQL in SQLite databases and as text in text files; other binary files (Transmission resume
+     * data, journals) are left alone. Returns the number of files changed.
      */
     @JvmStatic
     fun rewriteOldPackagePaths(dir: File?, newPackage: String?): Int {
-        if (dir == null || newPackage == null || newPackage == OLD_PACKAGE) return 0
-        if (newPackage.length != OLD_PACKAGE.length) return 0
-        val from = "/$OLD_PACKAGE/".toByteArray(StandardCharsets.US_ASCII)
-        val to = "/$newPackage/".toByteArray(StandardCharsets.US_ASCII)
-        return rewriteRecursive(dir, from, to, 0)
+        if (dir == null || newPackage == null) return 0
+        var n = 0
+        for (old in OLD_PACKAGES) {
+            if (old == newPackage) continue
+            n += rewriteRecursive(dir, "/$old/", "/$newPackage/", 0)
+        }
+        return n
     }
 
-    private fun rewriteRecursive(f: File?, from: ByteArray, to: ByteArray, depth: Int): Int {
+    private fun rewriteRecursive(f: File?, from: String, to: String, depth: Int): Int {
         if (f == null || !f.exists() || depth > 24) return 0
         try {
             if (java.nio.file.Files.isSymbolicLink(f.toPath())) return 0
@@ -110,7 +119,84 @@ object BackupRestoreManager {
             f.listFiles()?.forEach { n += rewriteRecursive(it, from, to, depth + 1) }
             return n
         }
-        return if (patchFileInPlace(f, from, to)) 1 else 0
+        if (from.length == to.length) {
+            return if (patchFileInPlace(f, from.toByteArray(StandardCharsets.US_ASCII), to.toByteArray(StandardCharsets.US_ASCII))) 1 else 0
+        }
+        return if (rewriteResized(f, from, to)) 1 else 0
+    }
+
+    private fun rewriteResized(f: File, from: String, to: String): Boolean {
+        val name = f.name.lowercase(Locale.ROOT)
+        if (name.endsWith("-wal") || name.endsWith("-shm") || name.endsWith("-journal") ||
+            name.endsWith(".resume") || name.endsWith(".torrent")) return false
+        return try {
+            if (isSqliteFile(f)) rewriteDatabase(f, from, to) else rewriteTextFile(f, from, to)
+        } catch (t: Throwable) {
+            Log.w(TAG, "path rewrite skipped for ${f.name}: ${t.message}")
+            false
+        }
+    }
+
+    @JvmStatic
+    fun isSqliteFile(f: File): Boolean {
+        if (f.length() < 100) return false
+        val head = ByteArray(16)
+        FileInputStream(f).use { if (it.read(head) != 16) return false }
+        return String(head, 0, 15, StandardCharsets.ISO_8859_1) == "SQLite format 3"
+    }
+
+    /** Text replacement for a file without NUL bytes; written to a temp file first, then moved over the original. */
+    @JvmStatic
+    fun rewriteTextFile(f: File, from: String, to: String): Boolean {
+        if (f.length() !in 1..MAX_TEXT_REWRITE_BYTES) return false
+        val data = f.readBytes()
+        if (data.any { it == 0.toByte() }) return false
+        val text = String(data, StandardCharsets.UTF_8)
+        if (!text.contains(from)) return false
+        val out = text.replace(from, to).toByteArray(StandardCharsets.UTF_8)
+        val tmp = File(f.parentFile, f.name + ".rewrite.tmp")
+        FileOutputStream(tmp).use { it.write(out); it.fd.sync() }
+        if (!tmp.renameTo(f)) {
+            FileOutputStream(f).use { it.write(out) }
+            tmp.delete()
+        }
+        return true
+    }
+
+    private fun sqlQuote(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+
+    /** Replaces the path in every text value of every table, through SQL so indexes stay correct. */
+    private fun rewriteDatabase(f: File, from: String, to: String): Boolean {
+        var changed = false
+        val db = SQLiteDatabase.openDatabase(f.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
+        try {
+            val targets = ArrayList<Pair<String, String>>()
+            db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", null).use { tables ->
+                while (tables.moveToNext()) {
+                    val table = tables.getString(0)
+                    db.rawQuery("PRAGMA table_info(${sqlQuote(table)})", null).use { cols ->
+                        while (cols.moveToNext()) targets.add(table to cols.getString(1))
+                    }
+                }
+            }
+            for ((table, col) in targets) {
+                val c = sqlQuote(col)
+                try {
+                    val st = db.compileStatement(
+                        "UPDATE ${sqlQuote(table)} SET $c = replace($c, ?, ?) WHERE typeof($c) = 'text' AND instr($c, ?) > 0")
+                    st.bindString(1, from)
+                    st.bindString(2, to)
+                    st.bindString(3, from)
+                    if (st.executeUpdateDelete() > 0) changed = true
+                    st.close()
+                } catch (e: Throwable) {
+                    Log.w(TAG, "${f.name} $table.$col: ${e.message}")
+                }
+            }
+        } finally {
+            try { db.close() } catch (_: Throwable) {}
+        }
+        return changed
     }
 
     /** Same-length, in-place byte replacement, read in chunks so large databases need little memory. */
@@ -230,20 +316,44 @@ object BackupRestoreManager {
         return dir
     }
 
-    /** Lists existing backup zip files sorted descending by modification time. */
+    /** Media folders of earlier versions (Jellyarr, Fishbowl): their Backups folder may hold a backup to restore. */
+    @JvmField
+    val OLD_MEDIA_FOLDERS = arrayOf("JellyarrMedia", "FishbowlMedia")
+
+    /**
+     * Lists existing backup zip files, newest first: the current backup folder, the old FishBowl_Backups folder, the
+     * Backups folder of the old Jellyarr / Fishbowl media folders and the Downloads folder (backup names only).
+     */
     @JvmStatic
     fun listExistingBackups(context: Context): List<File> {
         val seen = HashSet<String>()
         val list = ArrayList<File>()
-        fun zips(d: File) {
+        fun add(f: File) {
+            val key = try { f.canonicalPath } catch (_: Throwable) { f.absolutePath }
+            if (seen.add(key)) list.add(f)
+        }
+        fun zips(d: File, ownNamesOnly: Boolean = false) {
             if (!d.exists() || !d.isDirectory) return
-            d.listFiles { _, name -> name != null && name.lowercase(Locale.ROOT).endsWith(".zip") }
-                ?.forEach { if (seen.add(it.name)) list.add(it) }
+            d.listFiles { _, name ->
+                name != null && (if (ownNamesOnly) isOwnBackupName(name) else name.lowercase(Locale.ROOT).endsWith(".zip"))
+            }?.forEach { if (it.isFile) add(it) }
         }
         zips(getBackupDirectory(context))
-        zips(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), LEGACY_BACKUP_DIR_NAME))
+        try { zips(File(MediaStorageManager.getInstance(context).mediaRoot, BACKUP_DIR_NAME)) } catch (_: Throwable) {}
+        val storage = File(MediaStorageManager.DEFAULT_MEDIA_ROOT).parentFile
+        if (storage != null) for (old in OLD_MEDIA_FOLDERS) zips(File(File(storage, old), BACKUP_DIR_NAME))
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        zips(File(downloads, LEGACY_BACKUP_DIR_NAME))
+        zips(downloads, ownNamesOnly = true)
         list.sortByDescending { it.lastModified() }
         return list
+    }
+
+    /** True when the backup lies in a folder of the old Jellyarr / Fishbowl app. */
+    @JvmStatic
+    fun isFromOldApp(f: File): Boolean {
+        val p = f.absolutePath
+        return OLD_MEDIA_FOLDERS.any { p.contains("/$it/") } || p.contains("/$LEGACY_BACKUP_DIR_NAME/")
     }
 
     // ---- export ----
@@ -631,6 +741,8 @@ object BackupRestoreManager {
                     rewriteOldPackagePaths(targetConfig, context.packageName)
                 }
                 try { File(context.filesDir, UnifiedAccount.RESTORE_MARKER).createNewFile() } catch (_: Throwable) {}
+                // During the first-run setup, it continues with the account step after the restart.
+                com.medram.aurelserver.ui.setup.SetupState.onRestored(context)
                 rewriteOldPackagePaths(File(dataDir, "shared_prefs"), context.packageName)
 
                 // 6a. Jellyfin libraries, plugins and artwork (replaces what a fresh install created)
