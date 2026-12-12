@@ -134,7 +134,7 @@ class AddonsSettings(private val kit: SettingsKit, private val restartJellyfin: 
             card.addView(UiKit.overline(act, I18n.tr("Addon URL")))
             for (i in 0 until links.length()) {
                 val l = links.getJSONObject(i)
-                card.addView(kit.copyRow(l.optString("label"), l.optString("url"), true, "Jellyarr addon URL", l.optString("url")))
+                card.addView(kit.copyRow(l.optString("label"), l.optString("url"), true, "Aurel addon URL", l.optString("url")))
             }
         }
         val warn = d.optString("warning")
@@ -280,7 +280,7 @@ class AddonsSettings(private val kit: SettingsKit, private val restartJellyfin: 
      * stremio:// links is offered, and otherwise the address stays in the clipboard.
      */
     private fun openInNuvio(url: String) {
-        kit.copyToClipboard("Jellyarr addon URL", url)
+        kit.copyToClipboard("Aurel addon URL", url)
         val pm = act.packageManager
         val link = Intent(Intent.ACTION_VIEW, Uri.parse(url.replaceFirst(Regex("^https?://"), "stremio://")))
             .addCategory(Intent.CATEGORY_BROWSABLE)

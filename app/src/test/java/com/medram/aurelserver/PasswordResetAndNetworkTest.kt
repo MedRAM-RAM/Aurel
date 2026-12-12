@@ -1,6 +1,6 @@
 package com.medram.aurelserver
 
-import com.medram.aurelserver.security.JellyarrKeystoreCrypto
+import com.medram.aurelserver.security.AurelKeystoreCrypto
 import org.junit.Assert
 import org.junit.Test
 
@@ -37,16 +37,16 @@ class PasswordResetAndNetworkTest {
     @Test
     fun testKeystoreCryptoRoundtripAndTamperResistance() {
         val originalPassword = "FishBowl_Super_Secret_Password_2026!"
-        val encrypted = JellyarrKeystoreCrypto.encrypt(null, originalPassword)
+        val encrypted = AurelKeystoreCrypto.encrypt(null, originalPassword)
         Assert.assertNotNull("Encrypted string should not be null", encrypted)
         Assert.assertNotEquals("Encrypted ciphertext must not match plaintext", originalPassword, encrypted)
 
-        val decrypted = JellyarrKeystoreCrypto.decrypt(null, encrypted)
+        val decrypted = AurelKeystoreCrypto.decrypt(null, encrypted)
         Assert.assertEquals("Decrypted password must match original plaintext", originalPassword, decrypted)
 
         // Tamper resistance: corrupted ciphertext should fail decryption gracefully without crash
         val tampered = encrypted!!.substring(0, encrypted.length - 4) + "AAAA"
-        val tamperedDecrypted = JellyarrKeystoreCrypto.decrypt(null, tampered)
+        val tamperedDecrypted = AurelKeystoreCrypto.decrypt(null, tampered)
         Assert.assertNull("Tampered ciphertext should fail decryption and return null", tamperedDecrypted)
     }
 }

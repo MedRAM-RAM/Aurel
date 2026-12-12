@@ -15,7 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.view.View
 import com.medram.aurelserver.NetworkUtils
-import com.medram.aurelserver.security.JellyarrSecurityManager
+import com.medram.aurelserver.security.AurelSecurityManager
 import com.medram.aurelserver.ui.Widgets
 import java.util.Locale
 
@@ -84,7 +84,7 @@ class ConnectCard(private val act: Activity) {
     /** Reads the Jellyfin users and shows them next to ACCOUNT. */
     fun refreshAccounts() {
         Thread({
-            val users = JellyarrSecurityManager.getRegisteredUsers(act)
+            val users = AurelSecurityManager.getRegisteredUsers(act)
             act.runOnUiThread {
                 if (users.isNullOrEmpty()) {
                     accountNames = null

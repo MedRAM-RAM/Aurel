@@ -8,7 +8,7 @@ import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.UnifiedAccount
-import com.medram.aurelserver.security.JellyarrSecurityManager
+import com.medram.aurelserver.security.AurelSecurityManager
 import com.medram.aurelserver.settings.SettingsKit.Companion.buttonLabel
 import com.medram.aurelserver.ui.Widgets
 
@@ -58,7 +58,7 @@ class SecuritySettings(private val kit: SettingsKit, private val host: Host) {
         if (users == null) return
         kit.runBg {
             val list = try {
-                JellyarrSecurityManager.getRegisteredUsers(act) ?: emptyList()
+                AurelSecurityManager.getRegisteredUsers(act) ?: emptyList()
             } catch (_: Throwable) {
                 emptyList()
             }
@@ -76,7 +76,7 @@ class SecuritySettings(private val kit: SettingsKit, private val host: Host) {
         }
     }
 
-    private fun userRow(u: JellyarrSecurityManager.JellyfinUserRecord): View {
+    private fun userRow(u: AurelSecurityManager.JellyfinUserRecord): View {
         val row = UiKit.inset(act)
         row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         row.addView(UiKit.singleLine(UiKit.subtitle(act, u.username)).apply { typeface = UiKit.BOLD })
@@ -133,7 +133,7 @@ class SecuritySettings(private val kit: SettingsKit, private val host: Host) {
             }
             val app = act.applicationContext
             kit.runBg {
-                val ok = runCatching { JellyarrSecurityManager.setPassword(app, username, pass) }.getOrDefault(false)
+                val ok = runCatching { AurelSecurityManager.setPassword(app, username, pass) }.getOrDefault(false)
                 kit.ui {
                     if (ok && unified) {
                         UnifiedAccount.save(app, unifiedName, pass)
@@ -164,7 +164,7 @@ class SecuritySettings(private val kit: SettingsKit, private val host: Host) {
         Widgets.dialog(act, "Reset Password to Blank?", "User: $username", content, "RESET TO BLANK", AppTheme.danger(), {
             val app = act.applicationContext
             kit.runBg {
-                val ok = runCatching { JellyarrSecurityManager.resetPasswordToBlank(app, username) }.getOrDefault(false)
+                val ok = runCatching { AurelSecurityManager.resetPasswordToBlank(app, username) }.getOrDefault(false)
                 kit.ui {
                     if (!kit.isUiAlive) return@ui
                     if (ok) {

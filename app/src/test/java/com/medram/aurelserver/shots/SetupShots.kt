@@ -66,8 +66,8 @@ class SetupShots {
             File(d, name).apply { writeBytes(ByteArray(size)); setLastModified(time) }
         }
         return listOf(
-            zip("AurelServerMedia/Backups", "Jellyarr_Backup_Latest.zip", 2_400_000, 1_765_000_000_000),
-            zip("JellyarrMedia/Backups", "Jellyarr_Backup_Latest.zip", 8_100_000, 1_760_000_000_000),
+            zip("AurelServerMedia/Backups", "Aurel_Backup_Latest.zip", 2_400_000, 1_765_000_000_000),
+            zip("JellyarrMedia/Backups", "Aurel_Backup_Latest.zip", 8_100_000, 1_760_000_000_000),
         )
     }
 }

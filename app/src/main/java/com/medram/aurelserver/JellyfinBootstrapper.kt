@@ -38,7 +38,7 @@ object JellyfinBootstrapper {
     private const val MIN_REQUIRED_BYTES = 1000L * 1024L * 1024L // ~1.0 GB minimum required free space
 
     /** The runtime archive (.NET + Jellyfin + FFmpeg) is a release asset, not part of the APK. */
-    const val RUNTIME_URL = "https://github.com/MedRAM-RAM/Jellyarr/releases/download/runtime-12.4.0/jellyfin-bootstrap.tar.xz"
+    const val RUNTIME_URL = "https://github.com/MedRAM-RAM/Aurel/releases/download/runtime-12.4.0/jellyfin-bootstrap.tar.xz"
     const val RUNTIME_SHA256 = "b46a06d949ee20c7c49d2a21c7da1259d026c9e55715f2efcabc10edf7230444"
     private const val RUNTIME_SIZE = 137019436L
     private const val RUNTIME_DIR = "runtime-download"

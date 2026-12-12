@@ -1,4 +1,4 @@
-# Claude Code skills (Jellyarr)
+# Claude Code skills (Aurel Server)
 
 What Claude Code loads in this repository, why each skill is here, and how to keep them current. The permanent rules
 for Android work are in `.claude/skills/android-dev-standards/SKILL.md` (loaded first on every code task, referenced

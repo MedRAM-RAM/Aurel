@@ -6,7 +6,7 @@ import android.util.Log
 import com.medram.aurelserver.services.JellyfinSubtitlesPlugin
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.TraktSync
-import com.medram.aurelserver.widget.JellyarrWidgetProvider
+import com.medram.aurelserver.widget.AurelWidgetProvider
 import com.termux.BuildConfig
 import com.termux.shared.termux.TermuxConstants
 import java.io.BufferedReader
@@ -1119,7 +1119,7 @@ class JellyfinController private constructor() {
         Log.i(TAG, "State → $state (Stage: $currentStage)")
         notifyListeners()
         appContext?.let {
-            try { JellyarrWidgetProvider.updateAllWidgets(it) } catch (_: Throwable) {}
+            try { AurelWidgetProvider.updateAllWidgets(it) } catch (_: Throwable) {}
         }
     }
 

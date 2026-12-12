@@ -24,9 +24,9 @@ import javax.crypto.spec.SecretKeySpec
  * Automatically provides an internal authenticated fallback for local JVM unit test runners
  * where the AndroidKeyStore SPI is unavailable.
  */
-object JellyarrKeystoreCrypto {
+object AurelKeystoreCrypto {
 
-    private const val TAG = "JellyarrKeystoreCrypto"
+    private const val TAG = "AurelKeystoreCrypto"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "fishbowl_credential_master_key_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"

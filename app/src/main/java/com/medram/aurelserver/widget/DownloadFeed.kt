@@ -33,8 +33,8 @@ internal object DownloadFeed {
 
     private fun hasWidgets(ctx: Context): Boolean {
         val m = AppWidgetManager.getInstance(ctx) ?: return false
-        return m.getAppWidgetIds(ComponentName(ctx, JellyarrWidgetProvider::class.java)).isNotEmpty() ||
-            m.getAppWidgetIds(ComponentName(ctx, JellyarrDownloadsWidgetProvider::class.java)).isNotEmpty()
+        return m.getAppWidgetIds(ComponentName(ctx, AurelWidgetProvider::class.java)).isNotEmpty() ||
+            m.getAppWidgetIds(ComponentName(ctx, AurelDownloadsWidgetProvider::class.java)).isNotEmpty()
     }
 
     /** Starts or stops the polling to match Transmission and the widgets that exist. Cheap; call it from every update. */
@@ -70,7 +70,7 @@ internal object DownloadFeed {
                     val tr = MediaServiceManager.getInstance(app)?.getService("transmission")
                     if (tr == null || !tr.isRunning) {
                         stop()
-                        handler.post { JellyarrWidgetProvider.refreshDownloadViews(app) }
+                        handler.post { AurelWidgetProvider.refreshDownloadViews(app) }
                         return@execute
                     }
                     var rate = 0L
@@ -87,7 +87,7 @@ internal object DownloadFeed {
                     }
                     val was = snapshot.active
                     snapshot = Snapshot(count > 0, count, rate, items)
-                    if (count > 0 || was) handler.post { JellyarrWidgetProvider.refreshDownloadViews(app) }
+                    if (count > 0 || was) handler.post { AurelWidgetProvider.refreshDownloadViews(app) }
                     handler.post { next(app, if (count > 0) 1000L else 4000L) }
                 } catch (t: Throwable) {
                     Log.d(TAG, "poll failed: ${t.message}")

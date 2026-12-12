@@ -25,7 +25,7 @@ class AppThemeAppearanceTest {
 
     @Test
     fun freshInstallGetsJellyarrStyleSoftCornersAndBrandAccent() {
-        assertEquals(AppTheme.STYLE_JELLYARR, AppTheme.getStyle())
+        assertEquals(AppTheme.STYLE_AUREL, AppTheme.getStyle())
         assertEquals(AppTheme.CORNERS_SOFT, AppTheme.getCorners())
         assertEquals(AppTheme.ACCENT_BRAND, AppTheme.getAccentIndex())
         // The logo's deep indigo.
@@ -60,7 +60,7 @@ class AppThemeAppearanceTest {
 
     @Test
     fun stylesDiffer() {
-        val cards = intArrayOf(AppTheme.STYLE_CONTROL, AppTheme.STYLE_TONAL, AppTheme.STYLE_JELLYARR).map {
+        val cards = intArrayOf(AppTheme.STYLE_CONTROL, AppTheme.STYLE_TONAL, AppTheme.STYLE_AUREL).map {
             AppTheme.setStyle(ctx, it)
             Triple(AppTheme.bg(), AppTheme.card(), AppTheme.outline())
         }
@@ -68,14 +68,14 @@ class AppThemeAppearanceTest {
         // Tonal: the border is close to the card; Aurel Server: clearly drawn.
         AppTheme.setStyle(ctx, AppTheme.STYLE_TONAL)
         val tonal = AppTheme.contrast(AppTheme.outline(), AppTheme.card())
-        AppTheme.setStyle(ctx, AppTheme.STYLE_JELLYARR)
+        AppTheme.setStyle(ctx, AppTheme.STYLE_AUREL)
         assertTrue(AppTheme.contrast(AppTheme.outline(), AppTheme.card()) > tonal)
     }
 
     @Test
     fun amoledIsPureBlackInEveryStyle() {
         AppTheme.setMode(ctx, AppTheme.MODE_AMOLED)
-        for (style in intArrayOf(AppTheme.STYLE_JELLYARR, AppTheme.STYLE_CONTROL, AppTheme.STYLE_TONAL)) {
+        for (style in intArrayOf(AppTheme.STYLE_AUREL, AppTheme.STYLE_CONTROL, AppTheme.STYLE_TONAL)) {
             AppTheme.setStyle(ctx, style)
             assertEquals(0xFF000000.toInt(), AppTheme.bg())
             assertEquals(0xFF000000.toInt(), AppTheme.card())
@@ -101,7 +101,7 @@ class AppThemeAppearanceTest {
         AppTheme.setStyle(ctx, AppTheme.STYLE_TONAL)
         AppTheme.setAccent(ctx, AppTheme.ACCENT_SIGNAL)
         AppTheme.resetAll(ctx)
-        assertEquals(AppTheme.STYLE_JELLYARR, AppTheme.getStyle())
+        assertEquals(AppTheme.STYLE_AUREL, AppTheme.getStyle())
         assertEquals(AppTheme.ACCENT_BRAND, AppTheme.getAccentIndex())
     }
 
@@ -119,7 +119,7 @@ class AppThemeAppearanceTest {
 
     @Test
     fun textOnEverySurfacePassesAa() {
-        for (style in intArrayOf(AppTheme.STYLE_JELLYARR, AppTheme.STYLE_CONTROL, AppTheme.STYLE_TONAL))
+        for (style in intArrayOf(AppTheme.STYLE_AUREL, AppTheme.STYLE_CONTROL, AppTheme.STYLE_TONAL))
         for (mode in intArrayOf(AppTheme.MODE_LIGHT, AppTheme.MODE_DARK, AppTheme.MODE_AMOLED))
         for (accent in AppTheme.ACCENT_NAMES.indices) {
             AppTheme.setStyle(ctx, style)

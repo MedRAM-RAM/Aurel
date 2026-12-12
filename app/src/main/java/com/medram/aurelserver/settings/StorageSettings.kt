@@ -123,7 +123,7 @@ class StorageSettings(private val kit: SettingsKit, private val onClearCache: Ru
                     drawExternal(drives)
                 }
             } catch (t: Throwable) {
-                Log.w("JellyarrStorage", "Storage breakdown failed: " + t.message)
+                Log.w("AurelStorage", "Storage breakdown failed: " + t.message)
             }
         }, "StorageBreakdownThread").start()
     }

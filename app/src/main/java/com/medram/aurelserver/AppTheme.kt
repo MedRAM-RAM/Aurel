@@ -47,7 +47,7 @@ object AppTheme {
     const val STYLE_CONTROL = 0
     /** Was "Navy" until 4.70.0 (same saved value). */
     const val STYLE_TONAL = 1
-    const val STYLE_JELLYARR = 2
+    const val STYLE_AUREL = 2
     @JvmField val STYLE_NAMES = arrayOf("Control room", "Tonal", "Aurel Server")
 
     const val CORNERS_SHARP = 0
@@ -78,7 +78,7 @@ object AppTheme {
 
     private var mode = MODE_DARK
     private var accentIndex = ACCENT_BRAND
-    private var style = STYLE_JELLYARR
+    private var style = STYLE_AUREL
     private var corners = CORNERS_SOFT
     private var highContrast = false
     private var dark = true
@@ -101,7 +101,7 @@ object AppTheme {
         accentIndex = sp.getInt(KEY_ACCENT, ACCENT_BRAND)
         if (accentIndex == ACCENT_DYNAMIC && !isDynamicAvailable()) accentIndex = ACCENT_BRAND
         if (accentIndex < ACCENT_DYNAMIC || accentIndex >= ACCENT_NAMES.size) accentIndex = ACCENT_BRAND
-        style = sp.getInt(KEY_STYLE, STYLE_JELLYARR).let { if (it in STYLE_CONTROL..STYLE_JELLYARR) it else STYLE_JELLYARR }
+        style = sp.getInt(KEY_STYLE, STYLE_AUREL).let { if (it in STYLE_CONTROL..STYLE_AUREL) it else STYLE_AUREL }
         corners = sp.getInt(KEY_CORNERS, CORNERS_SOFT).coerceIn(CORNERS_SHARP, CORNERS_ROUND)
         highContrast = sp.getBoolean(KEY_CONTRAST, false)
         dark = when (mode) {
@@ -118,7 +118,7 @@ object AppTheme {
         if (!initialized) {
             mode = MODE_DARK
             accentIndex = ACCENT_BRAND
-            style = STYLE_JELLYARR
+            style = STYLE_AUREL
             dark = true
             build(null)
             initialized = true
@@ -197,7 +197,7 @@ object AppTheme {
     @JvmStatic
     fun resetAll(ctx: Context) {
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_MODE, MODE_DARK).putInt(KEY_ACCENT, ACCENT_BRAND).putInt(KEY_STYLE, STYLE_JELLYARR)
+            .putInt(KEY_MODE, MODE_DARK).putInt(KEY_ACCENT, ACCENT_BRAND).putInt(KEY_STYLE, STYLE_AUREL)
             .putInt(KEY_CORNERS, CORNERS_SOFT).putBoolean(KEY_CONTRAST, false).putInt(KEY_NAV, NAV_FLOATING).apply()
         init(ctx)
     }

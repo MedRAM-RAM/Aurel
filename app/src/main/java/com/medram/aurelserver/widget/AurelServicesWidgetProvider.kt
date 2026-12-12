@@ -14,7 +14,7 @@ import com.termux.R
  * One tile per installed service: its logo, a ring in the colour of its state, and a tap that starts or stops it.
  * Follows the app's theme. Small sizes show logos only; wider ones add the name, taller ones the state.
  */
-class JellyarrServicesWidgetProvider : AppWidgetProvider() {
+class AurelServicesWidgetProvider : AppWidgetProvider() {
 
     private class Tile(val id: String, val container: Int, val tile: Int, val fill: Int, val ring: Int, val icon: Int, val dot: Int, val name: Int, val state: Int)
 
@@ -30,7 +30,7 @@ class JellyarrServicesWidgetProvider : AppWidgetProvider() {
             try {
                 val mgr = AppWidgetManager.getInstance(context)
                 if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
-                    mgr.requestPinAppWidget(ComponentName(context, JellyarrServicesWidgetProvider::class.java), null, null)
+                    mgr.requestPinAppWidget(ComponentName(context, AurelServicesWidgetProvider::class.java), null, null)
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "requestPinAppWidget error: ${t.message}")
@@ -43,7 +43,7 @@ class JellyarrServicesWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val TAG = "JellyarrServicesWidget"
+        private const val TAG = "AurelServicesWidget"
 
         const val ACTION_SERVICES_WIDGET_UPDATE = "com.medram.aurelserver.widget.ACTION_SERVICES_WIDGET_UPDATE"
         const val ACTION_TOGGLE_SERVICE = "com.medram.aurelserver.widget.ACTION_TOGGLE_SERVICE"
@@ -128,7 +128,7 @@ class JellyarrServicesWidgetProvider : AppWidgetProvider() {
         fun updateAllWidgets(context: Context?) {
             if (context == null) return
             val manager = AppWidgetManager.getInstance(context) ?: return
-            val ids = manager.getAppWidgetIds(ComponentName(context, JellyarrServicesWidgetProvider::class.java))
+            val ids = manager.getAppWidgetIds(ComponentName(context, AurelServicesWidgetProvider::class.java))
             for (id in ids) updateAppWidget(context, manager, id)
         }
     }

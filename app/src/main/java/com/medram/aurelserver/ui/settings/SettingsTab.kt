@@ -19,7 +19,7 @@ import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinBootstrapper
 import com.medram.aurelserver.JellyfinController
-import com.medram.aurelserver.JellyarrQuickSettingsTileService
+import com.medram.aurelserver.AurelQuickSettingsTileService
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.UiStyle
 import com.medram.aurelserver.diagnostics.BugReportHelper
@@ -157,9 +157,9 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         ui.setActions(listOf(
             SettingsMenu.Action("GitHub", Runnable {
                 try {
-                    act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MedRAM-RAM/Jellyarr")))
+                    act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MedRAM-RAM/Aurel")))
                 } catch (t: Throwable) {
-                    Toast.makeText(act, I18n.tr("Could not open browser: https://github.com/MedRAM-RAM/Jellyarr"), Toast.LENGTH_LONG).show()
+                    Toast.makeText(act, I18n.tr("Could not open browser: https://github.com/MedRAM-RAM/Aurel"), Toast.LENGTH_LONG).show()
                 }
             }),
             SettingsMenu.Action("Report a bug", Runnable { BugReportHelper.openBugReportFlow(act, null, null) }),
@@ -446,7 +446,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         qs.textSize = 10f
         qs.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                JellyarrQuickSettingsTileService.requestAddTile(act,
+                AurelQuickSettingsTileService.requestAddTile(act,
                     { Toast.makeText(act, I18n.tr("Aurel Server Quick Settings tile added!"), Toast.LENGTH_SHORT).show() },
                     { Toast.makeText(act, I18n.tr("Quick Settings tile request cancelled or already present."), Toast.LENGTH_SHORT).show() })
             } else {

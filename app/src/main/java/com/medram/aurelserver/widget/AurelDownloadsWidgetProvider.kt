@@ -14,7 +14,7 @@ import com.termux.R
  * Transmission at a glance: total speed and progress of what is downloading. One line when small, the top download when
  * medium, the top three when tall. Follows the app's theme.
  */
-class JellyarrDownloadsWidgetProvider : AppWidgetProvider() {
+class AurelDownloadsWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (id in appWidgetIds) update(context, appWidgetManager, id)
@@ -26,7 +26,7 @@ class JellyarrDownloadsWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val TAG = "JellyarrDownloadsWidget"
+        private const val TAG = "AurelDownloadsWidget"
 
         private val NAMES = intArrayOf(R.id.dl_name_0, R.id.dl_name_1, R.id.dl_name_2)
         private val PCTS = intArrayOf(R.id.dl_pct_0, R.id.dl_pct_1, R.id.dl_pct_2)
@@ -107,7 +107,7 @@ class JellyarrDownloadsWidgetProvider : AppWidgetProvider() {
         fun updateAll(context: Context?) {
             if (context == null) return
             val mgr = AppWidgetManager.getInstance(context) ?: return
-            for (id in mgr.getAppWidgetIds(ComponentName(context, JellyarrDownloadsWidgetProvider::class.java))) update(context, mgr, id)
+            for (id in mgr.getAppWidgetIds(ComponentName(context, AurelDownloadsWidgetProvider::class.java))) update(context, mgr, id)
         }
     }
 }

@@ -32,8 +32,8 @@ import java.nio.charset.StandardCharsets
  */
 object BugReportHelper {
 
-    const val GITHUB_REPO_URL = "https://github.com/MedRAM-RAM/Jellyarr"
-    const val GITHUB_NEW_ISSUE_URL = "https://github.com/MedRAM-RAM/Jellyarr/issues/new"
+    const val GITHUB_REPO_URL = "https://github.com/MedRAM-RAM/Aurel"
+    const val GITHUB_NEW_ISSUE_URL = "https://github.com/MedRAM-RAM/Aurel/issues/new"
     const val MAX_SAFE_URL_LENGTH = 1800
 
     data class DeviceInfo(
@@ -442,7 +442,7 @@ object BugReportHelper {
         root.addView(titleTv)
 
         val msgTv = TextView(activity).apply {
-            text = "No compatible web browser was detected on this device. The complete formatted bug report with device diagnostics has been copied to your clipboard.\n\nYou can manually paste it on GitHub:\nhttps://github.com/MedRAM-RAM/Jellyarr/issues"
+            text = "No compatible web browser was detected on this device. The complete formatted bug report with device diagnostics has been copied to your clipboard.\n\nYou can manually paste it on GitHub:\nhttps://github.com/MedRAM-RAM/Aurel/issues"
             textSize = 11f
             setTextColor(AppTheme.textSecondary())
             setPadding(0, dp(8), 0, dp(12))

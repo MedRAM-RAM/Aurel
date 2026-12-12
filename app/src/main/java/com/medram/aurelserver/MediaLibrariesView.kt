@@ -625,7 +625,7 @@ class MediaLibrariesView(private val act: Activity) {
                     .show()
                 refresh(true)
             }
-        }, "jellyarr-media-move").start()
+        }, "aurel-media-move").start()
     }
 
     /** Points Jellyfin, Radarr and Sonarr at [dest]. Runs on the move thread. Returns a readable summary. */

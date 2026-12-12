@@ -349,7 +349,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     private fun Header() {
         Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(jxShape(12)).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_jellyarr_logo, Jx.onAccentSoft, 28.dp)
+                Glyph(R.drawable.ic_aurel_logo, Jx.onAccentSoft, 28.dp)
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("Aurel Server", color = Jx.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -687,8 +687,14 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(s.displayName, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr(describe(id)), color = Jx.muted, fontSize = 12.5.sp, lineHeight = 17.sp)
-                val mb = s.manifest.storageRequiredMb
-                if (!s.isInstalled && mb > 0) Text(com.medram.aurelserver.ui.design.ltr("~$mb MB"), color = Jx.muted, fontSize = 11.5.sp)
+                if (!s.isInstalled) {
+                    // The size of the download, not of the unpacked service.
+                    var bytes by remember(id) { mutableStateOf(com.medram.aurelserver.install.DownloadSizes.cached(id)) }
+                    androidx.compose.runtime.LaunchedEffect(id) {
+                        if (bytes == null) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.medram.aurelserver.install.DownloadSizes.fetch(id) }
+                    }
+                    bytes?.let { Text(tr("Download") + ": " + com.medram.aurelserver.ui.design.ltr(com.medram.aurelserver.util.Fmt.bytes(it)), color = Jx.muted, fontSize = 11.5.sp) }
+                }
                 if (error != null && !s.isInstalled) {
                     Text(tr("Failed") + ": " + error, color = Jx.bad, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
                 }
@@ -835,8 +841,11 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         var checking by remember { mutableStateOf(false) }
 
         JxCard(Modifier.fillMaxWidth()) {
-            SegmentedTabs(listOf(tr("Create an account"), tr("Sign in")), if (create) 0 else 1, { create = it == 0; error = null },
-                Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            // Signing in needs an account that came back with a restored backup; without one only creating is possible.
+            if (UnifiedAccount.canSignIn(app)) {
+                SegmentedTabs(listOf(tr("Create an account"), tr("Sign in")), if (create) 0 else 1, { create = it == 0; error = null },
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            }
             Field(user, { user = it; error = null }, "Username", password = false)
             Field(pass, { pass = it; error = null }, "Password", password = true)
             if (create) Field(confirm, { confirm = it; error = null }, "Confirm password", password = true)

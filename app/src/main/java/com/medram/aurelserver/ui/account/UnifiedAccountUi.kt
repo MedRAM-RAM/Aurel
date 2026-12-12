@@ -140,7 +140,8 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         pills.forEachIndexed { i, p ->
             modes.addView(p, LinearLayout.LayoutParams(0, dp(40), 1f).apply { if (i == 1) marginStart = dp(8) })
         }
-        root.addView(modes)
+        // Signing in needs an account that came back with a restored backup; without one only creating is possible.
+        if (UnifiedAccount.canSignIn(act)) root.addView(modes)
 
         val user = input("Username", false)
         val pass = input("Password", true)
@@ -304,7 +305,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
             JxCard(Modifier.fillMaxWidth()) {
                 if (!UnifiedAccount.isConfigured(act)) {
                     Text(tr("No unified account yet. One username and password for all services."), color = Jx.text2, fontSize = 14.sp)
-                    PillButton(label("SIGN IN / CREATE") ?: "", { showDialog(false) }, Modifier.padding(top = 12.dp), style = PillStyle.PRIMARY)
+                    PillButton(label(if (UnifiedAccount.canSignIn(act)) "SIGN IN / CREATE" else "CREATE ACCOUNT") ?: "", { showDialog(false) }, Modifier.padding(top = 12.dp), style = PillStyle.PRIMARY)
                 } else {
                     Signed(busy)
                 }

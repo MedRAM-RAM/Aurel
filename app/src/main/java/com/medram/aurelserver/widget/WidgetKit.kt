@@ -12,7 +12,7 @@ import android.os.Build
 import android.widget.RemoteViews
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.JellyarrActivity
+import com.medram.aurelserver.AurelActivity
 import com.medram.aurelserver.JellyfinController
 import com.medram.aurelserver.JellyfinServerService
 import com.medram.aurelserver.model.ServiceState
@@ -114,7 +114,7 @@ internal object WidgetKit {
     private val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
     fun openApp(ctx: Context): PendingIntent {
-        val i = Intent(ctx, JellyarrActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val i = Intent(ctx, AurelActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(ctx, 100, i, flags)
     }
 

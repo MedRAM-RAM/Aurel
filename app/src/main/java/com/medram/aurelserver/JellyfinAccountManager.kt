@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.os.Environment
 import android.util.Log
-import com.medram.aurelserver.security.JellyarrKeystoreCrypto
+import com.medram.aurelserver.security.AurelKeystoreCrypto
 import com.termux.shared.termux.TermuxConstants
 import java.io.File
 import java.security.MessageDigest
@@ -173,7 +173,7 @@ object JellyfinAccountManager {
             // 1. Encrypted credentials
             val encrypted = context.getSharedPreferences(PREF_SECURE_CREDENTIALS, Context.MODE_PRIVATE).getString(key, null)
             if (!encrypted.isNullOrEmpty()) {
-                JellyarrKeystoreCrypto.decrypt(context, encrypted)?.let { return it }
+                AurelKeystoreCrypto.decrypt(context, encrypted)?.let { return it }
             }
             // 2. Legacy plaintext entry: migrate it to Keystore encryption
             val legacyPrefs = context.getSharedPreferences(PREF_KNOWN_PASSWORDS, Context.MODE_PRIVATE)
@@ -195,7 +195,7 @@ object JellyfinAccountManager {
         if (context == null || username == null || plainPassword.isNullOrEmpty()) return
         val key = keyOf(username)
         try {
-            val encrypted = JellyarrKeystoreCrypto.encrypt(context, plainPassword)
+            val encrypted = AurelKeystoreCrypto.encrypt(context, plainPassword)
             if (encrypted != null) {
                 context.getSharedPreferences(PREF_SECURE_CREDENTIALS, Context.MODE_PRIVATE).edit().putString(key, encrypted).apply()
             }

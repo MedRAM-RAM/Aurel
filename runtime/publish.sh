@@ -12,4 +12,4 @@ echo "$SHA  jellyfin-bootstrap.tar.xz" > "$OUT/jellyfin-bootstrap.tar.xz.sha256"
 gh release create "$TAG" "$OUT/jellyfin-bootstrap.tar.xz" "$OUT/jellyfin-bootstrap.tar.xz.sha256" \
   --target "${GITHUB_SHA:-main}" --prerelease --latest=false \
   --title "Jellyfin runtime 12.4.0 (downloaded by the app at first run)" \
-  --notes "Runtime archive (.NET + Jellyfin 12.4.0 + FFmpeg) that Jellyarr downloads at first run. Not an app build. sha256: $SHA"
+  --notes "Runtime archive (.NET + Jellyfin 12.4.0 + FFmpeg) that Aurel Server downloads at first run. Not an app build. sha256: $SHA"

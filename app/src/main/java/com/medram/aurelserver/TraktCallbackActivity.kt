@@ -16,7 +16,7 @@ class TraktCallbackActivity : Activity() {
             val err: String? = TraktApi.finishFromRedirect(app, uri)
             runOnUiThread {
                 Toast.makeText(app, if (err == null) I18n.tr("Trakt connected.") else I18n.tr(err), Toast.LENGTH_LONG).show()
-                val back = Intent(app, JellyarrActivity::class.java)
+                val back = Intent(app, AurelActivity::class.java)
                 back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 back.putExtra("trakt_signin", true)
                 try { startActivity(back) } catch (ignored: Throwable) {}

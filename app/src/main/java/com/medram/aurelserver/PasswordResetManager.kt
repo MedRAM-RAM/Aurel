@@ -51,7 +51,7 @@ class PasswordResetManager private constructor(context: Context) {
 
     private val appContext: Context = context.applicationContext
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
-        Thread(r, "JellyarrPasswordResetWatcher").apply { isDaemon = true }
+        Thread(r, "AurelPasswordResetWatcher").apply { isDaemon = true }
     }
     private val processedPins = HashSet<String>()
     private var fileObserver: FileObserver? = null
@@ -276,7 +276,7 @@ class PasswordResetManager private constructor(context: Context) {
             val copyPendingIntent = PendingIntent.getBroadcast(appContext, 101, copyIntent, pFlags)
 
             // Intent to open Aurel Server Activity if user taps notification body
-            val activityIntent = Intent(appContext, JellyarrActivity::class.java).apply {
+            val activityIntent = Intent(appContext, AurelActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("focus_password_pin", pin)
             }
@@ -290,7 +290,7 @@ class PasswordResetManager private constructor(context: Context) {
                 "Expires in 5 minutes. Tap 'COPY PIN' below."
 
             val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_jellyarr_logo)
+                .setSmallIcon(R.drawable.ic_aurel_logo)
                 .setContentTitle(title)
                 .setContentText(shortText)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(detailedText))

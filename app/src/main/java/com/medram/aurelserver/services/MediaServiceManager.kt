@@ -14,8 +14,8 @@ import com.medram.aurelserver.UnifiedAccount
 import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.model.ServiceManifest
 import com.medram.aurelserver.model.ServiceState
-import com.medram.aurelserver.widget.JellyarrServicesWidgetProvider
-import com.medram.aurelserver.widget.JellyarrWidgetProvider
+import com.medram.aurelserver.widget.AurelServicesWidgetProvider
+import com.medram.aurelserver.widget.AurelWidgetProvider
 import com.termux.shared.termux.TermuxConstants
 import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
@@ -1328,8 +1328,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     Log.e(TAG, "Listener error for $serviceId", t)
                 }
             }
-            JellyarrWidgetProvider.updateAllWidgets(appContext)
-            JellyarrServicesWidgetProvider.updateAllWidgets(appContext)
+            AurelWidgetProvider.updateAllWidgets(appContext)
+            AurelServicesWidgetProvider.updateAllWidgets(appContext)
         }
     }
 

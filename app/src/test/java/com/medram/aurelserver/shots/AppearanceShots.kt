@@ -39,7 +39,7 @@ class AppearanceShots {
     }
 
     @Test fun appearanceAmberJellyarr() {
-        val a = themed(AppTheme.MODE_DARK, 3, AppTheme.STYLE_JELLYARR)
+        val a = themed(AppTheme.MODE_DARK, 3, AppTheme.STYLE_AUREL)
         Shots.view(a, "appearance_amber", settings(a), 3400)
     }
 
@@ -49,7 +49,7 @@ class AppearanceShots {
     }
 
     @Test fun bars() {
-        val a = themed(AppTheme.MODE_DARK, 3, AppTheme.STYLE_JELLYARR)
+        val a = themed(AppTheme.MODE_DARK, 3, AppTheme.STYLE_AUREL)
         val col = UiKit.column(a)
         for (nav in intArrayOf(AppTheme.NAV_FLOATING, AppTheme.NAV_LINE, AppTheme.NAV_ISLAND)) {
             AppTheme.setNavStyle(a, nav)

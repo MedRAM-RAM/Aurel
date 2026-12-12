@@ -34,7 +34,7 @@ object ServiceInstaller {
         "libSystem.Security.Cryptography.Native.OpenSsl.so",
     )
 
-    private val TRANSMISSION_DEPS = listOf("libc++", "libpsl", "libidn2", "libevent", "miniupnpc", "natpmpc", "transmission")
+    internal val TRANSMISSION_DEPS = listOf("libc++", "libpsl", "libidn2", "libevent", "miniupnpc", "natpmpc", "transmission")
 
     private val MINIMAL_RUNTIME_CONFIG = """
         {
@@ -61,7 +61,7 @@ object ServiceInstaller {
         }
     """.trimIndent() + "\n"
 
-    private fun downloadUrl(id: String): String? = when (id) {
+    internal fun downloadUrl(id: String): String? = when (id) {
         "sonarr" -> "https://services.sonarr.tv/v1/download/main/latest?version=4&os=linux&arch=arm64"
         "prowlarr" -> "https://prowlarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=arm64"
         "radarr" -> "https://radarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=arm64"
@@ -69,7 +69,7 @@ object ServiceInstaller {
     }
 
     /** The same build from GitHub, when the project's own update server does not answer. */
-    private fun gitHubFallbackUrl(id: String): String? = when (id) {
+    internal fun gitHubFallbackUrl(id: String): String? = when (id) {
         "radarr" -> Downloader.gitHubAssetUrl("Radarr/Radarr", "linux-core-arm64.tar.gz")
         "sonarr" -> Downloader.gitHubAssetUrl("Sonarr/Sonarr", "linux-arm64.tar.gz")
         "prowlarr" -> Downloader.gitHubAssetUrl("Prowlarr/Prowlarr", "linux-core-arm64.tar.gz")

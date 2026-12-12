@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.JellyarrQuickSettingsTileService
+import com.medram.aurelserver.AurelQuickSettingsTileService
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.ui.design.Caption
 import com.medram.aurelserver.ui.design.Jx
@@ -102,7 +102,7 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
 
     private fun addTile() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            JellyarrQuickSettingsTileService.requestAddTile(act,
+            AurelQuickSettingsTileService.requestAddTile(act,
                 { kit.toast(I18n.tr("Aurel Server Quick Settings tile added!"), false) },
                 { kit.toast(I18n.tr("Quick Settings tile request cancelled or already present."), false) })
         } else {

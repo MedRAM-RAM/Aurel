@@ -3,7 +3,7 @@ package com.medram.aurelserver.services
 import android.content.Context
 import android.system.Os
 import android.util.Log
-import com.medram.aurelserver.JellyarrApplication
+import com.medram.aurelserver.AurelApplication
 import com.medram.aurelserver.MediaStorageManager
 import com.medram.aurelserver.UnifiedAccount
 import com.termux.shared.termux.TermuxConstants
@@ -22,7 +22,7 @@ object ServiceConfig {
 
     /** Servarr "Authentication Required": Enabled once a unified account exists, otherwise open on the local network. */
     private fun authRequiredValue(): String = try {
-        val c = JellyarrApplication.getInstance()
+        val c = AurelApplication.getInstance()
         if (c != null && UnifiedAccount.isConfigured(c)) "Enabled" else "DisabledForLocalAddresses"
     } catch (t: Throwable) {
         "DisabledForLocalAddresses"
