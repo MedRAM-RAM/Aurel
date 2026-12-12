@@ -29,29 +29,29 @@ object TermuxPackages {
 
     /** Known pool paths (fast path); a package missing here or gone from the mirror is looked up in the index. */
     private val POOL = mapOf(
-        "transmission" to "pool/main/t/transmission/transmission_4.1.4_aarch64.deb",
+        "transmission" to "pool/main/t/transmission/transmission_4.1.5_aarch64.deb",
         "libpsl" to "pool/main/libp/libpsl/libpsl_0.23.3_aarch64.deb",
         "libidn2" to "pool/main/libi/libidn2/libidn2_2.3.8-1_aarch64.deb",
         "miniupnpc" to "pool/main/m/miniupnpc/miniupnpc_2.3.5_aarch64.deb",
         "natpmpc" to "pool/main/n/natpmpc/natpmpc_20230423-2_aarch64.deb",
         "libc++" to "pool/main/libc/libc++/libc++_30_aarch64.deb",
         "7zip" to "pool/main/7/7zip/7zip_26.06_aarch64.deb",
-        "nodejs-lts" to "pool/main/n/nodejs-lts/nodejs-lts_24.22.2-1_aarch64.deb",
+        "nodejs-lts" to "pool/main/n/nodejs-lts/nodejs-lts_24.23.0_aarch64.deb",
         "zlib" to "pool/main/z/zlib/zlib_1.4_aarch64.deb",
         "openssl" to "pool/main/o/openssl/openssl_1:3.6.5_aarch64.deb",
         "libicu" to "pool/main/libi/libicu/libicu_79.1_aarch64.deb",
         "libcrypt" to "pool/main/libc/libcrypt/libcrypt_0.2-6_aarch64.deb",
         "libandroid-posix-semaphore" to "pool/main/liba/libandroid-posix-semaphore/libandroid-posix-semaphore_0.1-4_aarch64.deb",
         "ncurses-ui-libs" to "pool/main/n/ncurses-ui-libs/ncurses-ui-libs_6.6.20260307+really6.5.20250830_aarch64.deb",
-        "zstd" to "pool/main/z/zstd/zstd_1.5.7-1_aarch64.deb",
+        "zstd" to "pool/main/z/zstd/zstd_1.6.0_aarch64.deb",
         "c-ares" to "pool/main/c/c-ares/c-ares_1.34.9_aarch64.deb",
-        "python" to "pool/main/p/python/python_3.14.10_aarch64.deb",
+        "python" to "pool/main/p/python/python_3.14.10-2_aarch64.deb",
         "libbz2" to "pool/main/libb/libbz2/libbz2_1.0.8-8_aarch64.deb",
-        "libexpat" to "pool/main/libe/libexpat/libexpat_2.10.0_aarch64.deb",
+        "libexpat" to "pool/main/libe/libexpat/libexpat_2.11.0_aarch64.deb",
         "libevent" to "pool/main/libe/libevent/libevent_2.1.13_aarch64.deb",
-        "libffi" to "pool/main/libf/libffi/libffi_3.8.0_aarch64.deb",
-        "liblzma" to "pool/main/libl/liblzma/liblzma_5.8.4_aarch64.deb",
-        "libsqlite" to "pool/main/libs/libsqlite/libsqlite_3.54.1-1_aarch64.deb",
+        "libffi" to "pool/main/libf/libffi/libffi_3.8.3_aarch64.deb",
+        "liblzma" to "pool/main/libl/liblzma/liblzma_5.8.5_aarch64.deb",
+        "libsqlite" to "pool/main/libs/libsqlite/libsqlite_3.55.0_aarch64.deb",
         "libandroid-support" to "pool/main/liba/libandroid-support/libandroid-support_29-1_aarch64.deb",
         "ncurses" to "pool/main/n/ncurses/ncurses_6.6.20260307+really6.5.20250830_aarch64.deb",
         "readline" to "pool/main/r/readline/readline_8.3.6_aarch64.deb",
@@ -109,6 +109,12 @@ object TermuxPackages {
         }
         return found
     }
+
+    /** A .deb starts with the ar magic "!<arch>". */
+    @JvmStatic
+    fun isArArchive(f: File): Boolean = runCatching {
+        f.inputStream().use { val h = ByteArray(7); it.read(h) == 7 && String(h, Charsets.ISO_8859_1) == "!<arch>" }
+    }.getOrDefault(false)
 
     private fun symlink(target: String, link: File) {
         runCatching { Os.remove(link.absolutePath) }
@@ -247,7 +253,10 @@ object TermuxPackages {
                 checkCancel(deb)
                 try {
                     Downloader.download(mirror + path, deb, cb)
-                    if (deb.length() > 0) return true
+                    // A mirror may answer a missing file with an HTML page and status 200: only a real .deb (an ar archive) counts.
+                    if (deb.length() > 0 && isArArchive(deb)) return true
+                    lastErr = IOException("$mirror$path is not a package (the mirror sent another file)")
+                    deb.delete()
                 } catch (ie: InterruptedException) {
                     deb.delete()
                     throw ie
