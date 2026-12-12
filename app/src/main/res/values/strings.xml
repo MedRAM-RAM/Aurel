@@ -3,8 +3,10 @@
     <string name="application_name">Jellyarr</string>
     <string name="jellyarr_name">Jellyarr</string>
     <string name="shared_user_label">Jellyarr user</string>
-    <string name="jellyarr_widget_desc">Start, restart, stop, and monitor Jellyarr and companion media services with live runtime.</string>
+    <string name="jellyarr_widget_desc">Server status with uptime and address, start / restart / stop buttons and the service logos. Resize it for more or less detail.</string>
     <string name="jellyarr_services_widget_name">Jellyarr Services</string>
-    <string name="jellyarr_services_widget_desc">Glanceable service logos to individually start and stop installed media daemons.</string>
+    <string name="jellyarr_downloads_widget_name">Jellyarr Downloads</string>
+    <string name="jellyarr_downloads_widget_desc">Live download speed and progress from Transmission. Resize it to see more torrents.</string>
+    <string name="jellyarr_services_widget_desc">One tile per installed service with its state. Tap a tile to start or stop it. Resize it to show names and states.</string>
     <string name="quick_settings_tile_label">Jellyfin</string>
 </resources>

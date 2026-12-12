@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dl_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_bg_fill" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_surface" />
+    <ImageView android:id="@+id/widget_bg_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_ring" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:id="@+id/dl_icon" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="10dp" android:src="@drawable/ic_downloads" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/dl_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Downloads" android:textColor="#F4F4F5" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" />
+            <TextView android:id="@+id/dl_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2 active" android:textColor="#A1A1AA" android:textSize="11sp" android:textStyle="normal" android:singleLine="true" android:ellipsize="end" />
+        </LinearLayout>
+        <TextView android:id="@+id/dl_speed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="3.4 MB/s" android:textColor="#F4F4F5" android:textSize="14sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:layout_marginStart="8dp" />
+    </LinearLayout>
+</FrameLayout>

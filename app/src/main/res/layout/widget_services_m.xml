@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/services_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_bg_fill" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_surface" />
+    <ImageView android:id="@+id/widget_bg_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_ring" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:layout_marginBottom="6dp" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <ImageView android:id="@+id/widget_icon" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="7dp" android:src="@drawable/ic_jellyarr_logo" />
+            <TextView android:id="@+id/widget_title" android:layout_height="wrap_content" android:text="Services" android:textColor="#F4F4F5" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:layout_width="0dp" android:layout_weight="1" />
+            <TextView android:id="@+id/widget_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="3 / 5 online" android:textColor="#A1A1AA" android:textSize="11sp" android:textStyle="normal" android:singleLine="true" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/svc_container_jellyfin" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="3dp">
+            <FrameLayout android:id="@+id/svc_tile_jellyfin" android:layout_width="match_parent" android:layout_height="match_parent">
+                <ImageView android:id="@+id/svc_fill_jellyfin" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip" />
+                <ImageView android:id="@+id/svc_ring_jellyfin" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip_ring" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:paddingStart="2dp" android:paddingEnd="2dp">
+                <ImageView android:id="@+id/svc_icon_jellyfin" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/logo_jellyfin" />
+                <TextView android:id="@+id/svc_name_jellyfin" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Jellyfin" android:textColor="#F4F4F5" android:textSize="10sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:layout_marginTop="5dp" android:gravity="center" />
+                </LinearLayout>
+                <ImageView android:id="@+id/svc_dot_jellyfin" android:layout_width="7dp" android:layout_height="7dp" android:layout_gravity="top|end" android:layout_marginEnd="7dp" android:layout_marginTop="7dp" android:src="@drawable/widget_dot" />
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/svc_container_radarr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="3dp">
+            <FrameLayout android:id="@+id/svc_tile_radarr" android:layout_width="match_parent" android:layout_height="match_parent">
+                <ImageView android:id="@+id/svc_fill_radarr" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip" />
+                <ImageView android:id="@+id/svc_ring_radarr" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip_ring" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:paddingStart="2dp" android:paddingEnd="2dp">
+                <ImageView android:id="@+id/svc_icon_radarr" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/logo_radarr" />
+                <TextView android:id="@+id/svc_name_radarr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Radarr" android:textColor="#F4F4F5" android:textSize="10sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:layout_marginTop="5dp" android:gravity="center" />
+                </LinearLayout>
+                <ImageView android:id="@+id/svc_dot_radarr" android:layout_width="7dp" android:layout_height="7dp" android:layout_gravity="top|end" android:layout_marginEnd="7dp" android:layout_marginTop="7dp" android:src="@drawable/widget_dot" />
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/svc_container_sonarr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="3dp">
+            <FrameLayout android:id="@+id/svc_tile_sonarr" android:layout_width="match_parent" android:layout_height="match_parent">
+                <ImageView android:id="@+id/svc_fill_sonarr" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip" />
+                <ImageView android:id="@+id/svc_ring_sonarr" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip_ring" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:paddingStart="2dp" android:paddingEnd="2dp">
+                <ImageView android:id="@+id/svc_icon_sonarr" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/logo_sonarr" />
+                <TextView android:id="@+id/svc_name_sonarr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sonarr" android:textColor="#F4F4F5" android:textSize="10sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:layout_marginTop="5dp" android:gravity="center" />
+                </LinearLayout>
+                <ImageView android:id="@+id/svc_dot_sonarr" android:layout_width="7dp" android:layout_height="7dp" android:layout_gravity="top|end" android:layout_marginEnd="7dp" android:layout_marginTop="7dp" android:src="@drawable/widget_dot" />
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/svc_container_prowlarr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="3dp">
+            <FrameLayout android:id="@+id/svc_tile_prowlarr" android:layout_width="match_parent" android:layout_height="match_parent">
+                <ImageView android:id="@+id/svc_fill_prowlarr" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip" />
+                <ImageView android:id="@+id/svc_ring_prowlarr" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip_ring" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:paddingStart="2dp" android:paddingEnd="2dp">
+                <ImageView android:id="@+id/svc_icon_prowlarr" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/logo_prowlarr" />
+                <TextView android:id="@+id/svc_name_prowlarr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Prowlarr" android:textColor="#F4F4F5" android:textSize="10sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:layout_marginTop="5dp" android:gravity="center" />
+                </LinearLayout>
+                <ImageView android:id="@+id/svc_dot_prowlarr" android:layout_width="7dp" android:layout_height="7dp" android:layout_gravity="top|end" android:layout_marginEnd="7dp" android:layout_marginTop="7dp" android:src="@drawable/widget_dot" />
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/svc_container_transmission" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="3dp">
+            <FrameLayout android:id="@+id/svc_tile_transmission" android:layout_width="match_parent" android:layout_height="match_parent">
+                <ImageView android:id="@+id/svc_fill_transmission" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip" />
+                <ImageView android:id="@+id/svc_ring_transmission" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_chip_ring" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:paddingStart="2dp" android:paddingEnd="2dp">
+                <ImageView android:id="@+id/svc_icon_transmission" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/logo_transmission" />
+                <TextView android:id="@+id/svc_name_transmission" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Transmission" android:textColor="#F4F4F5" android:textSize="10sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:layout_marginTop="5dp" android:gravity="center" />
+                </LinearLayout>
+                <ImageView android:id="@+id/svc_dot_transmission" android:layout_width="7dp" android:layout_height="7dp" android:layout_gravity="top|end" android:layout_marginEnd="7dp" android:layout_marginTop="7dp" android:src="@drawable/widget_dot" />
+            </FrameLayout>
+        </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,33 +1,25 @@
 package com.jellyarr.app.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
-import com.jellyarr.app.JellyarrActivity
 import com.jellyarr.app.JellyfinController
 import com.jellyarr.app.JellyfinServerService
 import com.jellyarr.app.JellyfinWebActivity
-import com.jellyarr.app.MediaStorageManager
 import com.jellyarr.app.NetworkUtils
 import com.jellyarr.app.services.MediaServiceManager
 import com.termux.R
-import java.util.Locale
-import java.util.concurrent.Executors
+import android.app.PendingIntent
 
 /**
- * Android Home Screen Widget Provider for Jellyarr.
- * Provides glanceable server status, live endpoint details, active companion services,
- * real-time runtime/uptime counters, and quick controls (START, RESTART, STOP, WEB UI).
+ * The server card on the home screen. It follows the app's theme and changes with its size: one row (state and a
+ * start / stop button), a card (address, services online and four buttons), or a tall card that adds the service logos
+ * and the live download.
  */
 class JellyarrWidgetProvider : AppWidgetProvider() {
 
@@ -39,322 +31,208 @@ class JellyarrWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent == null) return
         val action = intent.action
-        Log.d(TAG, "onReceive action=$action")
-
-        // Security: Widget control actions are executed strictly via explicit PendingIntents
-        // to JellyfinServerService (exported="false"). The broadcast receiver handles only
-        // layout refresh and launcher lifecycle events.
+        // Control actions go to the foreground service through explicit PendingIntents (not exported); this receiver
+        // only redraws and answers the launcher's pin request.
         if (ACTION_PIN_WIDGET == action) {
-            Log.i(TAG, "Requesting launcher to pin Jellyarr widget")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                try {
-                    val mgr = AppWidgetManager.getInstance(context)
-                    val provider = ComponentName(context, JellyarrWidgetProvider::class.java)
-                    if (mgr != null && mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(provider, null, null)
-                } catch (t: Throwable) {
-                    Log.w(TAG, "requestPinAppWidget error: ${t.message}")
+            try {
+                val mgr = AppWidgetManager.getInstance(context)
+                if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
+                    mgr.requestPinAppWidget(ComponentName(context, JellyarrWidgetProvider::class.java), null, null)
                 }
+            } catch (t: Throwable) {
+                Log.w(TAG, "requestPinAppWidget error: ${t.message}")
             }
-        } else if (ACTION_WIDGET_UPDATE == action ||
-            AppWidgetManager.ACTION_APPWIDGET_UPDATE == action ||
+        } else if (ACTION_WIDGET_UPDATE == action || AppWidgetManager.ACTION_APPWIDGET_UPDATE == action ||
             AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED == action
         ) {
             updateAllWidgets(context)
         }
     }
 
-    private class DownloadSnapshot(
-        val isDownloading: Boolean,
-        val dlCount: Int,
-        val totalRate: Long,
-        val topName: String?,
-        val topPct: Double,
-    )
-
-    /** Everything the status card shows for one state. */
-    private class Look(
-        val dot: Int,
-        val status: String, val statusColor: String,
-        val uptime: String, val uptimeColor: String,
-        val endpoint: String, val endpointColor: String,
-        val services: String, val servicesColor: String,
-        val detail: String, val detailColor: String,
-        val start: String, val restart: String, val stop: String, val web: String,
-    )
-
     companion object {
         private const val TAG = "JellyarrWidgetProvider"
 
-        const val ACTION_START_JELLYFIN = "com.jellyarr.app.widget.ACTION_START_JELLYFIN"
-        const val ACTION_START_ALL = "com.jellyarr.app.widget.ACTION_START_ALL"
-        const val ACTION_RESTART_ALL = "com.jellyarr.app.widget.ACTION_RESTART_ALL"
-        const val ACTION_STOP_ALL = "com.jellyarr.app.widget.ACTION_STOP_ALL"
         const val ACTION_PIN_WIDGET = "com.jellyarr.app.widget.ACTION_PIN_WIDGET"
-        const val ACTION_TOGGLE_SERVER = "com.jellyarr.app.widget.ACTION_TOGGLE_SERVER"
         const val ACTION_WIDGET_UPDATE = "com.jellyarr.app.widget.ACTION_WIDGET_UPDATE"
 
-        @Volatile private var lastDownload: DownloadSnapshot? = null
-        private val handler = Handler(Looper.getMainLooper())
-        private var pollRunnable: Runnable? = null
-        private val async = Executors.newSingleThreadExecutor()
-        @Volatile private var polling = false
-
-        private const val MUTED = "#52525B"
-
         @JvmStatic
-        fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-            val views = RemoteViews(context.packageName, R.layout.widget_jellyarr_status)
-
-            val controller = JellyfinController.getInstance()
-            val serviceManager = MediaServiceManager.getInstance(context)
-            val jfState = controller?.state ?: JellyfinController.State.STOPPED
-
-            // Active services and detailed companion runtime info
-            val running = ArrayList<String>()
-            val details = ArrayList<String>()
-
-            var serverUptimeSec = 0L
-            if (controller != null && jfState == JellyfinController.State.RUNNING) {
-                serverUptimeSec = controller.serverHealth.uptimeSeconds
-                running.add("Jellyfin")
-                details.add("● Jellyfin:8096 (${if (serverUptimeSec > 0) formatShortTime(serverUptimeSec) else "up"})")
+        fun updateAppWidget(context: Context, mgr: AppWidgetManager, appWidgetId: Int) {
+            val kit = WidgetKit
+            val box = kit.box(mgr, appWidgetId)
+            val size = if (box.widthDp < 150) kit.COMPACT else box.size
+            val layout = when (size) {
+                kit.COMPACT -> R.layout.widget_status_s
+                kit.LARGE -> R.layout.widget_status_l
+                else -> R.layout.widget_status_m
             }
+            val v = RemoteViews(context.packageName, layout)
+            val p = kit.palette(context)
+            kit.card(v, p)
 
-            var totalInstalled = 1 // Jellyfin is core installed
-            if (serviceManager != null) {
-                for (ms in serviceManager.allServices) {
+            val jf = JellyfinController.getInstance()
+            val jfState = jf?.state ?: JellyfinController.State.STOPPED
+            val sm = MediaServiceManager.getInstance(context)
+
+            var online = 0
+            var installed = 0
+            var uptime = 0L
+            if (jfState == JellyfinController.State.RUNNING) {
+                online++
+                uptime = jf?.serverHealth?.uptimeSeconds ?: 0L
+            }
+            installed++ // Jellyfin is always on the phone
+            if (sm != null) {
+                for (ms in sm.allServices) {
                     if (ms.manifest.isCore) continue
-                    if (ms.isInstalled) totalInstalled++
+                    if (ms.isInstalled) installed++
                     if (ms.isRunning) {
-                        running.add(ms.displayName)
-                        var compSec = ms.uptimeSeconds
-                        if (compSec <= 0 && serverUptimeSec > 0) compSec = serverUptimeSec
-                        else if (compSec > serverUptimeSec) serverUptimeSec = compSec
-                        val up = if (compSec > 0) formatShortTime(compSec) else "up"
-                        details.add("● ${ms.displayName}:${ms.manifest.defaultPort} ($up)")
+                        online++
+                        if (ms.uptimeSeconds > uptime) uptime = ms.uptimeSeconds
                     }
                 }
             }
+            val starting = jfState == JellyfinController.State.STARTING || jfState == JellyfinController.State.INITIALIZING
+            val stopping = jfState == JellyfinController.State.STOPPING
+            val running = online > 0
 
-            val isStarting = jfState == JellyfinController.State.STARTING || jfState == JellyfinController.State.INITIALIZING
-            val isStopping = jfState == JellyfinController.State.STOPPING
-
-            val look = when {
-                running.isNotEmpty() -> {
-                    // two companions per line, each with its own runtime
-                    val sb = StringBuilder()
-                    for (i in details.indices) {
-                        sb.append(details[i])
-                        if (i < details.size - 1) sb.append(if (i % 2 == 1) "\n" else "   ")
-                    }
-                    Look(
-                        R.drawable.widget_status_dot_green,
-                        "RUNNING", "#10B981",
-                        formatUptime(serverUptimeSec), "#34D399",
-                        "http://${lanAddress()}", "#38BDF8",
-                        "${running.size} / $totalInstalled Services Online", "#E4E4E7",
-                        sb.toString(), "#A1A1AA",
-                        MUTED, "#F59E0B", "#E11D48", "#38BDF8",
-                    )
-                }
-                isStarting -> Look(
-                    R.drawable.widget_status_dot_amber,
-                    "STARTING...", "#F59E0B",
-                    "BOOTING", "#F59E0B",
-                    "Initializing media stack...", "#A1A1AA",
-                    "Services starting up...", "#71717A",
-                    "Binding ports & launching daemons", MUTED,
-                    MUTED, "#F59E0B", "#E11D48", MUTED,
-                )
-                isStopping -> Look(
-                    R.drawable.widget_status_dot_amber,
-                    "STOPPING...", "#F97316",
-                    "--:--:--", MUTED,
-                    "Terminating services...", "#71717A",
-                    "Flushing sessions & state", "#71717A",
-                    "Releasing process locks and network sockets", MUTED,
-                    MUTED, MUTED, MUTED, MUTED,
-                )
-                else -> Look(
-                    R.drawable.widget_status_dot_red,
-                    "STOPPED", "#71717A",
-                    "--:--:--", MUTED,
-                    "Server offline", "#71717A",
-                    "All services offline (0/$totalInstalled Active)", MUTED,
-                    "Tap START to boot Jellyfin & companion daemons", "#3F3F46",
-                    "#FFFFFF", MUTED, MUTED, MUTED,
-                )
+            // 0 off, 1 busy, 2 running
+            val cat = when {
+                running -> 2
+                starting || stopping -> 1
+                else -> 0
             }
-            views.setImageViewResource(R.id.widget_dot, look.dot)
-            fun text(id: Int, s: String, color: String) {
-                views.setTextViewText(id, s)
-                views.setTextColor(id, Color.parseColor(color))
+            val stateText = when {
+                running -> kit.tr("يعمل", "Running")
+                starting -> kit.tr("جارٍ التشغيل", "Starting")
+                stopping -> kit.tr("جارٍ الإيقاف", "Stopping")
+                else -> kit.tr("متوقف", "Stopped")
             }
-            text(R.id.widget_status_text, look.status, look.statusColor)
-            text(R.id.widget_uptime, look.uptime, look.uptimeColor)
-            text(R.id.widget_text_endpoint, look.endpoint, look.endpointColor)
-            text(R.id.widget_text_services, look.services, look.servicesColor)
-            text(R.id.widget_text_services_detail, look.detail, look.detailColor)
-            views.setTextColor(R.id.widget_btn_start, Color.parseColor(look.start))
-            views.setTextColor(R.id.widget_btn_restart, Color.parseColor(look.restart))
-            views.setTextColor(R.id.widget_btn_stop, Color.parseColor(look.stop))
-            views.setTextColor(R.id.widget_btn_web, Color.parseColor(look.web))
+            val stateColor = if (cat == 2) p.success else if (cat == 1) p.warning else p.textMuted
+            val pillBg = if (cat == 2) p.successBg else if (cat == 1) p.warningBg else p.inner
 
-            // Live download beacon (visible only while downloading)
-            val dl = lastDownload
-            if (dl != null && dl.isDownloading) {
-                views.setViewVisibility(R.id.widget_download_container, View.VISIBLE)
-                views.setTextViewText(R.id.widget_download_text, "${dl.dlCount} DL (${Math.round(dl.topPct * 100)}%) ${dl.topName ?: ""}")
-                views.setTextViewText(R.id.widget_download_speed, formatSpeed(dl.totalRate))
-            } else {
-                views.setViewVisibility(R.id.widget_download_container, View.GONE)
+            kit.tint(v, R.id.widget_icon, p.accent)
+            v.setTextColor(R.id.widget_title, p.text)
+            v.setTextColor(R.id.widget_status_text, if (size == kit.COMPACT) stateColor else p.text)
+            v.setTextViewText(R.id.widget_status_text, stateText)
+            kit.tint(v, R.id.widget_dot, stateColor)
+
+            v.setOnClickPendingIntent(R.id.widget_root, kit.openApp(context))
+
+            val startPi = kit.serviceAction(context, 104, JellyfinServerService.ACTION_START_JELLYFIN)
+            val restartPi = kit.serviceAction(context, 105, JellyfinServerService.ACTION_RESTART_ALL)
+            val stopPi = kit.serviceAction(context, 106, JellyfinServerService.ACTION_STOP_ALL, foreground = false)
+
+            if (size == kit.COMPACT) {
+                // One button: stop while the server runs or starts, start otherwise.
+                val stopMode = running || starting
+                v.setImageViewResource(R.id.btn_toggle_ic, if (stopMode) R.drawable.ic_stop else R.drawable.ic_play)
+                kit.tint(v, R.id.btn_toggle_bg, if (stopMode) p.dangerBg else p.accent)
+                kit.tint(v, R.id.btn_toggle_ic, if (stopMode) p.danger else p.card)
+                v.setOnClickPendingIntent(R.id.btn_toggle, if (stopMode) stopPi else startPi)
+                appWidgetUpdate(mgr, appWidgetId, v)
+                return
             }
 
-            // Background download polling while Transmission runs
-            if (serviceManager != null) {
-                val tr = serviceManager.getService("transmission")
-                if (tr != null && tr.isRunning) startDownloadPollingIfRunning(context.applicationContext) else stopDownloadPolling()
+            v.setTextViewText(R.id.widget_sub, if (running) kit.formatUptime(uptime) else kit.tr("الخادم غير مفعّل", "Server is off"))
+            v.setTextColor(R.id.widget_sub, p.textSec)
+            kit.tint(v, R.id.widget_pill_bg, pillBg)
+            v.setTextViewText(
+                R.id.widget_text_endpoint,
+                if (running) "http://${NetworkUtils.getRawLanIp() ?: "127.0.0.1"}:8096" else kit.tr("اضغط تشغيل لبدء الخدمات", "Press start to launch the services"),
+            )
+            v.setTextColor(R.id.widget_text_endpoint, p.textSec)
+            v.setTextViewText(R.id.widget_text_services, kit.tr("$online من $installed متصلة", "$online / $installed online"))
+            v.setTextColor(R.id.widget_text_services, p.text)
+
+            // The four buttons: the one that makes sense now is lit, the others are quiet.
+            fun button(bgId: Int, icId: Int, clickId: Int, lit: Boolean, litColor: Int, pi: PendingIntent) {
+                kit.tint(v, bgId, p.inner)
+                kit.tint(v, icId, if (lit) litColor else p.textMuted)
+                v.setOnClickPendingIntent(clickId, pi)
             }
-
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-
-            // Tap the card -> main dashboard
-            val open = Intent(context, JellyarrActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 100, open, flags))
-
-            fun foreground(code: Int, action: String): PendingIntent {
-                val i = Intent(context, JellyfinServerService::class.java).setAction(action)
-                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) PendingIntent.getForegroundService(context, code, i, flags)
-                else PendingIntent.getService(context, code, i, flags)
-            }
-            views.setOnClickPendingIntent(R.id.widget_btn_start, foreground(104, JellyfinServerService.ACTION_START_JELLYFIN))
-            views.setOnClickPendingIntent(R.id.widget_btn_restart, foreground(105, JellyfinServerService.ACTION_RESTART_ALL))
-            val stop = Intent(context, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_STOP_ALL)
-            views.setOnClickPendingIntent(R.id.widget_btn_stop, PendingIntent.getService(context, 106, stop, flags))
-
+            button(R.id.btn_start_bg, R.id.btn_start_ic, R.id.btn_start, !running && !starting, p.accent, startPi)
+            button(R.id.btn_restart_bg, R.id.btn_restart_ic, R.id.btn_restart, running, p.warning, restartPi)
+            button(R.id.btn_stop_bg, R.id.btn_stop_ic, R.id.btn_stop, running || starting, p.danger, stopPi)
             val web = Intent(context, JellyfinWebActivity::class.java)
                 .putExtra(JellyfinWebActivity.EXTRA_URL, "http://127.0.0.1:8096")
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            views.setOnClickPendingIntent(R.id.widget_btn_web, PendingIntent.getActivity(context, 101, web, flags))
+            button(
+                R.id.btn_web_bg, R.id.btn_web_ic, R.id.btn_web, running, p.accent,
+                PendingIntent.getActivity(context, 101, web, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
 
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+            if (size == kit.LARGE) {
+                for ((i, id) in kit.SERVICE_IDS.withIndex()) {
+                    val s = kit.svc(context, id)
+                    val chip = chipIds[id] ?: continue
+                    if (!s.installed) {
+                        v.setViewVisibility(chip[0], View.GONE)
+                        continue
+                    }
+                    v.setViewVisibility(chip[0], View.VISIBLE)
+                    kit.tint(v, chip[1], p.inner)
+                    kit.tint(v, chip[2], kit.stateColor(p, s.cat))
+                    v.setInt(chip[3], "setImageAlpha", if (s.cat == 0) 110 else 255)
+                    v.setOnClickPendingIntent(chip[0], kit.toggle(context, i, id))
+                }
+                val dl = DownloadFeed.snapshot
+                if (dl.active && dl.items.isNotEmpty()) {
+                    val top = dl.items[0]
+                    v.setViewVisibility(R.id.widget_download_container, View.VISIBLE)
+                    kit.tint(v, R.id.widget_download_icon, p.accent)
+                    v.setTextViewText(R.id.widget_download_text, "${top.name}  ${Math.round(top.fraction * 100)}%")
+                    v.setTextColor(R.id.widget_download_text, p.textSec)
+                    v.setTextViewText(R.id.widget_download_speed, kit.formatSpeed(dl.totalRate))
+                    v.setTextColor(R.id.widget_download_speed, p.text)
+                    v.setImageViewBitmap(R.id.widget_download_bar, kit.bar(top.fraction, p.accent, p.inner))
+                } else {
+                    v.setViewVisibility(R.id.widget_download_container, View.GONE)
+                }
+            }
+
+            DownloadFeed.sync(context)
+            appWidgetUpdate(mgr, appWidgetId, v)
         }
 
+        private fun appWidgetUpdate(mgr: AppWidgetManager, id: Int, v: RemoteViews) {
+            try { mgr.updateAppWidget(id, v) } catch (t: Throwable) { Log.w(TAG, "updateAppWidget failed: ${t.message}") }
+        }
+
+        /** container, fill, ring, logo of each service chip in the tall layout. */
+        private val chipIds: Map<String, IntArray> = mapOf(
+            "jellyfin" to intArrayOf(R.id.chip_jellyfin, R.id.chip_jellyfin_fill, R.id.chip_jellyfin_ring, R.id.chip_jellyfin_logo),
+            "radarr" to intArrayOf(R.id.chip_radarr, R.id.chip_radarr_fill, R.id.chip_radarr_ring, R.id.chip_radarr_logo),
+            "sonarr" to intArrayOf(R.id.chip_sonarr, R.id.chip_sonarr_fill, R.id.chip_sonarr_ring, R.id.chip_sonarr_logo),
+            "prowlarr" to intArrayOf(R.id.chip_prowlarr, R.id.chip_prowlarr_fill, R.id.chip_prowlarr_ring, R.id.chip_prowlarr_logo),
+            "transmission" to intArrayOf(R.id.chip_transmission, R.id.chip_transmission_fill, R.id.chip_transmission_ring, R.id.chip_transmission_logo),
+        )
+
+        /** Redraws the server card, the downloads card and the services tiles. */
         @JvmStatic
         fun updateAllWidgets(context: Context?) {
             if (context == null) return
             try {
                 refreshStatusWidgets(context)
+                JellyarrDownloadsWidgetProvider.updateAll(context)
                 JellyarrServicesWidgetProvider.updateAllWidgets(context)
             } catch (t: Throwable) {
                 Log.w(TAG, "updateAllWidgets failed: ${t.message}")
             }
         }
 
-        private fun refreshStatusWidgets(context: Context) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(ComponentName(context, JellyarrWidgetProvider::class.java))
-            for (id in ids) updateAppWidget(context, mgr, id)
-        }
-
-        private fun formatUptime(sec: Long): String {
-            if (sec <= 0) return "--:--:--"
-            return String.format(Locale.ROOT, "%02d:%02d:%02d", sec / 3600, (sec % 3600) / 60, sec % 60)
-        }
-
-        private fun formatShortTime(sec: Long): String {
-            if (sec <= 0) return "<1m"
-            val h = sec / 3600
-            val m = (sec % 3600) / 60
-            val s = sec % 60
-            return if (h > 0) String.format(Locale.ROOT, "%dh %02dm", h, m) else String.format(Locale.ROOT, "%dm %02ds", m, s)
-        }
-
-        private fun lanAddress(): String = "${NetworkUtils.getRawLanIp() ?: "127.0.0.1"}:8096"
-
-        @JvmStatic
-        fun formatSpeed(bytesPerSec: Long): String = when {
-            bytesPerSec <= 0 -> "0 B/s"
-            bytesPerSec < 1024 -> "$bytesPerSec B/s"
-            bytesPerSec < 1024 * 1024 -> String.format(Locale.US, "%.1f KB/s", bytesPerSec / 1024.0)
-            else -> String.format(Locale.US, "%.2f MB/s", bytesPerSec / (1024.0 * 1024.0))
-        }
-
-        @JvmStatic
-        @Synchronized
-        fun startDownloadPollingIfRunning(appContext: Context) {
-            if (polling) return
-            polling = true
-            scheduleNextDownloadPoll(appContext, 0)
-        }
-
-        @JvmStatic
-        @Synchronized
-        fun stopDownloadPolling() {
-            polling = false
-            pollRunnable?.let { handler.removeCallbacks(it) }
-            pollRunnable = null
-            if (lastDownload?.isDownloading == true) lastDownload = DownloadSnapshot(false, 0, 0, null, 0.0)
-        }
-
-        @JvmStatic
-        fun scheduleDownloadAutoRefresh(context: Context?) {
-            if (context != null) startDownloadPollingIfRunning(context.applicationContext)
-        }
-
-        private fun scheduleNextDownloadPoll(appContext: Context, delayMs: Long) {
-            if (!polling) return
-            pollRunnable?.let { handler.removeCallbacks(it) }
-            val job = Runnable {
-                if (!polling) return@Runnable
-                async.execute {
-                    try {
-                        val tr = MediaServiceManager.getInstance(appContext)?.getService("transmission")
-                        if (tr == null || !tr.isRunning) {
-                            stopDownloadPolling()
-                            handler.post { updateStatusWidgetsOnly(appContext) }
-                            return@execute
-                        }
-                        val torrents = MediaStorageManager.getInstance(appContext)?.queryTransmissionTorrents()
-                        var dlCount = 0
-                        var totalRate = 0L
-                        var topName: String? = null
-                        var topPct = 0.0
-                        for (t in torrents.orEmpty()) {
-                            if (t.lifecycleState == MediaStorageManager.DownloadLifecycleState.DOWNLOADING ||
-                                t.rateDownload > 0 || (t.status == 4 && t.percentDone < 1.0)
-                            ) {
-                                dlCount++
-                                totalRate += t.rateDownload
-                                if (topName == null) {
-                                    topName = t.name ?: "Torrent #${t.id}"
-                                    topPct = t.percentDone
-                                }
-                            }
-                        }
-                        val was = lastDownload?.isDownloading == true
-                        val now = dlCount > 0
-                        lastDownload = DownloadSnapshot(now, dlCount, totalRate, topName, topPct)
-                        if (now || was) handler.post { updateStatusWidgetsOnly(appContext) }
-                        // every second while downloading, every 4 seconds while Transmission is idle
-                        val next = if (now) 1000L else 4000L
-                        handler.post { scheduleNextDownloadPoll(appContext, next) }
-                    } catch (t: Throwable) {
-                        Log.d(TAG, "Download polling exception: ${t.message}")
-                        handler.post { scheduleNextDownloadPoll(appContext, 5000) }
-                    }
-                }
-            }
-            pollRunnable = job
-            handler.postDelayed(job, delayMs)
-        }
-
-        private fun updateStatusWidgetsOnly(context: Context) {
+        /** Download progress changed: only the cards that show it. */
+        internal fun refreshDownloadViews(context: Context) {
             try {
                 refreshStatusWidgets(context)
+                JellyarrDownloadsWidgetProvider.updateAll(context)
             } catch (t: Throwable) {
-                Log.w(TAG, "updateStatusWidgetsOnly failed: ${t.message}")
+                Log.w(TAG, "refreshDownloadViews failed: ${t.message}")
             }
+        }
+
+        private fun refreshStatusWidgets(context: Context) {
+            val mgr = AppWidgetManager.getInstance(context) ?: return
+            for (id in mgr.getAppWidgetIds(ComponentName(context, JellyarrWidgetProvider::class.java))) updateAppWidget(context, mgr, id)
         }
     }
 }
