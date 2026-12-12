@@ -85,9 +85,10 @@ The owner wants every app build published as a GitHub **release**, not left as a
   or a hash-matched subtitle. Keep `SyncTest`-style synthetic tests (known offset,
   fps ratio, cuts, unrelated and partial files) green when changing it.
 
-- Messages to users without an update (`services/Announcements.kt`): a dialog shown once per id from
-  https://jellyarr.medram.win/announcements.json (the site repo's `public/announcements.json`; fields id, ar/en title+body, min/max versionCode,
-  until, https url). To send one, edit that file on the site's `main`; keep `AnnouncementsTest` green.
+- Messages to users without an update (`services/Announcements.kt`): a dialog shown once per id. Sent from the stats
+  dashboard (`stats-worker`, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
+  send, edit, pause, delete), served at https://jellyarr-stats.medram.win/announcements.json from the D1 table `messages`.
+  The app also reads the site's static `public/announcements.json` (4.73.0 read only that one). Keep `AnnouncementsTest` green.
 
 ## Android skills (permanent)
 - On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It fixes the stack
