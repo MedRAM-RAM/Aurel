@@ -67,7 +67,7 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
             list.addView(mono(item, 10f, color).apply { setPadding(0, dp(2), 0, dp(2)) })
         }
         content.addView(list)
-        val note = if (rep.isCompatible) "Environment compatible. Estimated download: ~${m.storageRequiredMb} MB."
+        val note = if (rep.isCompatible) "Environment compatible. Size after install: ~${m.storageRequiredMb} MB."
         else "Environment warning: ${rep.failureReason}"
         content.addView(mono(note, 10f, AppTheme.textSecondary()).apply { setPadding(0, dp(8), 0, 0) })
 
@@ -163,6 +163,14 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
             toast("All companion services are already installed!")
             return
         }
+        // Learn the download sizes first (network), so the list shows them.
+        Thread {
+            candidates.forEach { DownloadSizes.fetch(it.id) }
+            act.runOnUiThread { if (!act.isFinishing) pickInstall(candidates, firstRun) }
+        }.start()
+    }
+
+    private fun pickInstall(candidates: List<ManagedService>, firstRun: Boolean) {
         Picker(
             badge = "MEDIA STACK INSTALLER",
             badgeColor = AppTheme.accent(),
@@ -179,8 +187,8 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
             cancel = if (firstRun) "LATER" else "CANCEL",
             describe = { s ->
                 val port = s.manifest?.defaultPort ?: 0
-                val mb = s.manifest?.storageRequiredMb ?: 0
-                "Port $port • ~$mb MB" to AppTheme.textMuted()
+                val dl = DownloadSizes.cached(s.id)
+                "Port $port" + (if (dl != null) " • Download " + com.medram.aurelserver.util.Fmt.bytes(dl) else "") to AppTheme.textMuted()
             },
             purgeOption = false,
         ) { picked, _ -> ServiceInstaller.installAllWithDialog(act, picked, onChanged) }.show()

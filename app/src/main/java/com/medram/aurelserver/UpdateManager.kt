@@ -777,7 +777,7 @@ class UpdateManager private constructor(context: Context) {
     companion object {
         private const val TAG = "UpdateManager"
         private const val REPO_OWNER = "MedRAM-RAM"
-        private const val REPO_NAME = "Jellyarr"
+        private const val REPO_NAME = "Aurel"
         private const val LATEST_RELEASE_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
         private const val RELEASES_LIST_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=30"
         private const val PREFS_NAME = "fishbowl_updates"

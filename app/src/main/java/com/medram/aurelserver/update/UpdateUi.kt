@@ -391,7 +391,7 @@ class UpdateUi(private val act: Activity, private val host: Host) {
                         fetchAndDownload(UpdateNotifier.pick(act, UpdateNotifier.fetchLatest()), mgr.getCurrentVersionCode(act))
                     } catch (_: Throwable) {
                     }
-                }, "jellyarr-beta-dl").start()
+                }, "aurel-beta-dl").start()
                 askNotificationPermission()
             }
         })

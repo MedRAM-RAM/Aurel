@@ -125,7 +125,7 @@ class DiscoverView(private val act: Activity) {
 
     /** Opens the Radarr movie / Sonarr series page (the same page as for titles added earlier). */
     private val openPage: (Boolean, Int) -> Unit = { movie, id ->
-        (act as? com.medram.aurelserver.JellyarrActivity)?.openFromDiscover(movie, id)
+        (act as? com.medram.aurelserver.AurelActivity)?.openFromDiscover(movie, id)
     }
 
     val view: ComposeView = ComposeView(act).apply {

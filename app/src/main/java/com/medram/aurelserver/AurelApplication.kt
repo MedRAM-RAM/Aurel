@@ -12,7 +12,7 @@ import com.termux.app.TermuxApplication
  * external media storage initialization (/storage/emulated/0/AurelServerMedia),
  * and non-root execution environment safety.
  */
-class JellyarrApplication : TermuxApplication(), coil.ImageLoaderFactory {
+class AurelApplication : TermuxApplication(), coil.ImageLoaderFactory {
 
     /** One tuned image loader for Compose screens: RGB_565, big memory + disk cache, no fade. */
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
@@ -55,11 +55,11 @@ class JellyarrApplication : TermuxApplication(), coil.ImageLoaderFactory {
     }
 
     companion object {
-        private const val TAG = "JellyarrApplication"
+        private const val TAG = "AurelApplication"
 
-        private var sInstance: JellyarrApplication? = null
+        private var sInstance: AurelApplication? = null
 
         @JvmStatic
-        fun getInstance(): JellyarrApplication? = sInstance
+        fun getInstance(): AurelApplication? = sInstance
     }
 }

@@ -6,7 +6,7 @@
     <ImageView android:id="@+id/widget_bg_fill" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_surface" />
     <ImageView android:id="@+id/widget_bg_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_ring" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="8dp">
-        <ImageView android:id="@+id/widget_icon" android:layout_width="26dp" android:layout_height="26dp" android:layout_marginEnd="10dp" android:src="@drawable/ic_jellyarr_logo" />
+        <ImageView android:id="@+id/widget_icon" android:layout_width="26dp" android:layout_height="26dp" android:layout_marginEnd="10dp" android:src="@drawable/ic_aurel_logo" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
             <TextView android:id="@+id/widget_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Aurel Server" android:textColor="#F4F4F5" android:textSize="14sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">

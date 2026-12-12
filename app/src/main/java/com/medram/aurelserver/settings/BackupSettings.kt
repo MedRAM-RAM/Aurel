@@ -51,7 +51,7 @@ class BackupSettings(private val kit: SettingsKit, private val pickFile: Runnabl
         content.addView(snap)
         refresh()
 
-        val export = Widgets.button(act, "EXPORT BACKUP", TEAL, AppTheme.card()).apply { setOnClickListener { export() } }
+        val export = Widgets.button(act, "EXPORT BACKUP", TEAL, AppTheme.card()).apply { setOnClickListener { choosePartsThen("CREATE BACKUP", "Choose what goes into the backup. Unticked items are left out.", "BACK UP", null) { export(it) } } }
         val restore = Widgets.outlineButton(act, "RESTORE...", AppTheme.outlineStrong(), AppTheme.text()).apply {
             setOnClickListener { showRestoreOptions() }
         }
@@ -78,9 +78,40 @@ class BackupSettings(private val kit: SettingsKit, private val pickFile: Runnabl
     private fun progress(title: String, msg: String) =
         TaskProgressDialog.show(act, title, msg, false).apply { setIndeterminate(true) }
 
-    private fun export() {
+    /** Checkbox list of the backup parts. [available] limits it to what a backup file holds (counts of files). */
+    private fun choosePartsThen(
+        title: String, subtitle: String, okLabel: String, available: Map<com.medram.aurelserver.BackupPart, Int>?,
+        onChosen: (Set<com.medram.aurelserver.BackupPart>) -> Unit,
+    ) {
+        val box = UiKit.column(act)
+        val checks = LinkedHashMap<com.medram.aurelserver.BackupPart, android.widget.CheckBox>()
+        for (part in com.medram.aurelserver.BackupPart.values()) {
+            val has = available == null || (available[part] ?: 0) > 0
+            val row = UiKit.column(act).apply { setPadding(0, dp(6), 0, dp(6)) }
+            val cb = android.widget.CheckBox(act).apply {
+                text = com.medram.aurelserver.I18n.tr(part.title) + if (available != null && has) "  (" + available[part] + ")" else ""
+                textSize = 13.5f
+                setTextColor(if (has) AppTheme.text() else AppTheme.textMuted())
+                buttonTintList = android.content.res.ColorStateList.valueOf(AppTheme.accent())
+                isChecked = has
+                isEnabled = has
+            }
+            checks[part] = cb
+            row.addView(cb)
+            row.addView(UiKit.text(act, com.medram.aurelserver.I18n.tr(if (has) part.what else "Not in this backup"), 11f, AppTheme.textMuted(), null)
+                .apply { setPadding(dp(32), 0, 0, 0) })
+            box.addView(row)
+        }
+        val scroll = ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(box) }
+        Widgets.dialog(act, title, subtitle, scroll, okLabel, TEAL, {
+            val chosen = checks.filter { it.value.isChecked && it.value.isEnabled }.keys
+            if (chosen.isEmpty()) kit.toast("Nothing selected") else onChosen(chosen)
+        }, "CANCEL", null)
+    }
+
+    private fun export(parts: Set<com.medram.aurelserver.BackupPart>) {
         val p = progress("EXPORTING BACKUP", "Staging preferences and service configs...")
-        BackupRestoreManager.exportBackup(act, object : BackupRestoreManager.BackupCallback {
+        BackupRestoreManager.exportBackup(act, parts, object : BackupRestoreManager.BackupCallback {
             override fun onProgress(message: String) = p.setMessage(message)
 
             override fun onSuccess(backupFile: File, fileSizeBytes: Long, itemsCount: Int) {
@@ -160,13 +191,39 @@ class BackupSettings(private val kit: SettingsKit, private val pickFile: Runnabl
             scroll, null, 0, null, "CANCEL", null)
     }
 
-    fun restoreFromFile(file: File) = confirm(file.name) { cb -> BackupRestoreManager.restoreBackup(act, file, cb) }
+    fun restoreFromFile(file: File) = inspectThen(file.name, { BackupRestoreManager.inspect(act, file) }) { parts, cb ->
+        BackupRestoreManager.restoreBackup(act, file, parts, cb)
+    }
 
-    fun restoreFromUri(uri: Uri) = confirm("Selected File Archive") { cb -> BackupRestoreManager.restoreBackup(act, uri, cb) }
+    fun restoreFromUri(uri: Uri) = inspectThen("Selected File Archive", { BackupRestoreManager.inspect(act, uri) }) { parts, cb ->
+        BackupRestoreManager.restoreBackup(act, uri, parts, cb)
+    }
 
-    private fun confirm(source: String, start: (BackupRestoreManager.RestoreCallback) -> Unit) {
+    /** Reads what the backup holds (off the main thread), lets the user tick what to restore, then restores it. */
+    private fun inspectThen(
+        source: String, read: () -> Map<com.medram.aurelserver.BackupPart, Int>,
+        start: (Set<com.medram.aurelserver.BackupPart>, BackupRestoreManager.RestoreCallback) -> Unit,
+    ) {
+        val p = progress("READING BACKUP", "Checking what the backup holds...")
+        Thread({
+            val found = try { read() } catch (t: Throwable) { null }
+            act.runOnUiThread {
+                p.dismiss()
+                if (found == null || found.isEmpty()) {
+                    kit.toast("This file is not a readable Aurel Server backup")
+                    return@runOnUiThread
+                }
+                choosePartsThen("RESTORE FROM " + source, "Tick what to restore. Unticked items keep their current state on this phone.", "NEXT", found) {
+                    confirm(source, it) { cb -> start(it, cb) }
+                }
+            }
+        }, "backup-inspect").start()
+    }
+
+    private fun confirm(source: String, parts: Set<com.medram.aurelserver.BackupPart>, start: (BackupRestoreManager.RestoreCallback) -> Unit) {
         val msg = body("Restoring from:\n" + source + "\n\n" +
-            "This will overwrite your current Aurel Server preferences, API keys, and media service configurations with the backup archive.\n\n" +
+            "Will be replaced with the backup's copy:\n" + parts.joinToString("\n") { "• " + com.medram.aurelserver.I18n.tr(it.title) } + "\n\n" +
+            "Everything else on this phone is left as it is.\n\n" +
             "Are you sure you want to proceed?")
         Widgets.dialog(act, "CONFIRM RESTORE", null, msg, "RESTORE NOW", AppTheme.warning(), {
             val p = progress("RESTORING CONFIGURATION", "Extracting and applying configuration files...")

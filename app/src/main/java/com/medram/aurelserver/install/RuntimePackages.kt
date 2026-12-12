@@ -67,7 +67,7 @@ object RuntimePackages {
         f.writeText(o.toString())
     }
 
-    private fun fetchIndex(): Map<String, Pkg>? {
+    internal fun fetchIndex(): Map<String, Pkg>? {
         for (mirror in TermuxPackages.MIRRORS) {
             val url = mirror + "dists/stable/main/binary-aarch64/Packages.gz"
             try {

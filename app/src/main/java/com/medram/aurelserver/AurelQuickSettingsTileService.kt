@@ -21,12 +21,12 @@ import com.termux.R
  *  - Branding: Aurel Server logo (no Jellyfin branding).
  *  - Function: 1-tap start / stop toggle of the Jellyfin server.
  *  - State synchronization: live reflection of the JellyfinController state.
- *  - Long-press: launches JellyarrActivity via QS_TILE_PREFERENCES.
+ *  - Long-press: launches AurelActivity via QS_TILE_PREFERENCES.
  *
  * Android 10+ adds dynamic subtitles, 11+ state descriptions, 12+ background launch exemption and 13+ the in-app
  * request to add the tile.
  */
-class JellyarrQuickSettingsTileService : TileService(), JellyfinController.Listener {
+class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener {
 
     enum class DesiredAction { START, STOP, NONE }
 
@@ -135,7 +135,7 @@ class JellyarrQuickSettingsTileService : TileService(), JellyfinController.Liste
         val p = computePresentation(state)
         tile.state = p.state
         tile.label = p.label
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_jellyarr_logo)
+        tile.icon = Icon.createWithResource(this, R.drawable.ic_aurel_logo)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = p.subtitle
             tile.contentDescription = p.contentDescription
@@ -149,7 +149,7 @@ class JellyarrQuickSettingsTileService : TileService(), JellyfinController.Liste
     }
 
     companion object {
-        private const val TAG = "JellyarrQSTile"
+        private const val TAG = "AurelQSTile"
 
         const val STATE_UNAVAILABLE = 0 // Tile.STATE_UNAVAILABLE
         const val STATE_INACTIVE = 1 // Tile.STATE_INACTIVE
@@ -199,7 +199,7 @@ class JellyarrQuickSettingsTileService : TileService(), JellyfinController.Liste
             if (context == null) return
             try {
                 val app = context.applicationContext
-                TileService.requestListeningState(app, ComponentName(app, JellyarrQuickSettingsTileService::class.java))
+                TileService.requestListeningState(app, ComponentName(app, AurelQuickSettingsTileService::class.java))
             } catch (t: Throwable) {
                 Log.w(TAG, "Failed to request tile listening state: ${t.message}")
             }
@@ -217,9 +217,9 @@ class JellyarrQuickSettingsTileService : TileService(), JellyfinController.Liste
                     val sbm = context.getSystemService(StatusBarManager::class.java)
                     if (sbm != null) {
                         sbm.requestAddTileService(
-                            ComponentName(context, JellyarrQuickSettingsTileService::class.java),
+                            ComponentName(context, AurelQuickSettingsTileService::class.java),
                             "Jellyfin",
-                            Icon.createWithResource(context, R.drawable.ic_jellyarr_logo),
+                            Icon.createWithResource(context, R.drawable.ic_aurel_logo),
                             context.mainExecutor,
                         ) { resultCode ->
                             if (resultCode == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ||

@@ -52,6 +52,13 @@ object UnifiedAccount {
     @JvmStatic
     fun getPassword(c: Context): String = sp(c).getString(K_PASS, "") ?: ""
 
+    /** Set when a backup brought back Jellyfin's users: only then can someone sign in to an existing account. */
+    @JvmStatic
+    fun markAccountsRestored(c: Context) { try { File(c.applicationContext.noBackupFilesDir, "accounts_restored").createNewFile() } catch (_: Throwable) {} }
+
+    @JvmStatic
+    fun canSignIn(c: Context): Boolean = File(c.applicationContext.noBackupFilesDir, "accounts_restored").exists()
+
     @JvmStatic
     fun isFirstRunDone(c: Context): Boolean = sp(c).getBoolean(K_SETUP_DONE, false)
 
@@ -500,7 +507,7 @@ object UnifiedAccount {
     }
 
     private fun jellyfinLoginWorks(user: String, pass: String): Boolean = try {
-        val auth = "MediaBrowser Client=\"Aurel Server\", Device=\"Android\", DeviceId=\"jellyarr-account\", Version=\"1.0\""
+        val auth = "MediaBrowser Client=\"Aurel Server\", Device=\"Android\", DeviceId=\"aurel-account\", Version=\"1.0\""
         val conn = URL("$JF/Users/AuthenticateByName").openConnection() as HttpURLConnection
         conn.connectTimeout = 4000
         conn.readTimeout = 15000

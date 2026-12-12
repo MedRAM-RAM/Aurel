@@ -5,7 +5,7 @@ import android.content.Context;
 /**
  * What the Aurel Server app asks of a code addon (a jar with classes.dex loaded from the jellyarr-addons releases).
  * Only JDK and Android types cross this line, so the addon and the app never need each other's classes.
- * The same file lives in the app (MedRAM-RAM/Jellyarr) and here; change both together and bump {@link #API_VERSION}.
+ * The same file lives in the app (MedRAM-RAM/Aurel) and here; change both together and bump {@link #API_VERSION}.
  */
 public interface Addon {
     int API_VERSION = 1;

@@ -19,8 +19,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.medram.aurelserver.model.ServiceState
 import com.medram.aurelserver.services.MediaServiceManager
-import com.medram.aurelserver.widget.JellyarrServicesWidgetProvider
-import com.medram.aurelserver.widget.JellyarrWidgetProvider
+import com.medram.aurelserver.widget.AurelServicesWidgetProvider
+import com.medram.aurelserver.widget.AurelWidgetProvider
 import com.termux.R
 
 /**
@@ -222,7 +222,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
 
     override fun onServerChanged(state: JellyfinController.State) {
         updateNotificationState()
-        JellyarrQuickSettingsTileService.requestTileUpdate(this)
+        AurelQuickSettingsTileService.requestTileUpdate(this)
     }
 
     override fun onBootstrapProgress(message: String?, percent: Int) = updateNotificationState()
@@ -230,8 +230,8 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
     override fun onServiceStateChanged(serviceId: String, state: ServiceState) = updateNotificationState()
 
     private fun refreshWidgets() {
-        JellyarrWidgetProvider.updateAllWidgets(applicationContext)
-        JellyarrServicesWidgetProvider.updateAllWidgets(applicationContext)
+        AurelWidgetProvider.updateAllWidgets(applicationContext)
+        AurelServicesWidgetProvider.updateAllWidgets(applicationContext)
     }
 
     private fun updateNotificationState() {
@@ -433,14 +433,14 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
         isJfRunning: Boolean, isAnyRunning: Boolean, isInitializing: Boolean, isFailed: Boolean,
     ): Notification {
         val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val openIntent = Intent(this, JellyarrActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val openIntent = Intent(this, AurelActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val openPi = PendingIntent.getActivity(this, 0, openIntent, piFlags)
         val stopPi = PendingIntent.getService(this, 1, Intent(this, JellyfinServerService::class.java).setAction(ACTION_STOP), piFlags)
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(shortText)
-            .setSmallIcon(R.drawable.ic_jellyarr_logo)
+            .setSmallIcon(R.drawable.ic_aurel_logo)
             .setContentIntent(openPi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -476,13 +476,13 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
                 builder.addAction(R.drawable.ic_stop, "Stop", stopPi)
             }
             isAnyRunning -> { // companions running, Jellyfin stopped
-                builder.addAction(R.drawable.ic_jellyarr_logo, "Dashboard", openPi)
+                builder.addAction(R.drawable.ic_aurel_logo, "Dashboard", openPi)
                 builder.addAction(R.drawable.ic_stop, "Stop All", stopPi)
             }
             isFailed -> {
                 val retry = Intent(this, JellyfinServerService::class.java).setAction(ACTION_START)
                 builder.addAction(R.drawable.ic_restart, "Retry", PendingIntent.getService(this, 3, retry, piFlags))
-                builder.addAction(R.drawable.ic_jellyarr_logo, "Dashboard", openPi)
+                builder.addAction(R.drawable.ic_aurel_logo, "Dashboard", openPi)
             }
             else -> builder.addAction(R.drawable.ic_stop, "Stop", stopPi)
         }

@@ -13,7 +13,7 @@ keytool -genkeypair -v -keystore aurelserver-release.jks -alias aurelserver -key
 **Back the `.jks` file up in two places.** Android installs an update only when the signature is the same, so
 if the file is lost every user has to uninstall and reinstall the app.
 
-## 2. Add four GitHub secrets (repo MedRAM-RAM/Jellyarr > Settings > Secrets and variables > Actions)
+## 2. Add four GitHub secrets (repo MedRAM-RAM/Aurel > Settings > Secrets and variables > Actions)
 
 | Secret | Value |
 | --- | --- |

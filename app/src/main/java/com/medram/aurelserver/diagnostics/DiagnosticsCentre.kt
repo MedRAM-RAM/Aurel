@@ -17,7 +17,7 @@ import com.medram.aurelserver.BackupRestoreManager
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.MediaStorageManager
 import com.medram.aurelserver.UiKit
-import com.medram.aurelserver.security.JellyarrSecurityManager
+import com.medram.aurelserver.security.AurelSecurityManager
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.ui.Widgets
 import com.termux.shared.termux.TermuxConstants
@@ -75,7 +75,7 @@ class DiagnosticsCentre(private val act: Activity) {
             out.add(Item("Storage Check", "STORAGE", "Error: " + t.message, "UNKNOWN", AppTheme.textMuted()))
         }
 
-        for (audit in JellyarrSecurityManager.auditPorts(act)) {
+        for (audit in AurelSecurityManager.auditPorts(act)) {
             val (status, color, detail) = when {
                 audit.isManagedOnline -> Triple("ONLINE", AppTheme.success(), "Port ${audit.port} (Active daemon)")
                 audit.isZombieConflict -> {
@@ -135,7 +135,7 @@ class DiagnosticsCentre(private val act: Activity) {
             runAudit()
         }
         kill.setOnClickListener {
-            JellyarrSecurityManager.reclaimAllZombiePorts(act)
+            AurelSecurityManager.reclaimAllZombiePorts(act)
             Toast.makeText(act, I18n.tr("Terminated zombie processes and released socket locks."), Toast.LENGTH_SHORT).show()
             runAudit()
         }

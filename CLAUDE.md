@@ -7,7 +7,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - CI does it: `.github/workflows/apk.yml` builds the **release** APK signed with the owner's own key (secrets `AURELSERVER_*`, see `docs/SIGNING.md`; no test key exists, a missing key fails the build) and publishes a pre-release
   (`build-<run>-<version>`, raw `.apk` + `.sha256`) on every push to `feature/**`, `ccr-*` and `claude/**`.
 - After pushing, wait for that run, check it succeeded, then give the user the link to the release
-  (https://github.com/MedRAM-RAM/Jellyarr/releases) and the APK size. Do this in every conversation.
+  (https://github.com/MedRAM-RAM/Aurel/releases) and the APK size. Do this in every conversation.
 - Never describe the Actions artifact as the way to get the app. If the run fails, read its logs and fix it.
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build. The app does not treat
@@ -23,10 +23,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `index.html` at the new app release, push, and check the "Deploy site to GitHub Pages" run succeeded.
 
 ## Working here
-- The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Class names like
-  `JellyarrActivity`, the repo name, the site domain `jellyarr.medram.win`, `jellyarr://trakt` and the `com.jellyarr.addons` API (shared with the
-  addons repo) keep the old name on purpose. Stats: https://aurel-stats.medram.win (the old jellyarr-stats domain still works).
-- `JellyarrActivity` is being split into Kotlin feature files. Settings sections live in `settings/` (shared widgets in
+- The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Classes, files and the repo are now named Aurel (5.0.5). Kept on purpose: the site domain `jellyarr.medram.win`, `jellyarr://trakt` and the `com.jellyarr.addons` API (shared with the
+  addons repo) keep the old name (shared with other services or old backups). Stats: https://aurel-stats.medram.win (the old jellyarr-stats domain still works).
+- `AurelActivity` is being split into Kotlin feature files. Settings sections live in `settings/` (shared widgets in
   `SettingsKit`: section header/card, switch row, text setting with SAVE/TEST, copy row); the companion-service installer
   (downloads, archives, Termux .deb packages, progress dialog) lives in `install/`. Put new code there, not in the activity.
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set

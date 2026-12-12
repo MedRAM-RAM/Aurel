@@ -63,7 +63,7 @@ To contribute code to Aurel Server:
 ### Build and Verification Commands
 ```bash
 # Clone the repository
-git clone https://github.com/MedRAM-RAM/Jellyarr.git
+git clone https://github.com/MedRAM-RAM/Aurel.git
 cd Aurel Server
 
 # Download Termux bootstrap packages

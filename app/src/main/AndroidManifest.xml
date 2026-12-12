@@ -41,11 +41,11 @@
     </queries>
 
     <application
-        android:name="com.medram.aurelserver.JellyarrApplication"
+        android:name="com.medram.aurelserver.AurelApplication"
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/jellyarr_name"
+        android:label="@string/aurel_name"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
@@ -58,9 +58,9 @@
 
 
         <activity
-            android:name="com.medram.aurelserver.JellyarrActivity"
+            android:name="com.medram.aurelserver.AurelActivity"
             android:exported="true"
-            android:label="@string/jellyarr_name"
+            android:label="@string/aurel_name"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|fontWeightAdjustment|locale|layoutDirection"
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar">
@@ -148,38 +148,38 @@
 
         <!-- Phase 10: Android Home Screen Widget Provider -->
         <receiver
-            android:name="com.medram.aurelserver.widget.JellyarrWidgetProvider"
+            android:name="com.medram.aurelserver.widget.AurelWidgetProvider"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/jellyarr_widget_info" />
+                android:resource="@xml/aurel_widget_info" />
         </receiver>
 
         <receiver
-            android:name="com.medram.aurelserver.widget.JellyarrServicesWidgetProvider"
-            android:label="@string/jellyarr_services_widget_name"
+            android:name="com.medram.aurelserver.widget.AurelServicesWidgetProvider"
+            android:label="@string/aurel_services_widget_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/jellyarr_services_widget_info" />
+                android:resource="@xml/aurel_services_widget_info" />
         </receiver>
 
         <receiver
-            android:name="com.medram.aurelserver.widget.JellyarrDownloadsWidgetProvider"
-            android:label="@string/jellyarr_downloads_widget_name"
+            android:name="com.medram.aurelserver.widget.AurelDownloadsWidgetProvider"
+            android:label="@string/aurel_downloads_widget_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/jellyarr_downloads_widget_info" />
+                android:resource="@xml/aurel_downloads_widget_info" />
         </receiver>
 
 
@@ -197,9 +197,9 @@
 
         <!-- Native Android Quick Settings Tile (Jellyfin Server Controller) -->
         <service
-            android:name="com.medram.aurelserver.JellyarrQuickSettingsTileService"
+            android:name="com.medram.aurelserver.AurelQuickSettingsTileService"
             android:label="@string/quick_settings_tile_label"
-            android:icon="@drawable/ic_jellyarr_logo"
+            android:icon="@drawable/ic_aurel_logo"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true"
             tools:targetApi="n">

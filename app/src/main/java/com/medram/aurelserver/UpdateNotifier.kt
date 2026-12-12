@@ -29,7 +29,7 @@ object UpdateNotifier {
     const val EXTRA_OPEN_UPDATE = "fishbowl_open_update"
     private const val NOTIF_CHANNEL_ID = "fishbowl_updates"
     private const val JOB_ID = 74021
-    private const val RELEASES_URL = "https://api.github.com/repos/MedRAM-RAM/Jellyarr/releases?per_page=30"
+    private const val RELEASES_URL = "https://api.github.com/repos/MedRAM-RAM/Aurel/releases?per_page=30"
 
     /** The newest release of one kind. */
     class Latest {
@@ -186,12 +186,12 @@ object UpdateNotifier {
             if (nm == null) false
             else {
                 nm.createNotificationChannel(NotificationChannel(NOTIF_CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
-                val open = Intent(ctx, JellyarrActivity::class.java)
+                val open = Intent(ctx, AurelActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     .putExtra(EXTRA_OPEN_UPDATE, true)
                 val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 val b = Notification.Builder(ctx, NOTIF_CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_jellyarr_logo)
+                    .setSmallIcon(R.drawable.ic_aurel_logo)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setContentIntent(pi)

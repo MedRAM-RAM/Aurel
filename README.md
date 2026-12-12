@@ -1,4 +1,4 @@
-<p align="center"><img src="art/logo/jellyarr_logo.svg" width="112" alt="Aurel Server logo" /></p>
+<p align="center"><img src="art/logo/aurel_logo.svg" width="112" alt="Aurel Server logo" /></p>
 
 <h1 align="center">Aurel Server</h1>
 
@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MedRAM-RAM/Jellyarr/releases"><img src="https://img.shields.io/github/v/release/MedRAM-RAM/Jellyarr?include_prereleases&style=flat-square&label=Release&color=3DDC84" alt="Latest release" /></a>
-  <a href="https://github.com/MedRAM-RAM/Jellyarr/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/MedRAM-RAM/Jellyarr/build.yml?style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI" /></a>
+  <a href="https://github.com/MedRAM-RAM/Aurel/releases"><img src="https://img.shields.io/github/v/release/MedRAM-RAM/Aurel?include_prereleases&style=flat-square&label=Release&color=3DDC84" alt="Latest release" /></a>
+  <a href="https://github.com/MedRAM-RAM/Aurel/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/MedRAM-RAM/Aurel/build.yml?style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Platform-Android%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android ARM64" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3.0-F1C40F?style=flat-square" alt="GPLv3" /></a>
 </p>
@@ -155,7 +155,7 @@ You are responsible for what you download; check the laws that apply to you.
 
 ## Installation
 
-1. Download the latest APK from [Releases](https://github.com/MedRAM-RAM/Jellyarr/releases).
+1. Download the latest APK from [Releases](https://github.com/MedRAM-RAM/Aurel/releases).
 2. Install it and allow:
    - **All files access**, so the services can read and write your media folders;
    - **Unrestricted battery usage**, so Android does not stop the server in the background.
@@ -183,7 +183,7 @@ Folders on an SD card or USB drive can be added as library paths and media can b
 ## Building from source
 
 ```bash
-git clone https://github.com/MedRAM-RAM/Jellyarr.git
+git clone https://github.com/MedRAM-RAM/Aurel.git
 cd Aurel Server
 
 ./gradlew testDebugUnitTest   # unit tests

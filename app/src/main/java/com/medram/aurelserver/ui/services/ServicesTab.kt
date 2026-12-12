@@ -24,7 +24,7 @@ import com.medram.aurelserver.ui.page.Block
 import com.medram.aurelserver.ui.page.IconAct
 import com.medram.aurelserver.ui.page.PageScreen
 import com.medram.aurelserver.ui.page.Tag
-import com.medram.aurelserver.widget.JellyarrWidgetProvider
+import com.medram.aurelserver.widget.AurelWidgetProvider
 import com.termux.R
 import java.io.File
 import java.util.Locale
@@ -105,7 +105,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         if (sig != null && sig == lastSignature) return
         lastSignature = sig
         showServices()
-        JellyarrWidgetProvider.updateAllWidgets(act)
+        AurelWidgetProvider.updateAllWidgets(act)
     }
 
     // ---- the Services section --------------------------------------------------------------------
@@ -273,6 +273,11 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }
         build()
         s.show()
+        if (!installed && com.medram.aurelserver.install.DownloadSizes.cached(svc.id) == null) {
+            Thread {
+                if (com.medram.aurelserver.install.DownloadSizes.fetch(svc.id) != null) main.post { if (s.isShowing) build() }
+            }.start()
+        }
         if (installed) {
             val inst = File(svc.manifest.installDir)
             val conf = File(svc.manifest.configDir)
@@ -343,7 +348,10 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         // status & storage
         val stat = ArrayList<Block>()
         stat.add(Block.KV("Port", port.toString(), true))
-        stat.add(Block.KV(if (installed) "Size" else "Est. Size", size, true))
+        stat.add(Block.KV(if (installed) "Size" else "Size after install", size, true))
+        if (!installed) com.medram.aurelserver.install.DownloadSizes.cached(id)?.let {
+            stat.add(Block.KV("Download size", MediaStorageManager.formatBytes(it), true))
+        }
         val storage = MediaStorageManager.getInstance(act)
         val dir: File? = when (id) {
             "radarr" -> storage.moviesDir

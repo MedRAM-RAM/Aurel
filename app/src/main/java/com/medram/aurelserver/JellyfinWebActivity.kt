@@ -104,7 +104,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
 
         val settings = web.settings
         settings.javaScriptEnabled = true
-        web.addJavascriptInterface(JellyarrWebBridge(), "JellyarrBridge")
+        web.addJavascriptInterface(AurelWebBridge(), "AurelBridge")
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
         settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
@@ -549,12 +549,12 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         super.onDestroy()
     }
 
-    inner class JellyarrWebBridge {
+    inner class AurelWebBridge {
         @JavascriptInterface
         fun notifyPasswordChanged(username: String?, password: String?) {
             val currentUrl = web?.url
             if (!isLocalServiceUrl(currentUrl)) {
-                Log.w(TAG, "Rejected unauthorized JellyarrWebBridge call from origin: $currentUrl")
+                Log.w(TAG, "Rejected unauthorized AurelWebBridge call from origin: $currentUrl")
                 return
             }
             if (password.isNullOrBlank()) return
@@ -610,11 +610,11 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
                 "    return null;" +
                 "  }" +
                 "  function handleAuthPayload(uUrl, data) {" +
-                "    if (!data || !window.JellyarrBridge) return;" +
+                "    if (!data || !window.AurelBridge) return;" +
                 "    try {" +
                 "      var pw = data.NewPw || data.newPw || data.Password || data.password || data.Pw || data.pw || '';" +
                 "      var u = data.Name || data.name || data.Username || data.username || data.UserName || '';" +
-                "      if (pw) { window.JellyarrBridge.notifyPasswordChanged(u, pw); }" +
+                "      if (pw) { window.AurelBridge.notifyPasswordChanged(u, pw); }" +
                 "    } catch (e) {}" +
                 "  }" +
                 "  if (window.fetch) {" +

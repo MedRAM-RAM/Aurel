@@ -58,7 +58,7 @@ import com.medram.aurelserver.ui.shell.BottomNav
 import com.medram.aurelserver.ui.shell.ServiceScreens
 import com.medram.aurelserver.ui.shell.RadialMenu
 import com.medram.aurelserver.update.UpdateUi
-import com.medram.aurelserver.widget.JellyarrWidgetProvider
+import com.medram.aurelserver.widget.AurelWidgetProvider
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -69,7 +69,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * The main screen: header, the floating bottom bar, the side drawer and the cached tabs. Each tab and card
  * lives in its own class under `ui/`; this activity wires them together and owns the tab state.
  */
-class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, JellyfinController.LogListener {
+class AurelActivity : AppCompatActivity(), JellyfinController.Listener, JellyfinController.LogListener {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(I18n.wrap(newBase))
@@ -229,7 +229,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         }
         Thread({
             MediaStorageManager.getInstance(applicationContext).initializeOnLaunch(applicationContext)
-        }, "JellyarrStorageInit").start()
+        }, "AurelStorageInit").start()
 
         // Watch for Jellyfin password reset token files and notify the user
         PasswordResetManager.getInstance(applicationContext).startMonitoring()
@@ -301,7 +301,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
     private fun triggerAutoStartOnAppLaunchIfEnabled() {
         if (!JellyfinBootstrapper.isInitialized(this)) return
-        val launchPrefs = getJellyarrPrefs()
+        val launchPrefs = getAppPrefs()
         val startOnAppLaunch = launchPrefs.getBoolean("auto_start_app", launchPrefs.getBoolean("auto_start", false))
         if (startOnAppLaunch) {
             val state = controller.state
@@ -313,7 +313,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         }
     }
 
-    private fun getJellyarrPrefs(): SharedPreferences = getSharedPreferences("fishbowl", MODE_PRIVATE)
+    private fun getAppPrefs(): SharedPreferences = getSharedPreferences("fishbowl", MODE_PRIVATE)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -688,15 +688,15 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var bottomNav: BottomNav? = null
 
     private fun bottomNav(): BottomNav = bottomNav ?: BottomNav(this, object : BottomNav.Host {
-        override fun activeTab(): Int = this@JellyarrActivity.activeTab
-        override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
-        override fun isDrawerTab(tab: Int): Boolean = this@JellyarrActivity.isDrawerTab(tab)
+        override fun activeTab(): Int = this@AurelActivity.activeTab
+        override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
+        override fun isDrawerTab(tab: Int): Boolean = this@AurelActivity.isDrawerTab(tab)
         override fun toggleDrawer() = radialMenu().toggle()
         override fun switchTo(tab: Int) {
             returnToDiscover = false
             returnTab = -1
             notificationsFrom = -1
-            this@JellyarrActivity.activeTab = tab
+            this@AurelActivity.activeTab = tab
             updateBottomNavSelection()
             renderActiveTab()
         }
@@ -804,9 +804,9 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun screens(): ServiceScreens = screens ?: ServiceScreens(this, object : ServiceScreens.Host {
         override fun content(): FrameLayout? = contentContainer
         override fun setupOverlay(): View? = setupOverlayView
-        override fun isSetupShowing(): Boolean = this@JellyarrActivity.isSetupShowing()
+        override fun isSetupShowing(): Boolean = this@AurelActivity.isSetupShowing()
         override fun bottomInset(): Int = floatingNavInset()
-        override fun controller(): JellyfinController? = this@JellyarrActivity.controller
+        override fun controller(): JellyfinController? = this@AurelActivity.controller
         override fun openFrom(tab: Int, returnTo: Int) {
             selectTab(tab)
             returnTab = returnTo
@@ -901,10 +901,10 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var serverStatus: ServerStatus? = null
 
     private fun serverStatus(): ServerStatus = serverStatus ?: ServerStatus(this, object : ServerStatus.Host {
-        override fun controller(): JellyfinController? = this@JellyarrActivity.controller
-        override fun isSetupShowing(): Boolean = this@JellyarrActivity.isSetupShowing()
+        override fun controller(): JellyfinController? = this@AurelActivity.controller
+        override fun isSetupShowing(): Boolean = this@AurelActivity.isSetupShowing()
         override fun setChromeForSetup(active: Boolean) = setChromeVisibilityForSetup(active)
-        override fun renderCurrentState() = this@JellyarrActivity.renderCurrentState()
+        override fun renderCurrentState() = this@AurelActivity.renderCurrentState()
     }).also { serverStatus = it }
 
     // -- First-run setup screen: ui/setup/SetupOverlay.kt ----------------------------------------
@@ -912,13 +912,13 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var setupOverlay: SetupOverlay? = null
 
     private fun setupOverlay(): SetupOverlay = setupOverlay ?: SetupOverlay(this, object : SetupOverlay.Host {
-        override fun controller(): JellyfinController? = this@JellyarrActivity.controller
-        override fun statusBarInsetTop(): Int = this@JellyarrActivity.statusBarInsetTop
-        override fun statusBarInsetBottom(): Int = this@JellyarrActivity.statusBarInsetBottom
+        override fun controller(): JellyfinController? = this@AurelActivity.controller
+        override fun statusBarInsetTop(): Int = this@AurelActivity.statusBarInsetTop
+        override fun statusBarInsetBottom(): Int = this@AurelActivity.statusBarInsetBottom
         override fun setChromeForSetup(active: Boolean) = setChromeVisibilityForSetup(active)
-        override fun renderActiveTab() = this@JellyarrActivity.renderActiveTab()
-        override fun triggerServerAction(action: String) = this@JellyarrActivity.triggerServerAction(action)
-        override fun showReinstallConfirmation() = this@JellyarrActivity.showReinstallConfirmation()
+        override fun renderActiveTab() = this@AurelActivity.renderActiveTab()
+        override fun triggerServerAction(action: String) = this@AurelActivity.triggerServerAction(action)
+        override fun showReinstallConfirmation() = this@AurelActivity.showReinstallConfirmation()
         override fun restoreBackup(file: File) = confirmAndRestoreFromFile(file)
         override fun pickBackupFile() = launchFilePickerForRestore()
         override fun openSettings(section: String) = openSettingsSectionByName(section)
@@ -944,9 +944,9 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var homeTab: HomeTab? = null
 
     private fun homeTab(): HomeTab = homeTab ?: HomeTab(this, object : HomeTab.Host {
-        override fun controller(): JellyfinController? = this@JellyarrActivity.controller
-        override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
-        override fun selectTab(tab: Int) = this@JellyarrActivity.selectTab(tab)
+        override fun controller(): JellyfinController? = this@AurelActivity.controller
+        override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
+        override fun selectTab(tab: Int) = this@AurelActivity.selectTab(tab)
         override fun openImport() = openMediaImport()
         override fun serviceAction(id: String, action: String) {
             // logs and details are sheets of Settings > Companion services: open that page first
@@ -959,7 +959,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun startServer() = startFullServer()
         override fun stopServer() = stopFullServer()
         override fun showReinstall() = showReinstallConfirmation()
-        override fun runBg(r: Runnable) = this@JellyarrActivity.runBg(r)
+        override fun runBg(r: Runnable) = this@AurelActivity.runBg(r)
         override fun resetBannerView(): View = resetBanner().build()
         override fun heroView(): View = serverStatus().buildHero()
         override fun errorView(): View = errorDiagnosis().build()
@@ -1009,10 +1009,10 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
 
     private fun consoleTab(): ConsoleTab = consoleTab ?: ConsoleTab(this).also { consoleTab = it }
 
-    fun isMediaStackEnabled(): Boolean = getJellyarrPrefs().getBoolean("media_stack_enabled", true)
+    fun isMediaStackEnabled(): Boolean = getAppPrefs().getBoolean("media_stack_enabled", true)
 
     fun setMediaStackEnabled(enabled: Boolean) {
-        getJellyarrPrefs().edit().putBoolean("media_stack_enabled", enabled).apply()
+        getAppPrefs().edit().putBoolean("media_stack_enabled", enabled).apply()
         if (!enabled) {
             // Stopping services and deleting their folders (hundreds of MB) must not block the UI thread.
             val app = applicationContext
@@ -1046,9 +1046,9 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var radialMenu: RadialMenu? = null
 
     private fun radialMenu(): RadialMenu = radialMenu ?: RadialMenu(this, object : RadialMenu.Host {
-        override fun selectTab(tab: Int) = this@JellyarrActivity.selectTab(tab)
-        override fun activeTab(): Int = this@JellyarrActivity.activeTab
-        override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
+        override fun selectTab(tab: Int) = this@AurelActivity.selectTab(tab)
+        override fun activeTab(): Int = this@AurelActivity.activeTab
+        override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
         override fun menuAnchor(): View? = if (bottomNavLayout == null) null else bottomNav().menuItem()
         override fun onMenuOpenChanged(open: Boolean) {
             if (bottomNavLayout != null) bottomNav().setMenuOpen(open)
@@ -1082,17 +1082,17 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var servicesTab: ServicesTab? = null
 
     private fun servicesTab(): ServicesTab = servicesTab ?: ServicesTab(this, object : ServicesTab.Host {
-        override fun controller(): JellyfinController? = this@JellyarrActivity.controller
+        override fun controller(): JellyfinController? = this@AurelActivity.controller
         override fun isShown(): Boolean = activeTab == 3 && settingsTab().openName == "Companion services"
-        override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
-        override fun setMediaStackEnabled(enabled: Boolean) = this@JellyarrActivity.setMediaStackEnabled(enabled)
+        override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
+        override fun setMediaStackEnabled(enabled: Boolean) = this@AurelActivity.setMediaStackEnabled(enabled)
         override fun showInstallServices() = showSelectiveInstallDialog()
         override fun showUninstallServices() = showSelectiveUninstallDialog()
-        override fun refreshHomeServicesBadge() = this@JellyarrActivity.refreshHomeServicesBadge()
-        override fun triggerServerAction(action: String) = this@JellyarrActivity.triggerServerAction(action)
+        override fun refreshHomeServicesBadge() = this@AurelActivity.refreshHomeServicesBadge()
+        override fun triggerServerAction(action: String) = this@AurelActivity.triggerServerAction(action)
         override fun showInstall(svc: ManagedService) = showServiceInstallCompatibilityDialog(svc)
         override fun confirmUninstall(svc: ManagedService) = confirmUninstallService(svc)
-        override fun lanIp(): String? = this@JellyarrActivity.lanIp()
+        override fun lanIp(): String? = this@AurelActivity.lanIp()
     }).also { servicesTab = it }
 
     private fun buildServicesTab(): View = mediaTab().build()
@@ -1148,11 +1148,11 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var settingsTab: SettingsTab? = null
 
     private fun settingsTab(): SettingsTab = settingsTab ?: SettingsTab(this, object : SettingsTab.Host {
-        override fun controller(): JellyfinController = this@JellyarrActivity.controller
+        override fun controller(): JellyfinController = this@AurelActivity.controller
         override fun autoStartIfEnabled() = triggerAutoStartOnAppLaunchIfEnabled()
-        override fun isMediaStackEnabled(): Boolean = this@JellyarrActivity.isMediaStackEnabled()
-        override fun setMediaStackEnabled(enabled: Boolean) = this@JellyarrActivity.setMediaStackEnabled(enabled)
-        override fun restartForTheme() = this@JellyarrActivity.restartForTheme()
+        override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
+        override fun setMediaStackEnabled(enabled: Boolean) = this@AurelActivity.setMediaStackEnabled(enabled)
+        override fun restartForTheme() = this@AurelActivity.restartForTheme()
         override fun companionServicesView(): View = servicesTab().build()
         override fun onCompanionServicesShown() { servicesTab().onShown() }
         override fun accountCard(): Block = unifiedAccount().block
@@ -1161,7 +1161,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         override fun applyUnifiedAccount() = unifiedAccount().applyNow()
         override fun refreshHomeAccounts() = refreshHomeAccountsUI()
         override fun updatesSection(kit: SettingsKit): View = updateUi().buildSettingsSection(kit)
-        override fun showSetupOverlay() = this@JellyarrActivity.showSetupOverlay(true)
+        override fun showSetupOverlay() = this@AurelActivity.showSetupOverlay(true)
         override fun refreshSetupPermissions() = setupOverlay().refreshPermissions()
         override fun showSettingsTab() {
             activeTab = 3
@@ -1222,7 +1222,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private var errorDiagnosis: ErrorDiagnosis? = null
 
     private fun errorDiagnosis(): ErrorDiagnosis = errorDiagnosis ?: ErrorDiagnosis(this, object : ErrorDiagnosis.Host {
-        override fun controller(): JellyfinController? = this@JellyarrActivity.controller
+        override fun controller(): JellyfinController? = this@AurelActivity.controller
         override fun showClearCache() = showClearCacheConfirmation()
         override fun openLogs() {
             activeTab = 2 // the Activity / console tab
@@ -1263,8 +1263,8 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         val widgetKey = state.name + "/" + controller.startupStage
         if (widgetKey != lastWidgetBroadcastKey) {
             lastWidgetBroadcastKey = widgetKey
-            JellyarrWidgetProvider.updateAllWidgets(this)
-            JellyarrQuickSettingsTileService.requestTileUpdate(this)
+            AurelWidgetProvider.updateAllWidgets(this)
+            AurelQuickSettingsTileService.requestTileUpdate(this)
         }
     }
 
@@ -1328,7 +1328,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
     private fun handleUpdateIntent(intent: Intent?) = updateUi().handleIntent(intent)
 
     private companion object {
-        const val TAG = "JellyarrActivity"
+        const val TAG = "AurelActivity"
         const val TAB_RADARR = 10
         const val TAB_TRANSMISSION = 12
         const val TAB_DOWNLOADS = 13

@@ -11,7 +11,7 @@ import java.net.ServerSocket
  * Kotlin security manager providing logical Jellyfin user credential access,
  * service identity mapping ("which ID is what"), and zombie process port conflict resolution.
  */
-object JellyarrSecurityManager {
+object AurelSecurityManager {
 
     data class JellyfinUserRecord(
         val username: String,

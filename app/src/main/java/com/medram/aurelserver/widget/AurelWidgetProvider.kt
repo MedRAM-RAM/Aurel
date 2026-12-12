@@ -21,7 +21,7 @@ import android.app.PendingIntent
  * start / stop button), a card (address, services online and four buttons), or a tall card that adds the service logos
  * and the live download.
  */
-class JellyarrWidgetProvider : AppWidgetProvider() {
+class AurelWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (id in appWidgetIds) updateAppWidget(context, appWidgetManager, id)
@@ -37,7 +37,7 @@ class JellyarrWidgetProvider : AppWidgetProvider() {
             try {
                 val mgr = AppWidgetManager.getInstance(context)
                 if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
-                    mgr.requestPinAppWidget(ComponentName(context, JellyarrWidgetProvider::class.java), null, null)
+                    mgr.requestPinAppWidget(ComponentName(context, AurelWidgetProvider::class.java), null, null)
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "requestPinAppWidget error: ${t.message}")
@@ -50,7 +50,7 @@ class JellyarrWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val TAG = "JellyarrWidgetProvider"
+        private const val TAG = "AurelWidgetProvider"
 
         const val ACTION_PIN_WIDGET = "com.medram.aurelserver.widget.ACTION_PIN_WIDGET"
         const val ACTION_WIDGET_UPDATE = "com.medram.aurelserver.widget.ACTION_WIDGET_UPDATE"
@@ -213,8 +213,8 @@ class JellyarrWidgetProvider : AppWidgetProvider() {
             if (context == null) return
             try {
                 refreshStatusWidgets(context)
-                JellyarrDownloadsWidgetProvider.updateAll(context)
-                JellyarrServicesWidgetProvider.updateAllWidgets(context)
+                AurelDownloadsWidgetProvider.updateAll(context)
+                AurelServicesWidgetProvider.updateAllWidgets(context)
             } catch (t: Throwable) {
                 Log.w(TAG, "updateAllWidgets failed: ${t.message}")
             }
@@ -224,7 +224,7 @@ class JellyarrWidgetProvider : AppWidgetProvider() {
         internal fun refreshDownloadViews(context: Context) {
             try {
                 refreshStatusWidgets(context)
-                JellyarrDownloadsWidgetProvider.updateAll(context)
+                AurelDownloadsWidgetProvider.updateAll(context)
             } catch (t: Throwable) {
                 Log.w(TAG, "refreshDownloadViews failed: ${t.message}")
             }
@@ -232,7 +232,7 @@ class JellyarrWidgetProvider : AppWidgetProvider() {
 
         private fun refreshStatusWidgets(context: Context) {
             val mgr = AppWidgetManager.getInstance(context) ?: return
-            for (id in mgr.getAppWidgetIds(ComponentName(context, JellyarrWidgetProvider::class.java))) updateAppWidget(context, mgr, id)
+            for (id in mgr.getAppWidgetIds(ComponentName(context, AurelWidgetProvider::class.java))) updateAppWidget(context, mgr, id)
         }
     }
 }

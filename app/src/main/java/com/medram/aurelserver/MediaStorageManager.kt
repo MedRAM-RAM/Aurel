@@ -218,14 +218,14 @@ class MediaStorageManager private constructor(private val appContext: Context) {
             val mediaRoot = this.mediaRoot
             if (!mediaRoot.exists()) mediaRoot.mkdirs()
 
-            val legacyJellyarr = File(Environment.getExternalStorageDirectory(), "Fishbowl")
-            if (legacyJellyarr.exists() && legacyJellyarr.isDirectory) {
+            val legacyDir = File(Environment.getExternalStorageDirectory(), "Fishbowl")
+            if (legacyDir.exists() && legacyDir.isDirectory) {
                 Log.i(TAG, "Legacy /sdcard/Fishbowl detected. Consolidating into " + mediaRoot.absolutePath + "...")
-                val legacyData = File(legacyJellyarr, "data")
+                val legacyData = File(legacyDir, "data")
                 if (legacyData.exists() && legacyData.isDirectory) mergeLegacyFolder(legacyData, File(mediaRoot, SUB_DATA))
-                val legacyPass = File(legacyJellyarr, "password")
+                val legacyPass = File(legacyDir, "password")
                 if (legacyPass.exists() && legacyPass.isDirectory) mergeLegacyFolder(legacyPass, File(mediaRoot, SUB_PASSWORD))
-                deleteDirectoryRecursively(legacyJellyarr)
+                deleteDirectoryRecursively(legacyDir)
                 Log.i(TAG, "Legacy /sdcard/Fishbowl consolidation complete.")
             }
 

@@ -16,7 +16,7 @@ jobs:
     name: Dependency Review & Vulnerability Check
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.repository == 'MedRAM-RAM/Jellyarr'
+    if: github.repository == 'MedRAM-RAM/Aurel'
     permissions:
       contents: read
       pull-requests: write
