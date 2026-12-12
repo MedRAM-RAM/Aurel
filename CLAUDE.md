@@ -56,7 +56,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Navigation: bottom bar `ui/shell/BottomNav.kt` (icons only; Floating, Line or Island, Settings > Appearance,
   `AppTheme.getNavStyle`); its Menu item opens the radial menu `ui/shell/RadialMenu.kt` (icons only, service status dots,
   long-press = name) and its three bars morph into an X (`MenuMorphDrawable`). There is no side drawer and no edge swipe;
-  keep bottom-bar screens out of the radial menu.
+  keep bottom-bar screens out of the radial menu. Notifications are the header bell only (not in the radial menu), and the header has no Menu button (the bottom bar has it).
 - Theme (`AppTheme`): the Jellyarr and Tonal styles tint bg/card/lines with the accent's hue (Control room stays neutral);
   AMOLED = pure black bg and cards. A theme change always rebuilds the activity behind a cross-fade (`ThemeSwitch`); do
   not go back to recolouring views in place. Compose screens use `jxColorScheme()` (every M3 role set, or Material's

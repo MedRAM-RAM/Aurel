@@ -23,7 +23,7 @@ import kotlin.math.sin
 /**
  * The menu behind the Menu item of the bottom bar: icons fanned on two arcs around a close button that takes the
  * Menu item's place. The outer arc holds the services (their logos, with a dot that is green while the service
- * runs), the inner arc Media, Activity and Notifications. Screens already in the bottom bar are not repeated.
+ * runs), the inner arc Media and Activity. Notifications are the bell in the header. Screens already in the bottom bar are not repeated.
  * There are no labels: a long press shows the name, and every icon carries it for TalkBack.
  */
 class RadialMenu(private val act: Activity, private val host: Host) {
@@ -69,7 +69,6 @@ class RadialMenu(private val act: Activity, private val host: Host) {
         val o = overlay ?: return
         val stack = host.isMediaStackEnabled()
         val jellyfin = Item(5, R.drawable.logo_jellyfin, "Jellyfin Library", true, "jellyfin")
-        val notifications = Item(TAB_NOTIFICATIONS, R.drawable.ic_bell, "Notifications", false, null)
         if (stack) {
             outer = listOf(
                 jellyfin,
@@ -81,12 +80,11 @@ class RadialMenu(private val act: Activity, private val host: Host) {
             inner = listOf(
                 Item(1, R.drawable.ic_services, "Media", false, null),
                 Item(2, R.drawable.ic_activity, "Activity", false, null),
-                notifications,
             )
         } else {
             // Without the media stack Activity is in the bottom bar.
             outer = emptyList()
-            inner = listOf(jellyfin, notifications)
+            inner = listOf(jellyfin)
         }
         o.removeAllViews()
         itemViews.clear()
