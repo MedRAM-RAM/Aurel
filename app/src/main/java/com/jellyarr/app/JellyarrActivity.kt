@@ -384,6 +384,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         UpdateManager.getInstance(this).restoreSavedState(this)
         refreshUpdateBanner()
         updateUi().maybeShowWhatsNew()
+        com.jellyarr.app.services.Announcements.check(this)
         updateUi().startupCheck()
         updateUi().scheduleInstallPrompt()
         handleUpdateIntent(intent)
