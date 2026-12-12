@@ -110,6 +110,19 @@ object SetupState {
         if (skipped) setProperty("skipped_" + s.name, "true") else remove("skipped_" + s.name)
     }
 
+    /** Phone-maker autostart can't be read from Android: "opened" = the user went to its settings, "confirmed" = they said it is allowed. */
+    @JvmStatic
+    fun autostartOpened(c: Context): Boolean = load(c).getProperty("autostart_opened") == "true"
+
+    @JvmStatic
+    fun autostartConfirmed(c: Context): Boolean = load(c).getProperty("autostart_confirmed") == "true"
+
+    @JvmStatic
+    fun setAutostartOpened(c: Context) = edit(c) { setProperty("autostart_opened", "true") }
+
+    @JvmStatic
+    fun setAutostartConfirmed(c: Context) = edit(c) { setProperty("autostart_confirmed", "true") }
+
     /** "Run the setup again": back to the first step, nothing remembered from the last run. */
     @JvmStatic
     fun reset(c: Context) = edit(c) { clear() }

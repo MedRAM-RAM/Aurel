@@ -213,6 +213,7 @@ object JellyfinBootstrapper {
             isInitializedCached = false
             lastError = null
             callback?.onProgress("Clearing previous runtime...", 0)
+            com.medram.aurelserver.install.RuntimePackages.setDisabled(context, true)
             deleteMarkers()
             val prefixDir = TermuxConstants.TERMUX_PREFIX_DIR
             if (prefixDir.exists()) Files.deleteRecursively(prefixDir)
@@ -513,6 +514,17 @@ object JellyfinBootstrapper {
 
             ensureNativeLibrarySymlinks()
             patchJellyfin124Version(context)
+
+            val skipLatest = com.medram.aurelserver.install.RuntimePackages.isDisabled(context)
+            if (skipLatest) com.medram.aurelserver.install.RuntimePackages.setDisabled(context, false) // one-shot, set by a clean reinstall
+            if (!skipLatest) {
+                callback?.onProgress("Updating Jellyfin, .NET and FFmpeg to the latest version...", 95)
+                val updated = com.medram.aurelserver.install.RuntimePackages.updateToLatest(
+                    context, prefixDir, { false },
+                    com.medram.aurelserver.install.RuntimePackages.Progress { m, p -> callback?.onProgress(m, 90 + p / 10) },
+                )
+                if (updated) ensureNativeLibrarySymlinks()
+            }
 
             marker.parentFile?.let { if (!it.exists()) it.mkdirs() }
             marker.createNewFile()
