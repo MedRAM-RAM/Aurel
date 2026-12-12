@@ -222,11 +222,11 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         } catch (_: Throwable) {
         }
 
-        // Android 13+ notification permission (non-blocking)
-        requestNotificationPermissionIfNeeded()
-
-        // Shared internal storage initialization and permissions
-        requestStoragePermissionIfNeeded()
+        // The setup asks for permissions one by one; only a phone that finished it is asked here.
+        if (SetupState.isDone(this)) {
+            requestNotificationPermissionIfNeeded()
+            requestStoragePermissionIfNeeded()
+        }
         Thread({
             MediaStorageManager.getInstance(applicationContext).initializeOnLaunch(applicationContext)
         }, "JellyarrStorageInit").start()

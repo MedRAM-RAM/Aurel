@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -322,18 +323,19 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
             Header()
             if (step != SetupStep.DONE) Stepper()
             when (step) {
-                SetupStep.PERMISSIONS -> PermissionsStep()
-                SetupStep.RUNTIME -> RuntimeStep()
-                SetupStep.SERVICES -> ServicesStep()
-                SetupStep.BACKUP -> BackupStep()
-                SetupStep.ACCOUNT -> AccountStep()
-                SetupStep.SYNC -> SyncStep()
-                SetupStep.DONE -> DoneStep()
+                SetupStep.PERMISSIONS -> PermissionsStep(tick)
+                SetupStep.RUNTIME -> RuntimeStep(tick)
+                SetupStep.SERVICES -> ServicesStep(tick)
+                SetupStep.BACKUP -> BackupStep(tick)
+                SetupStep.ACCOUNT -> AccountStep(tick)
+                SetupStep.SYNC -> SyncStep(tick)
+                SetupStep.DONE -> DoneStep(tick)
             }
         }
     }
 
     @Composable
+    @NonSkippableComposable
     private fun KeepScreenOn(on: Boolean) {
         DisposableEffect(on) {
             if (on) act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -343,6 +345,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun Header() {
         Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(jxShape(12)).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
@@ -364,6 +367,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     private val stepTitles = listOf("Permissions", "Jellyfin", "Services", "Backup", "Account", "Sync")
 
     @Composable
+    @NonSkippableComposable
     private fun Stepper() {
         val index = step.ordinal
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -379,34 +383,40 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun StepTitle(title: String, text: String) {
         Text(tr(title), color = Jx.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
         Text(tr(text), color = Jx.text2, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
     }
 
     @Composable
+    @NonSkippableComposable
     private fun Footer(content: @Composable () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
     }
 
     @Composable
+    @NonSkippableComposable
     private fun Primary(label: String, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
         PillButton(tr(label), onClick, Modifier.fillMaxWidth(), style = PillStyle.PRIMARY, enabled = enabled, busy = busy && !staticSpinners)
     }
 
     @Composable
+    @NonSkippableComposable
     private fun Secondary(label: String, onClick: () -> Unit) {
         PillButton(tr(label), onClick, Modifier.fillMaxWidth(), style = PillStyle.OUTLINE)
     }
 
     /** ✓ done, ● in progress, ○ waiting. */
     @Composable
+    @NonSkippableComposable
     private fun Spinner(modifier: Modifier, stroke: androidx.compose.ui.unit.Dp) {
         if (staticSpinners) CircularProgressIndicator({ 0.7f }, modifier, color = Jx.accent, strokeWidth = stroke)
         else CircularProgressIndicator(modifier, strokeWidth = stroke, color = Jx.accent)
     }
 
     @Composable
+    @NonSkippableComposable
     private fun Phase(label: String, done: Boolean, active: Boolean) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
@@ -426,7 +436,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     private class Perm(val title: String, val why: String, val granted: Boolean, val ask: () -> Unit)
 
     @Composable
-    private fun PermissionsStep() {
+    @NonSkippableComposable
+    private fun PermissionsStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val s = permissions()
         val perms = listOf(
             Perm("Notifications", "Shows that the server is running, which keeps Android from closing it.", s.notificationGranted) {
@@ -468,6 +479,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun PermRow(title: String, why: String, action: @Composable () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -491,7 +503,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     // ------------------------------------------------------------------ 2. runtime
 
     @Composable
-    private fun RuntimeStep() {
+    @NonSkippableComposable
+    private fun RuntimeStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val c = ctl()
         val state = c?.state
         val initialized = JellyfinBootstrapper.isInitialized(app)
@@ -567,6 +580,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun LogDetails(logs: String?) {
         var open by remember { mutableStateOf(false) }
         Text(
@@ -596,7 +610,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
-    private fun ServicesStep() {
+    @NonSkippableComposable
+    private fun ServicesStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val svcs = SetupTasks.companions(app)
         var selected by remember { mutableStateOf(svcs.filter { !it.isInstalled }.map { it.id }.toSet()) }
         val running = SetupTasks.installRunning
@@ -642,6 +657,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun ServiceRow(s: ManagedService, checked: Boolean, locked: Boolean, onCheck: (Boolean) -> Unit) {
         val id = s.id
         val installing = SetupTasks.installCurrent == id
@@ -677,7 +693,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     // ------------------------------------------------------------------ 4. backup
 
     @Composable
-    private fun BackupStep() {
+    @NonSkippableComposable
+    private fun BackupStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val found = backups
         LaunchedEffect(found == null) { if (found == null) lookForBackups() }
         StepTitle("Do you have a backup?", "Restoring one brings back your settings, account, library and services, also from a backup of the old Jellyarr app. Without one, you create a new account next.")
@@ -711,6 +728,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun BackupRow(f: File) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 10.dp)) {
@@ -749,7 +767,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     // ------------------------------------------------------------------ 5. account
 
     @Composable
-    private fun AccountStep() {
+    @NonSkippableComposable
+    private fun AccountStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val phase = SetupTasks.accountPhase
         SetupTasks.accountTick // read: a service reported
         var editing by remember { mutableStateOf(!UnifiedAccount.isConfigured(app)) }
@@ -794,6 +813,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun AccountForm(onSaved: () -> Unit, onSkip: () -> Unit) {
         var create by remember { mutableStateOf(true) }
         var user by remember { mutableStateOf(UnifiedAccount.getUsername(app)) }
@@ -851,6 +871,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun Field(value: String, onChange: (String) -> Unit, label: String, password: Boolean) {
         OutlinedTextField(
             value = value, onValueChange = onChange, singleLine = true,
@@ -865,6 +886,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         "sonarr" to "Sonarr", "prowlarr" to "Prowlarr")
 
     @Composable
+    @NonSkippableComposable
     private fun AccountStatus(phase: SetupTasks.Phase) {
         JxCard(Modifier.fillMaxWidth()) {
             Text(tr("Account") + ": " + UnifiedAccount.getUsername(app), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -899,7 +921,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     // ------------------------------------------------------------------ 6. sync
 
     @Composable
-    private fun SyncStep() {
+    @NonSkippableComposable
+    private fun SyncStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val anyCompanion = SetupTasks.companions(app).any { it.isInstalled }
         StepTitle("Link the services together", "The full sync connects everything: Transmission becomes the download client of Radarr and Sonarr, Prowlarr gives them its search sites, and the Movies / TV folders are shared with Jellyfin.")
         if (!anyCompanion) {
@@ -965,7 +988,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     // ------------------------------------------------------------------ summary
 
     @Composable
-    private fun DoneStep() {
+    @NonSkippableComposable
+    private fun DoneStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val installed = SetupTasks.companions(app).filter { it.isInstalled }
         val running = ctl()?.isRunning == true
         val account = UnifiedAccount.isConfigured(app)
@@ -1016,6 +1040,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     }
 
     @Composable
+    @NonSkippableComposable
     private fun SummaryRow(ok: Boolean, title: String, detail: String, settings: String?) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Box(Modifier.size(24.dp).clip(jxShape(12)).background((if (ok) Jx.ok else Jx.warn).copy(alpha = 0.15f)),
