@@ -33,8 +33,8 @@ class ApkAssetsTest {
     }
 
     @Test fun oldUntaggedReleaseIsArm64Only() {
-        val names = listOf("Aurel Server-debug.apk", "Aurel Server-debug.apk.sha256")
-        assertEquals("Aurel Server-debug.apk", ApkAssets.pick(names, listOf("arm64-v8a"))?.apk)
+        val names = listOf("Jellyarr-debug.apk", "Aurel Server-debug.apk.sha256")
+        assertEquals("Jellyarr-debug.apk", ApkAssets.pick(names, listOf("arm64-v8a"))?.apk)
         assertNull(ApkAssets.pick(names, listOf("x86_64")))
     }
 
