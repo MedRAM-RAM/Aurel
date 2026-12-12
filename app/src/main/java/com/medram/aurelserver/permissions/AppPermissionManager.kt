@@ -91,7 +91,12 @@ object AppPermissionManager {
 
     @JvmStatic
     fun requestNotification(activity: Activity) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val prefs = activity.getSharedPreferences("aurel_permissions", Context.MODE_PRIVATE)
+        // Android shows its dialog at most twice; once it was asked before and the answer was no, the only way left is
+        // the app's notification settings.
+        val askedBefore = prefs.getBoolean("notification_asked", false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedBefore) {
+            prefs.edit().putBoolean("notification_asked", true).apply()
             activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
         } else {
             val intent = Intent()
