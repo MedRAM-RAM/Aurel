@@ -2,12 +2,9 @@ package com.medram.aurelserver.ui.account
 
 import android.app.Activity
 import android.app.Dialog
-import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.text.InputType
-import android.text.format.DateFormat
-import android.text.format.Formatter
 import android.util.Log
 import android.view.View
 import android.view.Window
@@ -19,7 +16,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.medram.aurelserver.AppTheme
-import com.medram.aurelserver.BackupRestoreManager
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinBootstrapper
 import com.medram.aurelserver.UiKit
@@ -61,23 +57,20 @@ import com.medram.aurelserver.ui.design.jxShape
 import com.medram.aurelserver.ui.design.tr
 import com.medram.aurelserver.ui.page.Block
 import com.medram.aurelserver.ui.Widgets
-import java.io.File
+import com.medram.aurelserver.ui.setup.SetupState
 
 /**
- * One username and password for every service: the first-run flow (restore a backup, then sign in or create the
- * account, then pick optional services), the account dialog, the background apply and the "Account sync" card.
+ * One username and password for every service: the account dialog, the background apply and the "Account sync" card.
+ * (The first-run setup asks for the account itself: ui/setup.)
  */
 class UnifiedAccountUi(private val act: Activity, private val host: Host) {
 
     interface Host {
-        fun showOptionalServices()
-        fun restoreBackup(file: File)
         fun openWeb(svc: ManagedService)
         fun refreshSecurity()
     }
 
     private var version by mutableIntStateOf(0)
-    private var firstRunShowing = false
     private var lastAutoApply = 0L
 
     private var applyRunning = false
@@ -90,41 +83,18 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
     private fun dp(v: Int) = UiKit.dp(act, v.toFloat())
     private fun alive() = !act.isFinishing && !act.isDestroyed
     private fun label(s: String) = SettingsKit.buttonLabel(s)
-    private fun prefs() = act.getSharedPreferences("fishbowl", Context.MODE_PRIVATE)
     private fun bg(r: () -> Unit) = Thread(r, "unified-account").start()
 
-    /** Called from onResume: first-run restore + account dialogs, then silent apply of pending services. */
+    /**
+     * Called from onResume: once the first-run setup (ui/setup) is finished, silently signs in services that are not
+     * signed in with the account yet. The setup itself asks for the account, the services and a backup to restore.
+     */
     fun maybeRunFirstRunFlow() {
         try {
-            if (!alive()) return
-            if (!UnifiedAccount.isFirstRunDone(act) && !firstRunShowing) {
-                if (UnifiedAccount.isConfigured(act)) {
-                    UnifiedAccount.setFirstRunDone(act)
-                    return
-                }
-                firstRunShowing = true
-                // a fresh install: once Jellyfin is ready, ask which optional services to add
-                prefs().edit().putBoolean("services_choice_pending", true).apply()
-                val restorePrompted = prefs().getBoolean("first_run_restore_prompted", false)
-                // Backup discovery scans storage: keep it off the UI thread.
-                bg {
-                    val newest = if (restorePrompted) null else runCatching {
-                        BackupRestoreManager.listExistingBackups(act.applicationContext)
-                    }.getOrNull().orEmpty().maxByOrNull { it.lastModified() }
-                    act.runOnUiThread {
-                        if (!alive()) {
-                            firstRunShowing = false
-                        } else if (newest != null) showRestoreDialog(newest) else showDialog(true)
-                    }
-                }
-                return
-            }
-            if (!firstRunShowing && JellyfinBootstrapper.isInitialized(act) && prefs().getBoolean("services_choice_pending", false)) {
-                prefs().edit().putBoolean("services_choice_pending", false).apply()
-                host.showOptionalServices()
-            }
+            if (!alive() || !SetupState.isDone(act)) return
+            if (!UnifiedAccount.isFirstRunDone(act)) UnifiedAccount.setFirstRunDone(act)
             if (com.medram.aurelserver.services.AutomationPrefs.isAccountAutoSync(act) && UnifiedAccount.hasDue(act) &&
-                !firstRunShowing && System.currentTimeMillis() - lastAutoApply > 45000L) {
+                System.currentTimeMillis() - lastAutoApply > 45000L) {
                 lastAutoApply = System.currentTimeMillis()
                 apply(false, false)
             }
@@ -142,37 +112,6 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         (layoutParams as LinearLayout.LayoutParams).topMargin = dp(18)
     }
 
-    private fun showRestoreDialog(backup: File) {
-        val d = androidx.activity.ComponentDialog(act)
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        d.setCancelable(false)
-        val root = dialogRoot()
-        root.addView(UiKit.title(act, label("RESTORE A BACKUP?")))
-        root.addView(UiKit.body(act, I18n.tr("A Aurel Server backup was found on this phone. Restore it to bring back your settings, accounts and library."))
-            .apply { setPadding(0, dp(6), 0, dp(12)) })
-        val fileBox = UiKit.inset(act)
-        fileBox.addView(UiKit.mono(act, backup.name).apply { textDirection = View.TEXT_DIRECTION_LTR })
-        fileBox.addView(UiKit.caption(act, DateFormat.format("yyyy-MM-dd HH:mm", backup.lastModified()).toString() +
-            "  •  " + Formatter.formatShortFileSize(act, backup.length())).apply { setPadding(0, dp(4), 0, 0) })
-        root.addView(fileBox)
-
-        val skip = UiKit.outline(act, label("SKIP")) {
-            prefs().edit().putBoolean("first_run_restore_prompted", true).apply()
-            d.dismiss()
-            showDialog(true)
-        }
-        val restore = UiKit.primary(act, label("RESTORE")) {
-            prefs().edit().putBoolean("first_run_restore_prompted", true).apply()
-            firstRunShowing = false
-            d.dismiss()
-            host.restoreBackup(backup)
-        }
-        root.addView(buttons(skip, restore))
-        d.setContentView(I18n.attach(root))
-        Widgets.applyDialogWindow(d, 0.92f)
-        if (!Widgets.safeShow(act, d)) firstRunShowing = false
-    }
-
     private fun input(hint: String, password: Boolean): EditText = UiKit.input(act, I18n.tr(hint)).apply {
         inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -183,10 +122,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
 
     /** Sign in / create account dialog. firstRun = true shows SKIP FOR NOW instead of CANCEL. */
     fun showDialog(firstRun: Boolean) {
-        if (!alive()) {
-            if (firstRun) firstRunShowing = false
-            return
-        }
+        if (!alive()) return
         val d = androidx.activity.ComponentDialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         d.setCancelable(!firstRun)
@@ -236,7 +172,6 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
 
         val later = UiKit.outline(act, label(if (firstRun) "SKIP FOR NOW" else "CANCEL")) {
             if (firstRun) UnifiedAccount.setFirstRunDone(act)
-            firstRunShowing = false
             d.dismiss()
         }
         val go = UiKit.primary(act, label("CONTINUE"), null)
@@ -273,7 +208,6 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
                     }
                     UnifiedAccount.save(act, u, p)
                     UnifiedAccount.setFirstRunDone(act)
-                    firstRunShowing = false
                     d.dismiss()
                     applyNow()
                 }
@@ -282,7 +216,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         root.addView(buttons(later, go))
         d.setContentView(I18n.attach(sv))
         Widgets.applyDialogWindow(d, 0.92f)
-        if (!Widgets.safeShow(act, d) && firstRun) firstRunShowing = false
+        Widgets.safeShow(act, d)
     }
 
     /** The user asked for it (Settings or the Media tab): apply to every service and say how it went. */
