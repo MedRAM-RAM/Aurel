@@ -450,6 +450,14 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 AppPermissionManager.requestStorage(act)
             },
         )
+        val opened = SetupState.autostartOpened(app)
+        val auto = Perm("Run in the background (autostart)",
+            "Xiaomi, Vivo, Oppo, Huawei and Samsung can still close the app. Open their power settings, allow Aurel Server to run in the background, then tap \"I allowed it\".",
+            SetupState.autostartConfirmed(app)) {
+            AppPermissionManager.openOemBackgroundSettings(act)
+            SetupState.setAutostartOpened(app)
+            tick++
+        }
         StepTitle("Allow what the server needs", "Aurel Server runs Jellyfin and the download services on this phone. Android stops apps that work in the background unless you allow these.")
         JxCard(Modifier.fillMaxWidth()) {
             perms.forEachIndexed { i, p ->
@@ -460,11 +468,13 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 }
             }
             JxDivider(Modifier.padding(vertical = 10.dp))
-            PermRow("Autostart (some phones)", "Xiaomi, Vivo, Oppo and Samsung can still close the app. Open their power settings and allow Aurel Server to run in the background. Optional.") {
-                PillButton(tr("Open"), { AppPermissionManager.openOemBackgroundSettings(act) }, compact = true, style = PillStyle.OUTLINE)
+            PermRow(auto.title, auto.why) {
+                if (auto.granted) Badge(tr("Allowed"), Jx.ok)
+                else if (opened) PillButton(tr("I allowed it"), { SetupState.setAutostartConfirmed(app); tick++ }, compact = true, style = PillStyle.TONAL)
+                else PillButton(tr("Open"), auto.ask, compact = true, style = PillStyle.TONAL)
             }
         }
-        val missing = perms.firstOrNull { !it.granted }
+        val missing = perms.plus(auto).firstOrNull { !it.granted }
         Footer {
             if (missing == null) {
                 Primary("Continue") {
@@ -472,7 +482,9 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                     goTo(SetupStep.RUNTIME)
                 }
             } else {
-                Primary(tr("Allow") + ": " + tr(missing.title)) { missing.ask() }
+                Primary(tr("Allow") + ": " + tr(missing.title)) {
+                    if (missing === auto && opened) { SetupState.setAutostartConfirmed(app); tick++ } else missing.ask()
+                }
                 Secondary("Continue without them") { confirmSkipPermissions() }
             }
         }
@@ -994,7 +1006,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         val running = ctl()?.isRunning == true
         val account = UnifiedAccount.isConfigured(app)
         val sync = SetupTasks.syncResult
-        val permsOk = permissions().allEssentialGranted
+        val permsOk = permissions().allEssentialGranted && SetupState.autostartConfirmed(app)
 
         StepTitle(if (manuallyOpened) "Setup summary" else "Aurel Server is ready",
             "What was set up on this phone. Anything you skipped can be done later; each line says where.")
