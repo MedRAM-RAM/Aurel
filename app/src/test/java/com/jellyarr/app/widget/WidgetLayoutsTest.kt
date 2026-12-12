@@ -3,15 +3,17 @@ package com.jellyarr.app.widget
 import android.content.Context
 import android.widget.FrameLayout
 import android.widget.RemoteViews
-import androidx.test.core.app.ApplicationProvider
 import com.termux.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class WidgetLayoutsTest {
 
     @Test fun sizeClassFollowsTheHeight() {
@@ -28,7 +30,7 @@ class WidgetLayoutsTest {
 
     /** Every layout must inflate as RemoteViews (only the views the launcher allows) and keep the ids the providers set. */
     @Test fun everyLayoutInflates() {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val ctx = RuntimeEnvironment.getApplication() as Context
         val layouts = listOf(
             R.layout.widget_status_s to R.id.btn_toggle,
             R.layout.widget_status_m to R.id.btn_web,
