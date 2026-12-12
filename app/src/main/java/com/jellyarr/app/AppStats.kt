@@ -1,8 +1,13 @@
 package com.jellyarr.app
 
+import android.app.ActivityManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import com.jellyarr.app.model.ServiceState
+import com.jellyarr.app.services.DeviceName
 import com.jellyarr.app.services.MediaServiceManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -14,8 +19,10 @@ import java.util.UUID
 /**
  * Anonymous, aggregate usage statistics used to improve the app (how many installs are active now, which versions
  * and devices are in use, which services are used). Sends only: a random install id (not linked to the user, the
- * device or any account), app version, Android version, CPU ABI, device model, UI language and the list of
- * running services. Never sends titles, file names, addresses, tokens, API keys or anything from the library.
+ * device or any account), app version, Android version and patch level, CPU ABI and cores, the phone's brand, model
+ * code and marketing name, memory and storage size, screen size, UI language, theme, and which services are
+ * installed or running. Never sends titles, file names, addresses, tokens, API keys, serial numbers, advertising
+ * ids or anything from the library.
  * The server does not store IP addresses (only the country Cloudflare derives from the connection).
  */
 object AppStats {
@@ -27,6 +34,16 @@ object AppStats {
 
     @Volatile
     private var started = false
+
+    /** Read once: spawning `getprop` every five minutes would be wasteful and the value never changes. */
+    private val marketName: String by lazy {
+        try {
+            val p = ProcessBuilder("getprop").redirectErrorStream(true).start()
+            val text = p.inputStream.bufferedReader().use { it.readText() }
+            p.waitFor()
+            DeviceName.pick(DeviceName.parseProps(text), Build.MODEL)
+        } catch (e: Throwable) { "" }
+    }
 
     @Synchronized
     @JvmStatic
@@ -69,13 +86,40 @@ object AppStats {
         o.put("abi", if (Build.SUPPORTED_ABIS.isNotEmpty()) Build.SUPPORTED_ABIS[0] else "")
         o.put("model", Build.MANUFACTURER + " " + Build.MODEL)
         o.put("lang", Locale.getDefault().language)
+        o.put("brand", Build.BRAND)
+        o.put("code", Build.MODEL)
+        o.put("mname", marketName)
+        o.put("dev", Build.DEVICE)
+        o.put("rel", Build.VERSION.RELEASE)
+        o.put("patch", Build.VERSION.SECURITY_PATCH ?: "")
+        o.put("cores", Runtime.getRuntime().availableProcessors())
+        try {
+            val mi = ActivityManager.MemoryInfo()
+            (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)
+            o.put("ram", mi.totalMem / (1024 * 1024))
+        } catch (ignored: Throwable) {}
+        try {
+            val st = StatFs(Environment.getDataDirectory().path)
+            o.put("disk", st.totalBytes / (1024L * 1024 * 1024))
+            o.put("dfree", st.availableBytes / (1024L * 1024 * 1024))
+        } catch (ignored: Throwable) {}
+        try {
+            val dm = c.resources.displayMetrics
+            o.put("scr", dm.widthPixels.toString() + "x" + dm.heightPixels)
+            o.put("dpi", dm.densityDpi)
+        } catch (ignored: Throwable) {}
+        try { o.put("tv", c.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) } catch (ignored: Throwable) {}
+        try { o.put("theme", "s" + AppTheme.getStyle() + "m" + AppTheme.getMode(c) + "n" + AppTheme.getNavStyle(c)) } catch (ignored: Throwable) {}
         val running = JSONArray()
+        val installed = JSONArray()
         try {
             for (ms in MediaServiceManager.getInstance(c).allServices) {
                 if (ms.state == ServiceState.RUNNING) running.put(ms.id)
+                if (ms.isInstalled) installed.put(ms.id)
             }
         } catch (ignored: Throwable) {}
         o.put("svc", running)
+        o.put("inst", installed)
         try {
             o.put("stremio", c.getSharedPreferences("stremio_bridge", Context.MODE_PRIVATE).getBoolean("enabled", false))
         } catch (ignored: Throwable) {}
