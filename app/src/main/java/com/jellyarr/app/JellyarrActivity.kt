@@ -576,7 +576,7 @@ class JellyarrActivity : AppCompatActivity(), JellyfinController.Listener, Jelly
         // Persistent update bar (download progress / install): stays until the user closes it
         root.addView(updateUi().buildBanner())
 
-        val header = BottomNav.buildHeader(this, { radialMenu().toggle() }, { toggleNotifications() })
+        val header = BottomNav.buildHeader(this) { toggleNotifications() }
         headerBar = header
         NotificationCenter.addListener(bellListener)
         refreshBell()

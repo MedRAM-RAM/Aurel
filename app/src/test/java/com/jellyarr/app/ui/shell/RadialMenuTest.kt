@@ -96,7 +96,7 @@ class RadialMenuTest {
         assertTrue(menu.isOpen)
         assertEquals(View.VISIBLE, overlay().visibility)
         val names = icons().map { it.contentDescription.toString().substringBefore(",") }
-        assertEquals(listOf("Jellyfin Library", "Sonarr", "Radarr", "Prowlarr", "Transmission", "Media", "Activity", "Notifications"), names)
+        assertEquals(listOf("Jellyfin Library", "Sonarr", "Radarr", "Prowlarr", "Transmission", "Media", "Activity"), names)
         // Services say whether they run; plain screens are just their name.
         assertTrue(icons()[1].contentDescription.endsWith("Stopped"))
         assertEquals("Media", icons()[5].contentDescription)
@@ -121,12 +121,12 @@ class RadialMenuTest {
     }
 
     @Test
-    fun withoutTheMediaStackOnlyLibraryAndNotificationsAreShown() {
+    fun withoutTheMediaStackOnlyTheLibraryIsShown() {
         stack = false
         val (_, menu) = build()
         menu.open()
         layout()
-        assertEquals(listOf("Jellyfin Library", "Notifications"), icons().map { it.contentDescription.toString().substringBefore(",") })
+        assertEquals(listOf("Jellyfin Library"), icons().map { it.contentDescription.toString().substringBefore(",") })
     }
 
     @Test

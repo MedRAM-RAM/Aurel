@@ -286,30 +286,19 @@ class BottomNav(private val act: Activity, private val host: Host) {
             divider?.visibility = if (actions.isEmpty()) View.GONE else View.VISIBLE
         }
 
-        /** The header on every screen: menu button, screen title and the notification bell with its unread count. */
+        /** The header on every screen: the screen title, its buttons and the notification bell with its unread count. The Menu is in the bottom bar only. */
         @JvmStatic
-        fun buildHeader(act: Activity, onMenu: Runnable, onBell: Runnable): View {
+        fun buildHeader(act: Activity, onBell: Runnable): View {
             fun dp(v: Int) = UiKit.dp(act, v.toFloat())
             val outer = LinearLayout(act)
             outer.orientation = LinearLayout.VERTICAL
             outer.setBackgroundColor(AppTheme.bg())
-            outer.setPadding(dp(8), dp(4), dp(20), dp(4))
+            outer.setPadding(dp(20), dp(4), dp(20), dp(4))
 
             val header = LinearLayout(act)
             header.orientation = LinearLayout.HORIZONTAL
             header.gravity = Gravity.CENTER_VERTICAL
             header.setPadding(0, dp(2), 0, dp(2))
-
-            val logo = ImageView(act)
-            logo.setImageResource(R.drawable.ic_menu)
-            Retheme.tint(logo) { AppTheme.text() }
-            logo.scaleType = ImageView.ScaleType.CENTER
-            logo.contentDescription = I18n.tr("Menu")
-            logo.isClickable = true
-            logo.isFocusable = true
-            logo.background = UiKit.rowRipple(act)
-            logo.setOnClickListener { onMenu.run() }
-            header.addView(logo, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
 
             header.addView(TextView(act).apply {
                 tag = TAG_TITLE
