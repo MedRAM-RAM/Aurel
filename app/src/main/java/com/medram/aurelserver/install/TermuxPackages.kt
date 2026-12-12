@@ -27,7 +27,7 @@ object TermuxPackages {
         "https://grimler.se/termux/termux-main/",
     )
 
-    /** Known pool paths (fast path); a package missing here or gone from the mirror is looked up in the index. */
+    /** Fallback pool paths, used only when the mirror's index cannot be read: the install always prefers the newest version in the index. */
     private val POOL = mapOf(
         "transmission" to "pool/main/t/transmission/transmission_4.1.5_aarch64.deb",
         "libpsl" to "pool/main/libp/libpsl/libpsl_0.23.3_aarch64.deb",
@@ -237,7 +237,9 @@ object TermuxPackages {
         }
         checkCancel()
         val pkg = pkgName.lowercase(Locale.ROOT)
-        var rel = cached(pkg) ?: POOL[pkg] ?: lookupInIndex(pkg)
+        // The newest version in the mirror's index comes first (Termux removes old versions); the built-in list is
+        // only the fallback when the index cannot be read.
+        var rel = cached(pkg) ?: lookupInIndex(pkg) ?: POOL[pkg]
             ?: throw IOException("Unable to resolve debian package URL for: $pkgName")
         progress?.setMessage(step)
         val deb = File(context.cacheDir, "$pkgName.deb")
@@ -276,6 +278,8 @@ object TermuxPackages {
                 rel = fresh
                 ok = tryMirrors(rel)
             }
+            val known = POOL[pkg]
+            if (!ok && known != null && known != rel) ok = tryMirrors(known)
         }
         if (!ok) {
             deb.delete()
