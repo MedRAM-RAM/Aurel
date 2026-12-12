@@ -1,6 +1,1 @@
-What's new in 4.71.0
-
-- aria2 is gone. Transmission is the only download client again: the engine switch at the top of Downloads, the aria2 tile on Home, its entry in Companion services and its settings are removed.
-- Phones that had aria2 are cleaned on the first start: aria2 is stopped and deleted, Transmission is started, and Radarr / Sonarr drop the aria2 client and use Transmission.
-- Settings: "Download engine" is now "Trackers" (the public tracker list for Transmission).
-- Downloads: details, history and verify are always available, as before.
+What's new in 4.72.0

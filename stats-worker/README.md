@@ -14,3 +14,13 @@ Then add the custom domain `jellyarr-stats.medram.win` (Workers → jellyarr-sta
 `ENDPOINT` in `AppStats.java` to the `*.workers.dev` address.
 
 Dashboard: `https://jellyarr-stats.medram.win/dashboard?key=<ADMIN_KEY>` (JSON at `/stats?key=...`).
+
+## Detailed statistics (4.72.0)
+The app also sends brand, model code, marketing name, Android release and patch level, CPU cores, RAM, storage size and free space,
+screen size, theme and the installed services. Models are shown by the name the phone is sold under: the app's own value
+(`getprop`: `ro.product.marketname` and the other makers' keys, see `DeviceName.kt`), else the `device_names` table built from
+Google's public device list, else the model code.
+```
+npx wrangler d1 execute jellyarr-stats --remote --file=migrate-4.72.sql     # once, on an older database
+python3 seed-names.py names.sql && npx wrangler d1 execute jellyarr-stats --remote --file=names.sql
+```
