@@ -20,7 +20,11 @@ import java.util.TimeZone
  * The request carries no identifier. Each message id is shown once per install.
  */
 object Announcements {
-    private const val URL_LIST = "https://jellyarr.medram.win/announcements.json"
+    /** Written from the stats dashboard, and the file on the site (the first release that had this feature read only that). */
+    private val SOURCES = listOf(
+        "https://jellyarr-stats.medram.win/announcements.json",
+        "https://jellyarr.medram.win/announcements.json",
+    )
     private const val PREFS = "announcements"
     private const val EVERY_MS = 3 * 60 * 60 * 1000L
     private const val MAX_BYTES = 64 * 1024
@@ -47,6 +51,31 @@ object Announcements {
         return null
     }
 
+    /** One list out of several sources: their messages in order, a broken or empty source is skipped. */
+    fun merge(texts: List<String>): String {
+        val all = org.json.JSONArray()
+        for (t in texts) {
+            val list = (try { JSONObject(t).optJSONArray("messages") } catch (e: Throwable) { null }) ?: continue
+            for (i in 0 until list.length()) all.put(list.get(i))
+        }
+        return JSONObject().put("messages", all).toString()
+    }
+
+    private fun download(address: String): String? = try {
+        val c = URL(address).openConnection() as HttpURLConnection
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        try {
+            if (c.responseCode != 200) null
+            else c.inputStream.use { st ->
+                val buf = ByteArray(MAX_BYTES)
+                var n = 0
+                while (n < MAX_BYTES) { val r = st.read(buf, n, MAX_BYTES - n); if (r < 0) break; n += r }
+                String(buf, 0, n, Charsets.UTF_8)
+            }
+        } finally { c.disconnect() }
+    } catch (e: Throwable) { null }
+
     private fun expired(until: String, nowMs: Long): Boolean {
         if (until.isBlank()) return false
         return try {
@@ -64,18 +93,9 @@ object Announcements {
         if (now - p.getLong("last", 0) < EVERY_MS) return
         Thread({
             try {
-                val c = URL(URL_LIST).openConnection() as HttpURLConnection
-                c.connectTimeout = 8000
-                c.readTimeout = 8000
-                val text = try {
-                    if (c.responseCode != 200) return@Thread
-                    c.inputStream.use { st ->
-                        val buf = ByteArray(MAX_BYTES)
-                        var n = 0
-                        while (n < MAX_BYTES) { val r = st.read(buf, n, MAX_BYTES - n); if (r < 0) break; n += r }
-                        String(buf, 0, n, Charsets.UTF_8)
-                    }
-                } finally { c.disconnect() }
+                val texts = SOURCES.mapNotNull { download(it) }
+                if (texts.isEmpty()) return@Thread
+                val text = merge(texts)
                 p.edit().putLong("last", now).apply()
                 @Suppress("DEPRECATION")
                 val code = app.packageManager.getPackageInfo(app.packageName, 0).let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() }

@@ -31,4 +31,12 @@ class AnnouncementsTest {
         assertEquals("", Announcements.pick(bad, 1, true, emptySet(), now)?.url)
         assertNull(Announcements.pick("not json", 1, true, emptySet(), now))
     }
+
+    @Test fun mergesSourcesAndSkipsABrokenOne() {
+        val a = """{"messages":[{"id":"a","ar":{"body":"x"}}]}"""
+        val b = """{"messages":[{"id":"b","ar":{"body":"y"}}]}"""
+        val merged = Announcements.merge(listOf(a, "not json", b))
+        assertEquals("a", Announcements.pick(merged, 1, true, emptySet(), now)?.id)
+        assertEquals("b", Announcements.pick(merged, 1, true, setOf("a"), now)?.id)
+    }
 }
