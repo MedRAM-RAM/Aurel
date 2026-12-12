@@ -1,0 +1,104 @@
+package com.jellyarr.app.services
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import com.jellyarr.app.I18n
+import com.jellyarr.app.ui.ThemedAlert
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Messages from the owner shown once as a dialog, without an app update. The list is a small JSON file on the site:
+ * `{"messages":[{"id":"x","ar":{"title":"","body":""},"en":{"title":"","body":""},"min":0,"max":0,"until":"2027-01-31","url":"https://..."}]}`.
+ * `min` / `max` limit the app versions (versionCode, 0 = no limit), `until` is the last day (UTC), `url` adds an Open button.
+ * The request carries no identifier. Each message id is shown once per install.
+ */
+object Announcements {
+    private const val URL_LIST = "https://jellyarr.medram.win/announcements.json"
+    private const val PREFS = "announcements"
+    private const val EVERY_MS = 3 * 60 * 60 * 1000L
+    private const val MAX_BYTES = 64 * 1024
+
+    class Message(val id: String, val title: String, val body: String, val url: String)
+
+    /** The first message that applies to this install and has not been seen, or null. */
+    fun pick(json: String, versionCode: Long, arabic: Boolean, seen: Set<String>, nowMs: Long): Message? {
+        val list = (try { JSONObject(json).optJSONArray("messages") } catch (e: Throwable) { null }) ?: return null
+        for (i in 0 until list.length()) {
+            val m = list.optJSONObject(i) ?: continue
+            val id = m.optString("id").take(80)
+            if (id.isEmpty() || id in seen) continue
+            val min = m.optLong("min", 0)
+            val max = m.optLong("max", 0)
+            if (versionCode < min || (max > 0 && versionCode > max)) continue
+            if (expired(m.optString("until"), nowMs)) continue
+            val text = m.optJSONObject(if (arabic) "ar" else "en") ?: m.optJSONObject(if (arabic) "en" else "ar") ?: continue
+            val body = text.optString("body").take(1500)
+            if (body.isBlank()) continue
+            val link = m.optString("url")
+            return Message(id, text.optString("title").take(120), body, if (link.startsWith("https://")) link else "")
+        }
+        return null
+    }
+
+    private fun expired(until: String, nowMs: Long): Boolean {
+        if (until.isBlank()) return false
+        return try {
+            val f = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC"); isLenient = false }
+            nowMs >= f.parse(until)!!.time + 24 * 60 * 60 * 1000L
+        } catch (e: Throwable) { false }
+    }
+
+    /** Checks the list in the background (at most every few hours) and shows the first new message. */
+    @JvmStatic
+    fun check(activity: Activity) {
+        val app = activity.applicationContext
+        val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - p.getLong("last", 0) < EVERY_MS) return
+        Thread({
+            try {
+                val c = URL(URL_LIST).openConnection() as HttpURLConnection
+                c.connectTimeout = 8000
+                c.readTimeout = 8000
+                val text = try {
+                    if (c.responseCode != 200) return@Thread
+                    c.inputStream.use { st ->
+                        val buf = ByteArray(MAX_BYTES)
+                        var n = 0
+                        while (n < MAX_BYTES) { val r = st.read(buf, n, MAX_BYTES - n); if (r < 0) break; n += r }
+                        String(buf, 0, n, Charsets.UTF_8)
+                    }
+                } finally { c.disconnect() }
+                p.edit().putLong("last", now).apply()
+                @Suppress("DEPRECATION")
+                val code = app.packageManager.getPackageInfo(app.packageName, 0).let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() }
+                val seen = p.getStringSet("seen", emptySet()) ?: emptySet()
+                val m = pick(text, code, I18n.isArabic(), seen, now) ?: return@Thread
+                activity.runOnUiThread { show(activity, m) }
+            } catch (ignored: Throwable) {}
+        }, "announcements").start()
+    }
+
+    private fun show(activity: Activity, m: Message) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val p = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        p.edit().putStringSet("seen", (p.getStringSet("seen", emptySet()) ?: emptySet()) + m.id).apply()
+        val ar = I18n.isArabic()
+        val b = ThemedAlert(activity).setMessage(m.body)
+        if (m.title.isNotBlank()) b.setTitle(m.title)
+        b.setNegativeButton(if (ar) "إغلاق" else "Close", null)
+        if (m.url.isNotEmpty()) {
+            b.setPositiveButton(if (ar) "فتح" else "Open") { _, _ ->
+                try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.url))) } catch (ignored: Throwable) {}
+            }
+        }
+        b.show()
+    }
+}
