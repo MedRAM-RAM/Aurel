@@ -8,11 +8,11 @@ workflows:
 
 ui:
   - changed-files:
-      - any-glob-to-any-file: ['app/src/main/res/**', 'app/src/main/java/com/jellyarr/app/*Activity.java']
+      - any-glob-to-any-file: ['app/src/main/res/**', 'app/src/main/java/com/medram/aurelserver/*Activity.java']
 
 backend:
   - changed-files:
-      - any-glob-to-any-file: ['app/src/main/java/com/jellyarr/app/JellyfinController.java', 'app/src/main/java/com/jellyarr/app/JellyfinBootstrapper.java', 'app/src/main/java/com/jellyarr/app/JellyfinServerService.java']
+      - any-glob-to-any-file: ['app/src/main/java/com/medram/aurelserver/JellyfinController.java', 'app/src/main/java/com/medram/aurelserver/JellyfinBootstrapper.java', 'app/src/main/java/com/medram/aurelserver/JellyfinServerService.java']
 
 termux:
   - changed-files:

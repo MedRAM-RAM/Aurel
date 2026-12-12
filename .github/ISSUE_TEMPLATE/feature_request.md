@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Propose an architecture or feature enhancement for Jellyarr
+about: Propose an architecture or feature enhancement for Aurel Server
 title: "[FEATURE] "
 labels: enhancement
 assignees: ''

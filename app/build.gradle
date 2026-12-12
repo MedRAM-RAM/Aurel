@@ -53,11 +53,11 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.jellyarr.app"
+        applicationId "com.medram.aurelserver"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 111400
-        versionName "4.74.0"
+        versionCode 120000
+        versionName "5.0.0"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()
@@ -76,8 +76,8 @@ android {
 
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
 
-        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.jellyarr.app"
-        manifestPlaceholders.TERMUX_APP_NAME = "Jellyarr"
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.medram.aurelserver"
+        manifestPlaceholders.TERMUX_APP_NAME = "Aurel Server"
 
 
     }
@@ -94,55 +94,42 @@ android {
         }
     }
 
-    signingConfigs {
-        debug {
-            storeFile file('testkey_untrusted.jks')
-            keyAlias 'alias'
-            storePassword 'xrj45yWGLbsO7W0v'
-            keyPassword 'xrj45yWGLbsO7W0v'
-        }
+    // Your own key signs every published build. It is never in the repository: CI writes it from GitHub secrets and
+    // passes its path and passwords in the environment (or as Gradle properties for a build on your own machine).
+    // Without it the release APK stays unsigned, which is enough to check that the code compiles (build.yml).
+    // REQUIRE_RELEASE_SIGNING=true (set by apk.yml and release.yml) turns a missing key into an error, so an unsigned or
+    // test-signed APK can never be published by accident.
+    def signValue = { String name -> System.getenv(name) ?: (project.findProperty(name) ?: null) }
+    def releaseKeystorePath = signValue("AURELSERVER_KEYSTORE_PATH")
+    def hasReleaseKey = releaseKeystorePath != null && file(releaseKeystorePath).exists()
+    if (!hasReleaseKey && System.getenv("REQUIRE_RELEASE_SIGNING") == "true") {
+        throw new GradleException("AURELSERVER_KEYSTORE_PATH is not set or the file is missing: add the release key to the GitHub secrets (see docs/SIGNING.md).")
+    }
 
-        release {
-            // Secure production keystore resolution:
-            // Prioritizes environment variables (CI secrets) or project properties.
-            // Refuses silent testkey fallback when running release tasks in CI.
-            def isCi = (System.getenv("CI") == "true" || System.getenv("GITHUB_ACTIONS") == "true" || project.hasProperty("CI") || project.hasProperty("JELLYARR_CI"))
-            def isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release") }
-            def releaseKeyStorePath = System.getenv("JELLYARR_RELEASE_KEYSTORE_PATH") ?: (project.findProperty("JELLYARR_RELEASE_KEYSTORE_PATH") ?: null)
-            def isReleaseValidation = project.hasProperty("validateReleaseCompilation") ||
-                                      project.hasProperty("JELLYARR_VALIDATE_RELEASE") ||
-                                      (System.getenv("GITHUB_WORKFLOW") == "Build Bot")
-            if (releaseKeyStorePath && file(releaseKeyStorePath).exists()) {
-                storeFile file(releaseKeyStorePath)
-                keyAlias System.getenv("JELLYARR_RELEASE_KEY_ALIAS") ?: (project.findProperty("JELLYARR_RELEASE_KEY_ALIAS") ?: 'alias')
-                storePassword System.getenv("JELLYARR_RELEASE_STORE_PASSWORD") ?: (project.findProperty("JELLYARR_RELEASE_STORE_PASSWORD") ?: '')
-                keyPassword System.getenv("JELLYARR_RELEASE_KEY_PASSWORD") ?: (project.findProperty("JELLYARR_RELEASE_KEY_PASSWORD") ?: '')
-            } else if (isCi && isReleaseTask && !isReleaseValidation) {
-                throw new GradleException("JELLYARR_RELEASE_KEYSTORE_PATH must be configured in CI for release builds! Refusing to sign production release APK with untrusted debug testkey.")
-            } else {
-                if (isCi && isReleaseTask) {
-                    logger.warn("[SECURITY NOTICE] Release compilation validation build in CI: JELLYARR_RELEASE_KEYSTORE_PATH not configured. Signing with untrusted testkey for compilation validation only. This artifact must NOT be published as a production release!")
-                }
-                storeFile file('testkey_untrusted.jks')
-                keyAlias 'alias'
-                storePassword 'xrj45yWGLbsO7W0v'
-                keyPassword 'xrj45yWGLbsO7W0v'
+    signingConfigs {
+        if (hasReleaseKey) {
+            release {
+                storeFile file(releaseKeystorePath)
+                keyAlias signValue("AURELSERVER_KEY_ALIAS")
+                storePassword signValue("AURELSERVER_KEYSTORE_PASSWORD")
+                keyPassword signValue("AURELSERVER_KEY_PASSWORD")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
-            minifyEnabled true
-            shrinkResources true
+            if (hasReleaseKey) signingConfig signingConfigs.release
+            // Not minified: the build people used until now (the former "debug" type) was not either, and the addon loader
+            // and the native runtime rely on reflection that has no keep rules yet.
+            minifyEnabled false
+            shrinkResources false
+            debuggable false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
 
         debug {
-            signingConfig signingConfigs.debug
-            // CI ships this build to phones; a debuggable app runs Compose several times slower.
-            debuggable false
+            // Android's own debug key, only for builds on a developer machine and for the tests.
         }
     }
 
@@ -198,10 +185,10 @@ android {
         variant.outputs.all { output ->
             if (variant.buildType.name == "debug") {
                 def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("Jellyarr-v" + versionName + "-debug" + (abi ? "-" + abi : "-universal") + ".apk")
+                outputFileName = new File("AurelServer-v" + versionName + "-debug" + (abi ? "-" + abi : "-universal") + ".apk")
             } else if (variant.buildType.name == "release") {
                 def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("Jellyarr-v" + versionName + "-release" + (abi ? "-" + abi : "-universal") + ".apk")
+                outputFileName = new File("AurelServer-v" + versionName + (abi ? "-" + abi : "-universal") + ".apk")
             }
         }
     }

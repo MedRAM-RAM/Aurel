@@ -1,4 +1,4 @@
-// Anonymous usage stats for Jellyarr. Stores no IP address and nothing user specific.
+// Anonymous usage stats for Aurel Server. Stores no IP address and nothing user specific.
 // Deploy: see README.md. Secret ADMIN_KEY protects the dashboard.
 const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 const clip = (v, n) => String(v ?? '').slice(0, n);
@@ -112,7 +112,7 @@ export default {
       d.now = now;
       return new Response(page(d), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
-    return new Response('Jellyarr stats', { status: 404 });
+    return new Response('Aurel Server stats', { status: 404 });
   },
 };
 
@@ -220,12 +220,12 @@ function page(d) {
   const now = Date.now();
   const recent = `<section><h3>متصلون الآن (${d.recent.length})</h3>${d.recent.map(r => `<div class=r><span>${esc(r.name)} <small dir=ltr>${esc(r.code)}</small></span><b>متصل منذ ${dur(now - r.sess)} · يستخدم التطبيق منذ ${dur(now - r.first_seen)} · <span dir=ltr>${esc(r.vn)} · Android ${esc(r.android)} · ${esc(r.country || '-')}</span></b></div>`).join('') || '<p>-</p>'}</section>`;
   return `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Jellyarr stats</title><style>
+<title>Aurel Server stats</title><style>
 :root{--bg:#fff;--fg:#1a1a1a;--card:#f3f4f6;--ac:#6d5ef5}@media(prefers-color-scheme:dark){:root{--bg:#111;--fg:#eee;--card:#1d1d22}}
 body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px system-ui;max-width:900px;margin:auto}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.t{background:var(--card);border-radius:12px;padding:14px}.t b{font-size:28px;display:block}.t span{opacity:.7;font-size:13px}
 section{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:12px}h3{margin:0 0 8px}small{opacity:.55;font-size:12px;margin-inline-start:4px}
 .r{position:relative;display:flex;justify-content:space-between;gap:10px;padding:4px 6px;margin:2px 0}.r i{position:absolute;left:0;top:0;bottom:0;background:var(--ac);opacity:.18;border-radius:6px}.r span,.r b{position:relative}.r b{font-weight:600;font-size:13px;text-align:end}
-${PANEL_CSS}</style><h2>Jellyarr</h2><div class=g>${tile('متصل الآن (10 د)', d.online_now)}${tile('نشط 24 ساعة', d.active_24h)}${tile('نشط 7 أيام', d.active_7d)}${tile('نشط 30 يوم', d.active_30d)}${tile('إجمالي التثبيتات', d.total_installs)}${tile('جديد (7 أيام)', d.new_7d)}${tile('Stremio (30 يوم)', d.stremio_30d)}</div>
+${PANEL_CSS}</style><h2>Aurel Server</h2><div class=g>${tile('متصل الآن (10 د)', d.online_now)}${tile('نشط 24 ساعة', d.active_24h)}${tile('نشط 7 أيام', d.active_7d)}${tile('نشط 30 يوم', d.active_30d)}${tile('إجمالي التثبيتات', d.total_installs)}${tile('جديد (7 أيام)', d.new_7d)}${tile('Stremio (30 يوم)', d.stremio_30d)}</div>
 ${messagesPanel(d)}${recent}${tbl('الهواتف (30 يوم)', d.models)}${tbl('الشركات', d.brands)}${tbl('النسخ (30 يوم)', d.versions)}${tbl('أندرويد', d.android)}${tbl('معمارية المعالج', d.abis)}${tbl('أنوية المعالج', d.cores)}${tbl('الذاكرة (RAM)', d.ram)}${tbl('مساحة التخزين', d.storage)}${tbl('المساحة الحرة', d.free_space)}${tbl('الشاشات', d.screens)}${tbl('نوع الجهاز', d.form)}${tbl('الخدمات العاملة', d.services)}${tbl('الخدمات المثبتة', d.installed)}${tbl('المظهر', d.themes)}${tbl('الدول', d.countries)}${tbl('اللغات', d.languages)}${tbl('نشطون يوميًا', d.daily)}`;
 }

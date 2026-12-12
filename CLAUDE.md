@@ -1,10 +1,10 @@
-# Notes for Claude Code (Jellyarr)
+# Notes for Claude Code (Aurel Server)
 
 ## Releases: always publish the app
 The owner wants every app build published as a GitHub **release**, not left as a zip artifact (a zip of a
 150 MB APK is hard to extract on a phone).
 
-- CI does it: `.github/workflows/apk.yml` builds the debug APK and publishes a pre-release
+- CI does it: `.github/workflows/apk.yml` builds the **release** APK signed with the owner's own key (secrets `AURELSERVER_*`, see `docs/SIGNING.md`; no test key exists, a missing key fails the build) and publishes a pre-release
   (`build-<run>-<version>`, raw `.apk` + `.sha256`) on every push to `feature/**`, `ccr-*` and `claude/**`.
 - After pushing, wait for that run, check it succeeded, then give the user the link to the release
   (https://github.com/MedRAM-RAM/Jellyarr/releases) and the APK size. Do this in every conversation.
@@ -23,6 +23,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `index.html` at the new app release, push, and check the "Deploy site to GitHub Pages" run succeeded.
 
 ## Working here
+- The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Class names like
+  `JellyarrActivity`, the repo name, the site domain `jellyarr.medram.win`, `jellyarr://trakt` and the `com.jellyarr.addons` API (shared with the
+  addons repo) keep the old name on purpose. Stats: https://aurel-stats.medram.win (the old jellyarr-stats domain still works).
 - `JellyarrActivity` is being split into Kotlin feature files. Settings sections live in `settings/` (shared widgets in
   `SettingsKit`: section header/card, switch row, text setting with SAVE/TEST, copy row); the companion-service installer
   (downloads, archives, Termux .deb packages, progress dialog) lives in `install/`. Put new code there, not in the activity.
@@ -57,7 +60,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `AppTheme.getNavStyle`); its Menu item opens the radial menu `ui/shell/RadialMenu.kt` (icons only, service status dots,
   long-press = name) and its three bars morph into an X (`MenuMorphDrawable`). There is no side drawer and no edge swipe;
   keep bottom-bar screens out of the radial menu. Notifications are the header bell only (not in the radial menu), and the header has no Menu button (the bottom bar has it).
-- Theme (`AppTheme`): the Jellyarr and Tonal styles tint bg/card/lines with the accent's hue (Control room stays neutral);
+- Theme (`AppTheme`): the Aurel Server and Tonal styles tint bg/card/lines with the accent's hue (Control room stays neutral);
   AMOLED = pure black bg and cards. A theme change always rebuilds the activity behind a cross-fade (`ThemeSwitch`); do
   not go back to recolouring views in place. Compose screens use `jxColorScheme()` (every M3 role set, or Material's
   purple leaks in); AppCompat dialogs use `ui/ThemedAlert` instead of `AlertDialog.Builder`.
@@ -87,7 +90,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 
 - Messages to users without an update (`services/Announcements.kt`): a dialog shown once per id. Sent from the stats
   dashboard (`stats-worker`, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
-  send, edit, pause, delete), served at https://jellyarr-stats.medram.win/announcements.json from the D1 table `messages`.
+  send, edit, pause, delete), served at https://aurel-stats.medram.win/announcements.json from the D1 table `messages`.
   The app also reads the site's static `public/announcements.json` (4.73.0 read only that one). Keep `AnnouncementsTest` green.
 
 ## Android skills (permanent)

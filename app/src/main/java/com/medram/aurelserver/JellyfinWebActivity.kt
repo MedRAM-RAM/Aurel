@@ -1,0 +1,671 @@
+package com.medram.aurelserver
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.net.Uri
+import android.net.http.SslError
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
+import android.webkit.HttpAuthHandler
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.medram.aurelserver.services.MediaServiceManager
+import com.termux.BuildConfig
+import com.termux.R
+import org.json.JSONObject
+import java.net.InetAddress
+import java.net.URLEncoder
+import java.util.UUID
+
+/**
+ * Playback & streaming hardened Jellyfin activity.
+ * Also loads the in-app web UIs of Radarr, Sonarr, Prowlarr and Transmission.
+ */
+class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
+
+    private var web: WebView? = null
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var loadingView: View
+    private var loadingText: TextView? = null
+    private var loadingBar: ProgressBar? = null
+    private var loadingActionBox: LinearLayout? = null
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private lateinit var controller: JellyfinController
+    private var loaded = false
+    private var customUrl: String? = null
+    private var customTitle: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    @Volatile private var isDestroyedFlag = false
+    private var jellyfinAutoSignInAttempts = 0
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(I18n.wrap(newBase))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        customUrl = intent.getStringExtra(EXTRA_URL)
+        customTitle = intent.getStringExtra(EXTRA_TITLE)
+        if (!customUrl.isNullOrEmpty()) {
+            loaded = false
+            connectToCustomService()
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    public override fun onCreate(state: Bundle?) {
+        AppTheme.init(this)
+        AppTheme.applyNightMode()
+        super.onCreate(state)
+        supportActionBar?.hide()
+        controller = JellyfinController.getInstance()
+
+        customUrl = intent?.getStringExtra(EXTRA_URL)
+        customTitle = intent?.getStringExtra(EXTRA_TITLE)
+
+        rootLayout = FrameLayout(this)
+        rootLayout.setBackgroundColor(AppTheme.bg())
+
+        // WebView stays invisible until the server is running
+        val web = WebView(this)
+        this.web = web
+        web.visibility = View.GONE
+
+        // cookies keep the session across pages
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setAcceptCookie(true)
+        cookieManager.setAcceptThirdPartyCookies(web, true)
+
+        val settings = web.settings
+        settings.javaScriptEnabled = true
+        web.addJavascriptInterface(JellyarrWebBridge(), "JellyarrBridge")
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        settings.loadsImagesAutomatically = true
+        settings.blockNetworkImage = false
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.offscreenPreRaster = true
+        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+
+        // Responsive mobile viewport: Radarr and Sonarr then show their mobile UI on phones.
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+        settings.setSupportZoom(true)
+        settings.builtInZoomControls = true
+        settings.displayZoomControls = false
+        // The web UIs are laid out for the default text size; a large system font would overflow their fixed rows.
+        settings.textZoom = 100
+        // The app may run right-to-left (Arabic); the pages handle their own direction, so the WebView stays LTR.
+        web.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        // No white flash behind the dark *arr pages while they load.
+        web.setBackgroundColor(AppTheme.bg())
+
+        val defaultUa = settings.userAgentString
+        if (defaultUa != null && !defaultUa.contains("Mobile")) settings.userAgentString = "$defaultUa Mobile Safari/537.36"
+
+        // HTML5 full-screen video and console diagnostics
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (BuildConfig.DEBUG) Log.d("JellyfinWebJS", "${message.message()} -- From line ${message.lineNumber()} of ${message.sourceId()}")
+                return true
+            }
+
+            override fun onShowCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+                if (customView != null) {
+                    onHideCustomView()
+                    return
+                }
+                customView = view
+                customViewCallback = callback
+                view.setBackgroundColor(AppTheme.bg())
+                rootLayout.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                this@JellyfinWebActivity.web?.visibility = View.GONE
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+
+            override fun onHideCustomView() {
+                if (customView == null) return
+                hideCustomView()
+                this@JellyfinWebActivity.web?.visibility = View.VISIBLE
+            }
+        }
+
+        // Only local / LAN pages load in the app; auth and playback diagnostics are handled here.
+        web.webViewClient = object : WebViewClient() {
+            private var currentAttemptId = ""
+            private var lastAttemptTime = 0L
+            private var authAttempts = 0
+            private var connectionRetryCount = 0
+
+            /** Transmission's web UI uses HTTP Basic auth: answer it with the unified account (once). */
+            override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String?, realm: String?) {
+                try {
+                    if (authAttempts < 2 && isLocalOrLanHost(host) && UnifiedAccount.isConfigured(this@JellyfinWebActivity)) {
+                        authAttempts++
+                        handler.proceed(UnifiedAccount.getUsername(this@JellyfinWebActivity), UnifiedAccount.getPassword(this@JellyfinWebActivity))
+                        return
+                    }
+                } catch (_: Throwable) {
+                }
+                super.onReceivedHttpAuthRequest(view, handler, host, realm)
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest?): Boolean {
+                val url = request?.url ?: return false
+                if (!isLocalOrLanHost(url.host)) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, url))
+                    } catch (_: Exception) {
+                    }
+                    return true
+                }
+                return false
+            }
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest?): WebResourceResponse? {
+                val uri = request?.url
+                if (BuildConfig.DEBUG && uri != null) {
+                    val urlPath = uri.path
+                    if (urlPath != null && (urlPath.contains("/Items/") || urlPath.contains("/Videos/") || urlPath.contains("/hls/") || urlPath.contains("/Trailers"))) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastAttemptTime > 4000 || currentAttemptId.isEmpty()) {
+                            currentAttemptId = UUID.randomUUID().toString().substring(0, 8)
+                        }
+                        lastAttemptTime = now
+
+                        // keys, tokens and passwords are NEVER logged
+                        val clean = uri.buildUpon().clearQuery()
+                        for (name in uri.queryParameterNames) {
+                            val secret = name.equals("api_key", true) || name.equals("token", true) || name.equals("X-Emby-Token", true)
+                            clean.appendQueryParameter(name, if (secret) "[REDACTED]" else uri.getQueryParameter(name))
+                        }
+                        val actionType = when {
+                            urlPath.contains("/PlaybackInfo") -> "PLAYBACK_INFO"
+                            urlPath.contains("/Trailers") -> "TRAILER_REQ"
+                            urlPath.contains("/stream") || urlPath.contains("/master.m3u8") || urlPath.contains("/main.m3u8") -> "STREAM_REQ"
+                            urlPath.contains("/hls/") -> "HLS_TRANSCODE_REQ"
+                            else -> "OTHER_MEDIA_REQ"
+                        }
+                        Log.d(
+                            "JellyfinPlaybackDiag",
+                            "[PLAYBACK_DIAG] [AttemptID: $currentAttemptId] [Timestamp: $now] [Action: $actionType] [Path: ${clean.build()}] [Method: ${request.method}]",
+                        )
+                    }
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler?, error: SslError?) {
+                Log.e(TAG, "SSL certificate validation failed: ${error ?: "unknown"}. Rejecting connection for security.")
+                handler?.cancel()
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                // a responsive mobile viewport for any UI that has no meta tag
+                view.evaluateJavascript(VIEWPORT_JS, null)
+                // the authorized local bridge is only installed on verified local service origins
+                if (!isLocalServiceUrl(url)) return
+                maybeAutoSignInJellyfin(view, url)
+                view.evaluateJavascript(HOOKS_JS, null)
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest?, error: WebResourceError?) {
+                super.onReceivedError(view, request, error)
+                if (request != null && request.isForMainFrame && connectionRetryCount < 4) {
+                    connectionRetryCount++
+                    Log.w(TAG, "WebView main frame error (attempt $connectionRetryCount): ${error?.description ?: "unknown"}, retrying...")
+                    handler.postDelayed({
+                        if (!isDestroyedFlag) view.loadUrl(customUrl ?: "http://127.0.0.1:8096")
+                    }, 1500)
+                }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
+                Log.w(TAG, "WebView render process killed (crashed=${detail?.didCrash() == true})")
+                (view.parent as? ViewGroup)?.removeView(view)
+                try {
+                    view.destroy()
+                } catch (_: Throwable) {
+                }
+                return true // keep the app process alive
+            }
+        }
+
+        loadingView = createLoadingView()
+        rootLayout.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        rootLayout.addView(loadingView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setBackgroundColor(AppTheme.bg())
+        container.addView(createHeaderBar(customUrl), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, -2))
+        container.addView(rootLayout, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f))
+        setContentView(I18n.attach(container))
+
+        if (!customUrl.isNullOrEmpty()) {
+            connectToCustomService()
+        } else {
+            controller.addListener(this)
+            checkServerState(controller.state)
+        }
+    }
+
+    private fun isLocalOrLanHost(host: String?): Boolean {
+        if (host.isNullOrEmpty()) return true
+        if (host == "127.0.0.1" || host == "localhost") return true
+        return try {
+            val addr = InetAddress.getByName(host)
+            addr.isLoopbackAddress || addr.isSiteLocalAddress || addr.isLinkLocalAddress
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun createLoadingView(): View {
+        val layout = FrameLayout(this)
+        layout.setBackgroundColor(AppTheme.bg())
+
+        val centerBox = LinearLayout(this)
+        centerBox.orientation = LinearLayout.VERTICAL
+        centerBox.gravity = Gravity.CENTER
+
+        loadingBar = ProgressBar(this).also { centerBox.addView(it) }
+
+        val text = TextView(this)
+        text.text = customTitle?.let { "Starting $it..." } ?: "Starting Aurel Server..."
+        text.setTextColor(AppTheme.text())
+        text.textSize = 15f
+        text.gravity = Gravity.CENTER
+        loadingText = text
+        centerBox.addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+
+        val actions = LinearLayout(this)
+        actions.orientation = LinearLayout.HORIZONTAL
+        actions.gravity = Gravity.CENTER
+        actions.visibility = View.GONE
+        loadingActionBox = actions
+        centerBox.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+
+        layout.addView(centerBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        return layout
+    }
+
+    private fun showWeb() {
+        loaded = true
+        loadingView.visibility = View.GONE
+        web?.visibility = View.VISIBLE
+    }
+
+    private fun actionButton(label: String, color: Int, textColor: Int, first: Boolean, onClick: () -> Unit): Button {
+        val b = Button(this)
+        b.text = label
+        b.textSize = 12f
+        b.setTextColor(textColor)
+        b.setBackgroundColor(color)
+        if (!first) b.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) }
+        b.setOnClickListener { onClick() }
+        return b
+    }
+
+    private fun connectToCustomService() {
+        val target = customUrl ?: return
+        loadingView.visibility = View.VISIBLE
+        web?.visibility = View.GONE
+        loadingBar?.visibility = View.VISIBLE
+        loadingActionBox?.let {
+            it.removeAllViews()
+            it.visibility = View.GONE
+        }
+        loadingText?.text = "Connecting to ${customTitle ?: "service"}..."
+
+        var serviceId = intent?.getStringExtra(EXTRA_SERVICE_ID)
+        if (serviceId == null) {
+            serviceId = when {
+                target.contains(":8096") -> "jellyfin"
+                target.contains(":7878") -> "radarr"
+                target.contains(":8989") -> "sonarr"
+                target.contains(":9696") -> "prowlarr"
+                target.contains(":9091") -> "transmission"
+                else -> null
+            }
+        }
+
+        if (serviceId == null) {
+            // direct load when no service id is mapped
+            showWeb()
+            web?.loadUrl(target)
+            return
+        }
+        MediaServiceManager.getInstance(this).ensureServiceReadyAndGetUrl(serviceId, 60000L, object : MediaServiceManager.ServiceReadyCallback {
+            override fun onReady(url: String?) {
+                if (isDestroyedFlag) return
+                showWeb()
+                loadWithAutoSignIn(url ?: target)
+            }
+
+            override fun onError(errorReason: String?) {
+                if (isDestroyedFlag) return
+                loadingBar?.visibility = View.GONE
+                loadingText?.text = "Could not connect to ${customTitle ?: "service"}:\n$errorReason"
+                val box = loadingActionBox ?: return
+                box.removeAllViews()
+                box.visibility = View.VISIBLE
+                box.addView(actionButton("RETRY", AppTheme.success(), AppTheme.contrastOn(AppTheme.success()), true) { connectToCustomService() })
+                box.addView(actionButton("LOAD ANYWAY", AppTheme.outline(), AppTheme.text(), false) {
+                    showWeb()
+                    loadWithAutoSignIn(target)
+                })
+                box.addView(actionButton("BROWSER", AppTheme.outline(), AppTheme.text(), false) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                    } catch (_: Exception) {
+                    }
+                })
+            }
+        })
+    }
+
+    /**
+     * Sonarr / Radarr / Prowlarr use Forms login: post the unified account to /login first, so the web view gets its
+     * session cookie and lands on the page that was asked for instead of the login form.
+     */
+    private fun loadWithAutoSignIn(url: String) {
+        try {
+            val u = Uri.parse(url)
+            val port = u.port
+            val arr = port == 8989 || port == 7878 || port == 9696
+            if (arr && isLocalOrLanHost(u.host) && UnifiedAccount.isConfigured(this)) {
+                val path = u.encodedPath.takeUnless { it.isNullOrEmpty() } ?: "/"
+                val base = "${u.scheme}://${u.host}:$port"
+                val form = "username=" + URLEncoder.encode(UnifiedAccount.getUsername(this), "UTF-8") +
+                    "&password=" + URLEncoder.encode(UnifiedAccount.getPassword(this), "UTF-8") + "&rememberMe=true"
+                web?.postUrl("$base/login?returnUrl=" + URLEncoder.encode(path, "UTF-8"), form.toByteArray(Charsets.UTF_8))
+                return
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "auto sign-in skipped: ${t.message}")
+        }
+        web?.loadUrl(url)
+    }
+
+    /**
+     * Jellyfin web keeps its own login: when its sign-in page shows, fill in the unified account and submit it once
+     * (twice at most per screen, so a wrong password never loops). Uses the web client's own login, so the session
+     * belongs to this web view like a normal sign-in.
+     */
+    private fun maybeAutoSignInJellyfin(view: WebView, url: String?) {
+        try {
+            if (url == null || !url.contains(":8096") || jellyfinAutoSignInAttempts >= 2) return
+            if (!UnifiedAccount.isConfigured(this)) return
+            jellyfinAutoSignInAttempts++
+            val u = JSONObject.quote(UnifiedAccount.getUsername(this))
+            val p = JSONObject.quote(UnifiedAccount.getPassword(this))
+            view.evaluateJavascript("$AUTO_LOGIN_JS($u,$p);", null)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Jellyfin auto sign-in skipped: ${t.message}")
+        }
+    }
+
+    private fun checkServerState(state: JellyfinController.State?) {
+        if (!customUrl.isNullOrEmpty()) return
+        runOnUiThread {
+            if (state == JellyfinController.State.RUNNING) {
+                if (!loaded) {
+                    showWeb()
+                    web?.loadUrl("http://127.0.0.1:8096/web/")
+                }
+            } else if (loaded) {
+                loaded = false
+                web?.visibility = View.GONE
+                loadingView.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    private fun headerIcon(res: Int, description: String, pad: Int, onClick: () -> Unit): ImageView {
+        val v = ImageView(this)
+        v.setImageResource(res)
+        v.setColorFilter(AppTheme.text())
+        v.contentDescription = description
+        v.setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+        v.isClickable = true
+        v.isFocusable = true
+        v.setOnClickListener { onClick() }
+        return v
+    }
+
+    private fun createHeaderBar(initialUrl: String?): View {
+        val wrapper = LinearLayout(this)
+        wrapper.orientation = LinearLayout.VERTICAL
+
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setBackgroundColor(AppTheme.bg())
+        bar.setPadding(dp(8), 0, dp(8), 0)
+
+        val icon = { v: View -> bar.addView(v, LinearLayout.LayoutParams(dp(44), dp(44))) }
+        icon(headerIcon(R.drawable.ic_back, "Back", 10) { if (web?.canGoBack() == true) web?.goBack() else finish() })
+        // flexible spacer between Back and the action controls
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1.0f))
+        icon(headerIcon(R.drawable.ic_restart, "Refresh", 11) { web?.reload() })
+        icon(headerIcon(R.drawable.ic_open_in_browser, "Open in Browser", 10) {
+            try {
+                val current = web?.url
+                val target = if (!current.isNullOrEmpty()) current else (initialUrl ?: "http://127.0.0.1:8096/web/")
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+            } catch (_: Exception) {
+            }
+        })
+        icon(headerIcon(R.drawable.ic_close, "Close", 10) { finish() })
+
+        wrapper.addView(bar, LinearLayout.LayoutParams(-1, dp(44)))
+        // hairline bottom border
+        val hairline = View(this)
+        hairline.setBackgroundColor(AppTheme.outline())
+        wrapper.addView(hairline, LinearLayout.LayoutParams(-1, dp(1)))
+        return wrapper
+    }
+
+    /** Leaves HTML5 full screen: removes the video view and restores the orientation. */
+    private fun hideCustomView() {
+        val view = customView ?: return
+        rootLayout.removeView(view)
+        customView = null
+        customViewCallback?.onCustomViewHidden()
+        customViewCallback = null
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (customView != null) {
+            hideCustomView()
+            web?.visibility = View.VISIBLE
+        } else if (web?.canGoBack() == true) {
+            web?.goBack()
+        } else {
+            finish()
+        }
+    }
+
+    override fun onServerChanged(state: JellyfinController.State) {
+        if (!customUrl.isNullOrEmpty()) return
+        checkServerState(state)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        CookieManager.getInstance().flush()
+    }
+
+    override fun onDestroy() {
+        isDestroyedFlag = true
+        handler.removeCallbacksAndMessages(null)
+        controller.removeListener(this)
+        web?.let {
+            it.loadUrl("about:blank")
+            it.stopLoading()
+            it.webChromeClient = null
+            it.webViewClient = WebViewClient()
+            it.destroy()
+        }
+        web = null
+        // auto-wire the media stack (debounced) in case indexers or clients were set up in a web UI
+        try {
+            MediaServiceManager.getInstance(this).scheduleAutoWireDebounced(1500)
+        } catch (_: Throwable) {
+        }
+        super.onDestroy()
+    }
+
+    inner class JellyarrWebBridge {
+        @JavascriptInterface
+        fun notifyPasswordChanged(username: String?, password: String?) {
+            val currentUrl = web?.url
+            if (!isLocalServiceUrl(currentUrl)) {
+                Log.w(TAG, "Rejected unauthorized JellyarrWebBridge call from origin: $currentUrl")
+                return
+            }
+            if (password.isNullOrBlank()) return
+            var u = username?.trim().orEmpty()
+            if (u.isEmpty()) {
+                u = JellyfinAccountManager.getRegisteredUsers(this@JellyfinWebActivity).firstOrNull()?.username.orEmpty()
+            }
+            if (u.isNotEmpty()) JellyfinAccountManager.storeKnownPassword(this@JellyfinWebActivity, u, password.trim())
+        }
+    }
+
+    private fun isLocalServiceUrl(url: String?): Boolean {
+        if (url.isNullOrEmpty()) return false
+        return try {
+            val uri = Uri.parse(url)
+            val host = uri.host ?: return false
+            val port = uri.port
+            val isLocal = host == "127.0.0.1" || host == "localhost" || isLocalOrLanHost(host)
+            isLocal && port in ALLOWED_PORTS
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val TAG = "JellyfinWebActivity"
+        const val EXTRA_URL = "extra_url"
+        const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_SERVICE_ID = "extra_service_id"
+
+        private val ALLOWED_PORTS = setOf(8096, 7878, 8989, 9696, 9091, 5055, 8686)
+
+        private const val VIEWPORT_JS =
+            "(function() {" +
+                "  if (!document.querySelector('meta[name=\"viewport\"]')) {" +
+                "    var meta = document.createElement('meta');" +
+                "    meta.name = 'viewport';" +
+                "    meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes';" +
+                "    document.getElementsByTagName('head')[0].appendChild(meta);" +
+                "  }" +
+                "})();"
+
+        /** Reports a changed Jellyfin password (from the web UI's own forms) to the app. */
+        private const val HOOKS_JS =
+            "(function() {" +
+                "  if (window._fbHooksInstalled) return;" +
+                "  window._fbHooksInstalled = true;" +
+                "  function parseJsonBody(b) {" +
+                "    if (!b) return null;" +
+                "    try { if (typeof b === 'string') return JSON.parse(b); } catch (e) {}" +
+                "    return null;" +
+                "  }" +
+                "  function handleAuthPayload(uUrl, data) {" +
+                "    if (!data || !window.JellyarrBridge) return;" +
+                "    try {" +
+                "      var pw = data.NewPw || data.newPw || data.Password || data.password || data.Pw || data.pw || '';" +
+                "      var u = data.Name || data.name || data.Username || data.username || data.UserName || '';" +
+                "      if (pw) { window.JellyarrBridge.notifyPasswordChanged(u, pw); }" +
+                "    } catch (e) {}" +
+                "  }" +
+                "  if (window.fetch) {" +
+                "    var origFetch = window.fetch;" +
+                "    window.fetch = function() {" +
+                "      var uArg = arguments[0];" +
+                "      var init = arguments[1];" +
+                "      if (init && init.body) {" +
+                "        var strU = typeof uArg === 'string' ? uArg : (uArg && uArg.url ? uArg.url : '');" +
+                "        var parsed = parseJsonBody(init.body);" +
+                "        if (parsed) handleAuthPayload(strU, parsed);" +
+                "      }" +
+                "      return origFetch.apply(this, arguments);" +
+                "    };" +
+                "  }" +
+                "  var origSend = XMLHttpRequest.prototype.send;" +
+                "  XMLHttpRequest.prototype.send = function(b) {" +
+                "    if (b) {" +
+                "      var parsed = parseJsonBody(b);" +
+                "      if (parsed) handleAuthPayload(this._fbUrl || '', parsed);" +
+                "    }" +
+                "    return origSend.apply(this, arguments);" +
+                "  };" +
+                "  var origOpen = XMLHttpRequest.prototype.open;" +
+                "  XMLHttpRequest.prototype.open = function(m, u) {" +
+                "    this._fbUrl = u;" +
+                "    return origOpen.apply(this, arguments);" +
+                "  };" +
+                "})();"
+
+        /** A function(u, p) that fills in and submits Jellyfin's manual sign-in form; called with the two quoted values. */
+        private const val AUTO_LOGIN_JS =
+            "(function(u,p){" +
+                "  if (window._jaAutoLogin) return; window._jaAutoLogin = true;" +
+                "  var n = 0;" +
+                "  function setVal(el, v){ el.value = v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }" +
+                "  var t = setInterval(function(){" +
+                "    n++; if (n > 60) { clearInterval(t); return; }" +
+                "    var name = document.querySelector('#txtManualName');" +
+                "    var pw = document.querySelector('#txtManualPassword');" +
+                "    if (name && pw && name.offsetParent !== null) {" +
+                "      clearInterval(t);" +
+                "      setVal(name, u); setVal(pw, p);" +
+                "      var f = name.closest('form');" +
+                "      var b = f ? f.querySelector('button[type=submit]') : null;" +
+                "      if (b) b.click(); else if (f && f.requestSubmit) f.requestSubmit();" +
+                "      return;" +
+                "    }" +
+                "    var manual = document.querySelector('.btnManual');" +
+                "    if (manual && manual.offsetParent !== null && !window._jaManual) { window._jaManual = true; manual.click(); }" +
+                "  }, 400);" +
+                "})"
+    }
+}

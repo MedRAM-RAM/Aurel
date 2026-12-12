@@ -1,4 +1,4 @@
-name: Build APK (Jellyarr)
+name: Build APK (Aurel Server)
 
 on:
   push:
@@ -21,16 +21,31 @@ concurrency:
 
 jobs:
   apk:
-    name: Debug APKs (arm64-v8a, armeabi-v7a, x86_64, universal)
+    name: Release APKs (arm64-v8a, armeabi-v7a, x86_64, universal)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || '111400' }}
-      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || '4.74.0' }}
+      REQUIRE_RELEASE_SIGNING: 'true'
+      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || '120000' }}
+      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || '5.0.0' }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Release signing key (from GitHub secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AURELSERVER_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The secret AURELSERVER_KEYSTORE_BASE64 is missing. Create the key and add the four secrets (docs/SIGNING.md)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/aurelserver.jks"
+          echo "AURELSERVER_KEYSTORE_PATH=$RUNNER_TEMP/aurelserver.jks" >> "$GITHUB_ENV"
+          echo "AURELSERVER_KEYSTORE_PASSWORD=${{ secrets.AURELSERVER_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "AURELSERVER_KEY_ALIAS=${{ secrets.AURELSERVER_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "AURELSERVER_KEY_PASSWORD=${{ secrets.AURELSERVER_KEY_PASSWORD }}" >> "$GITHUB_ENV"
 
       - name: Publish the Jellyfin runtime release (once)
         env:
@@ -94,18 +109,18 @@ jobs:
           chmod +x gradlew
           ./gradlew downloadBootstraps
 
-      - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Build release APK
+        run: ./gradlew --no-daemon assembleRelease
 
       - name: Verify APKs (signature, version, native code)
         run: |
           BT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
-          ls -l app/build/outputs/apk/debug/*.apk
-          [ "$(ls -1 app/build/outputs/apk/debug/*.apk | wc -l)" = "4" ] || { echo "expected 4 APKs"; exit 1; }
+          ls -l app/build/outputs/apk/release/*.apk
+          [ "$(ls -1 app/build/outputs/apk/release/*.apk | wc -l)" = "4" ] || { echo "expected 4 APKs"; exit 1; }
           {
             echo "### APKs"
           } >> "$GITHUB_STEP_SUMMARY"
-          for APK in app/build/outputs/apk/debug/*.apk; do
+          for APK in app/build/outputs/apk/release/*.apk; do
             echo "== $APK"
             "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Verifies|SHA-256'
             "$BT/aapt2" dump badging "$APK" | grep -E '^package|native-code'
@@ -117,8 +132,8 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: jellyarr-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: aurelserver-apk
+          path: app/build/outputs/apk/release/*.apk
           retention-days: 14
 
       - name: Publish APKs as a GitHub release
@@ -127,12 +142,12 @@ jobs:
         run: |
           TAG="build-${GITHUB_RUN_NUMBER}-${JELLYARR_VERSION_NAME}"
           FILES=()
-          for APK in app/build/outputs/apk/debug/*.apk; do
+          for APK in app/build/outputs/apk/release/*.apk; do
             SHA=$(sha256sum "$APK" | cut -d' ' -f1)
             echo "${SHA}  $(basename "$APK")" > "${APK}.sha256"
             FILES+=("$APK" "${APK}.sha256")
           done
-          UNI=$(ls -1 app/build/outputs/apk/debug/*-universal.apk)
+          UNI=$(ls -1 app/build/outputs/apk/release/*-universal.apk)
           {
             cat app/src/main/assets/release_notes.txt
             echo
@@ -145,5 +160,5 @@ jobs:
           gh release create "$TAG" "${FILES[@]}" \
             --target "$GITHUB_SHA" \
             $FLAGS \
-            --title "Jellyarr ${JELLYARR_VERSION_NAME} (build ${GITHUB_RUN_NUMBER})" \
+            --title "Aurel Server ${JELLYARR_VERSION_NAME} (build ${GITHUB_RUN_NUMBER})" \
             --notes-file /tmp/release_body.md

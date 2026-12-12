@@ -1,4 +1,4 @@
-# Jellyarr stats worker
+# Aurel Server stats worker
 
 Anonymous usage statistics (Cloudflare Worker + D1, free tier). Receives `POST /p` from the app every 5 minutes.
 
@@ -10,10 +10,10 @@ npx wrangler d1 execute jellyarr-stats --remote --file=schema.sql
 npx wrangler secret put ADMIN_KEY            # choose a long random key
 npx wrangler deploy
 ```
-Then add the custom domain `jellyarr-stats.medram.win` (Workers → jellyarr-stats → Settings → Domains), or change
+Then add the custom domain `aurel-stats.medram.win` (Workers → jellyarr-stats → Settings → Domains), or change
 `ENDPOINT` in `AppStats.java` to the `*.workers.dev` address.
 
-Dashboard: `https://jellyarr-stats.medram.win/dashboard?key=<ADMIN_KEY>` (JSON at `/stats?key=...`).
+Dashboard: `https://aurel-stats.medram.win/dashboard?key=<ADMIN_KEY>` (JSON at `/stats?key=...`).
 
 ## Detailed statistics (4.72.0)
 The app also sends brand, model code, marketing name, Android release and patch level, CPU cores, RAM, storage size and free space,
