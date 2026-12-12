@@ -312,7 +312,7 @@ class BackupRestoreSecurityTest {
         assertNotNull(BackupRestoreManager.firstStructuralProblem(bad))
     }
 
-    /** Old-package paths are rewritten in place, including a match that straddles the 1 MiB read window. */
+    /** Old-package paths are rewritten in place (same-length package names only, as the app's old ids were), including a match that straddles the 1 MiB read window. */
     @Test
     fun oldPackagePathsRewrittenAcrossChunks() {
         val dir = dir(testRoot, "pkg_rewrite")
@@ -323,13 +323,13 @@ class BackupRestoreSecurityTest {
         needle.copyInto(data, 10)
         file.writeBytes(data)
 
-        val changed = BackupRestoreManager.rewriteOldPackagePaths(dir, "com.medram.aurelserver")
+        val changed = BackupRestoreManager.rewriteOldPackagePaths(dir, "com.jellyarr.app")
 
         assertEquals(1, changed)
         val out = file.readBytes()
         assertEquals(data.size, out.size)
         val text = String(out, Charsets.US_ASCII)
         assertFalse(text.contains("com.fishbowl.app"))
-        assertEquals(2, Regex.escape("/com.medram.aurelserver/").toRegex().findAll(text).count())
+        assertEquals(2, Regex.escape("/com.jellyarr.app/").toRegex().findAll(text).count())
     }
 }
