@@ -65,8 +65,10 @@ object I18n {
     private fun systemLocale(): Locale = android.content.res.Resources.getSystem().configuration.locale
 
     @JvmStatic
+    fun init(ctx: Context) = loadLanguage(ctx)
+
     @Synchronized
-    fun init(ctx: Context) {
+    private fun loadLanguage(ctx: Context) {
         val app = ctx.applicationContext ?: ctx
         val saved = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, LANG_SYSTEM)
         choice = saved?.takeIf { it in languages } ?: LANG_SYSTEM
@@ -306,7 +308,7 @@ object I18n {
             }
         }
         // Letter spacing (used by the uppercase section labels) pulls Arabic letters apart and breaks their joining.
-        if (tv.letterSpacing != 0f && hasArabic(t)) tv.letterSpacing = 0f
+        if (tv.letterSpacing != 0f && (hasArabic(t) || language == "hi" || language == "bn")) tv.letterSpacing = 0f
     }
 
     // Isolate whole LTR runs, including units, paths and version punctuation. Never add
