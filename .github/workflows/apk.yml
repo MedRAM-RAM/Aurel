@@ -26,8 +26,8 @@ jobs:
     timeout-minutes: 45
     env:
       REQUIRE_RELEASE_SIGNING: 'true'
-      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || '120006' }}
-      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || '5.0.6' }}
+      JELLYARR_VERSION_CODE: '120007'
+      JELLYARR_VERSION_NAME: '5.0.7'
 
     steps:
       - name: Checkout
@@ -104,10 +104,10 @@ jobs:
           unzip -o -j "$RUNNER_TEMP/stremio-bridge.zip" addon.jar meta.json -d "$DEST"
           ls -l "$DEST"
 
-      - name: Download Termux bootstraps
+      - name: Run unit tests before publishing
         run: |
           chmod +x gradlew
-          ./gradlew downloadBootstraps
+          ./gradlew testDebugUnitTest
 
       - name: Build release APK
         run: ./gradlew --no-daemon assembleRelease
@@ -123,7 +123,9 @@ jobs:
           for APK in app/build/outputs/apk/release/*.apk; do
             echo "== $APK"
             "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Verifies|SHA-256'
-            "$BT/aapt2" dump badging "$APK" | grep -E '^package|native-code'
+            BADGING=$("$BT/aapt2" dump badging "$APK")
+            echo "$BADGING" | grep -E '^package|native-code'
+            echo "$BADGING" | grep '^package:' | grep -F "versionCode='$JELLYARR_VERSION_CODE'" | grep -F "versionName='$JELLYARR_VERSION_NAME'"
             unzip -l "$APK" | grep libMonoPosixHelper
             sha256sum "$APK"
             echo "- \`$(basename "$APK")\` $(stat -c %s "$APK") bytes, sha256 \`$(sha256sum "$APK" | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
@@ -152,7 +154,7 @@ jobs:
             cat app/src/main/assets/release_notes.txt
             echo
             echo "versionCode: ${JELLYARR_VERSION_CODE}"
-            echo "Builds: arm64-v8a (most phones), armeabi-v7a (older 32-bit phones), x86_64, universal (all of them). The app updates itself with the build that matches the phone."
+            echo "Media server requires ARM64. Use arm64-v8a for most phones. The universal APK also contains the ARM64 app. The other builds run the interface only."
             echo "universal sha256: $(sha256sum "$UNI" | cut -d' ' -f1)"
           } > /tmp/release_body.md
           FLAGS="--prerelease"

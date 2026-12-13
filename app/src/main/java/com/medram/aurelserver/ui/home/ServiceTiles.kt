@@ -35,6 +35,13 @@ object ServiceTiles {
     private const val KEY_ORDER = "home_tiles_order"
     private const val KEY_CUSTOM = "home_tiles_custom"
 
+    /** Preserve the chosen style when labels fit. Use fewer columns on narrow or large-text screens. */
+    internal fun adaptiveLayout(layout: Int, textWidth: Float): Int = when {
+        layout == LAYOUT_LIST || textWidth < 270f -> LAYOUT_LIST
+        layout == LAYOUT_COMPACT || textWidth < 330f -> LAYOUT_COMPACT
+        else -> layout
+    }
+
     /** Number of tiles in each row for [n] tiles. */
     @JvmStatic
     fun rows(n: Int, layout: Int): List<Int> {

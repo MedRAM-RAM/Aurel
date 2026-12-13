@@ -1,6 +1,8 @@
 package com.medram.aurelserver.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,11 +90,13 @@ internal fun ServiceQuickSheet(
 
             Spacer(Modifier.height(14.dp))
             val running = sv.state == 2 || sv.state == 1
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceBetween) {
                 QuickIcon(R.drawable.ic_open_in_browser, "Web UI", Jx.accent) { onAction(QuickAction.WEB) }
-                if (running) QuickIcon(R.drawable.ic_stop, "Stop", Jx.bad) { onAction(QuickAction.STOP) }
-                else QuickIcon(R.drawable.ic_play, "Start", Jx.ok) { onAction(QuickAction.START) }
-                QuickIcon(R.drawable.ic_restart, "Restart", Jx.text2) { onAction(QuickAction.RESTART) }
+                if (sv.state != 4) {
+                    if (running) QuickIcon(R.drawable.ic_stop, "Stop", Jx.bad) { onAction(QuickAction.STOP) }
+                    else QuickIcon(R.drawable.ic_play, "Start", Jx.ok) { onAction(QuickAction.START) }
+                    QuickIcon(R.drawable.ic_restart, "Restart", Jx.text2) { onAction(QuickAction.RESTART) }
+                }
                 QuickIcon(R.drawable.ic_history, "Logs", Jx.text2) { onAction(QuickAction.LOGS) }
                 QuickIcon(R.drawable.ic_info_outline, "Details", Jx.text2) { onAction(QuickAction.DETAILS) }
             }

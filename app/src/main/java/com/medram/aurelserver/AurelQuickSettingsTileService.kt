@@ -95,15 +95,15 @@ class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener
 
         when (action) {
             DesiredAction.STOP -> {
-                // immediate transitional feedback, then stop through the foreground service and the controller
+                // immediate transitional feedback, then stop through the foreground service
                 if (tile != null) applyTransitionalState(tile, "Stopping...", "Jellyfin server stopping.")
                 startService(Intent(this, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_STOP_JELLYFIN))
-                controller.stop()
             }
             DesiredAction.START -> {
                 if (tile != null) applyTransitionalState(tile, "Starting...", "Jellyfin server starting.")
                 // started through the foreground service so it holds the wake locks and shows its notification
-                startForegroundService(Intent(this, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_START_JELLYFIN))
+                val start = Intent(this, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_START_JELLYFIN)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(start) else startService(start)
             }
             DesiredAction.NONE -> Log.d(TAG, "Server is currently transitional ($currentState). Tap ignored.")
         }

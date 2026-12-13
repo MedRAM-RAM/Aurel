@@ -128,9 +128,13 @@ internal class PortReclaimer(private val mgr: MediaServiceManager) {
         val stack = listOf(8096 to "jellyfin", 7878 to "radarr", 8989 to "sonarr", 9696 to "prowlarr", 9091 to "transmission")
         for ((port, id) in stack) {
             val managedRunning = if (id == "jellyfin") {
-                JellyfinController.getInstance()?.isRunning == true
+                when (JellyfinController.getInstance().state) {
+                    JellyfinController.State.INITIALIZING, JellyfinController.State.STARTING,
+                    JellyfinController.State.RUNNING, JellyfinController.State.STOPPING -> true
+                    else -> false
+                }
             } else {
-                mgr.getService(id)?.isRunning == true
+                mgr.getService(id)?.state?.let { it.isRunning || it.isTransitioning } == true
             }
             if (!managedRunning && mgr.isPortOccupied(port) && reclaim(port, id)) reclaimed++
         }

@@ -40,15 +40,6 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Cache Termux Bootstrap Archives
-        uses: actions/cache@v6
-        id: cache-bootstraps
-        with:
-          path: app/src/main/cpp/bootstrap-*.zip
-          key: termux-bootstraps-${{ hashFiles('app/build.gradle') }}
-          restore-keys: |
-            termux-bootstraps-
-
       - name: Grant Execute Permission for Gradlew
         run: chmod +x gradlew
 
@@ -56,9 +47,6 @@ jobs:
       - name: Build Jellyfin subtitles plugin
         continue-on-error: true
         uses: ./.github/actions/build-jellyfin-plugin
-
-      - name: Download Termux Bootstraps
-        run: ./gradlew downloadBootstraps
 
       - name: Compile Kotlin & Java
         run: ./gradlew :app:compileDebugKotlin :app:compileDebugJavaWithJavac
@@ -80,26 +68,19 @@ jobs:
           echo "### CI Build Verification Summary" >> $GITHUB_STEP_SUMMARY
           echo "| Artifact Type | Path | Size | SHA-256 |" >> $GITHUB_STEP_SUMMARY
           echo "| :--- | :--- | :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          
-          DEBUG_APK=$(ls -1 app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1)
-          if [ -n "$DEBUG_APK" ] && [ -s "$DEBUG_APK" ]; then
-            DEBUG_SIZE=$(stat -c%s "$DEBUG_APK" 2>/dev/null || stat -f%z "$DEBUG_APK")
-            DEBUG_SHA=$(sha256sum "$DEBUG_APK" | cut -d ' ' -f 1)
-            echo "| Debug APK | \`$(basename "$DEBUG_APK")\` | ${DEBUG_SIZE} bytes | \`${DEBUG_SHA}\` |" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "Error: Debug APK was not generated or is empty!" >&2
-            exit 1
-          fi
-          
-          RELEASE_APK=$(ls -1 app/build/outputs/apk/release/*.apk 2>/dev/null | head -n 1)
-          if [ -n "$RELEASE_APK" ] && [ -s "$RELEASE_APK" ]; then
-            RELEASE_SIZE=$(stat -c%s "$RELEASE_APK" 2>/dev/null || stat -f%z "$RELEASE_APK")
-            RELEASE_SHA=$(sha256sum "$RELEASE_APK" | cut -d ' ' -f 1)
-            echo "| Release Validation APK | \`$(basename "$RELEASE_APK")\` | ${RELEASE_SIZE} bytes | \`${RELEASE_SHA}\` |" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "Error: Release validation APK was not generated or is empty!" >&2
-            exit 1
-          fi
+
+          for type in debug release; do
+            for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+              files=(app/build/outputs/apk/"$type"/*-"$abi".apk)
+              if [[ ${#files[@]} -ne 1 || ! -s "${files[0]}" ]]; then
+                echo "::error::Expected one non-empty $type APK for $abi"
+                exit 1
+              fi
+              apk=${files[0]}
+              unzip -tq "$apk"
+              printf '| %s | `%s` | %s bytes | `%s` |\n' "$type" "$(basename "$apk")" "$(stat -c%s "$apk")" "$(sha256sum "$apk" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done
 
       - name: Upload Unit Test Report on Failure
         uses: actions/upload-artifact@v4
