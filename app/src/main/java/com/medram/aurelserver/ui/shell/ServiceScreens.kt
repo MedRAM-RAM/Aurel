@@ -173,7 +173,7 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     /** Back inside a screen (a detail page, a search...). True when the screen handled it. */
     /** The buttons of [tab]'s screen for the app header (next to the bell). */
     fun headerActionsFor(tab: Int): List<HeaderAction> = when (tab) {
-        3 -> listOf(SettingsTab.supportAction(act))
+        3 -> listOf(SettingsTab.supportAction(act), SettingsTab.feedbackAction(act))
         RadialMenu.TAB_DOWNLOADS -> listOf(
             HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { downloads?.refresh() }),
             HeaderAction(R.drawable.ic_settings, "Queue & limits", Runnable { downloads?.openQueue() }),

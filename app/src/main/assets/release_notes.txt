@@ -1,4 +1,7 @@
-What's new in 5.0.11
+What's new in 5.0.12-beta.1
 
-- Reduced the font size of the dashboard's download and upload readings by 25%.
-- The internet speed row now shares the CPU stats card background.
+- Send suggestions and problem reports from Settings using the feedback button between Ko-fi and the notification bell.
+- Reports include the device manufacturer, model, Android version, app version, language and CPU architecture, with a disclosure before sending.
+- Keep drafts when sending fails and retry without duplicating a report.
+- Manage reports in the dashboard with search, type and status filters, device details and follow-up statuses.
+- Improve dashboard navigation on desktop and mobile.
