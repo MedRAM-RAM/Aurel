@@ -40,6 +40,7 @@ import com.medram.aurelserver.settings.SettingsKit
 import com.medram.aurelserver.settings.StorageSettings
 import com.medram.aurelserver.settings.TraktSettings
 import com.medram.aurelserver.ui.Widgets
+import com.medram.aurelserver.ui.shell.HeaderAction
 import com.termux.R
 import java.io.File
 
@@ -156,11 +157,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         ui.setEntries(entries)
         ui.setActions(listOf(
             SettingsMenu.Action("GitHub", Runnable {
-                try {
-                    act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MedRAM-RAM/Aurel")))
-                } catch (t: Throwable) {
-                    Toast.makeText(act, I18n.tr("Could not open browser: https://github.com/MedRAM-RAM/Aurel"), Toast.LENGTH_LONG).show()
-                }
+                openWebsite(act, "https://github.com/MedRAM-RAM/Aurel")
             }),
             SettingsMenu.Action("Report a bug", Runnable { BugReportHelper.openBugReportFlow(act, null, null) }),
         ))
@@ -512,6 +509,19 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     }
 
     companion object {
+        fun supportAction(act: Activity) = HeaderAction(
+            R.drawable.ic_kofi, "Support Aurel on Ko-fi",
+            Runnable { openWebsite(act, "https://ko-fi.com/medram") }, caption = "Ko-fi",
+        )
+
+        private fun openWebsite(act: Activity, url: String) {
+            try {
+                act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: RuntimeException) {
+                Toast.makeText(act, I18n.tr("Could not open browser: $url"), Toast.LENGTH_LONG).show()
+            }
+        }
+
         /** Sections that bring their own scrolling list. */
         private val FULL_PAGE = setOf("Companion services")
     }

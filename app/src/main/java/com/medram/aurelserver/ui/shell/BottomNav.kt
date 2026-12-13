@@ -4,6 +4,7 @@ import com.medram.aurelserver.Retheme
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
@@ -271,6 +272,19 @@ class BottomNav(private val act: Activity, private val host: Host) {
             val size = UiKit.dp(act, 40f)
             row.removeAllViews()
             for (a in actions) {
+                if (a.caption != null) {
+                    fun dp(v: Int) = UiKit.dp(act, v.toFloat())
+                    val button = UiKit.icon(act, a.icon, a.caption, true, AppTheme.bg(),
+                        AppTheme.text(), AppTheme.accent(), false) { a.onClick.run() }
+                    button.setLabel(I18n.tr(a.label))
+                    button.textSize = 13f
+                    button.background = InsetDrawable(button.background, 0, dp(7), 0, dp(7))
+                    button.setPadding(dp(10), 0, dp(10), 0)
+                    row.addView(button, LinearLayout.LayoutParams(-2, dp(48)).apply {
+                        marginEnd = dp(4)
+                    })
+                    continue
+                }
                 val b = ImageView(act)
                 b.setImageResource(a.icon)
                 Retheme.tint(b) { AppTheme.text() }
@@ -298,7 +312,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
             val header = LinearLayout(act)
             header.orientation = LinearLayout.HORIZONTAL
             header.gravity = Gravity.CENTER_VERTICAL
-            header.setPadding(0, dp(2), 0, dp(2))
+            header.minimumHeight = dp(48)
 
             header.addView(TextView(act).apply {
                 tag = TAG_TITLE

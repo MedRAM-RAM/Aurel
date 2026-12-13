@@ -1,8 +1,6 @@
 package com.medram.aurelserver.ui.home
 
 import android.app.Activity
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -39,6 +37,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
         fun openAddons()
         fun startServer()
         fun stopServer()
+        fun restartServer()
         fun showReinstall()
         fun runBg(r: Runnable)
         /** Home cards, built by their own classes. */
@@ -52,7 +51,6 @@ class HomeTab(private val act: Activity, private val host: Host) {
     }
 
     private fun dp(v: Int) = UiKit.dp(act, v.toFloat())
-    private val main = Handler(Looper.getMainLooper())
 
     var dashboard: HomeDashboard? = null
         private set
@@ -87,10 +85,12 @@ class HomeTab(private val act: Activity, private val host: Host) {
         layout.addView(host.errorView())      // error diagnosis, hides itself when idle
 
         // Dashboard (Compose): performance and storage, one downloads bar, waiting imports, service tiles
+        dashboard?.dispose()
         val d = HomeDashboard(act, object : HomeDashboard.Host {
             override fun jellyfinState(): Int = when (host.controller()?.state ?: State.STOPPED) {
                 State.RUNNING -> 2
-                State.INITIALIZING, State.STARTING, State.STOPPING -> 1
+                State.INITIALIZING, State.STARTING -> 1
+                State.STOPPING -> 4
                 State.FAILED, State.CRASHED, State.CRASH_LOOP -> 3
                 else -> 0
             }
@@ -152,8 +152,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
                 if (!debounce()) return@Runnable
                 host.clearErrorDismissed()
                 controls?.render(ServerControls.BUSY)
-                host.stopServer()
-                main.postDelayed({ host.startServer() }, 3500)
+                host.restartServer()
             },
             Runnable { if (debounce()) host.controller()?.resetCrashLoop(act) },
             Runnable { host.showReinstall() })
