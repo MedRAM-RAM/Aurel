@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.ComposeView
@@ -374,10 +375,9 @@ private fun PerformanceCard(s: HomeDashboard.Snapshot) {
                 Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().background(Jx.inner, jxShape(12)).padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric("↓ " + tr("Download"), shortRate(p.rxRate), Jx.text, Modifier.weight(1f))
-            Metric("↑ " + tr("Upload"), shortRate(p.txRate), Jx.text, Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Metric("↓ " + tr("Download"), shortRate(p.rxRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
+            Metric("↑ " + tr("Upload"), shortRate(p.txRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
         }
         Spacer(Modifier.height(14.dp))
         val f = if (s.storageTotal > 0) s.storageUsed.toFloat() / s.storageTotal else 0f
@@ -398,10 +398,17 @@ private fun PerformanceCard(s: HomeDashboard.Snapshot) {
 }
 
 @Composable
-private fun Metric(label: String, value: String, color: Color, modifier: Modifier, detail: String? = null) {
+private fun Metric(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier,
+    detail: String? = null,
+    valueSize: TextUnit = 16.sp,
+) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
         Caption(label, color = Jx.text2)
-        Text(value, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+        Text(value, color = color, fontSize = valueSize, fontWeight = FontWeight.SemiBold,
             style = TextStyle(textDirection = TextDirection.Ltr), maxLines = 2)
         if (detail != null) Caption(detail, size = 11.sp)
     }
