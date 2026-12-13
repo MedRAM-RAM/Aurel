@@ -476,6 +476,15 @@ class JellyfinController private constructor() {
         }
     }
 
+    /** Complete on the controller executor, after stop, backup and port cleanup have all finished. */
+    internal fun stopForRestart(onStopped: () -> Unit) {
+        executor.execute {
+            stopAndWait()
+            waitForPortRelease()
+            if (!isPortListening(8096)) onStopped()
+        }
+    }
+
     /** Reset crash-loop state and start. */
     fun resetCrashLoop(context: Context?) {
         setContext(context)

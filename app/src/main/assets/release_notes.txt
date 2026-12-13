@@ -1,3 +1,7 @@
-What's new in 5.0.6
-- Fixed the Transmission install error (Invalid header <!doctype).
-- إصلاح فشل تثبيت Transmission.
+What's new in 5.0.9
+
+- You can now support Aurel on Ko-fi. Tap the cup next to the notification bell in Settings to open the support page in your browser.
+
+الجديد في الإصدار المستقر 5.0.9
+
+- يمكنك الآن دعم Aurel عبر Ko-fi. اضغط على الكوب بجوار جرس الإشعارات في الإعدادات لفتح صفحة الدعم في المتصفح.

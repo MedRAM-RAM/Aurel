@@ -298,7 +298,7 @@ object UiKit {
 
         fun setLabel(label: CharSequence?) {
             contentDescription = label
-            tooltipText = label
+            androidx.core.view.ViewCompat.setTooltipText(this, label)
         }
     }
 

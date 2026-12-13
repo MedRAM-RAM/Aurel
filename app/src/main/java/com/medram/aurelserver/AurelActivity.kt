@@ -268,34 +268,20 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         } else if (!JellyfinBootstrapper.isInitialized(this)) {
             setupOverlay().showRuntimeRepair()
             ensureBootstrapStartedIfNeeded()
-        } else {
+        } else if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN) {
             triggerAutoStartOnAppLaunchIfEnabled()
         }
-        handleControlIntent(intent)
+        if (savedInstanceState == null) handleControlIntent(intent)
     }
 
-    /** Starts the whole server: Jellyfin plus every installed companion service (then auto-wires them). */
+    // One owner for stack commands, regardless of whether they came from Home or a widget.
     private fun startFullServer() {
-        controller.start(applicationContext)
-        triggerServerAction(JellyfinServerService.ACTION_START_JELLYFIN)
-        try {
-            val mgr = MediaServiceManager.getInstance(this)
-            if (isMediaStackEnabled()) mgr.startCompanionServices()
-        } catch (t: Throwable) {
-            Log.w(TAG, "startFullServer companions: " + t.message)
-        }
+        triggerServerAction(JellyfinServerService.ACTION_START_ALL)
         refreshHomeServicesBadge()
     }
 
-    /** Stops the whole server: companion services first, then Jellyfin. */
     private fun stopFullServer() {
-        try {
-            MediaServiceManager.getInstance(this).stopCompanionServices()
-        } catch (t: Throwable) {
-            Log.w(TAG, "stopFullServer companions: " + t.message)
-        }
-        controller.stop()
-        triggerServerAction(JellyfinServerService.ACTION_STOP_JELLYFIN)
+        triggerServerAction(JellyfinServerService.ACTION_STOP_ALL)
         refreshHomeServicesBadge()
     }
 
@@ -305,9 +291,13 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         val startOnAppLaunch = launchPrefs.getBoolean("auto_start_app", launchPrefs.getBoolean("auto_start", false))
         if (startOnAppLaunch) {
             val state = controller.state
-            if (state != JellyfinController.State.RUNNING && state != JellyfinController.State.STARTING && state != JellyfinController.State.INITIALIZING) {
+            if (state == JellyfinController.State.STOPPED || state == JellyfinController.State.UNINITIALIZED) {
                 Log.i(TAG, "Auto-start on app launch triggered: launching full server (current state=$state)")
-                startFullServer()
+                if (isMediaStackEnabled() && MediaServiceManager.getInstance(this).isCompanionAutoStartEnabled) {
+                    startFullServer()
+                } else {
+                    triggerServerAction(JellyfinServerService.ACTION_START_JELLYFIN)
+                }
                 renderCurrentState()
             }
         }
@@ -330,12 +320,8 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         when (intent.action) {
             "com.medram.aurelserver.ACTION_START_SERVICE" ->
                 intent.getStringExtra("service_id")?.let { MediaServiceManager.getInstance(this).startService(it) }
-            "com.medram.aurelserver.ACTION_START_ALL_SERVICES" -> MediaServiceManager.getInstance(this).startAllServices()
-            "com.medram.aurelserver.ACTION_STOP_ALL_SERVICES" -> {
-                MediaServiceManager.getInstance(this).stopAllServices()
-                controller.stop()
-                triggerServerAction(JellyfinServerService.ACTION_STOP)
-            }
+            "com.medram.aurelserver.ACTION_START_ALL_SERVICES" -> startFullServer()
+            "com.medram.aurelserver.ACTION_STOP_ALL_SERVICES" -> stopFullServer()
             "com.medram.aurelserver.ACTION_STOP_SERVICE" ->
                 intent.getStringExtra("service_id")?.let { MediaServiceManager.getInstance(this).stopService(it) }
         }
@@ -362,6 +348,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     override fun onStart() {
         super.onStart()
         uiStarted = true
+        homeTab?.dashboard?.resume()
         controller.addListener(this)
         controller.addLogListener(this)
         MediaServiceManager.getInstance(this).addListener(serviceListener)
@@ -404,8 +391,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         } else if (!JellyfinBootstrapper.isInitialized(this)) {
             setupOverlay().showRuntimeRepair()
             ensureBootstrapStartedIfNeeded()
-        } else {
-            triggerAutoStartOnAppLaunchIfEnabled()
         }
     }
 
@@ -419,6 +404,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     override fun onStop() {
         uiStarted = false
+        homeTab?.dashboard?.pause()
         mainHandler.removeCallbacks(firstRunFlowRunnable)
         controller.removeListener(this)
         controller.removeLogListener(this)
@@ -444,6 +430,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         mainHandler.removeCallbacksAndMessages(null)
         healthHandler.removeCallbacksAndMessages(null)
         serviceUiThrottleHandler.removeCallbacksAndMessages(null)
+        homeTab?.dashboard?.dispose()
         updateUi().dispose()
         resetBanner().destroy()
         NativeFlareSolver.getInstance().stop()
@@ -958,6 +945,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         override fun openAddons() = openSettingsSectionByName("Addons")
         override fun startServer() = startFullServer()
         override fun stopServer() = stopFullServer()
+        override fun restartServer() = triggerServerAction(JellyfinServerService.ACTION_RESTART_ALL)
         override fun showReinstall() = showReinstallConfirmation()
         override fun runBg(r: Runnable) = this@AurelActivity.runBg(r)
         override fun resetBannerView(): View = resetBanner().build()
@@ -990,6 +978,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         svc.action = action
         if (JellyfinServerService.ACTION_START == action ||
             JellyfinServerService.ACTION_START_JELLYFIN == action ||
+            JellyfinServerService.ACTION_RESTART_ALL == action ||
             JellyfinServerService.ACTION_START_ALL == action
         ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc) else startService(svc)
