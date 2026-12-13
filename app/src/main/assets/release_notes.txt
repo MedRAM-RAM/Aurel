@@ -1,5 +1,4 @@
 What's new in 5.0.12
 
 - Send suggestions and problem reports with device information from Settings.
-- Manage feedback in the dashboard with search, filters and status tracking.
 - Open Android installation permission settings from the update bar and resume installation after permission is granted.

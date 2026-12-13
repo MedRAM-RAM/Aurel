@@ -15,6 +15,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - **Release notes = only this release's changes.** Before publishing, replace `app/src/main/assets/release_notes.txt`
   (shown in the app's update dialog and used as the GitHub release text) with `What's new in <version>` and only
   what changed since the previous build. Write release notes in English only. Never keep the notes of earlier versions in it.
+- App release notes and in-app update messages must describe app user-facing changes only. Never include website, dashboard, deployment, or administrative changes.
 - **While an update is downloading, show that it is in progress** ("جاري التنزيل" / "downloading") in the update bar.
 
 ## Always publish the site too
