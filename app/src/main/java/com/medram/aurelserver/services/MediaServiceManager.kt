@@ -61,7 +61,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     private val isRevivingActive = AtomicBoolean(false)
     private val batchHandler = Handler(Looper.getMainLooper())
     private val queuedStarts = ConcurrentHashMap<String, Runnable>()
-    private val pendingStops = ConcurrentHashMap.newKeySet<String>()
+    // The desugared Android library lacks ConcurrentHashMap.newKeySet().
+    private val pendingStops: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     private val restartRequests = ConcurrentHashMap<String, Any>()
     internal val companionsStopped: Boolean get() = pendingStops.isEmpty() && services.values.none {
         !it.manifest.isCore && (it.isRunning || it.isStarting || it.state == ServiceState.STOPPING)
