@@ -328,7 +328,7 @@ internal fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
             }
             if (installed.isNotEmpty()) {
                 Text(
-                    "$running / ${installed.size} " + tr("active"),
+                    ltr("$running / ${installed.size}") + " " + tr("active"),
                     Modifier.background(Jx.accentSoft, jxShape(12)).padding(horizontal = 10.dp, vertical = 4.dp),
                     color = Jx.onAccentSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 )
@@ -337,6 +337,9 @@ internal fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
         ServiceGrid(s.services, s.tileLayout, host)
     }
 }
+
+// Keep pairs of numbers and Latin units together in a right-to-left paragraph.
+private fun ltr(value: String) = "\u2066$value\u2069"
 
 private val Mono = FontFamily.Monospace
 
@@ -365,7 +368,7 @@ private fun PerformanceCard(s: HomeDashboard.Snapshot) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Metric(tr("Memory"), if (p.memTotal > 0) "${(memF * 100).toInt()}%" else "—",
                 if (memF > 0.9f) Jx.bad else if (memF > 0.8f) Jx.warn else Jx.text, Modifier.weight(1f),
-                if (p.memTotal > 0) Fmt.bytes(p.memUsed) + " / " + Fmt.bytes(p.memTotal) else null)
+                if (p.memTotal > 0) ltr(Fmt.bytes(p.memUsed) + " / " + Fmt.bytes(p.memTotal)) else null)
             Metric(tr("Battery temperature"), if (t != null) "${t.toInt()}°C" else "—",
                 if (t != null && t >= 45f) Jx.bad else if (t != null && t >= 40f) Jx.warn else Jx.text,
                 Modifier.weight(1f))
@@ -381,7 +384,7 @@ private fun PerformanceCard(s: HomeDashboard.Snapshot) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Caption(tr("Storage"), modifier = Modifier.weight(1f))
             Text(
-                if (s.storageTotal > 0) Fmt.bytes(s.storageUsed) + " / " + Fmt.bytes(s.storageTotal) else "—",
+                if (s.storageTotal > 0) ltr(Fmt.bytes(s.storageUsed) + " / " + Fmt.bytes(s.storageTotal)) else "—",
                 color = Jx.text2, fontSize = 12.sp, fontFamily = Mono,
             )
         }
@@ -389,7 +392,7 @@ private fun PerformanceCard(s: HomeDashboard.Snapshot) {
         ProgressLine(f, height = 8.dp, color = if (f > 0.9f) Jx.bad else if (f > 0.75f) Jx.warn else Jx.accent)
         if (s.storageTotal > 0) {
             Spacer(Modifier.height(4.dp))
-            Caption(Fmt.bytes(s.storageTotal - s.storageUsed) + " " + tr("free"), size = 11.sp)
+            Caption(ltr(Fmt.bytes(s.storageTotal - s.storageUsed)) + " " + tr("free"), size = 11.sp)
         }
     }
 }
@@ -453,10 +456,10 @@ private fun DownloadsBar(d: DownloadTotals, onClick: () -> Unit) {
         ProgressLine(d.fraction, height = 8.dp, color = if (d.rate > 0) Jx.accent else Jx.muted)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth()) {
-            Text(Fmt.bytes(d.done) + " / " + Fmt.bytes(d.size), color = Jx.muted, fontSize = 12.sp, fontFamily = Mono,
+            Text(ltr(Fmt.bytes(d.done) + " / " + Fmt.bytes(d.size)), color = Jx.muted, fontSize = 12.sp, fontFamily = Mono,
                 modifier = Modifier.weight(1f))
             Caption(
-                if (d.rate > 0) "↓ " + Fmt.bytes(d.rate) + "/s" + (if (d.etaSeconds >= 0) " · " + F.duration(d.etaSeconds) + " " + tr("left") else "")
+                if (d.rate > 0) ltr("↓ " + Fmt.bytes(d.rate) + "/s") + (if (d.etaSeconds >= 0) " · " + F.duration(d.etaSeconds) + " " + tr("left") else "")
                 else tr("Waiting"),
             )
         }
@@ -524,11 +527,11 @@ private fun Tile(sv: HomeDashboard.Service, modifier: Modifier, wide: Boolean, o
 @Composable
 private fun CompactTile(sv: HomeDashboard.Service, modifier: Modifier, open: () -> Unit) {
     JxCard(modifier.heightIn(min = 64.dp), padding = 0.dp, onClick = open) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
-                Text(sv.name, color = Jx.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sv.name, color = Jx.text, fontSize = if (sv.name.length > 10) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(tileStatus(sv), color = if (sv.status != null) Jx.accent else Jx.muted, fontSize = 11.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
