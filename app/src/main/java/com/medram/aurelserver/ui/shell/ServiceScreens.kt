@@ -30,6 +30,7 @@ import com.medram.aurelserver.ui.notifications.NotificationsView
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.settings.SettingsKit
 import com.medram.aurelserver.ui.ServiceLooks
+import com.medram.aurelserver.ui.settings.SettingsTab
 import java.util.Locale
 
 /**
@@ -172,6 +173,7 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     /** Back inside a screen (a detail page, a search...). True when the screen handled it. */
     /** The buttons of [tab]'s screen for the app header (next to the bell). */
     fun headerActionsFor(tab: Int): List<HeaderAction> = when (tab) {
+        3 -> listOf(SettingsTab.supportAction(act))
         RadialMenu.TAB_DOWNLOADS -> listOf(
             HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { downloads?.refresh() }),
             HeaderAction(R.drawable.ic_settings, "Queue & limits", Runnable { downloads?.openQueue() }),

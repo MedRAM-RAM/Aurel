@@ -16,6 +16,8 @@
 
 ---
 
+**5.0.9 Stable** · You can now [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
+
 ## What it is
 
 Aurel Server is a home media server you carry in your pocket. Install one APK on an Android phone or TV box and it
