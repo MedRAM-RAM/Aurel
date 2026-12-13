@@ -18,15 +18,15 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
- * Runtime English -> Arabic localisation for the programmatic UI.
+ * Runtime localisation for the programmatic UI.
  *
  * The UI is built in code with English literals, so instead of thousands of R.string lookups the app
- * ships a dictionary (`assets/i18n_ar.json`: exact strings + templates with {0},{1} placeholders)
+ * ships a dictionary (`assets/i18n_<language>.json`: exact strings + templates with {0},{1} placeholders)
  * and this object translates text when it is shown:
  *  - [attach] translates a view tree, and keeps translating views added later and text
  *    that is changed later (via a TextWatcher), so dynamic status text is covered too;
  *  - [tr] translates a string directly (Toasts, AlertDialog texts).
- * Anything without a translation stays English. Language choice: System / English / Arabic.
+ * Anything without a translation stays English.
  * [wrap] also sets the layout direction (RTL for Arabic).
  */
 object I18n {
@@ -37,9 +37,16 @@ object I18n {
     private const val PREFS = "fishbowl_settings"
     private const val KEY_LANG = "app_language"
 
-    @Volatile private var arabic = false
+    // Keep native names readable even if the user accidentally selects an unfamiliar language.
+    val languages: Map<String, String> = linkedMapOf(
+        LANG_SYSTEM to "System", LANG_EN to "English", LANG_AR to "العربية",
+        "de" to "Deutsch", "es" to "Español", "fr" to "Français", "hi" to "हिन्दी",
+        "bn" to "বাংলা", "id" to "Bahasa Indonesia", "ja" to "日本語",
+        "pt" to "Português", "ru" to "Русский", "zh" to "简体中文",
+    )
+
+    @Volatile private var language = LANG_EN
     private var choice = LANG_SYSTEM
-    private var loaded = false
     private val EXACT = HashMap<String, String>()
     private val TEMPLATES = ArrayList<Template>()
     private val CACHE = HashMap<String, String>()
@@ -50,29 +57,38 @@ object I18n {
     private val WATCHED: MutableMap<View, Boolean> = Collections.synchronizedMap(WeakHashMap())
     private var guard = false
 
-    private class Template(val pattern: Pattern, val ar: String, val prefix: String, val groups: Int)
+    private class Template(val pattern: Pattern, val translated: String, val prefix: String, val groups: Int)
 
     // ---- language choice -----------------------------------------------------------------
 
-    /** Reads the saved language and (if Arabic) loads the dictionary. Cheap after the first call. */
+    @Suppress("DEPRECATION")
+    private fun systemLocale(): Locale = android.content.res.Resources.getSystem().configuration.locale
+
     @JvmStatic
+    fun init(ctx: Context) = loadLanguage(ctx)
+
     @Synchronized
-    fun init(ctx: Context) {
+    private fun loadLanguage(ctx: Context) {
         val app = ctx.applicationContext ?: ctx
-        var c = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, LANG_SYSTEM)
-        if (c != LANG_EN && c != LANG_AR) c = LANG_SYSTEM
-        choice = c
-        arabic = when (c) {
-            LANG_AR -> true
-            LANG_EN -> false
-            else -> Locale.getDefault().language == "ar"
+        val saved = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, LANG_SYSTEM)
+        choice = saved?.takeIf { it in languages } ?: LANG_SYSTEM
+        val code = if (choice == LANG_SYSTEM) systemLocale().language else choice
+        // Android versions before 15 may report the historical Indonesian code.
+        val next = when (code) {
+            "in" -> "id"
+            in languages -> code
+            else -> LANG_EN
         }
-        if (arabic) load(app)
+        if (language == next) return
+        EXACT.clear()
+        TEMPLATES.clear()
+        CACHE.clear()
+        language = if (next != LANG_EN && load(app, next)) next else LANG_EN
     }
 
     @JvmStatic fun getChoice(): String = choice
 
-    @JvmStatic fun isArabic(): Boolean = arabic
+    @JvmStatic fun isArabic(): Boolean = language == LANG_AR
 
     @JvmStatic
     fun setLanguage(ctx: Context, value: String) {
@@ -87,9 +103,12 @@ object I18n {
     @JvmStatic
     fun wrap(base: Context): Context {
         init(base)
-        if (choice == LANG_SYSTEM) return base
+        if (choice == LANG_SYSTEM) {
+            Locale.setDefault(systemLocale())
+            return base
+        }
         return try {
-            val loc = if (arabic) Locale("ar") else Locale.ENGLISH
+            val loc = if (choice == "zh") Locale.SIMPLIFIED_CHINESE else Locale(choice)
             Locale.setDefault(loc)
             val c = Configuration(base.resources.configuration)
             c.setLocale(loc)
@@ -102,11 +121,9 @@ object I18n {
 
     // ---- dictionary ----------------------------------------------------------------------
 
-    @Synchronized
-    private fun load(app: Context) {
-        if (loaded) return
+    private fun load(app: Context, code: String): Boolean {
         try {
-            val text = app.assets.open("i18n_ar.json").use { String(it.readBytes(), Charsets.UTF_8) }
+            val text = app.assets.open("i18n_$code.json").use { String(it.readBytes(), Charsets.UTF_8) }
             val root = JSONObject(text)
             root.optJSONObject("exact")?.let { ex ->
                 for (k in ex.keys()) EXACT[k] = ex.getString(k)
@@ -116,13 +133,15 @@ object I18n {
                 // Longest literal part first so specific templates win over generic ones.
                 TEMPLATES.sortByDescending { it.pattern.pattern().length }
             }
-            loaded = true
-        } catch (_: Throwable) {
-            // No dictionary -> everything stays English.
+            return true
+        } catch (_: Exception) {
+            EXACT.clear()
+            TEMPLATES.clear()
+            return false
         }
     }
 
-    private fun compile(en: String, ar: String): Template? {
+    private fun compile(en: String, translated: String): Template? {
         val m = PLACEHOLDER.matcher(en)
         val rx = StringBuilder("^")
         var last = 0
@@ -138,7 +157,7 @@ object I18n {
         if (groups == 0) return null
         rx.append(Pattern.quote(en.substring(last))).append("$")
         return try {
-            Template(Pattern.compile(rx.toString(), Pattern.DOTALL), ar, prefix ?: "", groups)
+            Template(Pattern.compile(rx.toString(), Pattern.DOTALL), translated, prefix ?: "", groups)
         } catch (_: Throwable) {
             null
         }
@@ -146,28 +165,25 @@ object I18n {
 
     // ---- translation ---------------------------------------------------------------------
 
-    /** Translates a string; returns the input unchanged when not Arabic or no translation exists. */
+    /** Translates a string; returns the input unchanged when no translation exists. */
     @JvmStatic
     fun tr(en: CharSequence?): String {
         if (en == null) return ""
         val s = en.toString()
-        if (!arabic) return s
+        if (language == LANG_EN) return s
         return translate(s, 0) ?: s
     }
 
     /** Returns the translation or null when nothing matched. */
+    @Synchronized
     private fun translate(s: String?, depth: Int): String? {
         if (s == null || s.length < 2 || depth > 3) return null
         if (!LATIN.matcher(s).find()) return null
-        synchronized(I18n::class.java) {
-            EXACT[s]?.let { return it }
-            CACHE[s]?.let { return it.ifEmpty { null } }
-        }
+        EXACT[s]?.let { return it }
+        CACHE[s]?.let { return it.ifEmpty { null } }
         val out = translateUncached(s, depth)
-        synchronized(I18n::class.java) {
-            if (CACHE.size > 600) CACHE.clear()
-            CACHE[s] = out ?: ""
-        }
+        if (CACHE.size > 600) CACHE.clear()
+        CACHE[s] = out ?: ""
         return out
     }
 
@@ -188,7 +204,7 @@ object I18n {
                 val g = m.group(i + 1)
                 (if (g == null) null else translate(g, depth + 1)) ?: g
             }
-            val pm = PLACEHOLDER.matcher(tp.ar)
+            val pm = PLACEHOLDER.matcher(tp.translated)
             val sb = StringBuffer()
             while (pm.find()) {
                 val idx = pm.group(1)!!.toInt()
@@ -220,7 +236,7 @@ object I18n {
     /** Translates [root] now and keeps translating views/text added or changed later. */
     @JvmStatic
     fun <T : View> attach(root: T): T {
-        if (arabic) {
+        if (language != LANG_EN) {
             try {
                 process(root)
             } catch (_: Throwable) {
@@ -253,7 +269,7 @@ object I18n {
      * Centered / end-gravity texts and buttons are left alone.
      */
     private fun alignToViewStart(tv: TextView) {
-        if (!arabic || tv is EditText) return
+        if (!isArabic() || tv is EditText) return
         val g = tv.gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK
         if ((g == 0 || g == Gravity.START) && tv.textAlignment == View.TEXT_ALIGNMENT_GRAVITY) {
             tv.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -281,8 +297,9 @@ object I18n {
         val cs = tv.text
         if (cs == null || cs.length < 2 || cs.length > 4000 || !isPlain(cs)) return
         val s = cs.toString()
-        val t = translate(s, 0)
-        if (t != null && t != s) {
+        val translated = translate(s, 0) ?: s
+        val t = if (tv.isTextSelectable) translated else displayText(translated)
+        if (t != s) {
             guard = true
             try {
                 tv.text = t
@@ -291,7 +308,17 @@ object I18n {
             }
         }
         // Letter spacing (used by the uppercase section labels) pulls Arabic letters apart and breaks their joining.
-        if (tv.letterSpacing != 0f && hasArabic(t ?: s)) tv.letterSpacing = 0f
+        if (tv.letterSpacing != 0f && (hasArabic(t) || language == "hi" || language == "bn")) tv.letterSpacing = 0f
+    }
+
+    // Isolate whole LTR runs, including units, paths and version punctuation. Never add
+    // formatting characters to stored values, editable fields or accessibility labels.
+    private val ltrRun = Regex("""[A-Za-z0-9/][A-Za-z0-9 .:/_@%+#?&=~°-]*[A-Za-z0-9/%+#°]|[A-Za-z0-9]""")
+
+    fun displayText(text: String): String {
+        if ('{' in text && PLACEHOLDER.matcher(text).find()) return text
+        if (!hasArabic(text) || '\u2066' in text || '\u2067' in text || '\u2068' in text) return text
+        return ltrRun.replace(text) { "\u2066${it.value}\u2069" }
     }
 
     private fun hasArabic(s: String): Boolean = s.any { it in '؀'..'ۿ' }

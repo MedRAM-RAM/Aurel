@@ -15,6 +15,7 @@ import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.ThemedGradient
 import com.medram.aurelserver.UiKit
+import com.medram.aurelserver.ui.ThemedAlert
 import com.medram.aurelserver.ui.Widgets
 import com.medram.aurelserver.ui.home.ServiceTiles
 
@@ -45,23 +46,29 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         val section = UiKit.column(act)
 
         section.addView(kit.sectionHeader("LANGUAGE"))
-        val langCard = kit.sectionCard()
-        val langValues = arrayOf(I18n.LANG_SYSTEM, I18n.LANG_EN, I18n.LANG_AR)
-        val langLabels = arrayOf("System", "English", "العربية")
-        val langRow = UiKit.row(act)
-        langLabels.forEachIndexed { i, label ->
-            val chip = segment(label)
-            mark(chip, langValues[i] == I18n.getChoice())
-            chip.setOnClickListener {
-                if (langValues[i] != I18n.getChoice()) {
-                    I18n.setLanguage(act, langValues[i])
-                    restartForTheme.run()
+        val codes = I18n.languages.keys.toList()
+        val labels = I18n.languages.values.toTypedArray()
+        labels[0] = I18n.tr("System")
+        val selected = codes.indexOf(I18n.getChoice())
+        val picker = UiKit.outline(act, labels[selected]) {
+            ThemedAlert(act)
+                .setTitle(I18n.tr("Language"))
+                .setSingleChoiceItems(labels, selected) { dialog, index ->
+                    dialog.dismiss()
+                    if (index != selected) {
+                        I18n.setLanguage(act, codes[index])
+                        restartForTheme.run()
+                    }
                 }
-            }
-            langRow.addView(chip, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) marginStart = dp(6) })
+                .setNegativeButton(I18n.tr("Cancel"), null)
+                .show()
         }
-        langCard.addView(langRow)
-        section.addView(langCard)
+        picker.contentDescription = I18n.tr("Language") + ", " + labels[selected]
+        picker.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        val arrow = act.getDrawable(com.termux.R.drawable.ic_chevron_down)?.mutate()
+        arrow?.setTint(AppTheme.textSecondary())
+        picker.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
+        section.addView(picker, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
 
         section.addView(kit.sectionHeader("STYLE"))
         val styleCard = kit.sectionCard()

@@ -75,7 +75,7 @@ fun jxShapes(): Shapes = Shapes(
     extraSmall = jxShape(4), small = jxShape(8), medium = jxShape(12), large = jxShape(16), extraLarge = jxShape(28),
 )
 
-fun tr(s: String): String = I18n.tr(s) ?: s
+fun tr(s: String): String = I18n.displayText(I18n.tr(s))
 
 /**
  * Every Material 3 colour role taken from [AppTheme]. Roles left unset fall back to Material's baseline purple
