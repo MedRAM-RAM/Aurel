@@ -374,6 +374,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         refreshUpdateUI()
         UpdateNotifier.schedule(this)
         UpdateManager.getInstance(this).restoreSavedState(this)
+        UpdateManager.getInstance(this).resumeInstallAfterPermission(this)
         refreshUpdateBanner()
         // Nothing pops up over the first-run setup: release notes, messages and update prompts wait for its end.
         if (SetupState.isDone(this)) showStartupPrompts() else updateUi().markWhatsNewSeen()
