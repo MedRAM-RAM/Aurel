@@ -10,13 +10,13 @@ import java.util.TimeZone
 /** Text and number formatting shared by every service screen (one copy instead of one per tab). */
 object F {
 
-    fun tr(s: String?): String = I18n.tr(s ?: "") ?: ""
+    fun tr(s: String?): String = I18n.displayText(I18n.tr(s))
 
     /** Translates the template, then fills {0}, {1}... (the Arabic dictionary holds the same template). */
     fun tf(template: String, vararg args: Any?): String {
-        var s = tr(template)
+        var s = I18n.tr(template)
         args.forEachIndexed { i, a -> s = s.replace("{$i}", a.toString()) }
-        return s
+        return I18n.displayText(s)
     }
 
     fun joinDot(vararg parts: String?): String =
