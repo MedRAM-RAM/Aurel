@@ -2,8 +2,3 @@ What's new in 5.0.11
 
 - Reduced the font size of the dashboard's download and upload readings by 25%.
 - The internet speed row now shares the CPU stats card background.
-
-الجديد في الإصدار المستقر 5.0.11
-
-- تصغير خط أرقام سرعة التنزيل والرفع في لوحة التحكم بنسبة 25٪.
-- توحيد خلفية قسم سرعة الإنترنت مع خلفية بطاقة إحصائيات المعالج.
