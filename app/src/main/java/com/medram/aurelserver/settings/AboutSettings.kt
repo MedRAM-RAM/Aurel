@@ -1,17 +1,20 @@
 package com.medram.aurelserver.settings
 
-import android.graphics.Color
 import android.graphics.Typeface
+import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.medram.aurelserver.AppTheme
+import com.medram.aurelserver.I18n
 import com.medram.aurelserver.TranscodingDiagnostics
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.UpdateManager
 import com.medram.aurelserver.ui.Widgets
+import com.termux.BuildConfig
+import com.termux.R
 
 /**
  * Settings > About (versions, specs, licences) and Settings > Playback & Codecs (codec summary and the
@@ -22,64 +25,85 @@ class AboutSettings(private val kit: SettingsKit, private val runtimeStatus: () 
 
     private fun dp(v: Int) = kit.dp(v)
 
-    private fun heading(text: String, color: Int, top: Int) = UiKit.text(act, text, 10.5f, color, UiKit.BOLD).apply {
-        letterSpacing = 0.06f
-        setPadding(0, dp(top), 0, dp(6))
-    }
-
     private fun specs(box: LinearLayout, vararg rows: Pair<String, String>) = rows.forEach { (k, v) ->
         box.addView(kit.specRow(k, v))
         box.addView(kit.divider())
     }
 
-    fun build(): View {
-        val content = UiKit.column(act)
-        content.addView(UiKit.text(act, "Aurel Server is an all-in-one local media streaming server for Android, bundling Jellyfin Server, .NET runtime, and native hardware transcoding with zero trackers.",
-            12f, AppTheme.textSecondary(), null).apply {
-            setLineSpacing(dp(3).toFloat(), 1.15f)
-            setPadding(0, dp(2), 0, dp(10))
+    fun build(): View = UiKit.column(act).apply {
+        addView(kit.sectionCard().apply {
+            addView(UiKit.title(act, "Aurel Server"))
+            addView(UiKit.text(act, "v${BuildConfig.VERSION_NAME}  ·  ${BuildConfig.VERSION_CODE}",
+                14f, AppTheme.accent(), UiKit.MEDIUM))
+            addView(kit.caption("Local media server for Android", top = 6))
         })
-        content.addView(runtimeStatus())
+        addView(runtimeStatus())
+        addView(details("Service versions") {
+            for (svc in UpdateManager.getInstance(act).universalServiceVersionMatrix) {
+                addView(UiKit.kv(act, svc.displayName, "v" + svc.installedVersion))
+            }
+        })
+        addView(details("System specifications") {
+            addView(UiKit.kv(act, "Microsoft .NET Runtime", "v10.0.12 Linux Bionic"))
+            addView(UiKit.kv(act, "Hardware Transcoder", "FFmpeg 7.1.4-Jellyfin ARM64"))
+            addView(UiKit.kv(act, "CPU Architecture", "ARM64 (aarch64)"))
+            addView(UiKit.kv(act, "Database Engine", "SQLite3 (Embedded Local)"))
+            addView(UiKit.kv(act, "Security & TLS Stack", "OpenSSL 3.x System Native"))
+            addView(UiKit.kv(act, "Process Isolation", "Android Sandboxed UID (100% Local)"))
+            addView(UiKit.kv(act, "Privacy & Telemetry", "100% Local • Zero Trackers"))
+            addView(kit.divider())
+            addView(kit.caption("Package Scope"))
+            addView(UiKit.body(act, act.packageName).apply { setTextIsSelectable(true) })
+        })
+        addView(details("Open Source Licenses") {
+            addView(UiKit.kv(act, "Aurel Server", "GNU GPL v3.0"))
+            addView(UiKit.kv(act, "Jellyfin Server Core", "GNU GPL v2.0"))
+            addView(UiKit.kv(act, "FFmpeg Transcoder", "LGPL v2.1+ / GPL v2.0+"))
+            addView(UiKit.kv(act, "Microsoft .NET Runtime", "MIT License"))
+            addView(UiKit.kv(act, "Transmission Daemon", "GNU GPL v2.0 / v3.0"))
+            addView(UiKit.kv(act, "Termux Android Environment", "Apache License 2.0"))
+            addView(UiKit.kv(act, "Servarr Stack (Radarr/Sonarr/Prowlarr)", "GNU GPL v3.0"))
+            addView(UiKit.kv(act, "FlareSolverr Cloudflare Proxy", "MIT License"))
+            addView(UiKit.outline(act, I18n.tr("VIEW NOTICES")) { showLicenses() },
+                LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+        })
+    }
 
-        content.addView(kit.sectionHeader("SYSTEM ARCHITECTURE & SPECS").apply { setPaddingRelative(0, dp(6), 0, dp(6)) })
-        specs(content,
-            "Jellyfin Server Core" to "v12.4.0 (.NET 10 ARM64)",
-            "Microsoft .NET Runtime" to "v10.0.12 Linux Bionic",
-            "Hardware Transcoder" to "FFmpeg 7.1.4-Jellyfin ARM64",
-            "CPU Architecture" to "ARM64 (aarch64)",
-            "Database Engine" to "SQLite3 (Embedded Local)",
-            "Security & TLS Stack" to "OpenSSL 3.x System Native",
-            "Process Isolation" to "Android Sandboxed UID (100% Local)",
-            "Package Scope" to act.packageName,
-            "Privacy & Telemetry" to "100% Local • Zero Trackers")
-
-        content.addView(heading("MEDIA STACK & SERVICE VERSIONS", AppTheme.accent(), 8))
-        for (svc in UpdateManager.getInstance(act).universalServiceVersionMatrix) {
-            specs(content, svc.displayName to "v" + svc.installedVersion)
+    private fun details(label: String, populate: LinearLayout.() -> Unit): View = kit.sectionCard().apply {
+        setPadding(dp(16), 0, dp(16), 0)
+        val rows = UiKit.column(act).apply {
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(12))
         }
-
-        content.addView(heading("OPEN SOURCE LICENSING", VIOLET, 8))
-        specs(content,
-            "Aurel Server" to "GNU GPL v3.0",
-            "Jellyfin Server Core" to "GNU GPL v2.0",
-            "FFmpeg Transcoder" to "LGPL v2.1+ / GPL v2.0+",
-            "Microsoft .NET Runtime" to "MIT License",
-            "Transmission Daemon" to "GNU GPL v2.0 / v3.0",
-            "Termux Android Environment" to "Apache License 2.0",
-            "Servarr Stack (Radarr/Sonarr/Prowlarr)" to "GNU GPL v3.0",
-            "FlareSolverr Cloudflare Proxy" to "MIT License")
-
-        val view = Widgets.button(act, "VIEW NOTICES", AppTheme.card(), VIOLET).apply {
-            textSize = 10f
-            setOnClickListener { showLicenses() }
+        val toggle = UiKit.outline(act, I18n.tr(label), null).apply {
+            background = UiKit.rowRipple(act)
+            setPadding(0, dp(10), 0, dp(10))
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            isSingleLine = false
+            minimumHeight = dp(48)
+            compoundDrawablePadding = dp(8)
         }
-        content.addView(kit.actionRow("License Text & Notices", "View third-party notices and legal disclaimers", view, 110))
-        return Widgets.card(act, content)
+        fun update(expanded: Boolean) {
+            rows.visibility = if (expanded) View.VISIBLE else View.GONE
+            val arrow = act.getDrawable(if (expanded) R.drawable.ic_arrow_up else R.drawable.ic_chevron_down)?.mutate()
+            arrow?.setTint(AppTheme.textSecondary())
+            toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
+            androidx.core.view.ViewCompat.setStateDescription(toggle,
+                I18n.tr(if (expanded) "Expanded" else "Collapsed"))
+        }
+        toggle.setOnClickListener {
+            if (rows.childCount == 0) rows.populate()
+            update(rows.visibility != View.VISIBLE)
+        }
+        update(false)
+        addView(toggle, LinearLayout.LayoutParams(-1, -2))
+        addView(rows)
     }
 
     private fun showLicenses() {
         val tv = TextView(act).apply {
-            textSize = 10.5f
+            textSize = 13f
+            textDirection = View.TEXT_DIRECTION_LTR
             typeface = Typeface.MONOSPACE
             setTextColor(AppTheme.text())
             setLineSpacing(dp(2).toFloat(), 1.15f)
@@ -186,8 +210,6 @@ class AboutSettings(private val kit: SettingsKit, private val runtimeStatus: () 
     }
 
     private companion object {
-        val VIOLET = Color.parseColor("#8B5CF6")
-
         const val LICENSES = "AUREL SERVER OPEN SOURCE LICENSES & NOTICES\n\n" +
             "1. Aurel Server (GPL-3.0)\n" +
             "Copyright (c) 2026 Aurel Server Contributors\n" +
@@ -201,16 +223,16 @@ class AboutSettings(private val kit: SettingsKit, private val runtimeStatus: () 
             "Copyright (c) .NET Foundation and Contributors\n\n" +
             "5. Transmission Daemon (GPL-2.0 / GPL-3.0)\n" +
             "Copyright (c) Transmission Project\n\n" +
-            "7. Termux Android Environment (Apache-2.0)\n" +
+            "6. Termux Android Environment (Apache-2.0)\n" +
             "Copyright (c) Termux Open Source Project\n\n" +
-            "8. Servarr Stack (Radarr, Sonarr, Prowlarr) (GPL-3.0)\n" +
+            "7. Servarr Stack (Radarr, Sonarr, Prowlarr) (GPL-3.0)\n" +
             "Copyright (c) Servarr Development Team\n\n" +
-            "11. FlareSolverr Proxy (MIT)\n" +
+            "8. FlareSolverr Proxy (MIT)\n" +
             "Copyright (c) FlareSolverr Contributors\n" +
             "Licensed under the MIT License.\n\n" +
-            "12. Legal & Anti-Piracy Policy\n" +
+            "9. Legal & Anti-Piracy Policy\n" +
             "Aurel Server is a personal homelab management utility and does not host, index, or distribute copyrighted media. End users are solely responsible for ensuring compliance with all applicable copyright and intellectual property laws.\n\n" +
-            "13. AI-Assisted Development Disclosure\n" +
+            "10. AI-Assisted Development Disclosure\n" +
             "Aurel Server is developed and maintained with the assistance of artificial intelligence systems (Google DeepMind Antigravity and Gemini CLI) and empirically verified on physical hardware.\n"
     }
 }

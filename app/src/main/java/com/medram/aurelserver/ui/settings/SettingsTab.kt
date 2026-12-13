@@ -402,18 +402,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     // -- Runtime status card and reinstall -------------------------------------------------------
 
     private fun buildRuntimeStatusItem(): View {
-        val item = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = Widgets.roundedBordered(act, AppTheme.card(), AppTheme.outline(), dp(1), dp(8))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(8) }
-        }
-        item.addView(TextView(act).apply {
-            text = "Runtime Components Status"
-            textSize = 13f
-            typeface = UiKit.BOLD
-            setTextColor(AppTheme.text())
-        })
+        val item = kit.sectionCard()
+        item.addView(kit.subtitle("Runtime Components Status"))
         runtimeStatus = TextView(act).apply {
             textSize = 12f
             setTextColor(AppTheme.textSecondary())
@@ -421,26 +411,25 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         }
         item.addView(runtimeStatus)
 
-        retryBtn = Widgets.button(act, "RETRY SETUP", AppTheme.accent(), AppTheme.onAccent()).apply {
+        retryBtn = UiKit.primary(act, I18n.tr("RETRY SETUP"), null).apply {
             setOnClickListener {
                 Toast.makeText(act, I18n.tr("Retrying Aurel Server setup..."), Toast.LENGTH_SHORT).show()
                 host.controller().reinstallRuntime(act)
             }
             visibility = View.GONE
         }
-        item.addView(retryBtn)
+        fun actionLayout() = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        fun Button.fitLabel() {
+            isSingleLine = false
+            minimumHeight = dp(48)
+        }
+        retryBtn?.fitLabel()
+        item.addView(retryBtn, actionLayout())
+        item.addView(UiKit.tonal(act, I18n.tr("Setup and logs")) {
+            host.showSetupOverlay()
+        }.apply { fitLabel() }, actionLayout())
 
-        val viewSetup = Widgets.button(act, "VIEW SETUP OVERVIEW & LOGS", AppTheme.inner(), AppTheme.text())
-        viewSetup.textSize = 10f
-        viewSetup.setOnClickListener { host.showSetupOverlay() }
-        item.addView(viewSetup, LinearLayout.LayoutParams(-1, dp(36)).apply { bottomMargin = dp(6) })
-
-        reinstallBtn = Widgets.button(act, "REINSTALL RUNTIME", AppTheme.inner(), android.graphics.Color.WHITE)
-        reinstallBtn!!.setOnClickListener { showReinstallConfirmation() }
-        item.addView(reinstallBtn)
-
-        val qs = Widgets.button(act, "ADD QUICK SETTINGS TILE", AppTheme.inner(), AppTheme.text())
-        qs.textSize = 10f
+        val qs = UiKit.outline(act, I18n.tr("ADD QUICK SETTINGS TILE"), null).apply { fitLabel() }
         qs.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 AurelQuickSettingsTileService.requestAddTile(act,
@@ -450,7 +439,11 @@ class SettingsTab(private val act: Activity, private val host: Host) {
                 Toast.makeText(act, I18n.tr("To add the Aurel Server tile: swipe down twice from the top of your screen, tap Edit (pencil icon), and drag the Aurel Server tile into active tiles."), Toast.LENGTH_LONG).show()
             }
         }
-        item.addView(qs, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(6) })
+        item.addView(qs, actionLayout())
+        reinstallBtn = UiKit.danger(act, I18n.tr("REINSTALL RUNTIME")) {
+            showReinstallConfirmation()
+        }.apply { fitLabel() }
+        item.addView(reinstallBtn, actionLayout())
 
         refreshRuntimeStatus()
         return item
@@ -471,12 +464,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             sb.append("Please keep the application open until installation finishes.")
             tv.setTextColor(AppTheme.warning())
         } else if (initialized) {
-            sb.append("STATUS: INSTALLED & VERIFIED\n")
-            sb.append("- Aurel Server & Jellyfin Core 12.4.0\n")
-            sb.append("- Microsoft .NET 10.0.12 Runtime Engine\n")
-            sb.append("- FFmpeg 7.1.4-Jellyfin Transcoder\n")
-            sb.append("- OpenSSL & SQLite3 System Libraries\n")
-            sb.append("Runtime binaries are fully verified in application storage.")
+            sb.append("Installed and verified")
             tv.setTextColor(AppTheme.success())
         } else {
             sb.append("STATUS: INSTALLATION FAILED / INCOMPLETE\n")

@@ -110,7 +110,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-private fun tr(s: String): String = I18n.tr(s)
+private fun tr(s: String): String = I18n.displayText(I18n.tr(s))
 
 /** The Discover screen, hosted in the main activity as a plain View. */
 class DiscoverView(private val act: Activity) {
