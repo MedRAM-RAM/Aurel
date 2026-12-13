@@ -692,11 +692,27 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
+    private var awaitingInstallPermission = false
+
+    fun resumeInstallAfterPermission(activity: Activity) {
+        if (!awaitingInstallPermission) return
+        awaitingInstallPermission = false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity.packageManager.canRequestPackageInstalls()) installUpdate(activity)
+        else notifyStateChanged(State.PERMISSION_REQUIRED)
+    }
+
     fun openInstallPermissionSettings(activity: Activity) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
             intent.data = Uri.parse("package:" + activity.packageName)
-            activity.startActivity(intent)
+            try {
+                awaitingInstallPermission = true
+                activity.startActivity(intent)
+            } catch (e: Exception) {
+                awaitingInstallPermission = false
+                Log.e(TAG, "Cannot open installation permission settings", e)
+                notifyStateChanged(State.PERMISSION_REQUIRED)
+            }
         }
     }
 

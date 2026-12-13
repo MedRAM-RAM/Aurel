@@ -135,6 +135,9 @@ class UpdateUi(private val act: Activity, private val host: Host) {
         // the running download is the truth, whatever state a parallel update check left behind
         val downloading = !verifying && (st == State.DOWNLOADING || mgr.isDownloadInProgress)
         val ready = mgr.isReadyToInstall(pinned) || st == State.DOWNLOAD_COMPLETE || st == State.VERIFICATION_SUCCESSFUL
+        val permissionNeeded = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && !act.packageManager.canRequestPackageInstalls()
+        install.text = I18n.tr(if (permissionNeeded) "Open settings" else "Install Update")
+        install.setOnClickListener { if (permissionNeeded) mgr.openInstallPermissionSettings(act) else mgr.installUpdate(act) }
         val ver = mgr.latestVersionName
         val v = if (ver.isNullOrEmpty()) "" else " v$ver"
         bannerCancel?.visibility = if (downloading) View.VISIBLE else View.GONE
