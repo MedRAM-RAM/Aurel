@@ -16,7 +16,7 @@
 
 ---
 
-**5.0.10 Stable** · Choose one of 12 interface languages in Settings → Appearance, or follow the device language. About Aurel Server now groups service versions, system specifications and licenses separately.
+**5.0.11 Stable** · The dashboard uses smaller download and upload readings on the same background as the CPU stats.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

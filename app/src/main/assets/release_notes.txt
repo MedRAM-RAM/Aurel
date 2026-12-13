@@ -1,11 +1,9 @@
-What's new in 5.0.10
+What's new in 5.0.11
 
-- Choose from 12 interface languages in Settings → Appearance. New offline translations include Bengali, Simplified Chinese, French, German, Hindi, Indonesian, Japanese, Portuguese, Russian and Spanish.
-- Mixed Arabic and English labels keep service names, versions and file paths in reading order.
-- About Aurel Server now shows the app version and runtime status first. Expand service versions, system specifications and licenses as needed.
+- Reduced the font size of the dashboard's download and upload readings by 25%.
+- The internet speed row now shares the CPU stats card background.
 
-الجديد في الإصدار المستقر 5.0.10
+الجديد في الإصدار المستقر 5.0.11
 
-- اختر من بين 12 لغة في الإعدادات ← المظهر. أضفنا البنغالية والصينية المبسطة والفرنسية والألمانية والهندية والإندونيسية واليابانية والبرتغالية والروسية والإسبانية، وتعمل الترجمات دون اتصال.
-- تحسين ترتيب أسماء الخدمات وأرقام الإصدارات ومسارات الملفات داخل النص العربي.
-- يعرض قسم «حول Aurel Server» إصدار التطبيق وحالة التشغيل أولًا، مع أقسام قابلة للتوسيع لإصدارات الخدمات ومواصفات النظام والتراخيص.
+- تصغير خط أرقام سرعة التنزيل والرفع في لوحة التحكم بنسبة 25٪.
+- توحيد خلفية قسم سرعة الإنترنت مع خلفية بطاقة إحصائيات المعالج.
