@@ -16,7 +16,9 @@
 
 ---
 
-**5.0.9 Stable** · You can now [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
+**5.0.10 Stable** · Choose one of 12 interface languages in Settings → Appearance, or follow the device language. About Aurel Server now groups service versions, system specifications and licenses separately.
+
+You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
 ## What it is
 
@@ -29,7 +31,7 @@ runs the full stack natively, without root, containers or a cloud account, then 
   a Discover screen to find and add titles, storage across drives, backups and automation. No web dashboards to juggle.
 - **Watch anywhere at home.** Jellyfin for every device, plus a built-in Stremio addon for Stremio and Nuvio:
   your library with direct play, and subtitles that are checked and synced automatically. Just copy the addon URL; nothing to configure on a router or a domain.
-- **Arabic and English**, right-to-left done properly, and a theme you can really change: styles, accent colours, AMOLED black.
+- **12 interface languages** with right-to-left Arabic and customizable themes including styles, accent colours, AMOLED black.
 
 ## Services
 
@@ -95,7 +97,7 @@ All services listen on the phone and on your local network only.
 - **Bottom bar:** icons only, in three looks: *Floating* card, flat *Line* with a glowing mark, or a compact *Island*.
 - **Home services:** lay the service tiles out as *Balanced* (rows that always fill the width, 5 services = 3 + 2), *Grid*,
   *Compact* or *List*, ordered by default, running first, A–Z or your own order.
-- **Arabic and English**, full right-to-left layout. **Home screen widgets** and a quick-settings tile.
+- **Arabic, Bengali, Simplified Chinese, English, French, German, Hindi, Indonesian, Japanese, Portuguese, Russian and Spanish** with offline dictionaries. **Home screen widgets** and a quick-settings tile.
 
 ### Streaming and subtitles
 - **Stremio addon.** Installed from Settings › **Addons** (it is downloaded from
@@ -214,3 +216,8 @@ Termux, Microsoft or Google.
 ## License
 
 [GNU General Public License v3.0](LICENSE). Third-party notices are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+
+### Translation credits
+
+The ten additional dictionaries were generated offline using [Argos Translate models](https://github.com/argosopentech/argospm-index) and [OPUS-MT](https://opus.nlpl.eu/Opus-MT/) by Jörg Tiedemann, Santhosh Thottingal and contributors ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where applicable). Common controls and navigation labels were edited for context. Some machine translations may need correction. Unmatched text falls back to English.
