@@ -29,12 +29,18 @@ object NotificationCenter {
     @JvmStatic
     @JvmOverloads
     fun post(ctx: Context, kind: String, title: String, text: String = "") {
+        if (kind != UPDATE) return
         val added = try { store(ctx).add(kind, title, text, System.currentTimeMillis()) } catch (_: Throwable) { null }
         if (added != null) changed()
     }
 
-    @JvmStatic fun all(ctx: Context): List<Notice> = store(ctx).all()
-    @JvmStatic fun unread(ctx: Context): Int = store(ctx).unread()
+    @JvmStatic fun all(ctx: Context): List<Notice> {
+        val now = System.currentTimeMillis()
+        val notices = store(ctx).all()
+        notices.filter { it.kind != UPDATE || now - it.timeMs >= 86_400_000L }.forEach { store(ctx).remove(it.id) }
+        return store(ctx).all()
+    }
+    @JvmStatic fun unread(ctx: Context): Int = all(ctx).count { !it.read }
 
     @JvmStatic fun markAllRead(ctx: Context) { store(ctx).markAllRead(); changed() }
     @JvmStatic fun markRead(ctx: Context, id: Long) { store(ctx).markRead(id); changed() }
