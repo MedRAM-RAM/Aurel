@@ -497,6 +497,11 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     }
 
     companion object {
+        fun feedbackAction(act: Activity) = HeaderAction(
+            R.drawable.ic_feedback, "Share feedback",
+            Runnable { com.medram.aurelserver.settings.FeedbackSettings.show(act) },
+        )
+
         fun supportAction(act: Activity) = HeaderAction(
             R.drawable.ic_kofi, "Support Aurel on Ko-fi",
             Runnable { openWebsite(act, "https://ko-fi.com/medram") }, caption = "Ko-fi",

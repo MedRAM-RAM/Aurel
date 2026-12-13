@@ -269,7 +269,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
         fun setActions(header: View?, act: Activity, actions: List<HeaderAction>) {
             val row = header?.findViewWithTag<LinearLayout>(TAG_ACTIONS) ?: return
             val divider = header.findViewWithTag<View>(TAG_DIVIDER)
-            val size = UiKit.dp(act, 40f)
+            val size = UiKit.dp(act, 48f)
             row.removeAllViews()
             for (a in actions) {
                 if (a.caption != null) {
