@@ -184,13 +184,13 @@ Folders on an SD card or USB drive can be added as library paths and media can b
 
 ```bash
 git clone https://github.com/MedRAM-RAM/Aurel.git
-cd Aurel Server
+cd Aurel
 
 ./gradlew testDebugUnitTest   # unit tests
-./gradlew assembleDebug       # debug APK (arm64-v8a)
+./gradlew assembleDebug       # debug APKs (use arm64-v8a for the server)
 ```
 
-Requirements: JDK 17+, Android SDK 36, NDK 29. Every push is built by GitHub Actions; pre-releases are published by
+Requirements: JDK 17+, Android SDK 36, NDK 29. The server runtime requires ARM64 even when using the universal APK. Pre-releases are published by
 the *Build APK (Aurel Server)* workflow.
 
 ## Legal

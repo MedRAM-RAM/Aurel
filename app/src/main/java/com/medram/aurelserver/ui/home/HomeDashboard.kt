@@ -6,6 +6,16 @@ import android.os.Looper
 import android.os.StatFs
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.TextStyle
+import com.medram.aurelserver.ui.design.jxShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -50,7 +60,6 @@ import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
 import com.medram.aurelserver.ui.design.JxTheme
 import com.medram.aurelserver.ui.design.ProgressLine
-import com.medram.aurelserver.ui.design.SectionLabel
 import com.medram.aurelserver.ui.design.StatusDot
 import com.medram.aurelserver.ui.design.tr
 import com.medram.aurelserver.util.Fmt
@@ -65,7 +74,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
 
     /** What the dashboard needs from the activity. */
     interface Host {
-        /** 0 = stopped, 1 = starting, 2 = running. */
+        /** 0 = stopped, 1 = starting, 2 = running, 3 = failed, 4 = stopping. */
         fun jellyfinState(): Int
         fun openService(id: String)
         fun openDownloads()
@@ -136,26 +145,45 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         android.widget.Toast.makeText(act, tr("Copied"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    private var paused = false
+    private var disposed = false
+
+    fun pause() {
+        paused = true
+        main.removeCallbacks(tick)
+    }
+
+    fun resume() {
+        paused = false
+        refresh()
+    }
+
+    fun dispose() {
+        disposed = true
+        main.removeCallbacksAndMessages(null)
+        bg.shutdownNow()
+    }
+
     private val tick = object : Runnable {
         override fun run() {
-            if (!view.isShown || act.isFinishing) return
-            refresh()
-            main.postDelayed(this, POLL_MS)
+            if (view.isShown) refresh()
         }
     }
 
     /** Re-reads everything now and keeps doing it every few seconds while the dashboard is on screen. */
     fun refresh() {
+        if (paused || disposed || act.isFinishing || act.isDestroyed || loading) return
         main.removeCallbacks(tick)
-        main.postDelayed(tick, POLL_MS)
-        if (loading) return
         loading = true
         try {
             bg.execute {
                 val s = try { load() } catch (_: Throwable) { snapshot }
                 main.post {
+                    if (disposed) return@post
                     snapshot = s
                     loading = false
+                    main.removeCallbacks(tick)
+                    if (!paused) main.postDelayed(tick, POLL_MS)
                 }
             }
         } catch (_: Throwable) {
@@ -186,7 +214,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
             val st = s.state
             val state = when {
                 st.isRunning -> 2
-                st.isStarting || st == ServiceState.STOPPING -> 1
+                st.isStarting -> 1
+                st == ServiceState.STOPPING -> 4
                 st == ServiceState.ERROR || st == ServiceState.FAILED || st == ServiceState.CRASH_LOOP_PROTECTION || st == ServiceState.BLOCKED -> 3
                 else -> 0
             }
@@ -244,7 +273,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
 
 internal fun stateColor(state: Int): Color = when (state) {
     2 -> Jx.ok
-    1 -> Jx.warn
+    1, 4 -> Jx.warn
     3 -> Jx.bad
     else -> Jx.muted
 }
@@ -254,12 +283,13 @@ internal fun stateText(state: Int): String = tr(
         2 -> "Running"
         1 -> "Starting"
         3 -> "Failed"
+        4 -> "Stopping"
         else -> "Stopped"
     },
 )
 
 @Composable
-private fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
+internal fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         PerformanceCard(s)
         s.downloads?.let { d ->
@@ -279,11 +309,31 @@ private fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
                         )
                         Caption(tr("Radarr / Sonarr did not import them: open Import"))
                     }
-                    Text("›", color = Jx.muted, fontSize = 20.sp)
+                    Text(if (LocalLayoutDirection.current == LayoutDirection.Rtl) "‹" else "›", color = Jx.muted, fontSize = 20.sp)
                 }
             }
         }
-        SectionLabel(tr("Services"))
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(tr("Services"), Modifier.weight(1f), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            // The optional Add tile is an installation shortcut, not an offline service.
+            val installed = s.services.filter { it.status == null }
+            val running = installed.count { it.state == 2 }
+            val failed = installed.count { it.state == 3 }
+            if (failed > 0) {
+                Caption("$failed " + tr("Failed"), color = Jx.bad)
+                Spacer(Modifier.width(8.dp))
+            }
+            if (installed.isNotEmpty()) {
+                Text(
+                    "$running / ${installed.size} " + tr("active"),
+                    Modifier.background(Jx.accentSoft, jxShape(12)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    color = Jx.onAccentSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
         ServiceGrid(s.services, s.tileLayout, host)
     }
 }
@@ -294,26 +344,39 @@ private val Mono = FontFamily.Monospace
 @Composable
 private fun PerformanceCard(s: HomeDashboard.Snapshot) {
     val p = s.perf
-    JxCard(padding = 14.dp) {
-        Row(Modifier.fillMaxWidth()) {
-            val memF = if (p.memTotal > 0) p.memUsed.toFloat() / p.memTotal else 0f
-            Metric(tr("CPU"), if (p.cpuPercent >= 0) "${p.cpuPercent}%" else "—",
-                if (p.cpuPercent >= 85) Jx.bad else if (p.cpuPercent >= 60) Jx.warn else Jx.text, Modifier.weight(1f))
-            Metric(tr("Memory"), if (p.memTotal > 0) "${(memF * 100).toInt()}%" else "—",
-                if (memF > 0.9f) Jx.bad else if (memF > 0.8f) Jx.warn else Jx.text, Modifier.weight(1f))
-            val t = p.tempC
-            Metric(tr("Temperature"), if (t != null) "${t.toInt()}°" else "—",
-                if (t != null && t >= 45f) Jx.bad else if (t != null && t >= 40f) Jx.warn else Jx.text, Modifier.weight(1f))
-            Metric(tr("Network"), if (p.rxRate >= 0) "↓" + shortRate(p.rxRate) else "—", Jx.accent, Modifier.weight(1.3f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Sparkline(p.cpuHistory, Modifier.fillMaxWidth().height(36.dp))
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Caption(tr("CPU") + " · " + tr("app and services"), size = 11.sp, modifier = Modifier.weight(1f))
-            if (p.memTotal > 0) Caption(Fmt.bytes(p.memUsed) + " / " + Fmt.bytes(p.memTotal), size = 11.sp)
+    val memF = if (p.memTotal > 0) p.memUsed.toFloat() / p.memTotal else 0f
+    val t = p.tempC
+    val cpuColor = when {
+        p.cpuPercent >= 85 -> Jx.bad
+        p.cpuPercent >= 60 -> Jx.warn
+        else -> Jx.accent
+    }
+    JxCard(Modifier.fillMaxWidth(), padding = 16.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Caption(tr("CPU") + " · " + tr("app and services"), color = Jx.text2)
+                Text(if (p.cpuPercent >= 0) "${p.cpuPercent}%" else "—",
+                    color = cpuColor, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Mono)
+            }
+            Spacer(Modifier.width(12.dp))
+            Sparkline(p.cpuHistory, cpuColor, Modifier.weight(1f).height(48.dp))
         }
         Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Metric(tr("Memory"), if (p.memTotal > 0) "${(memF * 100).toInt()}%" else "—",
+                if (memF > 0.9f) Jx.bad else if (memF > 0.8f) Jx.warn else Jx.text, Modifier.weight(1f),
+                if (p.memTotal > 0) Fmt.bytes(p.memUsed) + " / " + Fmt.bytes(p.memTotal) else null)
+            Metric(tr("Battery temperature"), if (t != null) "${t.toInt()}°C" else "—",
+                if (t != null && t >= 45f) Jx.bad else if (t != null && t >= 40f) Jx.warn else Jx.text,
+                Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().background(Jx.inner, jxShape(12)).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Metric("↓ " + tr("Download"), shortRate(p.rxRate), Jx.text, Modifier.weight(1f))
+            Metric("↑ " + tr("Upload"), shortRate(p.txRate), Jx.text, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
         val f = if (s.storageTotal > 0) s.storageUsed.toFloat() / s.storageTotal else 0f
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Caption(tr("Storage"), modifier = Modifier.weight(1f))
@@ -332,23 +395,25 @@ private fun PerformanceCard(s: HomeDashboard.Snapshot) {
 }
 
 @Composable
-private fun Metric(label: String, value: String, color: Color, modifier: Modifier) {
-    Column(modifier) {
-        Caption(label, size = 11.sp)
-        Text(value, color = color, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = Mono, maxLines = 1,
-            overflow = TextOverflow.Clip)
+private fun Metric(label: String, value: String, color: Color, modifier: Modifier, detail: String? = null) {
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Caption(label, color = Jx.text2)
+        Text(value, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            style = TextStyle(textDirection = TextDirection.Ltr), maxLines = 2)
+        if (detail != null) Caption(detail, size = 11.sp)
     }
 }
 
-private fun shortRate(b: Long): String = when {
-    b >= 1_000_000 -> String.format(java.util.Locale.ROOT, "%.1fM", b / 1_000_000.0)
-    b >= 1_000 -> "${b / 1_000}K"
-    else -> "${b}B"
+internal fun shortRate(b: Long): String = when {
+    b < 0 -> "—"
+    b >= 1_000_000_000 -> String.format(java.util.Locale.ROOT, "%.1f GB/s", b / 1_000_000_000.0)
+    b >= 1_000_000 -> String.format(java.util.Locale.ROOT, "%.1f MB/s", b / 1_000_000.0)
+    b >= 1_000 -> "${b / 1_000} KB/s"
+    else -> "${b} B/s"
 }
 
 @Composable
-private fun Sparkline(values: List<Int>, modifier: Modifier) {
-    val color = Jx.accent
+private fun Sparkline(values: List<Int>, color: Color, modifier: Modifier) {
     val track = Jx.line
     Canvas(modifier) {
         drawLine(track, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1f)
@@ -362,6 +427,14 @@ private fun Sparkline(values: List<Int>, modifier: Modifier) {
             val y = size.height - 2f - (v / max) * (size.height - 4f)
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val fill = Path().apply {
+            addPath(path)
+            lineTo(if (rtl) 0f else size.width, size.height)
+            lineTo(if (rtl) size.width else 0f, size.height)
+            close()
+        }
+        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), Color.Transparent)))
         drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
@@ -396,6 +469,15 @@ private fun DownloadsBar(d: DownloadTotals, onClick: () -> Unit) {
  */
 @Composable
 private fun ServiceGrid(services: List<HomeDashboard.Service>, layout: Int, host: HomeDashboard.Host) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = maxWidth.value / LocalDensity.current.fontScale
+        val effective = ServiceTiles.adaptiveLayout(layout, available)
+        TileRows(services, effective, host)
+    }
+}
+
+@Composable
+private fun TileRows(services: List<HomeDashboard.Service>, layout: Int, host: HomeDashboard.Host) {
     val rows = ServiceTiles.rows(services.size, layout)
     val gap = if (layout == ServiceTiles.LAYOUT_LIST) 6.dp else 8.dp
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -425,13 +507,13 @@ private fun tileStatus(sv: HomeDashboard.Service): String = tr(sv.status ?: stat
 
 @Composable
 private fun Tile(sv: HomeDashboard.Service, modifier: Modifier, wide: Boolean, open: () -> Unit) {
-    JxCard(modifier.height(84.dp), padding = 10.dp, onClick = open) {
+    JxCard(modifier.heightIn(min = 96.dp), padding = 12.dp, onClick = open) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(if (wide) 24.dp else 20.dp))
+            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(if (wide) 28.dp else 24.dp))
             Spacer(Modifier.weight(1f))
             StatusDot(tileStatusColor(sv))
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(10.dp))
         Text(sv.name, color = Jx.text, fontSize = if (wide) 14.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         val status = if (wide && sv.detail.isNotEmpty()) tileStatus(sv) + " · " + sv.detail else tileStatus(sv)
@@ -441,8 +523,8 @@ private fun Tile(sv: HomeDashboard.Service, modifier: Modifier, wide: Boolean, o
 
 @Composable
 private fun CompactTile(sv: HomeDashboard.Service, modifier: Modifier, open: () -> Unit) {
-    JxCard(modifier.height(58.dp), padding = 0.dp, onClick = open) {
-        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    JxCard(modifier.heightIn(min = 64.dp), padding = 0.dp, onClick = open) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -457,21 +539,21 @@ private fun CompactTile(sv: HomeDashboard.Service, modifier: Modifier, open: () 
 
 @Composable
 private fun ListTile(sv: HomeDashboard.Service, modifier: Modifier, open: () -> Unit) {
-    JxCard(modifier.height(60.dp), padding = 0.dp, onClick = open) {
-        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    JxCard(modifier.heightIn(min = 64.dp), padding = 0.dp, onClick = open) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
-            Text(sv.name, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (sv.detail.isNotEmpty()) {
-                Text(sv.detail, color = Jx.muted, fontSize = 11.sp, fontFamily = Mono, maxLines = 1)
-                Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(sv.name, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (sv.detail.isNotEmpty()) Caption(sv.detail, size = 11.sp)
             }
+            Spacer(Modifier.width(6.dp))
             StatusDot(tileStatusColor(sv))
             Spacer(Modifier.width(6.dp))
             Text(tileStatus(sv), color = if (sv.status != null) Jx.accent else Jx.text2, fontSize = 12.sp, maxLines = 1)
             Spacer(Modifier.width(6.dp))
-            Text("›", color = Jx.muted, fontSize = 20.sp)
+            Text(if (LocalLayoutDirection.current == LayoutDirection.Rtl) "‹" else "›", color = Jx.muted, fontSize = 20.sp)
         }
     }
 }

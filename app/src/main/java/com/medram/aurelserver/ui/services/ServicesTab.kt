@@ -156,8 +156,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
 
     private fun stop(svc: ManagedService) {
         if (isJellyfin(svc)) {
-            host.controller()?.stop()
-            host.triggerServerAction(JellyfinServerService.ACTION_STOP)
+            host.triggerServerAction(JellyfinServerService.ACTION_STOP_JELLYFIN)
         } else {
             mgr.stopService(svc.id)
         }
@@ -165,7 +164,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     }
 
     private fun restart(svc: ManagedService) {
-        if (isJellyfin(svc)) host.controller()?.restart(act) else mgr.restartService(svc.id)
+        mgr.restartService(svc.id)
         afterAction()
     }
 
@@ -182,9 +181,9 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }
     }
 
-    private fun startAll(installed: List<ManagedService>) {
+    private fun startAll() {
         toast("Starting companion media stack...")
-        installed.filter { !it.isRunning && !it.isStarting }.forEach { mgr.startService(it.id) }
+        mgr.startCompanionServices()
         main.postDelayed({
             mgr.reconcileRunningServices()
             invalidate()
@@ -212,7 +211,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val anyActive = installed.any { it.isRunning || it.isStarting }
 
         val master = ArrayList<Act>()
-        if (!anyActive) master.add(Act("Start all", PillStyle.PRIMARY, R.drawable.ic_play, enabled = installed.isNotEmpty()) { startAll(installed) })
+        if (!anyActive) master.add(Act("Start all", PillStyle.PRIMARY, R.drawable.ic_play, enabled = installed.isNotEmpty()) { startAll() })
         master.add(Act("Install services", PillStyle.TONAL, R.drawable.ic_add, enabled = available.any { !it.isBlocked }) { host.showInstallServices() })
         blocks.add(Block.Buttons(master))
         blocks.add(Block.Buttons(listOf(

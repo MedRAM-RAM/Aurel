@@ -59,6 +59,14 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     private val services = LinkedHashMap<String, ManagedService>()
     private val isRevivingActive = AtomicBoolean(false)
+    private val batchHandler = Handler(Looper.getMainLooper())
+    private val queuedStarts = ConcurrentHashMap<String, Runnable>()
+    private val pendingStops = ConcurrentHashMap.newKeySet<String>()
+    private val restartRequests = ConcurrentHashMap<String, Any>()
+    internal val companionsStopped: Boolean get() = pendingStops.isEmpty() && services.values.none {
+        !it.manifest.isCore && (it.isRunning || it.isStarting || it.state == ServiceState.STOPPING)
+    }
+    internal val restoringCompanions get() = isRevivingActive.get()
     private val activeProcesses = ConcurrentHashMap<String, Process>()
     private val listeners = CopyOnWriteArrayList<ServiceListener>()
 
@@ -181,6 +189,13 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         return healthMonitor.assessHealth(s.id, port, urlStr, apiKey, processAlive).state == ServiceHealthState.READY
     }
 
+    internal fun recoveryCompanions(): Set<String> {
+        if (!isMediaStackEnabled() || !isCompanionAutoStartEnabled) return emptySet()
+        return companionIds().filterTo(mutableSetOf()) { id ->
+            services[id]?.let { it.isEnabled && !it.isBlocked && it.isInstalled } == true
+        }
+    }
+
     /** Cold-starts the previously running services after an OS Low Memory Killer revival, staggered in the background. */
     fun autoRevivePersistedServices(ctx: Context?) {
         if (!isMediaStackEnabled()) {
@@ -195,7 +210,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             Log.i(TAG, "[LMKRecovery] Revival sequence already in progress. Skipping duplicate invocation.")
             return
         }
-        val active = persistedActiveServices
+        val active = persistedActiveServices.intersect(recoveryCompanions())
         Log.i(TAG, "[LMKRecovery] Scheduling staggered background cold-start for persisted services: $active")
         serviceExecutor.execute {
             try {
@@ -218,6 +233,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         val backoff = 1200L * (attempts + 1)
                         Log.i(TAG, "[LMKRecovery] Reviving $sid (Attempt ${attempts + 1}/3, backoff ${backoff}ms)...")
                         lmkRevivalAttempts[sid] = attempts + 1
+                        // A stop during another service's backoff invalidates the original snapshot.
+                        if (!isCompanionAutoStartEnabled || !isMediaStackEnabled()) break
+                        if (sid !in persistedActiveServices) continue
                         startService(sid, ctx ?: appContext)
                         // Stagger with backoff to avoid memory/CPU spikes that trigger Android LMK
                         Thread.sleep(backoff)
@@ -233,6 +251,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 }
             } finally {
                 isRevivingActive.set(false)
+                // Also refresh the foreground service when every candidate was skipped.
+                services["jellyfin"]?.let { notifyListeners(it.id, it.state) }
             }
         }
     }
@@ -439,7 +459,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             try { reclaimAllZombiePorts() } catch (_: Throwable) {}
 
             for (ms in services.values) {
-                if (ms.manifest.isCore) continue // handled by JellyfinController
+                if (ms.manifest.isCore || ms.state.isTransitioning) continue
                 ms.reconcileInstalledState()
                 if (!ms.isInstalled) continue
 
@@ -447,6 +467,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 if (isPortOccupied(port)) {
                     // Confirm actual HTTP readiness rather than treating port socket binding alone as running
                     if (checkApiReadiness(ms)) {
+                        if (ms.isUserStopped || ms.state.isTransitioning) continue
                         ms.state = ServiceState.RUNNING
                         ms.isHealthy = true
                         if (ms.processPid == 0L) {
@@ -541,9 +562,11 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             return
         }
 
-        recordServiceActive(id, true)
-
         synchronized(ms) {
+            if (ms.state == ServiceState.STOPPING || id in pendingStops) {
+                callback?.onResult(ServiceLifecycleResult.Skipped(id, "Service is stopping"))
+                return
+            }
             if (ms.isRunning || ms.isStarting) {
                 Log.d(TAG, "Service $id is already running or starting. Ignoring redundant start.")
                 callback?.onResult(ServiceLifecycleResult.Skipped(id, "Service is already running or starting"))
@@ -553,6 +576,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             ms.state = ServiceState.STARTING
         }
 
+        recordServiceActive(id, true)
         notifyListeners(id, ServiceState.STARTING)
         Log.i(TAG, "[ServiceManager] ${ms.displayName} STARTING")
         ms.appendLog("Starting ${ms.manifest.displayName}...")
@@ -566,6 +590,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     callback?.onResult(ServiceLifecycleResult.Failure(id, error, cause))
                 }
 
+                if (ms.isUserStopped || ms.state != ServiceState.STARTING) return@launch
                 // Storage pre-flight
                 var freeStorageMb = 0L
                 try {
@@ -740,9 +765,18 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     pb.directory(File(ms.manifest.installDir))
                     pb.redirectErrorStream(true)
 
+                    if (ms.isUserStopped || ms.state != ServiceState.STARTING) return@launch
                     val process = pb.start()
                     val pid = extractPid(process)
-                    ms.processPid = pid
+                    synchronized(ms) {
+                        if (ms.isUserStopped || ms.state != ServiceState.STARTING) {
+                            process.destroy()
+                            return@launch
+                        }
+                        ms.processPid = pid
+                        activeProcesses[id] = process
+                        ms.state = ServiceState.PROCESS_READY
+                    }
                     if (pid > 0) {
                         try {
                             android.os.Process.setThreadPriority(pid.toInt(), android.os.Process.THREAD_PRIORITY_BACKGROUND)
@@ -751,8 +785,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                             Log.w(TAG, "[Optimization] Could not set thread priority: ${t.message}")
                         }
                     }
-                    activeProcesses[id] = process
-                    ms.state = ServiceState.PROCESS_READY
                     notifyListeners(id, ServiceState.PROCESS_READY)
                     Log.i(TAG, "[ServiceManager] ${ms.displayName} PROCESS_READY (PID $pid)")
                     ms.appendLog("Process spawned (PID $pid monitoring active)")
@@ -783,15 +815,16 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
                     // Socket and API readiness verification
                     serviceExecutor.execute ready@{
+                        fun current() = activeProcesses[id] === process && !ms.isUserStopped
                         // Phase 1: TCP socket binding
                         val socketTimeoutMs = 45000L
                         val socketDeadline = System.currentTimeMillis() + socketTimeoutMs
                         var socketOk = false
-                        while (System.currentTimeMillis() < socketDeadline && activeProcesses.containsKey(id)) {
+                        while (System.currentTimeMillis() < socketDeadline && current()) {
                             if (isPortOccupied(port)) { socketOk = true; break }
                             try { Thread.sleep(300) } catch (_: InterruptedException) { break }
                         }
-                        if (!activeProcesses.containsKey(id)) return@ready // process died before the socket opened
+                        if (!current()) return@ready // process died before the socket opened
 
                         if (!socketOk) {
                             // Still alive: give it a grace period before destroying
@@ -799,12 +832,13 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                             if (liveProc != null && liveProc.isAlive) {
                                 Log.w(TAG, "[ServiceManager] ${ms.displayName} socket still not bound after ${socketTimeoutMs / 1000}s, but process is alive. Granting 45s grace period...")
                                 val graceDeadline = System.currentTimeMillis() + 45000L
-                                while (System.currentTimeMillis() < graceDeadline && activeProcesses.containsKey(id)) {
+                                while (System.currentTimeMillis() < graceDeadline && current()) {
                                     if (isPortOccupied(port)) { socketOk = true; break }
                                     try { Thread.sleep(500) } catch (_: InterruptedException) { break }
                                 }
                             }
                         }
+                        if (!current()) return@ready
                         if (!socketOk) {
                             ms.lastError = "SOCKET_TIMEOUT: Port $port did not bind within timeout window"
                             ms.state = ServiceState.ERROR
@@ -823,11 +857,11 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         val apiTimeoutMs = 45000L
                         val apiDeadline = System.currentTimeMillis() + apiTimeoutMs
                         var apiOk = false
-                        while (System.currentTimeMillis() < apiDeadline && activeProcesses.containsKey(id)) {
+                        while (System.currentTimeMillis() < apiDeadline && current()) {
                             if (checkApiReadiness(ms)) { apiOk = true; break }
                             try { Thread.sleep(400) } catch (_: InterruptedException) { break }
                         }
-                        if (!activeProcesses.containsKey(id)) return@ready // process died during the API check
+                        if (!current()) return@ready // process died during the API check
 
                         if (!apiOk) {
                             ms.lastError = "HTTP_TIMEOUT: Service API did not respond within ${apiTimeoutMs / 1000}s"
@@ -846,6 +880,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         }
 
                         // Fully running
+                        if (!current()) return@ready
                         ms.state = ServiceState.RUNNING
                         ms.isHealthy = true
                         ms.resetCrashCount()
@@ -885,6 +920,12 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     override fun stopService(id: String) = stopService(id, null)
 
     override fun stopService(id: String, callback: ServiceLifecycleCallback?) {
+        restartRequests.remove(id)
+        stopInternal(id, callback)
+    }
+
+    private fun stopInternal(id: String, callback: ServiceLifecycleCallback?) {
+        queuedStarts.remove(id)?.let { batchHandler.removeCallbacks(it) }
         try { NetworkPolicyEnforcer.onStopRequested(appContext, id) } catch (_: Throwable) {}
         recordServiceActive(id, false)
         val ms = services[id]
@@ -902,16 +943,18 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         val previousState: ServiceState
         synchronized(ms) {
             if (ms.state == ServiceState.STOPPED || ms.state == ServiceState.NOT_INSTALLED) {
+                ms.isUserStopped = true
                 Log.d(TAG, "Service $id is already stopped. Ignoring redundant stop.")
                 callback?.onResult(ServiceLifecycleResult.Skipped(id, "Service is already stopped"))
                 return
             }
-            if (ms.state == ServiceState.STOPPING) {
+            if (ms.state == ServiceState.STOPPING || id in pendingStops) {
                 Log.d(TAG, "Service $id is already stopping. Ignoring redundant stop.")
                 callback?.onResult(ServiceLifecycleResult.Skipped(id, "Service is already stopping"))
                 return
             }
             previousState = ms.state
+            pendingStops.add(id)
             ms.isUserStopped = true
             ms.resetCrashCount()
             ms.state = ServiceState.STOPPING
@@ -923,46 +966,60 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
         try {
             serviceExecutor.execute {
-                val p = activeProcesses.remove(id)
-                if (p != null) {
-                    if ("transmission".equals(id, ignoreCase = true)) {
-                        stopTransmissionGracefully(p, ms)
-                    } else {
-                        p.destroy()
-                        try {
-                            var exited = false
-                            for (i in 0 until 30) {
-                                if (!p.isAlive) { exited = true; break }
-                                Thread.sleep(100)
-                            }
-                            if (!exited) p.destroyForcibly()
-                        } catch (_: Throwable) {}
-                    }
+                try {
+                    stopCompanionProcess(id, ms)
+                } catch (e: Exception) {
+                    ms.lastError = e.message
+                    ms.state = ServiceState.ERROR
+                    callback?.onResult(ServiceLifecycleResult.Failure(id, "Could not stop service", e))
+                    return@execute
+                } finally {
+                    pendingStops.remove(id)
+                    notifyListeners(id, ms.state)
                 }
-
-                killRecordedPid(ms, withTerm = true)
-                reclaimPort(ms.manifest.defaultPort, id)
-
-                if (ms.state != ServiceState.NOT_INSTALLED) {
-                    ms.state = ServiceState.STOPPED
-                    notifyListeners(id, ServiceState.STOPPED)
-                }
-                ms.isHealthy = false
-                ms.processPid = 0
-                ms.appendLog("Service stopped.")
-                Log.i(TAG, "[ServiceManager] ${ms.displayName} STOPPED")
-                scheduleAutoWireDebounced(1500)
                 callback?.onResult(ServiceLifecycleResult.Success(id, ms.displayName + " stopped successfully"))
             }
         } catch (rex: RejectedExecutionException) {
-            Log.e(TAG, "[ServiceManager] Lifecycle executor rejected stop for $id: queue saturated", rex)
+            pendingStops.remove(id)
             synchronized(ms) {
                 ms.state = previousState
+                ms.isUserStopped = false
                 ms.lastError = "RESOURCE_EXHAUSTED: Lifecycle executor rejected stop task under high load."
             }
             notifyListeners(id, ms.state)
             callback?.onResult(ServiceLifecycleResult.Failure(id, "Lifecycle executor rejected stop task under high load", rex))
         }
+    }
+
+    private fun stopCompanionProcess(id: String, ms: ManagedService) {
+        val p = activeProcesses.remove(id)
+        if (p != null) {
+            if ("transmission".equals(id, ignoreCase = true)) {
+                stopTransmissionGracefully(p, ms)
+            } else {
+                p.destroy()
+                try {
+                    var exited = false
+                    for (i in 0 until 30) {
+                        if (!p.isAlive) { exited = true; break }
+                        Thread.sleep(100)
+                    }
+                    if (!exited) p.destroyForcibly()
+                } catch (_: Throwable) {}
+            }
+        }
+
+        killRecordedPid(ms, withTerm = true)
+        check(reclaimPort(ms.manifest.defaultPort, id)) { "Port still occupied after stopping $id" }
+
+        if (ms.state != ServiceState.NOT_INSTALLED) {
+            ms.state = ServiceState.STOPPED
+        }
+        ms.isHealthy = false
+        ms.processPid = 0
+        ms.appendLog("Service stopped.")
+        Log.i(TAG, "[ServiceManager] ${ms.displayName} STOPPED")
+        scheduleAutoWireDebounced(1500)
     }
 
     private fun killRecordedPid(ms: ManagedService, withTerm: Boolean) {
@@ -1048,23 +1105,26 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             return
         }
         Log.i(TAG, "[ServiceManager] Restart requested for ${ms.displayName}")
-        stopService(id, ServiceLifecycleCallback {
+        val request = Any()
+        restartRequests[id] = request
+        stopInternal(id, ServiceLifecycleCallback { result ->
+            if (result is ServiceLifecycleResult.Failure) {
+                restartRequests.remove(id, request)
+                callback?.onResult(result)
+                return@ServiceLifecycleCallback
+            }
             try {
                 serviceExecutor.execute {
-                    val deadline = System.currentTimeMillis() + 10000L
-                    val port = ms.manifest.defaultPort
-                    while (System.currentTimeMillis() < deadline) {
-                        val p = activeProcesses[id]
-                        val isProcAlive = p?.isAlive == true
-                        val portOccupied = isPortOccupied(port)
-                        if ("jellyfin".equals(id, ignoreCase = true)) {
-                            val jfStopped = JellyfinController.getInstance().state == JellyfinController.State.STOPPED
-                            if (jfStopped && !portOccupied) {
-                                Log.i(TAG, "[ServiceManager] Confirmed termination for Jellyfin. Proceeding with restart.")
-                                break
-                            }
-                        } else if (!isProcAlive && !portOccupied) {
-                            Log.i(TAG, "[ServiceManager] Confirmed termination for ${ms.displayName}. Proceeding with restart.")
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+                    var stopped = false
+                    while (android.os.SystemClock.elapsedRealtime() < deadline && restartRequests[id] === request) {
+                        val idle = if (ms.manifest.isCore) {
+                            JellyfinController.getInstance().state == JellyfinController.State.STOPPED
+                        } else {
+                            id !in pendingStops && activeProcesses[id]?.isAlive != true
+                        }
+                        if (idle && !isPortOccupied(ms.manifest.defaultPort)) {
+                            stopped = true
                             break
                         }
                         try {
@@ -1074,15 +1134,18 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                             break
                         }
                     }
-                    val remaining = activeProcesses[id]
-                    if (remaining != null) {
-                        Log.w(TAG, "[ServiceManager] Process for ${ms.displayName} did not terminate cleanly within deadline. Destroying forcibly.")
-                        remaining.destroyForcibly()
-                        activeProcesses.remove(id)
+                    mainHandler.post {
+                        when {
+                            !restartRequests.remove(id, request) ->
+                                callback?.onResult(ServiceLifecycleResult.Skipped(id, "Restart superseded"))
+                            !stopped ->
+                                callback?.onResult(ServiceLifecycleResult.Failure(id, "Shutdown timed out", null))
+                            else -> startService(id, ctx, callback)
+                        }
                     }
-                    startService(id, ctx, callback)
                 }
             } catch (rex: RejectedExecutionException) {
+                restartRequests.remove(id, request)
                 Log.e(TAG, "[ServiceManager] Lifecycle executor rejected restart wait for $id", rex)
                 callback?.onResult(ServiceLifecycleResult.Failure(id, "Lifecycle executor rejected restart wait task", rex))
             }
@@ -1094,12 +1157,13 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     // ── Exit supervision and crash recovery ──────────────────────────────────────────────────────────────
 
     fun superviseProcessExit(id: String, process: Process, ctx: Context?) {
-        processExitSupervisor.supervise(id, process) { exitCode -> onProcessExited(id, exitCode, ctx) }
+        processExitSupervisor.supervise(id, process) { exitCode ->
+            // A stop worker may already own this exit, or a replacement may be running.
+            if (activeProcesses.remove(id, process)) onProcessExited(id, exitCode, ctx)
+        }
     }
 
     private fun onProcessExited(id: String, exitCode: Int, ctx: Context?) {
-        activeProcesses.remove(id)
-        processExitSupervisor.unregister(id)
         val ms = services[id] ?: return
         ms.appendLog("Process exited with code: $exitCode")
         Log.i(TAG, "[ServiceManager] ${ms.displayName} process exited with code $exitCode")
@@ -1165,6 +1229,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     }
 
     fun shutdown() {
+        batchHandler.removeCallbacksAndMessages(null)
+        queuedStarts.clear()
         serviceExecutor.shutdown()
         processLogExecutor.shutdown()
         processExitSupervisor.shutdown()
@@ -1335,69 +1401,46 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     // ── Start all / stop all ────────────────────────────────────────────────────────────────────────────
 
-    /** Starts every installed service in dependency order: Jellyfin, Transmission, Prowlarr, Radarr, Sonarr. */
     fun startAllServices() {
-        serviceExecutor.execute {
-            ensureForegroundServiceActive()
-            for (id in listOf("jellyfin") + companionIds()) {
-                val svc = services[id]
-                if (svc != null && svc.isEnabled && !svc.isBlocked && svc.isInstalled && !svc.isRunning) {
-                    recordServiceActive(id, true)
-                    startService(id)
-                    // brief pause so the socket binds before dependents start
-                    try { Thread.sleep(2000) } catch (_: InterruptedException) {}
-                }
-            }
-            try { Thread.sleep(3000) } catch (_: InterruptedException) {}
-            autoWireStack(null, null)
-        }
+        startService("jellyfin")
+        if (isMediaStackEnabled()) startCompanionServices()
     }
 
-    /** Stops all non-core services; Transmission first, with a clean RPC session close to flush its .resume files. */
+    /** Enqueue the actual stops now, so an immediately following restart can observe them. */
     fun stopAllServices() {
+        restartRequests.clear()
         clearPersistedActiveServices()
-        serviceExecutor.execute {
-            if (services["transmission"] != null) {
-                stopService("transmission")
-                try { Thread.sleep(500) } catch (_: InterruptedException) {}
-            }
-            for (svc in services.values) {
-                if (!svc.manifest.isCore && !"transmission".equals(svc.id, ignoreCase = true)) stopService(svc.id)
-            }
-        }
+        stopCompanionServices()
     }
 
-    /** Starts only the companion services (Radarr, Sonarr, Prowlarr, Transmission), never Jellyfin. */
+    /** Stagger launches without occupying a lifecycle worker that may be needed to stop a process. */
     fun startCompanionServices() {
-        serviceExecutor.execute {
-            ensureForegroundServiceActive()
-            for (id in companionIds()) {
-                val svc = services[id]
-                if (svc != null && svc.isEnabled && !svc.isBlocked && svc.isInstalled && !svc.isRunning) {
-                    recordServiceActive(id, true)
-                    startService(id)
-                    try { Thread.sleep(1500) } catch (_: InterruptedException) {}
+        batchHandler.removeCallbacksAndMessages(null)
+        queuedStarts.clear()
+        var delay = 0L
+        for (id in companionIds()) {
+            val svc = services[id] ?: continue
+            if (!svc.isEnabled || svc.isBlocked || !svc.isInstalled || svc.isRunning || svc.isStarting) continue
+            val launch = object : Runnable {
+                override fun run() {
+                    if (!queuedStarts.remove(id, this) || !isMediaStackEnabled()) return
+                    if (svc.isEnabled && !svc.isBlocked && svc.isInstalled && !svc.isRunning && !svc.isStarting) {
+                        startService(id)
+                    }
                 }
             }
-            try { Thread.sleep(2500) } catch (_: InterruptedException) {}
-            autoWireStack(null, null)
+            queuedStarts[id] = launch
+            batchHandler.postDelayed(launch, delay)
+            delay += 1500L
         }
+        batchHandler.postDelayed({ scheduleAutoWireDebounced(0) }, delay + 2500L)
     }
 
-    /** Stops only the companion services, never Jellyfin. */
     fun stopCompanionServices() {
-        for (cid in arrayOf("transmission", "prowlarr", "radarr", "sonarr")) recordServiceActive(cid, false)
-        serviceExecutor.execute {
-            if (services["transmission"] != null) {
-                stopService("transmission")
-                try { Thread.sleep(500) } catch (_: InterruptedException) {}
-            }
-            for (svc in services.values) {
-                if (!svc.manifest.isCore && !"jellyfin".equals(svc.id, ignoreCase = true) && !"transmission".equals(svc.id, ignoreCase = true)) {
-                    stopService(svc.id)
-                }
-            }
-        }
+        batchHandler.removeCallbacksAndMessages(null)
+        queuedStarts.clear()
+        // Transmission first so its graceful shutdown can flush the .resume files.
+        for (id in companionIds()) stopService(id)
     }
 
     /** Restores only the given services in dependency order after an OS kill; never starts one that was not active. */
