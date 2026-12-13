@@ -302,17 +302,17 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
             val chosen = selected.filter { it in shownIds }
             if (!selecting) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton(tr("Pause all"), a.pauseAll, Modifier.weight(1f), icon = R.drawable.ic_pause, compact = true)
-                    PillButton(tr("Start all"), a.resumeAll, Modifier.weight(1f), icon = R.drawable.ic_play, compact = true)
-                    PillButton(tr("Select"), { selecting = true }, Modifier.weight(1f), style = PillStyle.OUTLINE, compact = true)
+                    RoundIconButton(R.drawable.ic_pause, tr("Pause all"), a.pauseAll, selected = true)
+                    RoundIconButton(R.drawable.ic_play, tr("Start all"), a.resumeAll, selected = true)
+                    RoundIconButton(R.drawable.ic_check_all, tr("Select"), { selecting = true }, selected = true)
                 }
             } else {
                 Caption(tr("Selected") + ": " + ltr("${chosen.size} / ${shownIds.size}"))
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val all = chosen.size == shownIds.size
-                    PillButton(tr(if (all) "Clear" else "Select all"), { selected = if (all) emptySet() else shownIds.toSet() },
-                        Modifier.weight(1f), style = PillStyle.OUTLINE, compact = true)
+                    RoundIconButton(R.drawable.ic_check_all, tr(if (all) "Clear" else "Select all"),
+                        { selected = if (all) emptySet() else shownIds.toSet() }, selected = true)
                     PillButton(tr("Pause"), { a.pauseIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f),
                         enabled = chosen.isNotEmpty(), compact = true)
                     PillButton(tr("Start"), { a.resumeIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f),

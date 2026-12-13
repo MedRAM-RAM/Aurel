@@ -1,4 +1,5 @@
-What's new in 5.0.12
+What's new in 5.0.13
 
-- Send suggestions and problem reports with device information from Settings.
-- Open Android installation permission settings from the update bar and resume installation after permission is granted.
+- Show a compact statistics card when downloads are displayed on the home screen.
+- Refresh download center controls with round buttons in your theme colors.
+- Show stable update notifications and expire them after one day.

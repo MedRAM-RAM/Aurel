@@ -292,7 +292,7 @@ internal fun stateText(state: Int): String = tr(
 @Composable
 internal fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        PerformanceCard(s)
+        if (s.downloads != null) CompactPerformanceCard(s) else PerformanceCard(s)
         s.downloads?.let { d ->
             Spacer(Modifier.height(10.dp))
             DownloadsBar(d, host::openDownloads)
@@ -343,6 +343,25 @@ internal fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
 private fun ltr(value: String) = "\u2066$value\u2069"
 
 private val Mono = FontFamily.Monospace
+
+@Composable
+private fun CompactPerformanceCard(s: HomeDashboard.Snapshot) {
+    val p = s.perf
+    val memory = if (p.memTotal > 0) "${(p.memUsed * 100 / p.memTotal)}%" else "—"
+    JxCard(Modifier.fillMaxWidth(), padding = 12.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Metric(tr("CPU"), if (p.cpuPercent >= 0) "${p.cpuPercent}%" else "—", Jx.accent, Modifier.weight(1f))
+            Metric(tr("Memory"), memory, Jx.text, Modifier.weight(1f))
+            Metric(tr("Battery temperature"), p.tempC?.let { "${it.toInt()}°C" } ?: "—", Jx.text, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Metric("↓ " + tr("Download"), shortRate(p.rxRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
+            Metric("↑ " + tr("Upload"), shortRate(p.txRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
+            Metric(tr("Storage"), if (s.storageTotal > 0) ltr(Fmt.bytes(s.storageUsed) + " / " + Fmt.bytes(s.storageTotal)) else "—", Jx.text, Modifier.weight(1f), valueSize = 12.sp)
+        }
+    }
+}
 
 /** Load of the phone at a glance: CPU, memory, temperature, network, a CPU trace and the storage bar. */
 @Composable

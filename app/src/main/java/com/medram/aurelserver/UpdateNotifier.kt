@@ -161,16 +161,17 @@ object UpdateNotifier {
             val sel = pick(ctx, r)
             if (um.isNetworkAllowedForAuto(ctx)) {
                 if (sel.found() && sel.code > cur && sel.apkUrl.isNotEmpty() && !um.isReadyToInstall(sel.code)) {
-                    if (um.downloadBlocking(ctx, sel.code, sel.name, sel.apkUrl, sel.shaUrl)) {
+                    if (um.downloadBlocking(ctx, sel.code, sel.name, sel.apkUrl, sel.shaUrl) && sel.code == r.stable.code) {
                         notifyUser(ctx, 7403, "Update downloaded", "v${sel.name} is ready - tap to install", null)
                     }
                 }
             }
-            if (sel.found() && sel.code > cur && p(ctx).getInt("notified_stable", 0) < sel.code) {
-                val big = Notification.BigTextStyle().bigText("v${sel.name}\n${sel.notes}")
-                if (notifyUser(ctx, 7401, "Aurel Server update available", "v${sel.name} - tap to see what's new and install", big)) {
-                    p(ctx).edit().putInt("notified_stable", sel.code).apply()
-                    NotificationCenter.post(ctx, NotificationCenter.UPDATE, "Update available", "v${sel.name}")
+            val stable = r.stable
+            if (stable.found() && stable.code > cur && p(ctx).getInt("notified_stable", 0) < stable.code) {
+                val big = Notification.BigTextStyle().bigText("v${stable.name}\n${stable.notes}")
+                if (notifyUser(ctx, 7401, "Aurel Server update available", "v${stable.name} - tap to see what's new and install", big)) {
+                    p(ctx).edit().putInt("notified_stable", stable.code).apply()
+                    NotificationCenter.post(ctx, NotificationCenter.UPDATE, "Update available", "v${stable.name}")
                 }
             }
         } catch (_: Throwable) {
@@ -196,6 +197,7 @@ object UpdateNotifier {
                     .setContentText(text)
                     .setContentIntent(pi)
                     .setAutoCancel(true)
+                    .setTimeoutAfter(86_400_000L)
                 if (style != null) b.setStyle(style)
                 nm.notify(id, b.build())
                 true
