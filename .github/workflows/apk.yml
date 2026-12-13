@@ -26,8 +26,8 @@ jobs:
     timeout-minutes: 45
     env:
       REQUIRE_RELEASE_SIGNING: 'true'
-      JELLYARR_VERSION_CODE: '120007'
-      JELLYARR_VERSION_NAME: '5.0.7'
+      JELLYARR_VERSION_CODE: '120008'
+      JELLYARR_VERSION_NAME: '5.0.8'
 
     steps:
       - name: Checkout
@@ -122,6 +122,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           for APK in app/build/outputs/apk/release/*.apk; do
             echo "== $APK"
+            python3 tools/check_apk_compat.py "$APK"
             "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Verifies|SHA-256'
             BADGING=$("$BT/aapt2" dump badging "$APK")
             echo "$BADGING" | grep -E '^package|native-code'

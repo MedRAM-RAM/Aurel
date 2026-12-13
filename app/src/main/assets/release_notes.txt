@@ -1,13 +1,7 @@
-What's new in 5.0.7
+What's new in 5.0.8
 
-- Home now shows CPU history, memory, battery temperature, upload and download rates, and the active service count. Tiles adapt to narrow screens and larger text.
-- Restart waits for shutdown. Stop cancels queued launches. Stopping Jellyfin from its tile leaves companion services running.
-- Android recovery respects the previous service selection and automatic startup settings. Fixed notification and quick tile compatibility on Android 7.
-- Fixed repeated dashboard polling and released its worker when the screen closes.
+- Fixed a crash on opening 5.0.7 while initializing the media services. Install this update over the previous beta without uninstalling or clearing data.
 
-الجديد في النسخة التجريبية 5.0.7
+الجديد في النسخة التجريبية 5.0.8
 
-- تعرض لوحة التحكم استهلاك المعالج والذاكرة وحرارة البطارية وسرعتي الرفع والتنزيل وعدد الخدمات النشطة. تتكيف البطاقات مع الشاشات الصغيرة والخط الكبير.
-- تنتظر إعادة التشغيل اكتمال الإيقاف، ويلغي الإيقاف طلبات التشغيل المعلّقة. إيقاف Jellyfin من بطاقته يُبقي الخدمات الأخرى قيد التشغيل.
-- تراعي الاستعادة بعد إنهاء أندرويد للتطبيق الخدمات التي كانت نشطة وإعدادات التشغيل التلقائي. أُصلح توافق الإشعارات والإعدادات السريعة مع أندرويد 7.
-- أُزيل تكرار تحديث لوحة التحكم وتتوقف مهامها عند إغلاق الشاشة.
+- إصلاح انهيار التطبيق عند فتح النسخة 5.0.7 أثناء تهيئة خدمات الوسائط. ثبّت التحديث فوق النسخة السابقة دون إلغاء تثبيتها أو مسح البيانات.

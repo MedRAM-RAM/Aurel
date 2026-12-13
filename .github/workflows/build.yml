@@ -78,6 +78,7 @@ jobs:
               fi
               apk=${files[0]}
               unzip -tq "$apk"
+              python3 tools/check_apk_compat.py "$apk"
               printf '| %s | `%s` | %s bytes | `%s` |\n' "$type" "$(basename "$apk")" "$(stat -c%s "$apk")" "$(sha256sum "$apk" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
             done
           done
