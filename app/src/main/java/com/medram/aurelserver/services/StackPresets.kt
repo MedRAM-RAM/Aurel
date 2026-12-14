@@ -53,12 +53,14 @@ class StackPresets private constructor() {
         @JvmField var sonarr: Boolean = true
         @JvmField var sizeLimits: Boolean = true
         @JvmField var upgrades: Boolean = true
+        val customResolutions: MutableSet<String> = mutableSetOf("720p", "1080p")
         val customSizes: MutableMap<String, DoubleArray> = HashMap()
 
         fun encode(): String = JSONObject().apply {
             put("indexers", JSONArray(indexerIds.toList()))
             put("profiles", JSONArray(profileIds.toList()))
             put("filters", JSONArray(filterKeys.toList()))
+            put("customResolutions", JSONArray(customResolutions.toList()))
             put("radarr", radarr); put("sonarr", sonarr); put("sizes", sizeLimits); put("upgrades", upgrades)
             put("custom", JSONObject().apply { customSizes.forEach { (k, v) -> put(k, JSONArray(v.toList())) } })
         }.toString()
@@ -71,6 +73,7 @@ class StackPresets private constructor() {
                 for (i in 0 until a.length()) target.add(a.getString(i))
             }
             read("indexers", indexerIds); read("profiles", profileIds); read("filters", filterKeys)
+            if (o.has("customResolutions")) read("customResolutions", customResolutions)
             radarr = o.getBoolean("radarr"); sonarr = o.getBoolean("sonarr")
             sizeLimits = o.getBoolean("sizes"); upgrades = o.optBoolean("upgrades", true)
             customSizes.clear()
@@ -290,7 +293,18 @@ class StackPresets private constructor() {
             return false
         }
 
-        val chosen = profiles.filter { sel.profileIds.contains(it.id) }
+        val chosen = profiles.filter { sel.profileIds.contains(it.id) }.toMutableList()
+        if (sel.profileIds.contains("custom")) {
+            require(sel.customResolutions.isNotEmpty()) { "Choose at least one resolution." }
+            val custom = Profile().apply {
+                id = "custom"; name = "Custom"
+                for (res in RESOLUTIONS) if (sel.customResolutions.contains(res)) {
+                    qualities.addAll(listOf("WEBDL-$res", "WEBRip-$res", "HDTV-$res", "Bluray-$res"))
+                }
+                cutoff = "Bluray-" + RESOLUTIONS.last { sel.customResolutions.contains(it) }
+            }
+            chosen.add(custom)
+        }
 
         // 1. custom formats: the smart filters the user picked
         val formatIds = HashMap<String, Int>()
@@ -343,14 +357,14 @@ class StackPresets private constructor() {
                     val lower = qn.lowercase(Locale.ROOT)
                     if (lower.contains("remux") || lower.contains("raw") || lower.contains("br-disk")) continue
                     val res = resolutionOf(qn)
-                    val s = sel.customSizes["$app/$res"] ?: sizeFor(app, res) ?: continue
+                    val s = (if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res) ?: continue
                     d.put("minSize", round2(s[0] / minutes))
                     d.put("preferredSize", round2(s[1] / minutes))
                     d.put("maxSize", round2(s[2] / minutes))
                     arr.updateDef(d)
                     changed++
                 }
-                val sum = RESOLUTIONS.mapNotNull { res -> (sel.customSizes["$app/$res"] ?: sizeFor(app, res))?.let { "$res ${human(it[0])}–${human(it[2])}" } }.joinToString(", ")
+                val sum = RESOLUTIONS.mapNotNull { res -> ((if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res))?.let { "$res ${human(it[0])}–${human(it[2])}" } }.joinToString(", ")
                 log.line("  ✔ Size limits set for $changed qualities ($sum" + (if (app == "radarr") " for a ${minutes.toInt()} min movie)" else " for a ${minutes.toInt()} min episode)"))
             } catch (t: Throwable) {
                 ok = false

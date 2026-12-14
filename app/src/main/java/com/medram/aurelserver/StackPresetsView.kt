@@ -42,7 +42,9 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         if (result.profileIds.isNotEmpty() && !result.radarr && !result.sonarr) {
             throw IllegalArgumentException("Select Radarr or Sonarr for quality profiles.")
         }
-        if (result.sizeLimits && result.profileIds.isNotEmpty()) {
+        if (result.profileIds.contains("custom") && result.customResolutions.isEmpty())
+            throw IllegalArgumentException("Choose at least one resolution.")
+        if (result.sizeLimits && result.profileIds.contains("custom")) {
             for ((key, fields) in sizeInputs) {
                 val values = fields.map { it.text.toString().toDoubleOrNull() ?: Double.NaN }.toDoubleArray()
                 if (!StackPresets.validSizes(values)) {
@@ -80,9 +82,26 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         section("QUALITY PROFILES", "Tap a card to choose. You can pick more than one.")
         for (p in presets.profiles) root.addView(profileCard(p))
 
-        section("SIZE PER DOWNLOAD", "Estimated sizes, not fixed file caps. Longer videos allow larger files. Values below are in MB.")
-        root.addView(UiKit.caption(ctx, if (saved != null) "Last successful selection — live service settings may differ." else "Suggested settings — not yet applied."))
-        root.addView(sizeEditor())
+        val custom = StackPresets.Profile().apply { id = "custom"; name = "Custom"; summary = "Choose resolutions and adjust download sizes." }
+        val details = UiKit.column(ctx)
+        val customCard = profileCard(custom) { details.visibility = if (sel.profileIds.contains("custom")) View.VISIBLE else View.GONE }
+        root.addView(customCard)
+        details.setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+        details.background = UiKit.shape(ctx, AppTheme.card(), AppTheme.outline(), UiKit.R_INNER)
+        details.addView(UiKit.caption(ctx, "Choose resolutions for the custom profile."))
+        for (res in StackPresets.RESOLUTIONS) {
+            val checkbox = CheckBox(ctx).apply {
+                text = label(res); setTextColor(AppTheme.text()); minHeight = dp(48f)
+                isChecked = sel.customResolutions.contains(res)
+                setOnCheckedChangeListener { _, checked -> if (checked) sel.customResolutions.add(res) else sel.customResolutions.remove(res) }
+            }
+            details.addView(checkbox)
+        }
+        details.addView(UiKit.caption(ctx, "Estimated sizes, not fixed file caps. Longer videos allow larger files. Values below are in MB."))
+        details.addView(UiKit.caption(ctx, if (saved != null) "Last successful selection — live service settings may differ." else "Suggested settings — not yet applied."))
+        details.addView(sizeEditor())
+        details.visibility = if (sel.profileIds.contains("custom")) View.VISIBLE else View.GONE
+        root.addView(details)
 
         section("INDEXERS", "Each one is tested when it is added; a site that fails is skipped. Cloudflare-protected sites use the built-in solver.")
         root.addView(indexerFilters())
@@ -114,7 +133,7 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
 
     // ---- profiles
 
-    private fun profileCard(p: StackPresets.Profile): View {
+    private fun profileCard(p: StackPresets.Profile, onChange: () -> Unit = {}): View {
         val card = UiKit.column(ctx)
         card.setPadding(dp(14f), dp(12f), dp(14f), dp(12f))
         card.layoutParams = LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8f) }
@@ -147,6 +166,7 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         card.setOnClickListener {
             if (!sel.profileIds.remove(p.id)) sel.profileIds.add(p.id)
             refresh()
+            onChange()
             pulse(card)
             updateSummary()
         }
@@ -190,11 +210,12 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
                         contentDescription = I18n.tr(if (app == "radarr") "Movie" else "Episode") + " " + label(res) + " " + I18n.tr(title)
                     }
                     column.addView(input)
-                    row.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
+                    row.addView(column, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4f) })
                     input
                 }
                 sizeInputs[key] = fields
                 box.addView(row)
+                row.setPadding(0, 0, 0, dp(12f))
             }
         }
         val reset = UiKit.text(ctx, I18n.tr("Restore default sizes"), 14f, AppTheme.accent(), UiKit.MEDIUM)
