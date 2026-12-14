@@ -1,6 +1,5 @@
-What's new in 5.0.14
+What's new in 5.0.15-beta.1
 
-- Customize quality profiles and download size limits for movies and episodes.
-- Choose separate quality profiles for movies and series added from Discover, and view profiles used in your library.
-- Control automatic quality upgrades and restore the last successfully applied preset selection.
-- See clearer guidance about size estimates, shared limits, and service connection issues.
+- Choose download quality and size for movies and TV shows from the Media tab.
+- Get a device-based quality suggestion using the display and available media storage.
+- Apply the chosen quality to Radarr and Sonarr and their existing titles.
