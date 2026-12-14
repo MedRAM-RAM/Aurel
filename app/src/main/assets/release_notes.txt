@@ -1,5 +1,4 @@
-What's new in 5.0.13
+What's new in 5.0.14-beta.4
 
-- Show a compact statistics card when downloads are displayed on the home screen.
-- Refresh download center controls with round buttons in your theme colors.
-- Show stable update notifications and expire them after one day.
+- Keep quality profiles available when library counts cannot be loaded.
+- Show clearer service connection errors and retry loading profiles.

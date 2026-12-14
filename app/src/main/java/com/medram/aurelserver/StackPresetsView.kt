@@ -3,6 +3,8 @@ package com.medram.aurelserver
 import android.content.Context
 import android.view.Gravity
 import android.view.View
+import android.text.InputType
+import android.widget.EditText
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -26,13 +28,35 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
 
     private class IndexerRow(val ix: StackPresets.Indexer, val row: View, val cb: CheckBox)
 
+    private val sizeInputs = LinkedHashMap<String, List<EditText>>()
+
     init {
         build()
     }
 
     fun view(): View = root
 
-    fun selection(): StackPresets.Selection = sel
+
+    fun selection(): StackPresets.Selection {
+        val result = StackPresets.Selection().also { it.restore(sel.encode()) }
+        if (result.profileIds.isNotEmpty() && !result.radarr && !result.sonarr) {
+            throw IllegalArgumentException("Select Radarr or Sonarr for quality profiles.")
+        }
+        if (result.profileIds.contains("custom") && result.customResolutions.isEmpty())
+            throw IllegalArgumentException("Choose at least one resolution.")
+        if (result.sizeLimits && result.profileIds.contains("custom")) {
+            for ((key, fields) in sizeInputs) {
+                val values = fields.map { it.text.toString().toDoubleOrNull() ?: Double.NaN }.toDoubleArray()
+                if (!StackPresets.validSizes(values)) {
+                    fields.last().error = I18n.tr("Use valid MB values: minimum ≤ preferred ≤ maximum, maximum > 0.")
+                    fields.last().requestFocus()
+                    throw IllegalArgumentException("Use valid MB values: minimum ≤ preferred ≤ maximum, maximum > 0.")
+                }
+                result.customSizes[key] = values
+            }
+        }
+        return result
+    }
 
     private fun dp(v: Float): Int = UiKit.dp(ctx, v)
 
@@ -43,20 +67,41 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         for (i in presets.indexers) if (i.recommended) sel.indexerIds.add(i.id)
         for (f in presets.formats) if (f.defaultOn) sel.filterKeys.add(f.key)
 
+        val saved = StackPresets.lastSelection(ctx)
+        if (saved != null) try { sel.restore(saved) } catch (_: Exception) { /* retain defaults if unreadable */ }
+
         summary = UiKit.text(ctx, "", 13f, AppTheme.onAccentContainer(), UiKit.MEDIUM)
         summary.setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
         summary.background = UiKit.shape(ctx, AppTheme.accentContainer(), 0, UiKit.R_INNER)
         root.addView(summary)
 
-        val intro = UiKit.caption(ctx, "Nothing you created yourself is changed. Applying again only updates what Aurel Server created.")
+        val intro = UiKit.caption(ctx, "Size limits affect ALL quality profiles in the selected services, including your own. Creating a profile does not assign it to existing movies or series.")
         intro.setPadding(dp(2f), dp(8f), dp(2f), 0)
         root.addView(intro)
 
         section("QUALITY PROFILES", "Tap a card to choose. You can pick more than one.")
         for (p in presets.profiles) root.addView(profileCard(p))
 
-        section("SIZE PER DOWNLOAD", null)
-        root.addView(sizeTable())
+        val custom = StackPresets.Profile().apply { id = "custom"; name = "Custom"; summary = "Choose resolutions and adjust download sizes." }
+        val details = UiKit.column(ctx)
+        val customCard = profileCard(custom) { details.visibility = if (sel.profileIds.contains("custom")) View.VISIBLE else View.GONE }
+        root.addView(customCard)
+        details.setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+        details.background = UiKit.shape(ctx, AppTheme.card(), AppTheme.outline(), UiKit.R_INNER)
+        details.addView(UiKit.caption(ctx, "Choose resolutions for the custom profile."))
+        for (res in StackPresets.RESOLUTIONS) {
+            val checkbox = CheckBox(ctx).apply {
+                text = label(res); setTextColor(AppTheme.text()); minHeight = dp(48f)
+                isChecked = sel.customResolutions.contains(res)
+                setOnCheckedChangeListener { _, checked -> if (checked) sel.customResolutions.add(res) else sel.customResolutions.remove(res) }
+            }
+            details.addView(checkbox)
+        }
+        details.addView(UiKit.caption(ctx, "Estimated sizes, not fixed file caps. Longer videos allow larger files. Values below are in MB."))
+        details.addView(UiKit.caption(ctx, if (saved != null) "Last successful selection — live service settings may differ." else "Suggested settings — not yet applied."))
+        details.addView(sizeEditor())
+        details.visibility = if (sel.profileIds.contains("custom")) View.VISIBLE else View.GONE
+        root.addView(details)
 
         section("INDEXERS", "Each one is tested when it is added; a site that fails is skipped. Cloudflare-protected sites use the built-in solver.")
         root.addView(indexerFilters())
@@ -66,6 +111,8 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         optionRow("Apply to Radarr", "Movies", sel.radarr) { sel.radarr = it }
         optionRow("Apply to Sonarr", "TV shows", sel.sonarr) { sel.sonarr = it }
         optionRow("Set download size limits", "The sizes in the table above, for every quality of that resolution.", sel.sizeLimits) { sel.sizeLimits = it }
+
+        optionRow("Allow quality upgrades", "Download a better version later, up to the profile cutoff. This uses extra data and storage.", sel.upgrades) { sel.upgrades = it }
 
         section("SMART FILTERS", "Rules applied to every chosen profile. Block = never downloaded; +N = preferred when several releases match.")
         for (f in presets.formats) filterRow(f)
@@ -86,7 +133,7 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
 
     // ---- profiles
 
-    private fun profileCard(p: StackPresets.Profile): View {
+    private fun profileCard(p: StackPresets.Profile, onChange: () -> Unit = {}): View {
         val card = UiKit.column(ctx)
         card.setPadding(dp(14f), dp(12f), dp(14f), dp(12f))
         card.layoutParams = LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8f) }
@@ -104,25 +151,6 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
             card.addView(s)
         }
 
-        // Which resolutions this profile downloads, with the size range for a movie and an episode.
-        val res = LinkedHashSet<String>()
-        for (q in p.qualities) {
-            val r = StackPresets.resolutionOf(q)
-            if (r.isNotEmpty()) res.add(r)
-        }
-        for (r in res) {
-            val line = UiKit.row(ctx)
-            line.gravity = Gravity.CENTER_VERTICAL
-            line.setPadding(0, dp(3f), 0, dp(3f))
-            val tag = UiKit.text(ctx, label(r), 11.5f, AppTheme.text(), UiKit.BOLD)
-            tag.setPadding(dp(8f), dp(2f), dp(8f), dp(2f))
-            tag.background = UiKit.shape(ctx, AppTheme.inner(), AppTheme.outline(), UiKit.R_PILL)
-            line.addView(tag)
-            val v = UiKit.text(ctx, sizeLine(r), 12f, AppTheme.textSecondary(), null)
-            line.addView(v, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(8f) })
-            card.addView(line)
-        }
-
         val refresh = {
             val on = sel.profileIds.contains(p.id)
             card.background = UiKit.shape(
@@ -138,6 +166,7 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         card.setOnClickListener {
             if (!sel.profileIds.remove(p.id)) sel.profileIds.add(p.id)
             refresh()
+            onChange()
             pulse(card)
             updateSummary()
         }
@@ -160,6 +189,47 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
     }
 
     private fun range(s: DoubleArray): String = StackPresets.human(s[0]) + " – " + StackPresets.human(s[2]) + " (≈" + StackPresets.human(s[1]) + ")"
+
+    private fun sizeEditor(): View {
+        val box = UiKit.column(ctx)
+        for (app in listOf("radarr", "sonarr")) {
+            val minutes = presets.runtime[app] ?: 60
+            box.addView(UiKit.caption(ctx, I18n.tr(if (app == "radarr") "Movie" else "Episode") + " · $minutes " + I18n.tr("minutes")))
+            for (res in StackPresets.RESOLUTIONS) {
+                val defaults = presets.sizeFor(app, res) ?: continue
+                val key = "$app/$res"
+                val values = sel.customSizes[key] ?: defaults
+                box.addView(UiKit.caption(ctx, label(res)))
+                val row = UiKit.row(ctx)
+                val fields = listOf("Minimum MB", "Preferred MB", "Maximum MB").mapIndexed { i, title ->
+                    val column = UiKit.column(ctx)
+                    column.addView(UiKit.caption(ctx, title))
+                    val input = UiKit.input(ctx, I18n.tr(title)).apply {
+                        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        setText(values[i].toString()); minHeight = dp(48f)
+                        contentDescription = I18n.tr(if (app == "radarr") "Movie" else "Episode") + " " + label(res) + " " + I18n.tr(title)
+                    }
+                    column.addView(input)
+                    row.addView(column, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4f) })
+                    input
+                }
+                sizeInputs[key] = fields
+                box.addView(row)
+                row.setPadding(0, 0, 0, dp(12f))
+            }
+        }
+        val reset = UiKit.text(ctx, I18n.tr("Restore default sizes"), 14f, AppTheme.accent(), UiKit.MEDIUM)
+        reset.minHeight = dp(48f)
+        reset.gravity = Gravity.CENTER
+        reset.setOnClickListener {
+            sizeInputs.forEach { (key, fields) ->
+                val parts = key.split("/")
+                presets.sizeFor(parts[0], parts[1])?.let { v -> fields.forEachIndexed { i, f -> f.setText(v[i].toString()); f.error = null } }
+            }
+        }
+        box.addView(reset)
+        return box
+    }
 
     /** Resolution × (movie, episode) table: min – max and the preferred size. */
     private fun sizeTable(): View {

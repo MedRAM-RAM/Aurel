@@ -11,7 +11,7 @@ import java.util.Locale
  * custom formats. The catalogue lives in `assets/stack_presets.json`; a file named `stack_presets.json` in the app's
  * files directory replaces it (so it can be updated without a new release).
  *
- * Nothing the user created is touched: everything this class creates is named "<prefix> ..." and re-applying
+ * Size definitions are shared by all profiles. Profiles this class creates are named "<prefix> ..." and re-applying
  * updates those items in place instead of duplicating them.
  */
 class StackPresets private constructor() {
@@ -52,6 +52,39 @@ class StackPresets private constructor() {
         @JvmField var radarr: Boolean = true
         @JvmField var sonarr: Boolean = true
         @JvmField var sizeLimits: Boolean = true
+        @JvmField var upgrades: Boolean = true
+        val customResolutions: MutableSet<String> = mutableSetOf("720p", "1080p")
+        val customSizes: MutableMap<String, DoubleArray> = HashMap()
+
+        fun encode(): String = JSONObject().apply {
+            put("indexers", JSONArray(indexerIds.toList()))
+            put("profiles", JSONArray(profileIds.toList()))
+            put("filters", JSONArray(filterKeys.toList()))
+            put("customResolutions", JSONArray(customResolutions.toList()))
+            put("radarr", radarr); put("sonarr", sonarr); put("sizes", sizeLimits); put("upgrades", upgrades)
+            put("custom", JSONObject().apply { customSizes.forEach { (k, v) -> put(k, JSONArray(v.toList())) } })
+        }.toString()
+
+        fun restore(raw: String) {
+            val o = JSONObject(raw)
+            fun read(key: String, target: MutableSet<String>) {
+                target.clear()
+                val a = o.getJSONArray(key)
+                for (i in 0 until a.length()) target.add(a.getString(i))
+            }
+            read("indexers", indexerIds); read("profiles", profileIds); read("filters", filterKeys)
+            if (o.has("customResolutions")) read("customResolutions", customResolutions)
+            radarr = o.getBoolean("radarr"); sonarr = o.getBoolean("sonarr")
+            sizeLimits = o.getBoolean("sizes"); upgrades = o.optBoolean("upgrades", true)
+            customSizes.clear()
+            val custom = o.optJSONObject("custom") ?: JSONObject()
+            for (k in custom.keys()) {
+                val a = custom.getJSONArray(k)
+                val v = DoubleArray(3) { a.getDouble(it) }
+                require(validSizes(v)) { "Invalid size limits" }
+                customSizes[k] = v
+            }
+        }
 
         /** Keys of the smart filters (custom formats) to create and score. */
         @JvmField val filterKeys: MutableSet<String> = HashSet()
@@ -82,6 +115,7 @@ class StackPresets private constructor() {
 
     /** Blocking: run it on a worker thread. Progress goes to [log]. Returns true when nothing failed. */
     fun apply(ctx: Context, sel: Selection, log: Log): Boolean {
+        require(sel.customSizes.values.all { validSizes(it) }) { "Invalid size limits" }
         var ok = true
         if (sel.indexerIds.isNotEmpty()) ok = applyIndexers(ctx, sel, log) && ok
         if (sel.profileIds.isNotEmpty()) {
@@ -90,6 +124,7 @@ class StackPresets private constructor() {
             if (sel.sonarr) { val r = applyQuality(sonarrAdapter(ctx), "sonarr", sel, log); ok = ok && r; any = any || r }
             if (any) markApplied(ctx)
         }
+        if (ok) ctx.getSharedPreferences(PREFS, 0).edit().putString("last_selection", sel.encode()).apply()
         return ok
     }
 
@@ -258,7 +293,18 @@ class StackPresets private constructor() {
             return false
         }
 
-        val chosen = profiles.filter { sel.profileIds.contains(it.id) }
+        val chosen = profiles.filter { sel.profileIds.contains(it.id) }.toMutableList()
+        if (sel.profileIds.contains("custom")) {
+            require(sel.customResolutions.isNotEmpty()) { "Choose at least one resolution." }
+            val custom = Profile().apply {
+                id = "custom"; name = "Custom"
+                for (res in RESOLUTIONS) if (sel.customResolutions.contains(res)) {
+                    qualities.addAll(listOf("WEBDL-$res", "WEBRip-$res", "HDTV-$res", "Bluray-$res"))
+                }
+                cutoff = "Bluray-" + RESOLUTIONS.last { sel.customResolutions.contains(it) }
+            }
+            chosen.add(custom)
+        }
 
         // 1. custom formats: the smart filters the user picked
         val formatIds = HashMap<String, Int>()
@@ -310,15 +356,16 @@ class StackPresets private constructor() {
                     val qn = d.optJSONObject("quality")?.optString("name") ?: ""
                     val lower = qn.lowercase(Locale.ROOT)
                     if (lower.contains("remux") || lower.contains("raw") || lower.contains("br-disk")) continue
-                    val s = sizeFor(app, resolutionOf(qn)) ?: continue
+                    val res = resolutionOf(qn)
+                    val s = (if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res) ?: continue
                     d.put("minSize", round2(s[0] / minutes))
                     d.put("preferredSize", round2(s[1] / minutes))
                     d.put("maxSize", round2(s[2] / minutes))
                     arr.updateDef(d)
                     changed++
                 }
-                val sum = sizes[app]?.entries?.joinToString(", ") { e -> "${e.key} ${human(e.value[0])}–${human(e.value[2])}" } ?: ""
-                log.line("  ✔ Size limits set for $changed qualities ($sum" + (if (app == "radarr") " per movie)" else " per episode)"))
+                val sum = RESOLUTIONS.mapNotNull { res -> ((if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res))?.let { "$res ${human(it[0])}–${human(it[2])}" } }.joinToString(", ")
+                log.line("  ✔ Size limits set for $changed qualities ($sum" + (if (app == "radarr") " for a ${minutes.toInt()} min movie)" else " for a ${minutes.toInt()} min episode)"))
             } catch (t: Throwable) {
                 ok = false
                 log.line("  ✖ Size limits: ${t.message}")
@@ -336,6 +383,7 @@ class StackPresets private constructor() {
             for (p in chosen) {
                 try {
                     val body = profileBody(arr.schema(), p, formatIds, scores)
+                    body.put("upgradeAllowed", sel.upgrades)
                     val name = fullName(p.name)
                     body.put("name", name)
                     val id = existing[name]
@@ -360,6 +408,11 @@ class StackPresets private constructor() {
     }
 
     companion object {
+        @JvmStatic fun validSizes(v: DoubleArray): Boolean = v.size == 3 &&
+            v.all { it.isFinite() && it >= 0 && it <= 1048576 } && v[2] > 0 && v[0] <= v[1] && v[1] <= v[2]
+
+        fun lastSelection(ctx: Context): String? = ctx.getSharedPreferences(PREFS, 0).getString("last_selection", null)
+
         const val OVERRIDE_FILE = "stack_presets.json"
         private const val PREFS = "stack_presets"
 
