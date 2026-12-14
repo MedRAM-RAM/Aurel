@@ -87,7 +87,7 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
     @Composable
     private fun Apply(presets: StackPresets, pv: StackPresetsView) {
         Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-            PillButton(tr(if (running) "Applying…" else "Apply presets"), { apply(presets, pv.selection()) },
+            PillButton(tr(if (running) "Applying…" else "Apply presets"), { try { apply(presets, pv.selection()) } catch (e: IllegalArgumentException) { kit.toast(I18n.tr(e.message ?: "Invalid size limits"), false) } },
                 Modifier.fillMaxWidth(), style = PillStyle.PRIMARY, icon = R.drawable.ic_tune, enabled = !running, busy = running)
             Caption(tr("Prowlarr must be running for indexers, Radarr / Sonarr for quality profiles."),
                 modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
@@ -102,7 +102,7 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
                     done?.let { ok ->
                         JxDivider(Modifier.padding(vertical = 8.dp))
                         Text(
-                            if (ok) "✓ " + tr("Done") else "✗ " + tr("Finished with some issues. Start the services that are not running and apply again."),
+                            if (ok) "✓ " + tr("Done") else "✗ " + tr("Some changes may already be applied. Review the results above, start any unavailable services, and retry."),
                             color = if (ok) Jx.ok else Jx.bad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         )
                     }
