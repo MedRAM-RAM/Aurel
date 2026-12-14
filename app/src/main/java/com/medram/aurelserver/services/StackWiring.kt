@@ -39,7 +39,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
 
     private fun wireArr(
         name: String, port: Int, id: String, contract: String,
-        folder: java.io.File, importExisting: (String) -> Unit, quality: (String) -> Unit, log: StringBuilder
+        folder: java.io.File, importExisting: (String) -> Unit, log: StringBuilder
     ): Boolean {
         if (!up(port)) {
             log.append("[SKIP] $name is not running (Port $port offline)\n")
@@ -79,26 +79,19 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         // 5. Link into Prowlarr if running
         linkIntoProwlarr(name, "http://127.0.0.1:$port", apiKey, contract, log)
 
-        // 6. Quality profiles. Once the user applied Setup presets, quality and size are theirs: the old built-in
-        // rules (no 4K, 100 MB/min cap, delete 4K profiles) would undo them on every sync.
-        if (StackPresets.wasApplied(ctx)) {
-            log.append("[OK] $name quality: managed by Setup presets\n")
-        } else {
-            quality(apiKey)
-        }
+        // Quality profiles belong to the user and must not be rewritten during stack synchronization.
+        log.append("[OK] $name quality settings preserved\n")
         return clientOk
     }
 
     fun radarr(log: StringBuilder): Boolean = wireArr(
         "Radarr", 7878, "radarr", "RadarrSettings", storage().moviesDir,
-        { ArrLibraryImport.movies(7878, it, storage().moviesDir, log) },
-        { ArrQuality.configureRadarr(it, log) }, log
+        { ArrLibraryImport.movies(7878, it, storage().moviesDir, log) }, log
     )
 
     fun sonarr(log: StringBuilder): Boolean = wireArr(
         "Sonarr", 8989, "sonarr", "SonarrSettings", storage().tvDir,
-        { ArrLibraryImport.series(8989, it, storage().tvDir, log) },
-        { ArrQuality.configureSonarr(it, log) }, log
+        { ArrLibraryImport.series(8989, it, storage().tvDir, log) }, log
     )
 
     fun prowlarr(log: StringBuilder): Boolean {

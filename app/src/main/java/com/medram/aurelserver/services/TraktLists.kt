@@ -468,7 +468,11 @@ object TraktLists {
                             if (found.length() == 0) throw Exception("Radarr did not find it")
                             val lookup = found.getJSONObject(0)
                             lookup.put("tags", r.optJSONArray("tags") ?: JSONArray())
-                            val (root, q) = defaults(radarr.rootFolders(), radarr.qualityProfiles(), r.optString("root", ""), r.optInt("quality", 0))
+                            val profiles = radarr.qualityProfiles()
+                            val requestedQuality = r.optInt("quality", 0)
+                            val preferredQuality = if (requestedQuality > 0) requestedQuality
+                                else DownloadQuality.selectedId(c, "radarr", profiles) ?: 0
+                            val (root, q) = defaults(radarr.rootFolders(), profiles, r.optString("root", ""), preferredQuality)
                             val made = radarr.addMovie(
                                 lookup, root, q, r.optBoolean("monitored", true),
                                 r.optString("min_avail", "released"), r.optBoolean("search", true)
@@ -498,7 +502,11 @@ object TraktLists {
                             if (found.length() == 0) throw Exception("Sonarr did not find it")
                             val lookup = found.getJSONObject(0)
                             lookup.put("tags", s.optJSONArray("tags") ?: JSONArray())
-                            val (root, q) = defaults(sonarr.rootFolders(), sonarr.qualityProfiles(), s.optString("root", ""), s.optInt("quality", 0))
+                            val profiles = sonarr.qualityProfiles()
+                            val requestedQuality = s.optInt("quality", 0)
+                            val preferredQuality = if (requestedQuality > 0) requestedQuality
+                                else DownloadQuality.selectedId(c, "sonarr", profiles) ?: 0
+                            val (root, q) = defaults(sonarr.rootFolders(), profiles, s.optString("root", ""), preferredQuality)
                             val made = sonarr.addSeries(
                                 lookup, root, q, s.optString("monitor", "all"),
                                 s.optBoolean("season_folder", true), s.optString("type", "standard"), s.optBoolean("search", true)
