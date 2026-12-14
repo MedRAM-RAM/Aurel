@@ -1,7 +1,4 @@
-What's new in 5.0.14-beta.1
+What's new in 5.0.14-beta.2
 
-- Customize minimum, preferred and maximum download sizes for movies and episodes at each resolution, with validation and a restore-defaults option.
-- Clarify runtime-based size estimates and how shared limits affect quality profiles.
-- Restore your last successfully applied preset selection.
-- Choose whether quality profiles can download improved versions later.
-- Show clearer guidance when only some settings could be applied.
+- Add a custom quality profile with selectable resolutions and adjustable download sizes.
+- Organize detailed size controls inside the custom profile.
