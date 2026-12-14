@@ -124,7 +124,10 @@ class StackPresets private constructor() {
             if (sel.sonarr) { val r = applyQuality(sonarrAdapter(ctx), "sonarr", sel, log); ok = ok && r; any = any || r }
             if (any) markApplied(ctx)
         }
-        if (ok) ctx.getSharedPreferences(PREFS, 0).edit().putString("last_selection", sel.encode()).apply()
+        if (ok) {
+            val key = if (sel.profileIds.isEmpty()) "last_indexers" else "last_selection"
+            ctx.getSharedPreferences(PREFS, 0).edit().putString(key, sel.encode()).apply()
+        }
         return ok
     }
 
@@ -349,6 +352,7 @@ class StackPresets private constructor() {
                 // One rule per resolution for every quality of that resolution (web, HDTV, Blu-ray ...), so the
                 // profiles never fight over a shared quality. Remux and raw disc qualities are left alone.
                 val minutes = maxOf(1, runtime[app] ?: 60).toDouble()
+                val resolutions = chosen.flatMap { it.qualities }.map { resolutionOf(it) }.toSet()
                 val defs = arr.defs()
                 var changed = 0
                 for (i in 0 until defs.length()) {
@@ -357,6 +361,7 @@ class StackPresets private constructor() {
                     val lower = qn.lowercase(Locale.ROOT)
                     if (lower.contains("remux") || lower.contains("raw") || lower.contains("br-disk")) continue
                     val res = resolutionOf(qn)
+                    if (res !in resolutions) continue
                     val s = (if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res) ?: continue
                     d.put("minSize", round2(s[0] / minutes))
                     d.put("preferredSize", round2(s[1] / minutes))
@@ -364,7 +369,7 @@ class StackPresets private constructor() {
                     arr.updateDef(d)
                     changed++
                 }
-                val sum = RESOLUTIONS.mapNotNull { res -> ((if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res))?.let { "$res ${human(it[0])}–${human(it[2])}" } }.joinToString(", ")
+                val sum = RESOLUTIONS.filter { it in resolutions }.mapNotNull { res -> ((if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res))?.let { "$res ${human(it[0])}–${human(it[2])}" } }.joinToString(", ")
                 log.line("  ✔ Size limits set for $changed qualities ($sum" + (if (app == "radarr") " for a ${minutes.toInt()} min movie)" else " for a ${minutes.toInt()} min episode)"))
             } catch (t: Throwable) {
                 ok = false
@@ -411,7 +416,11 @@ class StackPresets private constructor() {
         @JvmStatic fun validSizes(v: DoubleArray): Boolean = v.size == 3 &&
             v.all { it.isFinite() && it >= 0 && it <= 1048576 } && v[2] > 0 && v[0] <= v[1] && v[1] <= v[2]
 
-        fun lastSelection(ctx: Context): String? = ctx.getSharedPreferences(PREFS, 0).getString("last_selection", null)
+        fun lastSelection(ctx: Context, indexers: Boolean = false): String? {
+            val prefs = ctx.getSharedPreferences(PREFS, 0)
+            val saved = prefs.getString("last_selection", null)
+            return if (indexers) prefs.getString("last_indexers", saved) else saved
+        }
 
         const val OVERRIDE_FILE = "stack_presets.json"
         private const val PREFS = "stack_presets"

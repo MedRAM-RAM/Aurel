@@ -31,7 +31,11 @@ class DownloadQualityApplyTest {
         override fun update(profile: JSONObject) { updated = JSONObject(profile.toString()) }
         override fun updateDefinition(definition: JSONObject) { changedDefinitions.add(JSONObject(definition.toString())) }
         override fun items() = media
-        override fun updateItem(item: JSONObject) {
+        override fun assign(ids: List<Int>, profile: Int) {
+            for (i in 0 until media.length()) {
+                val item = media.getJSONObject(i)
+                if (item.getInt("id") in ids) item.put("qualityProfileId", profile)
+            }
             if (failNext) { failNext = false; throw IllegalStateException("offline") }
         }
     }
@@ -60,6 +64,27 @@ class DownloadQualityApplyTest {
             DownloadQuality.apply(context, "sonarr", 1080, Size.SMALL, fake)
             fail("Expected a service error")
         } catch (_: IllegalStateException) {}
+        assertEquals(1, fake.media.getJSONObject(0).getInt("qualityProfileId"))
+        assertFalse(fake.changedDefinitions.last().has("maxSize"))
         assertNull(DownloadQuality.selectedId(context, "sonarr", fake.profiles()))
+    }
+
+    @Test fun separateServiceChoicesSurviveSwitching() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        DownloadQuality.apply(context, "radarr", 1080, Size.SMALL, Fake())
+        DownloadQuality.apply(context, "sonarr", 480, Size.LARGE, Fake())
+        assertEquals(Size.SMALL, DownloadQuality.lastChoice(context, "radarr")?.size)
+        assertEquals(480, DownloadQuality.lastChoice(context, "sonarr")?.resolution)
+        com.medram.aurelserver.discover.DiscoverQuality.select(context, "radarr", 1)
+        assertNull(DownloadQuality.lastChoice(context, "radarr"))
+        assertEquals(Size.LARGE, DownloadQuality.lastChoice(context, "sonarr")?.size)
+    }
+
+    @Test fun detailsIncludeOnlyAllowedGroupsAndTheirLimits() {
+        val profile = JSONObject("""{"items":[{"allowed":false,"quality":{"name":"SDTV"}},
+            {"allowed":true,"items":[{"quality":{"name":"WEBDL-1080p"}}]}]}""")
+        val definitions = JSONArray("""[{"quality":{"name":"WEBDL-1080p"},"maxSize":16}]""")
+        assertEquals("WEBDL-1080p · ≤ 16.0 MB/min",
+            com.medram.aurelserver.discover.DiscoverQuality.details(profile, definitions))
     }
 }
