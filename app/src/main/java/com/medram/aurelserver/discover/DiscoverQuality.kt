@@ -20,6 +20,15 @@ object DiscoverQuality {
         }
     }
 
+    data class Loaded(val profiles: List<Profile>, val libraryAvailable: Boolean)
+
+    /** A library read failure must not prevent choosing an otherwise available profile. */
+    fun load(readProfiles: () -> JSONArray, readTitles: () -> JSONArray): Loaded {
+        val profileData = readProfiles()
+        val titles = try { readTitles() } catch (_: Exception) { null }
+        return Loaded(profiles(profileData, titles ?: JSONArray()), titles != null)
+    }
+
     fun selected(ctx: Context, service: String): Int =
         ctx.getSharedPreferences("discover_quality", Context.MODE_PRIVATE).getInt(service, 0)
 

@@ -75,42 +75,67 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
                 container.addView(UiKit.text(act, I18n.tr(title), 15f, AppTheme.text(), UiKit.BOLD))
                 val status = UiKit.caption(act, "Loading quality profiles…")
                 container.addView(status)
-                Thread({
-                    try {
-                        val profiles: List<DiscoverQuality.Profile>
-                        if (service == "radarr") {
-                            val api = RadarrApi.get(act)
-                            profiles = DiscoverQuality.profiles(api.qualityProfiles(), api.movies())
-                        } else {
-                            val api = SonarrApi.get(act)
-                            profiles = DiscoverQuality.profiles(api.qualityProfiles(), api.series())
-                        }
-                        act.runOnUiThread {
-                            if (profiles.isEmpty()) { status.text = I18n.tr("No quality profiles available."); return@runOnUiThread }
-                            fun update() {
-                                val selected = DiscoverQuality.selected(act, service)
-                                val active = if (selected == 0) profiles.firstOrNull() else profiles.firstOrNull { it.id == selected }
-                                status.text = I18n.tr("Discover profile") + ": " + (active?.name ?: I18n.tr("Selected profile no longer exists")) +
-                                    "\n" + I18n.tr("Library by profile") + ":\n" + profiles.joinToString("\n") { "• ${it.name}: ${it.titleCount}" } +
-                                    "\n" + I18n.tr("Tap to choose a profile")
+                fun load() {
+                    status.text = I18n.tr("Loading quality profiles…")
+                    container.isClickable = false
+                    Thread({
+                        try {
+                            val loaded = if (service == "radarr") {
+                                val api = RadarrApi.get(act)
+                                DiscoverQuality.load({ api.qualityProfiles() }, { api.movies() })
+                            } else {
+                                val api = SonarrApi.get(act)
+                                DiscoverQuality.load({ api.qualityProfiles() }, { api.series() })
                             }
-                            update()
-                            container.isClickable = true; container.isFocusable = true
-                            container.minimumHeight = UiKit.dp(act, 48f)
-                            container.setOnClickListener {
-                                val selected = DiscoverQuality.selected(act, service)
-                                val currentId = if (selected == 0) profiles.first().id else selected
-                                ThemedAlert(act).setTitle(I18n.tr(title))
-                                    .setSingleChoiceItems(profiles.map { it.name }.toTypedArray(), profiles.indexOfFirst { it.id == currentId }) { d, which ->
-                                        DiscoverQuality.select(act, service, profiles[which].id)
-                                        update(); d.dismiss()
-                                    }.setNegativeButton(I18n.tr("CANCEL"), null).show()
+                            val profiles = loaded.profiles
+                            act.runOnUiThread {
+                                if (profiles.isEmpty()) {
+                                    status.text = I18n.tr("No quality profiles available. Tap to retry.")
+                                    container.isClickable = true
+                                    container.setOnClickListener { load() }
+                                    return@runOnUiThread
+                                }
+                                fun update() {
+                                    val selected = DiscoverQuality.selected(act, service)
+                                    val active = if (selected == 0) profiles.firstOrNull() else profiles.firstOrNull { it.id == selected }
+                                    val library = if (loaded.libraryAvailable)
+                                        I18n.tr("Library by profile") + ":\n" + profiles.joinToString("\n") { "• ${it.name}: ${it.titleCount}" }
+                                    else I18n.tr("Could not load library counts. Profiles are still available.")
+                                    status.text = I18n.tr("Discover profile") + ": " + (active?.name ?: I18n.tr("Selected profile no longer exists")) +
+                                        "\n" + library + "\n" + I18n.tr("Tap to choose a profile")
+                                }
+                                update()
+                                container.isClickable = true; container.isFocusable = true
+                                container.minimumHeight = UiKit.dp(act, 48f)
+                                container.setOnClickListener {
+                                    val selected = DiscoverQuality.selected(act, service)
+                                    val currentId = if (selected == 0) profiles.first().id else selected
+                                    ThemedAlert(act).setTitle(I18n.tr(title))
+                                        .setSingleChoiceItems(profiles.map { it.name }.toTypedArray(), profiles.indexOfFirst { it.id == currentId }) { d, which ->
+                                            DiscoverQuality.select(act, service, profiles[which].id)
+                                            update(); d.dismiss()
+                                        }.setNegativeButton(I18n.tr("CANCEL"), null).show()
+                                }
+                            }
+                        } catch (error: Exception) {
+                            val reason = when {
+                                SonarrApi.isNoKey(error) -> "The service API key is not available yet."
+                                SonarrApi.isAuthError(error) || RadarrApi.statusOf(error) == 401 || RadarrApi.statusOf(error) == 403 -> "The service rejected its API key."
+                                SonarrApi.isNotRunning(error) || RadarrApi.isOffline(error) -> "Could not connect to the service. It may be starting."
+                                error is SonarrApi.ApiException && error.kind == SonarrApi.ApiException.TIMEOUT -> "The service took too long to respond."
+                                error is RadarrApi.ApiException && error.status == 0 && error.message?.contains("key", true) == true -> "The service API key is not available yet."
+                                else -> "Could not load quality profiles from the service."
+                            }
+                            act.runOnUiThread {
+                                status.text = I18n.tr(reason) + "\n" + I18n.tr("Tap to retry")
+                                container.isClickable = true; container.isFocusable = true
+                                container.minimumHeight = UiKit.dp(act, 48f)
+                                container.setOnClickListener { load() }
                             }
                         }
-                    } catch (_: Exception) {
-                        act.runOnUiThread { status.text = I18n.tr("Service unavailable. Start it and reopen this page.") }
-                    }
-                }, "quality-profiles-$service").start()
+                    }, "quality-profiles-$service").start()
+                }
+                load()
             }
         }
         refreshCurrent()

@@ -18,4 +18,15 @@ class DiscoverQualityTest {
             fail("A removed profile must not silently fall back")
         } catch (_: IllegalArgumentException) { }
     }
+    @Test fun libraryFailureDoesNotHideAvailableProfiles() {
+        val result = DiscoverQuality.load({ profiles }, { throw IllegalStateException("library unavailable") })
+        assertEquals(listOf("HD", "4K"), result.profiles.map { it.name })
+        assertFalse(result.libraryAvailable)
+    }
+    @Test fun profileFailureDoesNotMasqueradeAsEmptyLibrary() {
+        try {
+            DiscoverQuality.load({ throw IllegalStateException("profiles unavailable") }, { JSONArray() })
+            fail("Profile error must be reported")
+        } catch (e: IllegalStateException) { assertEquals("profiles unavailable", e.message) }
+    }
 }
