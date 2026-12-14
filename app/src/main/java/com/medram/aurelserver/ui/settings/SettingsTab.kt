@@ -138,7 +138,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         val account = host.accountCard() as? com.medram.aurelserver.ui.page.Block.Custom
         row("Sync", "Full sync of the services, automatic sync, unified account",
             SyncSettings(kit, { account?.content?.invoke() }, { host.onCompanionServicesShown() }).also { sync = it }.build())
-        row("Setup presets", "Ready-made indexers and quality profiles for Prowlarr, Radarr and Sonarr",
+        row("Download quality", "Profiles, size limits, filters and indexers",
             PresetsSettings(kit) { host.onCompanionServicesShown() }.build())
         row("Playback & Streaming", "Codecs and transcoding", aboutSettings().buildStreaming())
         row("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", addonsSection())
@@ -220,7 +220,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             "Automation" -> 1 to R.drawable.ic_bolt
             "Companion services" -> 1 to R.drawable.ic_services
             "Sync" -> 1 to R.drawable.ic_sync
-            "Setup presets" -> 1 to R.drawable.ic_tune
+            "Download quality" -> 1 to R.drawable.ic_tune
             "Playback & Streaming" -> 1 to R.drawable.ic_play
             "Addons" -> 2 to R.drawable.ic_puzzle
             "Trakt" -> 2 to R.drawable.ic_refresh

@@ -7,7 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.viewinterop.AndroidView
-import com.medram.aurelserver.DownloadQualityView
+import com.medram.aurelserver.settings.PresetsSettings
+import com.medram.aurelserver.settings.SettingsKit
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.MediaLibrariesView
 import com.medram.aurelserver.MediaStorageManager
@@ -51,7 +52,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
 
     private val libraries by lazy { MediaLibrariesView(act) }
     private val tools by lazy { MediaToolsView(act) }
-    private val quality by lazy { DownloadQualityView(act) }
+    private val quality by lazy { PresetsSettings(SettingsKit(act)) {} }
 
     private var service = ArrManualImport.RADARR
     private var mode = "copy"
@@ -100,6 +101,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         when (section) {
             1 -> libraries.refresh(true)
             2 -> tools.refresh(true)
+            3 -> quality.reload()
         }
         refresh()
     }
@@ -108,7 +110,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         when (section) {
             1 -> show(listOf(libraries.block))
             2 -> show(listOf(tools.block))
-            3 -> show(listOf(Block.Custom { AndroidView(factory = { quality.view() }, modifier = Modifier.fillMaxWidth()) }))
+            3 -> show(listOf(Block.Custom { AndroidView(factory = { quality.build() }, modifier = Modifier.fillMaxWidth()) }))
             else -> {
                 if (loadedFor != key() && !loading) reload() else showImport()
             }

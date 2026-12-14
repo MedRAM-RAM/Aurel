@@ -16,7 +16,7 @@ import com.medram.aurelserver.services.StackPresets
  * (qualities and size per movie / episode); indexers can be filtered by category and selected in bulk; a summary at
  * the top follows every change. The caller reads the result from [selection] when the user taps APPLY.
  */
-class StackPresetsView(private val ctx: Context, private val presets: StackPresets) {
+class StackPresetsView(private val ctx: Context, private val presets: StackPresets, val indexersOnly: Boolean = false) {
     private val sel = StackPresets.Selection()
     private val root: LinearLayout = UiKit.column(ctx)
 
@@ -66,7 +66,7 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         for (i in presets.indexers) if (i.recommended) sel.indexerIds.add(i.id)
         for (f in presets.formats) if (f.defaultOn) sel.filterKeys.add(f.key)
 
-        val saved = StackPresets.lastSelection(ctx)
+        val saved = StackPresets.lastSelection(ctx, indexersOnly)
         if (saved != null) try { sel.restore(saved) } catch (_: Exception) { /* retain defaults if unreadable */ }
 
         summary = UiKit.text(ctx, "", 13f, AppTheme.onAccentContainer(), UiKit.MEDIUM)
@@ -74,6 +74,16 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         summary.background = UiKit.shape(ctx, AppTheme.accentContainer(), 0, UiKit.R_INNER)
         root.addView(summary)
 
+        if (indexersOnly) {
+            sel.profileIds.clear()
+            sel.filterKeys.clear()
+            section("INDEXERS", "Each one is tested when it is added; a site that fails is skipped. Cloudflare-protected sites use the built-in solver.")
+            root.addView(indexerFilters())
+            for (i in presets.indexers) root.addView(indexerRow(i))
+            updateSummary()
+            return
+        }
+        sel.indexerIds.clear()
         val intro = UiKit.caption(ctx, "Size limits affect ALL quality profiles in the selected services, including your own. Creating a profile does not assign it to existing movies or series.")
         intro.setPadding(dp(2f), dp(8f), dp(2f), 0)
         root.addView(intro)
@@ -101,10 +111,6 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
         details.addView(sizeEditor())
         details.visibility = if (sel.profileIds.contains("custom")) View.VISIBLE else View.GONE
         root.addView(details)
-
-        section("INDEXERS", "Each one is tested when it is added; a site that fails is skipped. Cloudflare-protected sites use the built-in solver.")
-        root.addView(indexerFilters())
-        for (i in presets.indexers) root.addView(indexerRow(i))
 
         section("OPTIONS", null)
         optionRow("Apply to Radarr", "Movies", sel.radarr) { sel.radarr = it }
@@ -406,6 +412,10 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
     // ---- summary
 
     private fun updateSummary() {
+        if (indexersOnly) {
+            summary.text = I18n.tr("Indexers") + " · " + sel.indexerIds.size
+            return
+        }
         val profiles = sel.profileIds.size
         val idx = sel.indexerIds.size
         val apps = if (sel.radarr && sel.sonarr) "Radarr + Sonarr" else if (sel.radarr) "Radarr" else if (sel.sonarr) "Sonarr" else "—"
@@ -413,7 +423,6 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
             I18n.tr("Nothing selected yet")
         } else {
             I18n.tr("Selected") + ": " + profiles + " " + I18n.tr(if (profiles == 1) "profile" else "profiles") +
-                "  ·  " + idx + " " + I18n.tr(if (idx == 1) "indexer" else "indexers") +
                 "  ·  " + sel.filterKeys.size + " " + I18n.tr("filters") +
                 "  ·  " + apps
         }

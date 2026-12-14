@@ -1,6 +1,7 @@
 package com.medram.aurelserver.settings
 
 import android.view.View
+import com.medram.aurelserver.DownloadQualityView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.medram.aurelserver.AppTheme
@@ -47,9 +48,13 @@ import com.termux.R
 class PresetsSettings(private val kit: SettingsKit, private val onApplied: () -> Unit) {
     private val act = kit.act
 
+    private var resultOwner by mutableStateOf<StackPresetsView?>(null)
     private var running by mutableStateOf(false)
     private var done by mutableStateOf<Boolean?>(null)
     private val lines = mutableStateListOf<String>()
+
+    private var refreshVisible: () -> Unit = {}
+    fun reload() = refreshVisible()
 
     fun build(): View {
         val root = UiKit.column(act)
@@ -60,11 +65,12 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
             return root
         }
         val current = UiKit.column(act)
-        root.addView(current, LinearLayout.LayoutParams(-1, -2))
+        var generation = 0
         fun refreshCurrent() {
+            val request = ++generation
             current.removeAllViews()
             current.addView(UiKit.overline(act, "QUALITY IN YOUR LIBRARY"))
-            current.addView(UiKit.caption(act, "Choose the profile for new titles added from Discover. Existing titles keep their own profiles. Trakt has separate settings."))
+            current.addView(UiKit.caption(act, I18n.tr("Choose the profile for new titles added from Discover. Existing titles keep their own profiles. Trakt has separate settings.")))
             for (service in listOf("radarr", "sonarr")) {
                 val container = UiKit.column(act)
                 container.setPadding(UiKit.dp(act, 14f), UiKit.dp(act, 12f), UiKit.dp(act, 14f), UiKit.dp(act, 12f))
@@ -82,13 +88,14 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
                         try {
                             val loaded = if (service == "radarr") {
                                 val api = RadarrApi.get(act)
-                                DiscoverQuality.load({ api.qualityProfiles() }, { api.movies() })
+                                DiscoverQuality.load({ api.qualityProfiles() }, { api.movies() }, runCatching { api.qualityDefinitions() }.getOrNull())
                             } else {
                                 val api = SonarrApi.get(act)
-                                DiscoverQuality.load({ api.qualityProfiles() }, { api.series() })
+                                DiscoverQuality.load({ api.qualityProfiles() }, { api.series() }, runCatching { api.qualityDefinitions() }.getOrNull())
                             }
                             val profiles = loaded.profiles
                             act.runOnUiThread {
+                                if (request != generation) return@runOnUiThread
                                 if (profiles.isEmpty()) {
                                     status.text = I18n.tr("No quality profiles available. Tap to retry.")
                                     container.isClickable = true
@@ -99,10 +106,10 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
                                     val selected = DiscoverQuality.selected(act, service)
                                     val active = if (selected == 0) profiles.firstOrNull() else profiles.firstOrNull { it.id == selected }
                                     val library = if (loaded.libraryAvailable)
-                                        I18n.tr("Library by profile") + ":\n" + profiles.joinToString("\n") { "• ${it.name}: ${it.titleCount}" }
+                                        I18n.tr("Library by profile") + ":\n" + profiles.filter { it.titleCount > 0 }.joinToString("\n") { "• ${it.name}: ${it.titleCount}\n${it.details}" }.ifEmpty { "0" }
                                     else I18n.tr("Could not load library counts. Profiles are still available.")
                                     status.text = I18n.tr("Discover profile") + ": " + (active?.name ?: I18n.tr("Selected profile no longer exists")) +
-                                        "\n" + library + "\n" + I18n.tr("Tap to choose a profile")
+                                        "\n" + active?.details.orEmpty() + "\n" + library + "\n" + I18n.tr("Tap to choose a profile")
                                 }
                                 update()
                                 container.isClickable = true; container.isFocusable = true
@@ -138,10 +145,53 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
                 load()
             }
         }
-        refreshCurrent()
-        val pv = StackPresetsView(act, presets)
-        root.addView(pv.view(), LinearLayout.LayoutParams(-1, -2))
-        root.addView(ComposeView(act).apply { setContent { JxTheme { Apply(presets, pv, ::refreshCurrent) } } }, LinearLayout.LayoutParams(-1, -2))
+        val pages = listOf("Quality", "Profiles", "Advanced", "Indexers")
+        val content = UiKit.column(act)
+        val tabs = UiKit.column(act)
+        val quick = DownloadQualityView(act)
+        val editors = mutableMapOf<Int, View>()
+        val buttons = mutableListOf<TextView>()
+        var selected = 0
+        fun open(index: Int) {
+            selected = index
+            buttons.forEachIndexed { i, button ->
+                button.isSelected = index == i
+                button.setTextColor(if (button.isSelected) AppTheme.onAccent() else AppTheme.text())
+                button.background = UiKit.shape(act, if (button.isSelected) AppTheme.accent() else AppTheme.inner(), 0, UiKit.R_INNER)
+            }
+            content.removeAllViews()
+            val page = when (index) {
+                0 -> quick.view()
+                1 -> current.also { refreshCurrent() }
+                else -> editors.getOrPut(index) {
+                    val pv = StackPresetsView(act, presets, index == 3)
+                    UiKit.column(act).apply {
+                        addView(pv.view())
+                        addView(ComposeView(act).apply {
+                            setContent { JxTheme { Apply(presets, pv) { if (selected == 1) refreshCurrent() } } }
+                        })
+                    }
+                }
+            }
+            content.addView(page, LinearLayout.LayoutParams(-1, -2))
+        }
+        for (pair in pages.indices.chunked(4)) {
+            val row = UiKit.row(act)
+            for (index in pair) {
+                val tab = UiKit.text(act, I18n.tr(pages[index]), 12f, AppTheme.text(), UiKit.MEDIUM)
+                tab.gravity = android.view.Gravity.CENTER
+                tab.minHeight = kit.dp(48)
+                if (index == 1) tab.contentDescription = I18n.tr("Current profiles")
+                tab.setOnClickListener { open(index) }
+                buttons.add(tab)
+                row.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(kit.dp(2), kit.dp(2), kit.dp(2), kit.dp(2)) })
+            }
+            tabs.addView(row)
+        }
+        root.addView(tabs)
+        root.addView(content, LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(12) })
+        refreshVisible = { if (selected == 1) refreshCurrent() }
+        open(0)
         return root
     }
 
@@ -174,11 +224,11 @@ class PresetsSettings(private val kit: SettingsKit, private val onApplied: () ->
     @Composable
     private fun Apply(presets: StackPresets, pv: StackPresetsView, refreshCurrent: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-            PillButton(tr(if (running) "Applying…" else "Apply presets"), { try { apply(presets, pv.selection(), refreshCurrent) } catch (e: IllegalArgumentException) { kit.toast(I18n.tr(e.message ?: "Invalid size limits"), false) } },
+            PillButton(tr(if (running) "Applying…" else if (pv.indexersOnly) "Apply indexers" else "Save advanced profiles"), { try { val selection = pv.selection(); if (!selection.isEmpty && !running) resultOwner = pv; apply(presets, selection, refreshCurrent) } catch (e: IllegalArgumentException) { kit.toast(I18n.tr(e.message ?: "Invalid size limits"), false) } },
                 Modifier.fillMaxWidth(), style = PillStyle.PRIMARY, icon = R.drawable.ic_tune, enabled = !running, busy = running)
             Caption(tr("Prowlarr must be running for indexers, Radarr / Sonarr for quality profiles."),
                 modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
-            if (lines.isNotEmpty() || done != null) {
+            if (resultOwner === pv && (lines.isNotEmpty() || done != null)) {
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
                     SelectionContainer {
                         Column {
