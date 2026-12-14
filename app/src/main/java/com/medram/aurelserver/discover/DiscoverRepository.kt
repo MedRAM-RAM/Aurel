@@ -303,7 +303,7 @@ class DiscoverRepository(private val ctx: Context) {
                 .firstOrNull { it.optString("imdbId") == t.imdb } ?: (if (found.length() > 0) found.getJSONObject(0) else null)
                 ?: throw IllegalStateException("Radarr could not find this movie.")
             val root = firstRoot(api.rootFolders()) ?: throw IllegalStateException("Radarr has no movies folder yet.")
-            val prof = firstId(api.qualityProfiles()) ?: throw IllegalStateException("Radarr has no quality profile.")
+            val prof = DiscoverQuality.resolve(api.qualityProfiles(), DiscoverQuality.selected(ctx, "radarr"))
             val id = api.addMovie(lookup, root, prof, true, "released", true)?.optInt("id", 0) ?: 0
             markWanted(t.imdb, id)
             return id
@@ -333,7 +333,7 @@ class DiscoverRepository(private val ctx: Context) {
     fun addSeries(lookup: JSONObject, monitor: Monitor, seasons: List<Int>): Int {
         val api = SonarrApi.get(ctx)
         val root = firstRoot(api.rootFolders()) ?: throw IllegalStateException("Sonarr has no series folder yet.")
-        val prof = firstId(api.qualityProfiles()) ?: throw IllegalStateException("Sonarr has no quality profile.")
+        val prof = DiscoverQuality.resolve(api.qualityProfiles(), DiscoverQuality.selected(ctx, "sonarr"))
         if (monitor != Monitor.PICKED) {
             val kind = when (monitor) {
                 Monitor.LATEST -> "lastSeason"
