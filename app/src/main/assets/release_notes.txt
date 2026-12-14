@@ -1,4 +1,6 @@
-What's new in 5.0.14-beta.4
+What's new in 5.0.14
 
-- Keep quality profiles available when library counts cannot be loaded.
-- Show clearer service connection errors and retry loading profiles.
+- Customize quality profiles and download size limits for movies and episodes.
+- Choose separate quality profiles for movies and series added from Discover, and view profiles used in your library.
+- Control automatic quality upgrades and restore the last successfully applied preset selection.
+- See clearer guidance about size estimates, shared limits, and service connection issues.
