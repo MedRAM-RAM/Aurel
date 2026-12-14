@@ -14,6 +14,7 @@ import com.medram.aurelserver.UnifiedAccount
 import com.medram.aurelserver.install.InstallProgress
 import com.medram.aurelserver.install.ServiceInstaller
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.services.DownloadQuality
 
 /**
  * The long jobs of the first-run setup: installing the companion services, starting everything and signing it in
@@ -58,6 +59,7 @@ object SetupTasks {
             for (id in ids) {
                 if (installCancel) break
                 val svc = mgr.getService(id) ?: continue
+                val newlyInstalled = !svc.isInstalled
                 ui {
                     installCurrent = id
                     installPercent = 0
@@ -85,6 +87,10 @@ object SetupTasks {
                     if (installCancel || t is InterruptedException) "Cancelled" else (t.message ?: t.javaClass.simpleName)
                 }
                 if (error != null) Log.w(TAG, "install $id: $error")
+                if (error == null && newlyInstalled && id in listOf("radarr", "sonarr") &&
+                    !SetupState.isDone(app) && !SetupState.wasRestored(app)) {
+                    app.getSharedPreferences("fresh_quality_setup", Context.MODE_PRIVATE).edit().putBoolean(id, true).apply()
+                }
                 ui { installResults[id] = error }
             }
             ui {
@@ -187,6 +193,10 @@ object SetupTasks {
     fun runSync(ctx: Context, startAll: () -> Unit) {
         if (syncRunning) return
         val app = ctx.applicationContext
+        val freshServices = if (!SetupState.isDone(app) && !SetupState.wasRestored(app)) {
+            val pending = app.getSharedPreferences("fresh_quality_setup", Context.MODE_PRIVATE)
+            listOf("radarr", "sonarr").filter { pending.getBoolean(it, false) }
+        } else emptyList()
         syncRunning = true
         syncWaiting = true
         syncResult = null
@@ -194,6 +204,16 @@ object SetupTasks {
         startAll()
         Thread({
             waitForServices(app, 240_000L)
+            for (service in freshServices) {
+                try {
+                    if (DownloadQuality.applyForFreshInstall(app, service)) {
+                        ui { syncLines.add("${service.uppercase()}: default download quality applied") }
+                    }
+                    app.getSharedPreferences("fresh_quality_setup", Context.MODE_PRIVATE).edit().remove(service).apply()
+                } catch (error: Exception) {
+                    ui { syncLines.add("${service.uppercase()}: could not set default quality: ${error.message}") }
+                }
+            }
             ui { syncWaiting = false }
             MediaServiceManager.getInstance(app).autoWireStack({ ok, message ->
                 ui {

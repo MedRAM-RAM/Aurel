@@ -4,6 +4,10 @@ import android.app.Activity
 import android.view.View
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.viewinterop.AndroidView
+import com.medram.aurelserver.DownloadQualityView
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.MediaLibrariesView
 import com.medram.aurelserver.MediaStorageManager
@@ -36,7 +40,7 @@ import java.util.Locale
  * the reasons they reject a file), lets the user fix a match and imports the chosen files with the service's own
  * ManualImport command, as a copy or a move. The app never moves or deletes a file itself.
  */
-class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, arrayOf("Import", "Libraries", "Tools")) {
+class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, arrayOf("Import", "Libraries", "Tools", "Download quality")) {
 
     interface Host {
         /** True while the Media tab is the one on screen. */
@@ -47,6 +51,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
 
     private val libraries by lazy { MediaLibrariesView(act) }
     private val tools by lazy { MediaToolsView(act) }
+    private val quality by lazy { DownloadQualityView(act) }
 
     private var service = ArrManualImport.RADARR
     private var mode = "copy"
@@ -103,6 +108,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         when (section) {
             1 -> show(listOf(libraries.block))
             2 -> show(listOf(tools.block))
+            3 -> show(listOf(Block.Custom { AndroidView(factory = { quality.view() }, modifier = Modifier.fillMaxWidth()) }))
             else -> {
                 if (loadedFor != key() && !loading) reload() else showImport()
             }

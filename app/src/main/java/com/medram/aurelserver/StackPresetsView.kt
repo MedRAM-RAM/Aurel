@@ -63,7 +63,6 @@ class StackPresetsView(private val ctx: Context, private val presets: StackPrese
     // ------------------------------------------------------------------ layout
 
     private fun build() {
-        for (p in presets.profiles) if ("balanced" == p.id) sel.profileIds.add(p.id)
         for (i in presets.indexers) if (i.recommended) sel.indexerIds.add(i.id)
         for (f in presets.formats) if (f.defaultOn) sel.filterKeys.add(f.key)
 
