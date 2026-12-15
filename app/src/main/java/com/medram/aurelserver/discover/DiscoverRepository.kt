@@ -48,6 +48,21 @@ class Library(val items: Map<String, LibItem> = emptyMap()) {
 }
 
 /** What to download when a series is added. */
+/** What the user chose in the "Advanced options" of a title; zero / null mean the app's defaults. */
+data class AddOptions(
+    val profileId: Int = 0,
+    val root: String? = null,
+    /** Movies only: announced, inCinemas or released. */
+    val minAvailability: String = "released",
+    val searchNow: Boolean = true,
+)
+
+/** What Radarr / Sonarr offer when adding: quality profiles (id, name) and root folders. */
+data class AddChoices(val profiles: List<Pair<Int, String>>, val roots: List<String>, val defaultProfile: Int)
+
+/** Extra details Cinemeta has for one title: a YouTube trailer id and the running time. */
+data class TitleMeta(val trailer: String?, val runtime: String)
+
 enum class Monitor {
     ALL, LATEST, FUTURE, MISSING, FIRST, PICKED;
 
@@ -69,6 +84,11 @@ object DiscoverPrefs {
     /** "s" | "m" | "l" */
     fun posterSize(c: Context) = sp(c).getString("poster", "m") ?: "m"
     fun setPosterSize(c: Context, v: String) = sp(c).edit().putString("poster", v).apply()
+
+    fun minAvailability(c: Context) = sp(c).getString("min_availability", "released") ?: "released"
+    fun setMinAvailability(c: Context, v: String) = sp(c).edit().putString("min_availability", v).apply()
+    fun searchNow(c: Context) = sp(c).getBoolean("search_now", true)
+    fun setSearchNow(c: Context, v: Boolean) = sp(c).edit().putBoolean("search_now", v).apply()
 }
 
 /**
@@ -295,21 +315,21 @@ class DiscoverRepository(private val ctx: Context) {
      * Adds the title to Radarr / Sonarr (first root folder and quality profile) and starts a search. Returns its id
      * there (0 when unknown), so the screen can open its page.
      */
-    fun add(t: Title): Int {
+    fun add(t: Title, opts: AddOptions = AddOptions()): Int {
         if (t.type == "movie") {
             val api = RadarrApi.get(ctx)
             val found = api.lookup("imdb:" + t.imdb)
             val lookup = (0 until found.length()).map { found.getJSONObject(it) }
                 .firstOrNull { it.optString("imdbId") == t.imdb } ?: (if (found.length() > 0) found.getJSONObject(0) else null)
                 ?: throw IllegalStateException("Radarr could not find this movie.")
-            val root = firstRoot(api.rootFolders()) ?: throw IllegalStateException("Radarr has no movies folder yet.")
-            val prof = DiscoverQuality.resolve(api.qualityProfiles(), DiscoverQuality.selected(ctx, "radarr"))
-            val id = api.addMovie(lookup, root, prof, true, "released", true)?.optInt("id", 0) ?: 0
+            val root = opts.root ?: firstRoot(api.rootFolders()) ?: throw IllegalStateException("Radarr has no movies folder yet.")
+            val prof = pickProfile(api.qualityProfiles(), opts.profileId, "radarr")
+            val id = api.addMovie(lookup, root, prof, true, opts.minAvailability, opts.searchNow)?.optInt("id", 0) ?: 0
             markWanted(t.imdb, id)
             return id
         } else {
             // A series goes through lookupSeries() and addSeries(): the user may pick which episodes to get.
-            val id = addSeries(lookupSeries(t), Monitor.valueOf(DiscoverPrefs.defaultMonitor(ctx)), emptyList())
+            val id = addSeries(lookupSeries(t), Monitor.valueOf(DiscoverPrefs.defaultMonitor(ctx)), emptyList(), opts)
             markWanted(t.imdb, id)
             return id
         }
@@ -330,10 +350,10 @@ class DiscoverRepository(private val ctx: Context) {
      * exactly those seasons are switched on (its add options would otherwise overwrite the seasons' flags) and searched.
      * Returns the series' id in Sonarr (0 when unknown).
      */
-    fun addSeries(lookup: JSONObject, monitor: Monitor, seasons: List<Int>): Int {
+    fun addSeries(lookup: JSONObject, monitor: Monitor, seasons: List<Int>, opts: AddOptions = AddOptions()): Int {
         val api = SonarrApi.get(ctx)
-        val root = firstRoot(api.rootFolders()) ?: throw IllegalStateException("Sonarr has no series folder yet.")
-        val prof = DiscoverQuality.resolve(api.qualityProfiles(), DiscoverQuality.selected(ctx, "sonarr"))
+        val root = opts.root ?: firstRoot(api.rootFolders()) ?: throw IllegalStateException("Sonarr has no series folder yet.")
+        val prof = pickProfile(api.qualityProfiles(), opts.profileId, "sonarr")
         if (monitor != Monitor.PICKED) {
             val kind = when (monitor) {
                 Monitor.LATEST -> "lastSeason"
@@ -342,7 +362,7 @@ class DiscoverRepository(private val ctx: Context) {
                 Monitor.FIRST -> "firstSeason"
                 else -> "all"
             }
-            return api.addSeries(lookup, root, prof, kind, true, "standard", monitor != Monitor.FUTURE)?.optInt("id", 0) ?: 0
+            return api.addSeries(lookup, root, prof, kind, true, "standard", monitor != Monitor.FUTURE && opts.searchNow)?.optInt("id", 0) ?: 0
         }
         val created = api.addSeries(lookup, root, prof, "none", true, "standard", false)
         val id = created.optInt("id", 0)
@@ -354,8 +374,36 @@ class DiscoverRepository(private val ctx: Context) {
         }
         created.put("monitored", true)
         api.putSeries(created)
-        for (n in seasons) api.searchSeason(id, n)
+        if (opts.searchNow) for (n in seasons) api.searchSeason(id, n)
         return id
+    }
+
+    /** The profile chosen for this title, else the app's default for the service (Download quality). */
+    private fun pickProfile(profiles: JSONArray, chosen: Int, service: String): Int =
+        DiscoverQuality.resolve(profiles, if (chosen > 0) chosen else DiscoverQuality.selected(ctx, service))
+
+    /** Profiles and folders the service offers, for the Advanced options of a title. Blocking: call off the main thread. */
+    fun choices(type: String): AddChoices {
+        val movie = type == "movie"
+        val profiles = if (movie) RadarrApi.get(ctx).qualityProfiles() else SonarrApi.get(ctx).qualityProfiles()
+        val roots = if (movie) RadarrApi.get(ctx).rootFolders() else SonarrApi.get(ctx).rootFolders()
+        val list = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .filter { it.optInt("id", 0) > 0 }.map { it.optInt("id") to it.optString("name") }
+        val paths = (0 until roots.length()).mapNotNull { roots.optJSONObject(it)?.optString("path")?.ifEmpty { null } }
+        val def = try { DiscoverQuality.resolve(profiles, DiscoverQuality.selected(ctx, if (movie) "radarr" else "sonarr")) } catch (_: Throwable) { list.firstOrNull()?.first ?: 0 }
+        return AddChoices(list, paths, def)
+    }
+
+    /** Trailer and running time from Cinemeta, or null when it has nothing (or the network fails). */
+    fun meta(t: Title): TitleMeta? {
+        val m = getJson("$CINEMETA/meta/${t.type}/${t.imdb}.json")?.optJSONObject("meta") ?: return null
+        val trailers = m.optJSONArray("trailers")
+        var yt: String? = null
+        if (trailers != null) for (i in 0 until trailers.length()) {
+            val o = trailers.optJSONObject(i) ?: continue
+            if (o.optString("type", "Trailer").equals("Trailer", true) && o.optString("source").length == 11) { yt = o.optString("source"); break }
+        }
+        return TitleMeta(yt, m.optString("runtime"))
     }
 
     private fun pick(arr: JSONArray, t: Title): JSONObject? {
