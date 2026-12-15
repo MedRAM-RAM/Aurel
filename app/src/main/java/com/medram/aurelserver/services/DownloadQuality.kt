@@ -22,11 +22,18 @@ object DownloadQuality {
     /** The resolution and level last applied to [service], or null when another profile became the active one. */
     fun lastChoice(context: Context, service: String): Choice? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val id = prefs.getInt(service, 0)
+        val id = (prefs.all[service] as? Int) ?: 0
         if (id <= 0 || id != DiscoverQuality.selected(context, service)) return null
-        val resolution = prefs.getString("${service}_resolution", null) ?: return null
+        // 5.0.15-beta.2 stored the resolution as a number (720) and the size as "_size"; beta.3 stores "720p" and "_level".
+        val raw = prefs.all["${service}_resolution"]
+        val resolution = when (raw) {
+            is String -> raw
+            is Int -> "${raw}p"
+            else -> return null
+        }
         if (resolution !in StackPresets.RESOLUTIONS) return null
-        return Choice(resolution, prefs.getInt("${service}_level", 0).coerceIn(0, 2))
+        val level = (prefs.all["${service}_level"] as? Int) ?: (prefs.all["${service}_size"] as? Int) ?: 0
+        return Choice(resolution, level.coerceIn(0, 2))
     }
 
     /** Resolves the active profile against [profiles], for the places that add a title (Discover, Trakt). */

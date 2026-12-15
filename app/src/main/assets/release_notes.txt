@@ -1,11 +1,3 @@
-What's new in 5.0.15-beta.3
+What's new in 5.0.15-beta.4
 
-- Download quality is now one screen in Media, with a single Apply: it shows the profile each service gives
-  to new titles, and lets you change the resolution and size in one place.
-- Smart filters, size limits and quality upgrades are folded into that screen and are written into the
-  profile you are using, instead of being set separately and overwriting each other.
-- The size level and the exact MB limits are the same numbers now: the level fills them in, and editing one
-  replaces the level for that resolution.
-- Re-applying updates the same "Download quality" profile instead of creating another one.
-- Titles already in your library keep their profile; the choice applies to what is added afterwards.
-- Indexers moved to Settings > Indexers, away from quality.
+- Fixed a crash when opening Media > Download quality after updating from 5.0.15-beta.2.
