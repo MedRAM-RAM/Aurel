@@ -1,7 +1,11 @@
-What's new in 5.0.15-beta.2
+What's new in 5.0.15-beta.3
 
-- Use the same download quality controls in Media and Settings.
-- Choose a resolution and slide between three size levels with estimated limits for movies and episodes.
-- See the profiles used by Discover and your library, including quality details.
-- Manage advanced profiles and indexers separately.
-- Verify library profile changes and attempt recovery if a service fails.
+- Download quality is now one screen in Media, with a single Apply: it shows the profile each service gives
+  to new titles, and lets you change the resolution and size in one place.
+- Smart filters, size limits and quality upgrades are folded into that screen and are written into the
+  profile you are using, instead of being set separately and overwriting each other.
+- The size level and the exact MB limits are the same numbers now: the level fills them in, and editing one
+  replaces the level for that resolution.
+- Re-applying updates the same "Download quality" profile instead of creating another one.
+- Titles already in your library keep their profile; the choice applies to what is added afterwards.
+- Indexers moved to Settings > Indexers, away from quality.

@@ -2,7 +2,7 @@ package com.medram.aurelserver.shots
 
 import android.widget.ScrollView
 import androidx.compose.material3.Text
-import com.medram.aurelserver.settings.PresetsSettings
+import com.medram.aurelserver.settings.IndexersSettings
 import com.medram.aurelserver.settings.SettingsKit
 import com.medram.aurelserver.settings.SyncSettings
 import com.medram.aurelserver.ui.design.JxCard
@@ -34,8 +34,8 @@ class SettingsSyncShots {
         Shots.view(a, "settings_sync", ScrollView(a).apply { addView(v) }, 3000)
     }
 
-    @Test fun presets() {
+    @Test fun indexers() {
         val a = Shots.activity()
-        Shots.view(a, "settings_presets", ScrollView(a).apply { addView(PresetsSettings(SettingsKit(a)) {}.build()) }, 2400)
+        Shots.view(a, "settings_indexers", ScrollView(a).apply { addView(IndexersSettings(SettingsKit(a)) {}.build()) }, 2400)
     }
 }

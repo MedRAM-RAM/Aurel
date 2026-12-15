@@ -68,10 +68,12 @@ All services listen on the phone and on your local network only.
 ### Set-up and management
 - **FULL SYNC.** One tap connects everything: download folders, Transmission as the download client,
   Prowlarr indexers pushed to Sonarr/Radarr, API keys and existing media.
-- **Setup presets.** Ready-made Prowlarr indexers (public, grouped by general / movies / TV / anime, each tested when
-  added) and Radarr/Sonarr quality profiles with sensible size limits (*Saver 720p*, *Balanced 1080p*, *High 4K*),
-  plus smart filters that block CAM, 3D and hardcoded-subtitle releases. Pick what you want in one screen
-  (Settings › **Setup presets**); re-applying updates what Aurel Server created and never touches your own profiles.
+- **Download quality.** Media › **Download quality** shows the profile Radarr and Sonarr give to new titles and sets
+  it in one place: a resolution, a size level, and — folded away — the smart filters that block CAM, 3D and
+  hardcoded-subtitle releases, the exact MB limits and the extra ready-made profiles (*Saver 720p*, *Balanced 1080p*,
+  *High 4K*). One APPLY writes all of it; re-applying updates what Aurel Server created and never touches your own
+  profiles. Prowlarr's ready-made indexers (public, grouped by general / movies / TV / anime, each tested when added)
+  are in Settings › **Indexers**.
 - **Manual import.** Media › **Import** is Radarr's and Sonarr's own manual import: pick a folder, choose the movie or
   series and episodes for each file, and copy or move them in. Finished downloads are otherwise imported by Radarr and
   Sonarr, never by the app.
@@ -119,10 +121,21 @@ All services listen on the phone and on your local network only.
   *Search for subtitles*. It asks the app on the same phone, so Jellyfin gets the same sources, ranking and sync as the
   Stremio addon. The app installs and updates it by itself and manages it from Settings › Addons.
 
-## Setup presets
+## Download quality
 
-**Setup presets** (Settings) applies a curated configuration to Prowlarr, Radarr and Sonarr. The services must be
-installed and running.
+**Media › Download quality** is the one place quality is set; Radarr and Sonarr must be installed and running. The
+screen has three parts: the profile each service currently gives to new titles (tap to pick another), the resolution
+and size level for new downloads, and an **Advanced** part with the smart filters, the exact size limits and extra
+profiles. One **APPLY** writes everything.
+
+The app keeps a single profile per service, `Aurel Server Download quality`, built from the chosen resolution (web,
+HDTV and Blu-ray of that resolution; remux and raw disc releases are left out) and made the profile new titles are
+added with, from Discover, from Trakt lists and by hand. Titles already in the library keep the profile they have.
+
+The size level fills in the limits below, and editing a limit replaces the level for that resolution: both are the
+same numbers in MB per movie or episode.
+
+Extra profiles, created next to your own for you to pick from:
 
 | Profile | Qualities |
 | :--- | :--- |
@@ -140,11 +153,11 @@ Size limits are set per resolution, for every quality of that resolution:
 
 - Profiles are created as `Aurel Server <name>`; applying again updates them in place. Your own profiles are never changed.
 - *Radarr and Sonarr store sizes in MB per minute*; the app converts using a typical runtime of 120 minutes per
-  movie and 45 minutes per episode. Turn them off in the dialog if you manage them yourself.
-- Once presets are applied, FULL SYNC no longer applies its built-in quality rules (no 4K, 100 MB/min cap).
+  movie and 45 minutes per episode. Turn the limits off under **Advanced** if you manage them yourself.
+- FULL SYNC never touches quality or size: they are yours and this screen's.
 - Smart filters are custom formats that score CAM/Telesync, 3D and hardcoded-subtitle releases at -10000 (rejected).
   They need Radarr 4+ / Sonarr 4+; on older versions they are skipped.
-- Indexers are 10 popular public trackers. Each one is tested when added and skipped if the test fails; the ones behind
+- Indexers (Settings › **Indexers**) are 10 popular public trackers. Each one is tested when added and skipped if the test fails; the ones behind
   Cloudflare (1337x, TorrentGalaxy, LimeTorrents, uIndex) are tagged to use the built-in Cloudflare solver. After adding, Prowlarr pushes them to Radarr and Sonarr.
 - The catalogue is `app/src/main/assets/stack_presets.json`. Placing a file named `stack_presets.json` in the app's
   files directory overrides it, so indexers and profiles can be updated without a new release.
@@ -166,8 +179,8 @@ You are responsible for what you download; check the laws that apply to you.
 3. Open Aurel Server and wait for the first-run setup (the runtime is unpacked once).
 4. Create the unified account when asked, then tap **START SERVER**.
 5. Install the companion services from Settings › **Companion services** and tap **FULL SYNC**.
-6. Optional: open **Setup presets** to add indexers and a quality profile (see *Setup presets* above), and Settings ›
-   **Addons** for the Stremio addon and the Jellyfin subtitles plugin.
+6. Optional: add indexers in Settings › **Indexers**, set Media › **Download quality** (see *Download quality* above),
+   and open Settings › **Addons** for the Stremio addon and the Jellyfin subtitles plugin.
 
 Jellyfin is then available at `http://<phone-ip>:8096` from any device on your network.
 

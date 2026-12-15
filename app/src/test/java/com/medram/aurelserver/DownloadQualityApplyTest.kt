@@ -1,8 +1,9 @@
 package com.medram.aurelserver
 
 import android.content.Context
+import com.medram.aurelserver.discover.DiscoverQuality
 import com.medram.aurelserver.services.DownloadQuality
-import com.medram.aurelserver.services.QualityRecommendation.Size
+import com.medram.aurelserver.services.StackPresets
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -11,80 +12,119 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
+/** One engine: the screen's resolution and size level end up as one profile and one set of size limits. */
 @RunWith(RobolectricTestRunner::class)
 class DownloadQualityApplyTest {
-    private class Fake : DownloadQuality.Gateway {
-        val existing = JSONArray("""[{"id":1,"name":"Any"},{"id":2,"name":"Aurel Server Download quality"}]""")
-        val media = JSONArray("""[{"id":10,"qualityProfileId":1},{"id":11,"qualityProfileId":1}]""")
-        val changedDefinitions = mutableListOf<JSONObject>()
+
+    private class Fake : StackPresets.Arr {
+        val existing = JSONArray("""[{"id":1,"name":"Any"}]""")
+        val definitions = JSONArray("""[
+            {"id":1,"quality":{"id":1,"name":"WEBDL-1080p"}},
+            {"id":2,"quality":{"id":2,"name":"Bluray-1080p"}},
+            {"id":3,"quality":{"id":3,"name":"WEBDL-720p"}},
+            {"id":4,"quality":{"id":4,"name":"Remux-1080p"}}]""")
+        val changed = mutableListOf<JSONObject>()
         var created: JSONObject? = null
         var updated: JSONObject? = null
-        var failNext = false
-        override fun schema() = JSONObject("""{"items":[{"quality":{"id":1,"name":"SDTV"}},{"quality":{"id":2,"name":"WEBDL-1080p"}}]}""")
-        override fun definitions() = JSONArray("""[{"quality":{"id":1,"name":"SDTV"}},{"quality":{"id":2,"name":"WEBDL-1080p"}}]""")
+        var nextId = 7
+        override fun label() = "Radarr"
+        override fun schema() = JSONObject("""{"items":[
+            {"quality":{"id":3,"name":"WEBDL-720p"}},
+            {"quality":{"id":1,"name":"WEBDL-1080p"}},
+            {"quality":{"id":2,"name":"Bluray-1080p"}},
+            {"quality":{"id":4,"name":"Remux-1080p"}}],"formatItems":[]}""")
         override fun profiles() = existing
-        override fun create(profile: JSONObject): JSONObject {
-            created = JSONObject(profile.toString()).put("id", 3)
+        override fun addProfile(p: JSONObject): JSONObject {
+            created = JSONObject(p.toString()).put("id", nextId)
             existing.put(created)
             return created!!
         }
-        override fun update(profile: JSONObject) { updated = JSONObject(profile.toString()) }
-        override fun updateDefinition(definition: JSONObject) { changedDefinitions.add(JSONObject(definition.toString())) }
-        override fun items() = media
-        override fun assign(ids: List<Int>, profile: Int) {
-            for (i in 0 until media.length()) {
-                val item = media.getJSONObject(i)
-                if (item.getInt("id") in ids) item.put("qualityProfileId", profile)
-            }
-            if (failNext) { failNext = false; throw IllegalStateException("offline") }
-        }
+        override fun updateProfile(p: JSONObject) { updated = JSONObject(p.toString()) }
+        override fun defs() = definitions
+        override fun updateDef(d: JSONObject) { changed.add(JSONObject(d.toString())) }
+        override fun formats() = JSONArray()
+        override fun addFormat(f: JSONObject): JSONObject = JSONObject().put("id", 1)
+        override fun updateFormat(f: JSONObject) { }
     }
 
-    @Test fun applyCreatesSeparateProfileUpdatesSizeAndLibraryAndCanBeRetried() {
-        val context: Context = RuntimeEnvironment.getApplication()
-        context.getSharedPreferences("download_quality", Context.MODE_PRIVATE).edit().clear().commit()
+    private fun presets(): StackPresets = StackPresets.parse(JSONObject("""{
+        "namePrefix": "Aurel Server",
+        "qualityProfiles": [{"id":"balanced","name":"Balanced 1080p","qualities":["WEBDL-1080p"],"cutoff":"WEBDL-1080p"}],
+        "sizes": {"runtimeMinutes": {"radarr": 120, "sonarr": 45},
+            "radarr": {"720p": {"min": 400, "preferred": 900, "max": 2048},
+                       "1080p": {"min": 700, "preferred": 1500, "max": 4000}}},
+        "customFormats": []}"""))
+
+    @Test fun ownProfileCoversTheChosenResolutionOnly() {
+        val own = presets().ownProfile("1080p")
+        assertEquals(StackPresets.OWN_PROFILE_NAME, own.name)
+        assertEquals(listOf("WEBDL-1080p", "WEBRip-1080p", "HDTV-1080p", "Bluray-1080p"), own.qualities)
+        assertEquals("Bluray-1080p", own.cutoff)
+    }
+
+    @Test fun oneApplyWritesTheProfileAndTheLimitsOfThatResolution() {
+        val presets = presets()
+        val selection = DownloadQuality.selectionFor(presets, "1080p", 1, radarr = true, sonarr = false)
         val fake = Fake()
-        val id = DownloadQuality.apply(context, "radarr", 1080, Size.SMALL, fake)
-        assertEquals(3, id)
-        assertEquals("Aurel Server Download quality 2", fake.created!!.getString("name"))
-        assertEquals(16.0, fake.changedDefinitions.single().getDouble("maxSize"), 0.001)
-        assertEquals(3, fake.media.getJSONObject(0).getInt("qualityProfileId"))
-        assertEquals(3, fake.media.getJSONObject(1).getInt("qualityProfileId"))
-        assertEquals(3, DownloadQuality.selectedId(context, "radarr", fake.profiles()))
-        DownloadQuality.apply(context, "radarr", 1080, Size.LARGE, fake)
-        assertEquals(3, fake.updated!!.getInt("id"))
-        assertEquals(3, fake.existing.length())
+        assertTrue(presets.applyQuality(fake, "radarr", selection, StackPresets.Log { }))
+
+        // the app's own profile, created once and reported back for activation
+        assertEquals("Aurel Server Download quality", fake.created!!.getString("name"))
+        assertEquals(7, selection.appliedIds["radarr"])
+        // the medium level is the curated number: 4000 MB for a 120 minute movie
+        val maxima = fake.changed.associate { it.getJSONObject("quality").getString("name") to it.getDouble("maxSize") }
+        assertEquals(mapOf("WEBDL-1080p" to 33.33, "Bluray-1080p" to 33.33), maxima)
+        assertNull("Remux stays untouched", maxima["Remux-1080p"])
+        assertNull("another resolution is left alone", maxima["WEBDL-720p"])
     }
 
-    @Test fun failedApplyDoesNotSetActiveProfile() {
+    @Test fun sizeLevelsScaleTheCuratedNumbersAndAnEditWins() {
+        val presets = presets()
+        assertArrayEquals(doubleArrayOf(420.0, 900.0, 2400.0), presets.sizeForLevel("radarr", "1080p", 0), 0.01)
+        assertArrayEquals(doubleArrayOf(700.0, 1500.0, 4000.0), presets.sizeForLevel("radarr", "1080p", 1), 0.01)
+        assertArrayEquals(doubleArrayOf(1260.0, 2700.0, 7200.0), presets.sizeForLevel("radarr", "1080p", 2), 0.01)
+        val selection = DownloadQuality.selectionFor(presets, "1080p", 2, radarr = true, sonarr = true)
+        selection.customSizes["radarr/1080p"] = doubleArrayOf(100.0, 200.0, 300.0)
+        assertArrayEquals(doubleArrayOf(100.0, 200.0, 300.0), presets.effectiveSize("radarr", "1080p", selection), 0.01)
+        assertNull("a resolution the catalogue has no sizes for", presets.effectiveSize("radarr", "2160p", selection))
+    }
+
+    @Test fun reapplyingUpdatesTheSameProfileInsteadOfAddingAnother() {
+        val presets = presets()
+        val fake = Fake()
+        val first = DownloadQuality.selectionFor(presets, "1080p", 0, radarr = true, sonarr = false)
+        presets.applyQuality(fake, "radarr", first, StackPresets.Log { })
+        val again = DownloadQuality.selectionFor(presets, "720p", 2, radarr = true, sonarr = false)
+        presets.applyQuality(fake, "radarr", again, StackPresets.Log { })
+        assertEquals(2, fake.existing.length())
+        assertEquals(7, fake.updated!!.getInt("id"))
+        assertEquals(7, again.appliedIds["radarr"])
+    }
+
+    @Test fun activationMakesTheProfileTheOneNewTitlesUse() {
         val context: Context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("download_quality", Context.MODE_PRIVATE).edit().clear().commit()
-        val fake = Fake().apply { failNext = true }
-        try {
-            DownloadQuality.apply(context, "sonarr", 1080, Size.SMALL, fake)
-            fail("Expected a service error")
-        } catch (_: IllegalStateException) {}
-        assertEquals(1, fake.media.getJSONObject(0).getInt("qualityProfileId"))
-        assertFalse(fake.changedDefinitions.last().has("maxSize"))
-        assertNull(DownloadQuality.selectedId(context, "sonarr", fake.profiles()))
-    }
+        context.getSharedPreferences("discover_quality", Context.MODE_PRIVATE).edit().clear().commit()
+        val selection = DownloadQuality.selectionFor(presets(), "720p", 2, radarr = true, sonarr = true)
+        selection.appliedIds["radarr"] = 5
+        selection.appliedIds["sonarr"] = 9
+        DownloadQuality.activate(context, selection)
 
-    @Test fun separateServiceChoicesSurviveSwitching() {
-        val context: Context = RuntimeEnvironment.getApplication()
-        DownloadQuality.apply(context, "radarr", 1080, Size.SMALL, Fake())
-        DownloadQuality.apply(context, "sonarr", 480, Size.LARGE, Fake())
-        assertEquals(Size.SMALL, DownloadQuality.lastChoice(context, "radarr")?.size)
-        assertEquals(480, DownloadQuality.lastChoice(context, "sonarr")?.resolution)
-        com.medram.aurelserver.discover.DiscoverQuality.select(context, "radarr", 1)
+        assertEquals(5, DiscoverQuality.selected(context, "radarr"))
+        assertEquals(9, DiscoverQuality.selected(context, "sonarr"))
+        assertEquals(DownloadQuality.Choice("720p", 2), DownloadQuality.lastChoice(context, "radarr"))
+        assertEquals(5, DownloadQuality.selectedId(context, "radarr", JSONArray("""[{"id":5}]""")))
+
+        // choosing another profile by hand is not reported as the app's own choice any more
+        DiscoverQuality.select(context, "radarr", 1)
         assertNull(DownloadQuality.lastChoice(context, "radarr"))
-        assertEquals(Size.LARGE, DownloadQuality.lastChoice(context, "sonarr")?.size)
+        assertEquals(DownloadQuality.Choice("720p", 2), DownloadQuality.lastChoice(context, "sonarr"))
     }
 
     @Test fun detailsIncludeOnlyAllowedGroupsAndTheirLimits() {
         val profile = JSONObject("""{"items":[{"allowed":false,"quality":{"name":"SDTV"}},
             {"allowed":true,"items":[{"quality":{"name":"WEBDL-1080p"}}]}]}""")
         val definitions = JSONArray("""[{"quality":{"name":"WEBDL-1080p"},"maxSize":16}]""")
-        assertEquals("WEBDL-1080p · ≤ 16.0 MB/min",
-            com.medram.aurelserver.discover.DiscoverQuality.details(profile, definitions))
+        assertEquals("WEBDL-1080p · ≤ 16.0 MB/min", DiscoverQuality.details(profile, definitions))
     }
 }

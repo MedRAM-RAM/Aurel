@@ -32,7 +32,7 @@ import com.medram.aurelserver.settings.BackupSettings
 import com.medram.aurelserver.settings.CacheCleaner
 import com.medram.aurelserver.settings.GeneralSettings
 import com.medram.aurelserver.settings.PermissionsSettings
-import com.medram.aurelserver.settings.PresetsSettings
+import com.medram.aurelserver.settings.IndexersSettings
 import com.medram.aurelserver.settings.SyncSettings
 import com.medram.aurelserver.settings.TrackerSettings
 import com.medram.aurelserver.settings.SecuritySettings
@@ -70,6 +70,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         fun showSetupOverlay()
         fun refreshSetupPermissions()
         fun showSettingsTab()
+        /** Media tab > Download quality: the one place quality is set. */
+        fun openDownloadQuality()
         fun isRtl(): Boolean
     }
 
@@ -87,6 +89,9 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     private var menuUi: SettingsMenu? = null
     private val entries = ArrayList<SettingsMenu.Entry>()
     private val sections = HashMap<String, View>()
+
+    /** Menu rows that open something else instead of a section of their own. */
+    private val links = HashMap<String, () -> Unit>()
 
     var isSectionOpen = false
         private set
@@ -138,8 +143,9 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         val account = host.accountCard() as? com.medram.aurelserver.ui.page.Block.Custom
         row("Sync", "Full sync of the services, automatic sync, unified account",
             SyncSettings(kit, { account?.content?.invoke() }, { host.onCompanionServicesShown() }).also { sync = it }.build())
-        row("Download quality", "Profiles, size limits, filters and indexers",
-            PresetsSettings(kit) { host.onCompanionServicesShown() }.build())
+        link("Download quality", "Resolution, size limits and filters, in the Media tab") { host.openDownloadQuality() }
+        row("Indexers", "Ready-made Prowlarr sites for Radarr and Sonarr",
+            IndexersSettings(kit) { host.onCompanionServicesShown() }.build())
         row("Playback & Streaming", "Codecs and transcoding", aboutSettings().buildStreaming())
         row("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", addonsSection())
         row("Trakt", "Account, watched history with Jellyfin and the Stremio addon, lists for Radarr / Sonarr",
@@ -152,7 +158,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         row("About Aurel Server", "Specs, architecture and licenses", aboutSettings().build())
 
         val ui = SettingsMenu(act) { name ->
-            sections[name]?.let { openSection(name, it) }
+            val link = links[name]
+            if (link != null) link() else sections[name]?.let { openSection(name, it) }
         }.also { menuUi = it }
         ui.setEntries(entries)
         ui.setActions(listOf(
@@ -221,6 +228,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             "Companion services" -> 1 to R.drawable.ic_services
             "Sync" -> 1 to R.drawable.ic_sync
             "Download quality" -> 1 to R.drawable.ic_tune
+            "Indexers" -> 1 to R.drawable.ic_search
             "Playback & Streaming" -> 1 to R.drawable.ic_play
             "Addons" -> 2 to R.drawable.ic_puzzle
             "Trakt" -> 2 to R.drawable.ic_refresh
@@ -232,6 +240,12 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             else -> 3 to R.drawable.ic_info
         }
         entries.add(SettingsMenu.Entry(tab, name, subtitle, icon))
+    }
+
+    /** A menu row that leads somewhere else; it has no section page of its own. */
+    private fun link(name: String, subtitle: String, open: () -> Unit) {
+        links[name] = open
+        entries.add(SettingsMenu.Entry(1, name, subtitle, R.drawable.ic_tune))
     }
 
     /** Show the Settings tab and open [name]; unknown names do nothing. */

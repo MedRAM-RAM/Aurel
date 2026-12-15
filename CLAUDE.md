@@ -55,7 +55,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
   bring an app-side mover back. Media tab > Import (`ui/media/MediaTab.kt`) is their manual import: it lists
   `GET /api/v3/manualimport` for a folder, lets the user pick the movie / series + episodes, and sends the `ManualImport`
   command (copy or move). Parsing and the command entries live in `services/ArrManualImport.kt` (keep
-  `ArrManualImportTest` green). Media tab sections: Import, Libraries, Tools.
+  `ArrManualImportTest` green). Media tab sections: Import, Libraries, Tools, Download quality.
 - Navigation: bottom bar `ui/shell/BottomNav.kt` (icons only; Floating, Line or Island, Settings > Appearance,
   `AppTheme.getNavStyle`); its Menu item opens the radial menu `ui/shell/RadialMenu.kt` (icons only, service status dots,
   long-press = name) and its three bars morph into an X (`MenuMorphDrawable`). There is no side drawer and no edge swipe;
@@ -72,6 +72,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
   engine switch back.
 - Installed services (start/stop/install/remove) live in Settings > Companion services (`ui/services/ServicesTab.kt`,
   shown full page by `SettingsTab`), not in the Media tab.
+- Download quality has **one** screen and one Apply: Media > Download quality (`DownloadQualityView`), which shows the
+  active profile per service, the resolution and size level, and an Advanced part (filters, exact MB limits, extra
+  profiles). `services/DownloadQuality` decides and activates, `services/StackPresets` writes; sizes are MB per item
+  from `stack_presets.json`, scaled by the level (`sizeForLevel`), and the app's own profile is
+  `Aurel Server Download quality` (`ownProfile`). Settings > Download quality only links to that screen, and
+  Settings > Indexers (`IndexersView`, `IndexersSettings`) holds the Prowlarr sites. Do not add a second place that
+  writes quality profiles or quality definitions; the old `ArrQuality` and the Setup presets page were removed in
+  5.0.15. New titles only: a change never reassigns titles already in the library.
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
   `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,

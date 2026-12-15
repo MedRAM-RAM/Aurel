@@ -53,14 +53,25 @@ class StackPresets private constructor() {
         @JvmField var sonarr: Boolean = true
         @JvmField var sizeLimits: Boolean = true
         @JvmField var upgrades: Boolean = true
-        val customResolutions: MutableSet<String> = mutableSetOf("720p", "1080p")
+
+        /** True when the app's own "Download quality" profile is created or refreshed by this apply. */
+        @JvmField var ownProfile: Boolean = false
+
+        /** The resolution of the app's own profile, and the size level its limits come from. */
+        @JvmField var resolution: String = "1080p"
+        @JvmField var level: Int = 0
+
+        /** "$app/$res" -> hand-edited {min, preferred, max} MB, overriding what [level] gives. */
         val customSizes: MutableMap<String, DoubleArray> = HashMap()
+
+        /** Profile id per app after a successful [apply], for the caller to activate. */
+        @JvmField val appliedIds: MutableMap<String, Int> = HashMap()
 
         fun encode(): String = JSONObject().apply {
             put("indexers", JSONArray(indexerIds.toList()))
             put("profiles", JSONArray(profileIds.toList()))
             put("filters", JSONArray(filterKeys.toList()))
-            put("customResolutions", JSONArray(customResolutions.toList()))
+            put("own", ownProfile); put("resolution", resolution); put("level", level)
             put("radarr", radarr); put("sonarr", sonarr); put("sizes", sizeLimits); put("upgrades", upgrades)
             put("custom", JSONObject().apply { customSizes.forEach { (k, v) -> put(k, JSONArray(v.toList())) } })
         }.toString()
@@ -73,7 +84,15 @@ class StackPresets private constructor() {
                 for (i in 0 until a.length()) target.add(a.getString(i))
             }
             read("indexers", indexerIds); read("profiles", profileIds); read("filters", filterKeys)
-            if (o.has("customResolutions")) read("customResolutions", customResolutions)
+            // "customResolutions" is what builds before 5.0.15 saved: keep the highest of them.
+            val legacy = o.optJSONArray("customResolutions")
+            resolution = o.optString("resolution", "").ifEmpty {
+                (0 until (legacy?.length() ?: 0)).map { legacy!!.getString(it) }
+                    .filter { it in RESOLUTIONS }.maxByOrNull { RESOLUTIONS.indexOf(it) } ?: "1080p"
+            }
+            require(resolution in RESOLUTIONS) { "Unknown resolution" }
+            level = o.optInt("level", 0).coerceIn(0, 2)
+            ownProfile = o.optBoolean("own", false)
             radarr = o.getBoolean("radarr"); sonarr = o.getBoolean("sonarr")
             sizeLimits = o.getBoolean("sizes"); upgrades = o.optBoolean("upgrades", true)
             customSizes.clear()
@@ -89,7 +108,7 @@ class StackPresets private constructor() {
         /** Keys of the smart filters (custom formats) to create and score. */
         @JvmField val filterKeys: MutableSet<String> = HashSet()
 
-        val isEmpty: Boolean get() = indexerIds.isEmpty() && profileIds.isEmpty()
+        val isEmpty: Boolean get() = indexerIds.isEmpty() && profileIds.isEmpty() && !ownProfile
     }
 
     fun interface Log { fun line(s: String) }
@@ -108,8 +127,22 @@ class StackPresets private constructor() {
 
     fun fullName(name: String): String = "$prefix $name"
 
-    /** Sizes for a resolution in MB per item (movie or episode), or null. */
+    /** Sizes for a resolution in MB per item (movie or episode) at the medium level, or null. */
     fun sizeFor(app: String, res: String): DoubleArray? = sizes[app]?.get(res)
+
+    /**
+     * The size limits one level of the slider stands for, in MB per item: the curated numbers of [sizeFor] are the
+     * middle level, the outer levels scale them. This is the single source of the limits shown, edited and applied.
+     */
+    fun sizeForLevel(app: String, res: String, level: Int): DoubleArray? {
+        val base = sizeFor(app, res) ?: return null
+        val factor = when (level.coerceIn(0, 2)) { 0 -> 0.6; 1 -> 1.0; else -> 1.8 }
+        return DoubleArray(3) { round2(base[it] * factor) }
+    }
+
+    /** What [app] will be given for [res]: a hand-edited override, else the level, else the curated numbers. */
+    fun effectiveSize(app: String, res: String, sel: Selection): DoubleArray? =
+        sel.customSizes["$app/$res"] ?: sizeForLevel(app, res, sel.level) ?: sizeFor(app, res)
 
     // ------------------------------------------------------------------ apply
 
@@ -117,15 +150,16 @@ class StackPresets private constructor() {
     fun apply(ctx: Context, sel: Selection, log: Log): Boolean {
         require(sel.customSizes.values.all { validSizes(it) }) { "Invalid size limits" }
         var ok = true
+        sel.appliedIds.clear()
         if (sel.indexerIds.isNotEmpty()) ok = applyIndexers(ctx, sel, log) && ok
-        if (sel.profileIds.isNotEmpty()) {
+        if (sel.profileIds.isNotEmpty() || sel.ownProfile) {
             var any = false
             if (sel.radarr) { val r = applyQuality(radarrAdapter(ctx), "radarr", sel, log); ok = ok && r; any = any || r }
             if (sel.sonarr) { val r = applyQuality(sonarrAdapter(ctx), "sonarr", sel, log); ok = ok && r; any = any || r }
             if (any) markApplied(ctx)
         }
         if (ok) {
-            val key = if (sel.profileIds.isEmpty()) "last_indexers" else "last_selection"
+            val key = if (sel.profileIds.isEmpty() && !sel.ownProfile) "last_indexers" else "last_selection"
             ctx.getSharedPreferences(PREFS, 0).edit().putString(key, sel.encode()).apply()
         }
         return ok
@@ -224,7 +258,7 @@ class StackPresets private constructor() {
 
     // ---- Radarr / Sonarr
 
-    private interface Arr {
+    internal interface Arr {
         fun label(): String
         fun schema(): JSONObject
         fun profiles(): JSONArray
@@ -286,7 +320,21 @@ class StackPresets private constructor() {
 
     private fun isNotFound(t: Throwable): Boolean = t.message.toString().contains("HTTP 404")
 
-    private fun applyQuality(arr: Arr, app: String, sel: Selection, log: Log): Boolean {
+    /**
+     * The one profile the app manages itself: every web, HDTV and Blu-ray quality of the chosen resolution, with
+     * Blu-ray as the cutoff. Remux and raw disc releases stay out of it; they are far larger than the size limits.
+     */
+    fun ownProfile(resolution: String): Profile {
+        require(resolution in RESOLUTIONS) { "Unknown resolution $resolution" }
+        return Profile().apply {
+            id = OWN_PROFILE
+            name = OWN_PROFILE_NAME
+            qualities.addAll(listOf("WEBDL-$resolution", "WEBRip-$resolution", "HDTV-$resolution", "Bluray-$resolution"))
+            cutoff = "Bluray-$resolution"
+        }
+    }
+
+    internal fun applyQuality(arr: Arr, app: String, sel: Selection, log: Log): Boolean {
         log.line(arr.label() + ": quality profiles")
         var ok = true
         try {
@@ -297,17 +345,7 @@ class StackPresets private constructor() {
         }
 
         val chosen = profiles.filter { sel.profileIds.contains(it.id) }.toMutableList()
-        if (sel.profileIds.contains("custom")) {
-            require(sel.customResolutions.isNotEmpty()) { "Choose at least one resolution." }
-            val custom = Profile().apply {
-                id = "custom"; name = "Custom"
-                for (res in RESOLUTIONS) if (sel.customResolutions.contains(res)) {
-                    qualities.addAll(listOf("WEBDL-$res", "WEBRip-$res", "HDTV-$res", "Bluray-$res"))
-                }
-                cutoff = "Bluray-" + RESOLUTIONS.last { sel.customResolutions.contains(it) }
-            }
-            chosen.add(custom)
-        }
+        if (sel.ownProfile) chosen.add(ownProfile(sel.resolution))
 
         // 1. custom formats: the smart filters the user picked
         val formatIds = HashMap<String, Int>()
@@ -362,14 +400,15 @@ class StackPresets private constructor() {
                     if (lower.contains("remux") || lower.contains("raw") || lower.contains("br-disk")) continue
                     val res = resolutionOf(qn)
                     if (res !in resolutions) continue
-                    val s = (if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res) ?: continue
+                    val s = effectiveSize(app, res, sel) ?: continue
                     d.put("minSize", round2(s[0] / minutes))
                     d.put("preferredSize", round2(s[1] / minutes))
                     d.put("maxSize", round2(s[2] / minutes))
                     arr.updateDef(d)
                     changed++
                 }
-                val sum = RESOLUTIONS.filter { it in resolutions }.mapNotNull { res -> ((if (sel.profileIds.contains("custom")) sel.customSizes["$app/$res"] else null) ?: sizeFor(app, res))?.let { "$res ${human(it[0])}–${human(it[2])}" } }.joinToString(", ")
+                val sum = RESOLUTIONS.filter { it in resolutions }
+                    .mapNotNull { res -> effectiveSize(app, res, sel)?.let { "$res ${human(it[0])}–${human(it[2])}" } }.joinToString(", ")
                 log.line("  ✔ Size limits set for $changed qualities ($sum" + (if (app == "radarr") " for a ${minutes.toInt()} min movie)" else " for a ${minutes.toInt()} min episode)"))
             } catch (t: Throwable) {
                 ok = false
@@ -392,14 +431,17 @@ class StackPresets private constructor() {
                     val name = fullName(p.name)
                     body.put("name", name)
                     val id = existing[name]
-                    if (id != null) {
+                    val saved = if (id != null) {
                         body.put("id", id)
                         arr.updateProfile(body)
                         log.line("  ✔ $name: updated")
+                        id
                     } else {
-                        arr.addProfile(body)
+                        val made = arr.addProfile(body).optInt("id", 0)
                         log.line("  ✔ $name: created")
+                        made
                     }
+                    if (p.id == OWN_PROFILE && saved > 0) sel.appliedIds[app] = saved
                 } catch (t: Throwable) {
                     ok = false
                     log.line("  ✖ ${fullName(p.name)}: ${t.message}")
@@ -424,6 +466,10 @@ class StackPresets private constructor() {
 
         const val OVERRIDE_FILE = "stack_presets.json"
         private const val PREFS = "stack_presets"
+
+        /** Id and name of the profile the app manages; the name is what Radarr / Sonarr show, after the prefix. */
+        const val OWN_PROFILE = "own"
+        const val OWN_PROFILE_NAME = "Download quality"
 
         @JvmField
         val RESOLUTIONS: Array<String> = arrayOf("720p", "1080p", "2160p")
