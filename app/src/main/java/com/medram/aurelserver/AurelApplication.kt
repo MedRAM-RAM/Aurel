@@ -33,7 +33,7 @@ class AurelApplication : TermuxApplication(), coil.ImageLoaderFactory {
 
         try { UpdateNotifier.schedule(context) } catch (ignored: Throwable) {}
         try { AppStats.start(context) } catch (ignored: Throwable) {}
-        // Addons (Jellyfin plugin, ...) from the jellyarr-addons releases, at most every 12 hours.
+        // Addons (Jellyfin plugin, ...) from the aurel-addons releases, at most every 12 hours.
         try { AddonUpdater.checkInBackground(context, false, null) } catch (ignored: Throwable) {}
         // After a restore every service is checked again with the restored account (statuses in the backup are stale).
         try { UnifiedAccount.afterRestoreIfNeeded(context) } catch (ignored: Throwable) {}

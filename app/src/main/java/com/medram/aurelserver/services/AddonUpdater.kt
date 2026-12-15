@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * Keeps the app's addons up to date from the MedRAM-RAM/jellyarr-addons releases. The latest release carries an
+ * Keeps the app's addons up to date from the MedRAM-RAM/aurel-addons releases. The latest release carries an
  * `addons.json` index (`{"addons":[{"id","version","url","sha256"}]}`) and one zip per addon.
  *
  * Today this covers the Jellyfin plugin ("jellyfin-subtitles"): a newer version is downloaded, checked against
@@ -24,8 +24,8 @@ import java.util.zip.ZipInputStream
 object AddonUpdater {
 
     private const val TAG = "AddonUpdater"
-    private const val INDEX_URL = "https://github.com/MedRAM-RAM/jellyarr-addons/releases/latest/download/addons.json"
-    private const val RELEASES_PREFIX = "https://github.com/MedRAM-RAM/jellyarr-addons/releases/download/"
+    private const val INDEX_URL = "https://github.com/MedRAM-RAM/aurel-addons/releases/latest/download/addons.json"
+    private const val RELEASES_PREFIX = "https://github.com/MedRAM-RAM/aurel-addons/releases/download/"
     private const val PREFS = "addon_updater"
     private const val INTERVAL_MS = 12 * 60 * 60 * 1000L
     private const val MAX_ZIP = 20 * 1024 * 1024
