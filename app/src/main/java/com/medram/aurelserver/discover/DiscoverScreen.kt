@@ -189,6 +189,7 @@ private fun shelves(filter: Int): List<Shelf> {
 @Composable
 private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: Int, settingsRequest: Int, openPage: (Boolean, Int) -> Unit) {
     val scope = rememberCoroutineScope()
+    val appCtxEarly = LocalContext.current.applicationContext
     val snackbar = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     var filter by remember { mutableIntStateOf(0) } // 0 all, 1 movies, 2 series
@@ -206,6 +207,9 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     var filters by remember { mutableStateOf(Filters()) }
     var showFilters by remember { mutableStateOf(false) }
     var openShelf by remember { mutableStateOf<Shelf?>(null) }
+    var person by remember { mutableStateOf<TraktDiscover.Person?>(null) }
+    val traktDefs = remember(reload) { if (TraktDiscover.available(appCtxEarly)) TraktDiscover.defs(appCtxEarly) else emptyList() }
+    val trakt = remember { mutableStateMapOf<String, List<Title>>() }
     val appCtx = LocalContext.current.applicationContext
     var history by remember { mutableStateOf(DiscoverStore.history(appCtx)) }
     var saved by remember { mutableStateOf(DiscoverStore.saved(appCtx)) }
@@ -250,6 +254,15 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     }
     LaunchedEffect(reload) {
         latest = withContext(Dispatchers.IO) { repo.latestReleases() }
+    }
+    // Trakt shelves: each shows as soon as it arrives; "Similar to your library" waits until the library is read.
+    LaunchedEffect(traktDefs, library.items.size) {
+        val lib = library.typed()
+        val gate = Semaphore(2)
+        traktDefs.forEach { d ->
+            if (d.key == "trakt-similar" && lib.isEmpty()) return@forEach
+            launch { gate.withPermit { trakt[d.key] = withContext(Dispatchers.IO) { d.load(appCtxEarly, lib) } } }
+        }
     }
     LaunchedEffect(submitted, filter) {
         if (submitted.isBlank()) { results = null; return@LaunchedEffect }
@@ -425,6 +438,13 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                             if (hero.isNotEmpty()) Hero(hero, library, adding, primaryAction) { selected = it }
                             else if (first == null) HeroSkeleton()
                         }
+                        items(traktDefs.filter { filter == 0 || it.type == "both" || (filter == 1) == (it.type == "movie") }, key = { it.key }, contentType = { "shelf" }) { d ->
+                            val titles = trakt[d.key]
+                            if (titles != null) {
+                                val shown = remember(titles, library, hideLibrary, filters) { filters.apply(titles.filter { !hideLibrary || library[it.imdb] == null }) }
+                                if (shown.isNotEmpty()) ShelfRow(tr(d.title), shown, library, posterW) { selected = it }
+                            }
+                        }
                         items(shelfList, key = { it.key }, contentType = { "shelf" }) { shelf ->
                             val titles = data[shelf.key]
                             if (titles == null) {
@@ -449,9 +469,16 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
             DetailSheet(
                 t, library[t.imdb], library.id(t.imdb) > 0, adding == t.imdb, repo, addOpts,
                 onOpts = { addOpts = it; DiscoverPrefs.setMinAvailability(appCtx, it.minAvailability); DiscoverPrefs.setSearchNow(appCtx, it.searchNow) },
+                onOpenTitle = { selected = it }, onPerson = { person = it },
                 saved = saved.any { it.imdb == t.imdb },
                 onSave = { saved = DiscoverStore.toggleSaved(appCtx, t) },
             ) { primaryAction(t) }
+        }
+    }
+    person?.let { p ->
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { person = null }, sheetState = sheet) {
+            PersonWorks(p, library, posterW) { person = null; selected = it }
         }
     }
     openShelf?.let { sh ->
@@ -686,12 +713,21 @@ private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: 
 @Composable
 private fun DetailSheet(
     t: Title, state: LibState?, canOpen: Boolean, busy: Boolean, repo: DiscoverRepository,
-    opts: AddOptions, onOpts: (AddOptions) -> Unit, saved: Boolean, onSave: () -> Unit, onAction: () -> Unit,
+    opts: AddOptions, onOpts: (AddOptions) -> Unit, onOpenTitle: (Title) -> Unit, onPerson: (TraktDiscover.Person) -> Unit, saved: Boolean, onSave: () -> Unit, onAction: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var meta by remember(t.imdb) { mutableStateOf<TitleMeta?>(null) }
     LaunchedEffect(t.imdb) { meta = withContext(Dispatchers.IO) { repo.meta(t) } }
+    val onTrakt = remember { TraktDiscover.available(ctx) }
+    var credits by remember(t.imdb) { mutableStateOf<TraktDiscover.Credits?>(null) }
+    var related by remember(t.imdb) { mutableStateOf<List<Title>>(emptyList()) }
+    LaunchedEffect(t.imdb) {
+        if (onTrakt) {
+            credits = withContext(Dispatchers.IO) { TraktDiscover.people(ctx, t) }
+            related = withContext(Dispatchers.IO) { TraktDiscover.related(ctx, t) }
+        }
+    }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             AsyncImage(model = rememberImage(t.background ?: t.poster, 960, 540), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -740,6 +776,22 @@ private fun DetailSheet(
                 modifier = Modifier.padding(horizontal = 20.dp).clickable { expanded = !expanded },
             )
         }
+        credits?.let { c ->
+            if (c.directors.isNotEmpty()) {
+                Text(tr("Directed by"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp))
+                PeopleRow(c.directors, onPerson)
+            }
+            if (c.cast.isNotEmpty()) {
+                Text(tr("Cast"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
+                PeopleRow(c.cast, onPerson)
+            }
+        }
+        if (related.isNotEmpty()) {
+            Text(tr("Similar titles"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 6.dp))
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(related, key = { it.imdb }) { r -> PosterCard(r, null, Modifier.width(96.dp)) { onOpenTitle(r) } }
+            }
+        }
         Spacer(Modifier.height(20.dp))
         if (state == null) AddOptionsPanel(t.type, repo, opts, onOpts)
         if (state != null) {
@@ -781,6 +833,42 @@ private fun DetailSheet(
     }
 }
 
+
+@Composable
+private fun PeopleRow(people: List<TraktDiscover.Person>, onPerson: (TraktDiscover.Person) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(people, key = { it.slug }) { p ->
+            Column(
+                Modifier.clip(jxShape(12)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClickLabel = p.name) { onPerson(p) }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(p.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                if (p.role.isNotEmpty()) Text(p.role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Everything else the person acted in or directed, from Trakt. */
+@Composable
+private fun PersonWorks(p: TraktDiscover.Person, library: Library, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
+    val ctx = LocalContext.current
+    var works by remember(p.slug) { mutableStateOf<List<Title>?>(null) }
+    LaunchedEffect(p.slug) { works = withContext(Dispatchers.IO) { TraktDiscover.personWorks(ctx, p.slug) } }
+    Column(Modifier.fillMaxSize()) {
+        Text(p.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        val list = works
+        if (list == null) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else if (list.isEmpty()) Text(tr("Nothing found."), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+        else LazyVerticalGrid(
+            columns = GridCells.Adaptive(posterW - 4.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f),
+        ) {
+            items(list, key = { it.type + it.imdb }) { t -> PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { onOpen(t) } }
+        }
+    }
+}
 
 /** Sort and filter for every list. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

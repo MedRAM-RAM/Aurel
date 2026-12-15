@@ -1,6 +1,5 @@
-What's new in 5.0.18
+What's new in 5.0.19
 
-- Discover: Filter and sort every list by rating, year, genre or newest.
-- Discover: View all opens a whole list as a grid that keeps loading as you scroll.
-- Discover: your recent searches appear under the search field.
-- Discover: save titles to Watch later without adding them to Radarr or Sonarr; they show in their own row.
+- Discover: a title's sheet now shows the director and the cast, and a row of similar titles (needs the Trakt Client ID in Settings > Trakt).
+- Discover: tap an actor or director to see everything else they made.
+- Discover: new rows from Trakt: Coming soon, Trending, Recommended for you (when signed in to Trakt) and Similar to your library.
