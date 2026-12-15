@@ -4,6 +4,7 @@ import androidx.appcompat.app.AlertDialog
 import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -19,6 +20,7 @@ import com.medram.aurelserver.UiStyle
 import com.medram.aurelserver.services.AddonManager
 import com.medram.aurelserver.services.TraktApi
 import com.medram.aurelserver.services.TraktLists
+import com.medram.aurelserver.services.ExternalPlayback
 import com.medram.aurelserver.services.TraktScrobble
 import com.medram.aurelserver.services.TraktSync
 import com.medram.aurelserver.settings.SettingsKit.Companion.buttonLabel
@@ -41,6 +43,18 @@ class TraktSettings(private val kit: SettingsKit) {
 
     fun build(): View {
         val section = UiKit.column(act)
+
+        // ---- 0. what this page does ----
+        section.addView(kit.sectionHeader("HOW TRAKT SYNC WORKS"))
+        val about = kit.sectionCard()
+        section.addView(about)
+        about.addView(kit.caption(I18n.tr(
+            "Trakt keeps a record of every film and episode you watch. Connect your account once and Aurel Server keeps it up to date for you:\n" +
+                "• Watched in Jellyfin, or in Stremio / Nuvio through the Aurel addon: sent to Trakt live, and added to your history when you finish it.\n" +
+                "• Watched in any other player or addon on this phone, even if the title is not in your Jellyfin library: sent to Trakt the same way. This needs notification access (switch below) and can be turned off on its own.\n" +
+                "• Watched elsewhere and already on Trakt: marked as watched in Jellyfin.\n" +
+                "How to use it: 1. Create your Trakt app and connect below. 2. Leave the switches on. 3. Just watch. Open Trakt to see it appear as watching now.",
+        ), 0, 0))
 
         // ---- 1. account ----
         section.addView(kit.sectionHeader("TRAKT ACCOUNT"))
@@ -101,6 +115,24 @@ class TraktSettings(private val kit: SettingsKit) {
         sync.addView(kit.switchRow("Live scrobble",
             "While you watch, in Jellyfin or in Stremio / Nuvio through the addon, Trakt shows it as watching now and keeps your progress (checked every 15 seconds). 80 % or more counts as watched.",
             TraktScrobble.isEnabled(act)) { _, on -> TraktScrobble.setEnabled(act, on) })
+        sync.addView(kit.switchRow("Watched in other players",
+            "Films and series you watch in other players or addons on this phone (for example Stremio / Nuvio with other addons) are sent to Trakt too, even when they are not in Jellyfin. Needs notification access.",
+            ExternalPlayback.isEnabled(act)) { _, on ->
+            ExternalPlayback.setEnabled(act, on)
+            redraw?.run()
+        })
+        val externalAccess = UiKit.tonal(act, buttonLabel("ALLOW NOTIFICATION ACCESS")) {
+            try {
+                act.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (t: Throwable) {
+                kit.toast(I18n.tr("Could not open the settings."))
+            }
+        }
+        sync.addView(externalAccess, full())
+        val externalNote = kit.caption(I18n.tr(
+            "In the list that opens, turn on Aurel Server. Aurel Server only reads which title is playing, it never reads your notifications.",
+        ), 2, 4)
+        sync.addView(externalNote)
         val scrobbleStatus = kit.caption("", top = 2)
         sync.addView(scrobbleStatus)
         val syncStatus = kit.caption("", 6, 6)
@@ -175,6 +207,9 @@ class TraktSettings(private val kit: SettingsKit) {
                 else -> I18n.tr("Last sync") + ": " + stamp(at) + "\n" + I18n.tr(res)
             }
             syncStatus.setTextColor(if (res.startsWith("Failed")) AppTheme.danger() else AppTheme.textSecondary())
+            val needAccess = ExternalPlayback.isEnabled(act) && !ExternalPlayback.hasAccess(act)
+            externalAccess.visibility = if (needAccess) View.VISIBLE else View.GONE
+            externalNote.visibility = if (needAccess) View.VISIBLE else View.GONE
             val sc = TraktScrobble.status(act)
             scrobbleStatus.visibility = if (on && sc.isNotEmpty()) View.VISIBLE else View.GONE
             scrobbleStatus.text = I18n.tr(sc)

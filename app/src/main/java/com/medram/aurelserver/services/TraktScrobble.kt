@@ -15,8 +15,10 @@ import java.util.concurrent.TimeUnit
  * Live Trakt scrobble: every 15 s the app looks at what is playing and tells Trakt (start, pause, stop with the real
  * progress), so Trakt shows "watching now" and keeps the progress of an unfinished title.
  *  - Played in Jellyfin itself: Jellyfin's sessions of the Trakt user (the first administrator).
- *  - Played in Stremio / Nuvio through the Aurel Server addon: the addon saves the position in Jellyfin every 30 s, so a
+ *  - Played in Stremio / Nuvio through the Aurel addon: the addon saves the position in Jellyfin every 30 s, so a
  *    title whose position was saved in the last 75 s is playing.
+ *  - Played in any other video player on this phone (Stremio / Nuvio with other addons): its media session, see
+ *    [ExternalPlayback]. A title already scrobbled from Jellyfin is not sent twice.
  * A stop at 80 % or more is a watch for Trakt: it goes into the local copy of Trakt's watched list so the history sync
  * does not send it a second time.
  */
@@ -93,15 +95,48 @@ object TraktScrobble {
             playing.clear()
             return
         }
-        if (!JellyfinLibraryClient.isReachable()) return
         val now = System.currentTimeMillis()
+        val cur = HashMap<String, Play>()
+        var jellyfinOk = false
+        if (JellyfinLibraryClient.isReachable()) {
+            try {
+                collectJellyfin(c, now, cur)
+                jellyfinOk = true
+            } catch (t: Throwable) {
+                Log.w(TAG, "jellyfin: ${t.message}")
+            }
+        }
+        // Jellyfin could not be asked: keep what was playing there, the way a skipped tick always did
+        if (!jellyfinOk) for (old in playing.values) if (old.source != "external") cur[old.id] = old
+        if (ExternalPlayback.isEnabled(c)) collectExternal(c, cur)
+
+        for (p in cur.values) {
+            val old = playing[p.id]
+            p.sentAt = old?.sentAt ?: 0
+            val changed = old == null || old.paused != p.paused
+            if (changed || (!p.paused && now - p.sentAt > RESTART_MS)) {
+                if (send(c, if (p.paused) "pause" else "start", p)) p.sentAt = now
+            }
+        }
+        for (old in playing.values) {
+            if (cur.containsKey(old.id)) continue
+            if (old.source == "jellyfin") endedInJellyfin[old.id] = now
+            send(c, "stop", old)
+            if (old.progress >= 80) TraktSync.addKnown(c, old.keys)
+        }
+        playing.clear()
+        playing.putAll(cur)
+    }
+
+    /** Plays in Jellyfin itself and plays of the Stremio / Nuvio addon, into [cur]. */
+    @Throws(Exception::class)
+    private fun collectJellyfin(c: Context, now: Long, cur: HashMap<String, Play>) {
         if (uid == null || now - uidAt > 10 * 60_000L) {
             uid = TraktSync.userId(c)
             uidAt = now
         }
         val userId = uid!!
 
-        val cur = HashMap<String, Play>()
         val sessions = JSONArray(TraktSync.jf(c, "GET", "/Sessions?ActiveWithinSeconds=120", null))
         for (i in 0 until sessions.length()) {
             val s = sessions.optJSONObject(i) ?: continue
@@ -139,23 +174,23 @@ object TraktScrobble {
             p.source = "addon"
             cur[id] = p
         }
+    }
 
-        for (p in cur.values) {
-            val old = playing[p.id]
-            p.sentAt = old?.sentAt ?: 0
-            val changed = old == null || old.paused != p.paused
-            if (changed || (!p.paused && now - p.sentAt > RESTART_MS)) {
-                if (send(c, if (p.paused) "pause" else "start", p)) p.sentAt = now
-            }
+    /** Plays in any other video player on this phone, read from its media session; titles already in [cur] are skipped. */
+    private fun collectExternal(c: Context, cur: HashMap<String, Play>) {
+        for (snap in ExternalPlayback.snapshots(c)) {
+            val title = ExternalPlayback.parse(snap.title, snap.subtitle) ?: continue
+            val r = ExternalPlayback.resolve(c, title) ?: continue
+            if (cur.values.any { o -> o.keys.any { it in r.keys } }) continue
+            val p = Play("ext:" + snap.pkg)
+            p.title = r.label
+            p.body = r.body
+            p.keys = r.keys.toMutableList()
+            p.progress = percent(snap.positionMs, snap.durationMs)
+            p.paused = snap.paused
+            p.source = "external"
+            cur[p.id] = p
         }
-        for (old in playing.values) {
-            if (cur.containsKey(old.id)) continue
-            if (old.source == "jellyfin") endedInJellyfin[old.id] = now
-            send(c, "stop", old)
-            if (old.progress >= 80) TraktSync.addKnown(c, old.keys)
-        }
-        playing.clear()
-        playing.putAll(cur)
     }
 
     private fun send(c: Context, action: String, p: Play): Boolean = try {
@@ -166,7 +201,7 @@ object TraktScrobble {
             "pause" -> "Paused"
             else -> "Stopped"
         }
-        setStatus(c, "$what: ${p.title} · ${Math.round(p.progress)}% · ${if (p.source == "addon") "Stremio / Nuvio" else "Jellyfin"}")
+        setStatus(c, "$what: ${p.title} · ${Math.round(p.progress)}% · ${when (p.source) { "addon" -> "Stremio / Nuvio"; "external" -> "Other player"; else -> "Jellyfin" }}")
         true
     } catch (t: Throwable) {
         val m = t.message.toString()
