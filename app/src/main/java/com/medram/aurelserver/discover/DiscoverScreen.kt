@@ -43,6 +43,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -194,7 +197,9 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     var library by remember { mutableStateOf(repo.library) }
     var selected by remember { mutableStateOf<Title?>(null) }
     var adding by remember { mutableStateOf<String?>(null) }
+    var addOpts by remember { mutableStateOf(AddOptions()) }
     val appCtx = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { addOpts = AddOptions(minAvailability = DiscoverPrefs.minAvailability(appCtx), searchNow = DiscoverPrefs.searchNow(appCtx)) }
     var hideLibrary by remember { mutableStateOf(DiscoverPrefs.hideLibrary(appCtx)) }
     var posterSize by remember { mutableStateOf(DiscoverPrefs.posterSize(appCtx)) }
     var showSettings by remember { mutableStateOf(false) }
@@ -274,7 +279,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                 } else {
                     var id = 0
                     val err = withContext(Dispatchers.IO) {
-                        try { id = repo.add(t); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                        try { id = repo.add(t, addOpts); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
                     }
                     adding = null
                     done(err, t, id)
@@ -289,7 +294,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
         scope.launch {
             var id = 0
             val err = withContext(Dispatchers.IO) {
-                try { id = repo.addSeries(lookup, monitor, seasons); repo.markWanted(t.imdb, id); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                try { id = repo.addSeries(lookup, monitor, seasons, addOpts); repo.markWanted(t.imdb, id); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
             }
             adding = null
             done(err, t, id)
@@ -415,7 +420,10 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     selected?.let { t ->
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = { selected = null }, sheetState = sheet) {
-            DetailSheet(t, library[t.imdb], library.id(t.imdb) > 0, adding == t.imdb) { primaryAction(t) }
+            DetailSheet(
+                t, library[t.imdb], library.id(t.imdb) > 0, adding == t.imdb, repo, addOpts,
+                onOpts = { addOpts = it; DiscoverPrefs.setMinAvailability(appCtx, it.minAvailability); DiscoverPrefs.setSearchNow(appCtx, it.searchNow) },
+            ) { primaryAction(t) }
         }
     }
     picker?.let { (t, lookup) ->
@@ -632,9 +640,15 @@ private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: 
 }
 
 @Composable
-private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Boolean, onAction: () -> Unit) {
+private fun DetailSheet(
+    t: Title, state: LibState?, canOpen: Boolean, busy: Boolean, repo: DiscoverRepository,
+    opts: AddOptions, onOpts: (AddOptions) -> Unit, onAction: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+    val ctx = LocalContext.current
+    var meta by remember(t.imdb) { mutableStateOf<TitleMeta?>(null) }
+    LaunchedEffect(t.imdb) { meta = withContext(Dispatchers.IO) { repo.meta(t) } }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             AsyncImage(model = rememberImage(t.background ?: t.poster, 960, 540), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.surfaceContainerLow)))
@@ -649,7 +663,20 @@ private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Bool
                 Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 MetaLine(t, MaterialTheme.colorScheme.onSurfaceVariant)
+                meta?.runtime?.takeIf { it.isNotEmpty() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
+        }
+        meta?.trailer?.let { yt ->
+            OutlinedButton(
+                onClick = {
+                    try {
+                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$yt")))
+                    } catch (_: Throwable) {}
+                },
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 48.dp),
+            ) { Text(tr("Watch trailer")) }
         }
         if (t.genres.isNotEmpty()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -670,6 +697,7 @@ private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Bool
             )
         }
         Spacer(Modifier.height(20.dp))
+        if (state == null) AddOptionsPanel(t.type, repo, opts, onOpts)
         if (state != null) {
             // already added: its state, and a button to its full page (seasons, episodes, files)
             Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -706,6 +734,59 @@ private fun DetailSheet(t: Title, state: LibState?, canOpen: Boolean, busy: Bool
     }
 }
 
+
+/** Quality profile, folder, availability and "search now" for the title about to be added. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AddOptionsPanel(type: String, repo: DiscoverRepository, opts: AddOptions, onOpts: (AddOptions) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var choices by remember(type) { mutableStateOf<AddChoices?>(null) }
+    LaunchedEffect(open, type) {
+        if (open && choices == null) choices = withContext(Dispatchers.IO) { try { repo.choices(type) } catch (_: Throwable) { null } }
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = !open }.padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(tr("Advanced options"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(if (open) "−" else "+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (!open) return
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        val c = choices
+        if (c == null) {
+            Text(tr("Loading..."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            if (c.profiles.isNotEmpty()) {
+                Text(tr("Quality profile"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val current = if (opts.profileId > 0) opts.profileId else c.defaultProfile
+                    c.profiles.forEach { (id, name) ->
+                        FilterChip(selected = id == current, onClick = { onOpts(opts.copy(profileId = id)) }, label = { Text(name) })
+                    }
+                }
+            }
+            if (c.roots.size > 1) {
+                Text(tr("Save to folder"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val current = opts.root ?: c.roots.first()
+                    c.roots.forEach { path ->
+                        FilterChip(selected = path == current, onClick = { onOpts(opts.copy(root = path)) }, label = { Text(path) })
+                    }
+                }
+            }
+        }
+        if (type == "movie") {
+            Text(tr("Minimum availability"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("announced" to tr("Announced"), "inCinemas" to tr("In cinemas"), "released" to tr("Released")).forEach { (v, label) ->
+                    FilterChip(selected = opts.minAvailability == v, onClick = { onOpts(opts.copy(minAvailability = v)) }, label = { Text(label) })
+                }
+            }
+        }
+        SwitchRow(tr("Search for it right after adding"), opts.searchNow) { onOpts(opts.copy(searchNow = it)) }
+    }
+}
 
 /** Which episodes of a series to download. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
