@@ -78,7 +78,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <!-- Trakt sign-in comes back here (jellyarr://trakt?code=...) -->
+        <!-- Trakt sign-in comes back here (aurel://trakt?code=...; the old jellyarr:// scheme still works for apps registered with it) -->
         <activity
             android:name="com.medram.aurelserver.TraktCallbackActivity"
             android:exported="true"
@@ -89,6 +89,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aurel" android:host="trakt" />
                 <data android:scheme="jellyarr" android:host="trakt" />
             </intent-filter>
         </activity>

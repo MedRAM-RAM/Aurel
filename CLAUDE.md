@@ -24,7 +24,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `index.html` at the new app release, push, and check the "Deploy site to GitHub Pages" run succeeded.
 
 ## Working here
-- The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Classes, files and the repo are now named Aurel (5.0.5). Kept on purpose: the site domain `jellyarr.medram.win`, `jellyarr://trakt` and the `com.jellyarr.addons` API (shared with the
+- The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Classes, files and the repo are now named Aurel (5.0.5). Kept on purpose: the site domain `jellyarr.medram.win` and the `com.jellyarr.addons` API (shared with the
   addons repo) keep the old name (shared with other services or old backups). Stats: https://aurel-stats.medram.win (the old jellyarr-stats domain still works).
 - `AurelActivity` is being split into Kotlin feature files. Settings sections live in `settings/` (shared widgets in
   `SettingsKit`: section header/card, switch row, text setting with SAVE/TEST, copy row); the companion-service installer

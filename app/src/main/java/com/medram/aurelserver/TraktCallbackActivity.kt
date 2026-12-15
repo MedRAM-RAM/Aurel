@@ -6,7 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import com.medram.aurelserver.services.TraktApi
 
-/** Receives jellyarr://trakt?code=... after the user allowed the app on Trakt, finishes the sign-in and goes back. */
+/** Receives aurel://trakt?code=... after the user allowed the app on Trakt, finishes the sign-in and goes back. */
 class TraktCallbackActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

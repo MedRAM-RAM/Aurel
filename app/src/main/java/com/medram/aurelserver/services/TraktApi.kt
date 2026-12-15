@@ -25,7 +25,7 @@ object TraktApi {
     private const val API = "https://api.trakt.tv"
 
     /** Redirect that brings the browser back to the app (registered by `TraktCallbackActivity`). */
-    const val REDIRECT_APP = "jellyarr://trakt"
+    const val REDIRECT_APP = "aurel://trakt"
 
     /** Fallback redirect: Trakt shows the code on its page and the user pastes it. */
     const val REDIRECT_OOB = "urn:ietf:wg:oauth:2.0:oob"
@@ -104,7 +104,7 @@ object TraktApi {
             "&code_challenge=${Uri.encode(challenge(verifier))}&code_challenge_method=S256"
     }
 
-    /** Completes the sign-in from the redirect `jellyarr://trakt?code=...&state=...`. Null on success. Blocking. */
+    /** Completes the sign-in from the redirect `aurel://trakt?code=...&state=...`. Null on success. Blocking. */
     @JvmStatic
     fun finishFromRedirect(c: Context, uri: Uri?): String? {
         if (uri == null) return "Trakt did not send a code."
