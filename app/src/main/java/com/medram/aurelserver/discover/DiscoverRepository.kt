@@ -37,13 +37,15 @@ enum class LibState { NONE, WANTED, AVAILABLE }
 
 /** A title already in Radarr / Sonarr: its state and its id there (to open its page). */
 @Immutable
-data class LibItem(val state: LibState, val id: Int)
+data class LibItem(val state: LibState, val id: Int, val type: String = "")
 
 /** Radarr / Sonarr contents by IMDb id; a stable holder so Compose can skip unchanged rows. */
 @Immutable
 class Library(val items: Map<String, LibItem> = emptyMap()) {
     operator fun get(imdb: String): LibState? = items[imdb]?.state
     fun id(imdb: String): Int = items[imdb]?.id ?: 0
+    /** imdb id -> "movie" / "series" for what Radarr and Sonarr hold. */
+    fun typed(): List<Pair<String, String>> = items.entries.filter { it.value.type.isNotEmpty() }.map { it.key to it.value.type }
     fun with(imdb: String, item: LibItem) = Library(items + (imdb to item))
 }
 
@@ -308,7 +310,7 @@ class DiscoverRepository(private val ctx: Context) {
             for (i in 0 until movies.length()) {
                 val m = movies.optJSONObject(i) ?: continue
                 val imdb = m.optString("imdbId")
-                if (imdb.startsWith("tt")) map[imdb] = LibItem(if (m.optBoolean("hasFile")) LibState.AVAILABLE else LibState.WANTED, m.optInt("id"))
+                if (imdb.startsWith("tt")) map[imdb] = LibItem(if (m.optBoolean("hasFile")) LibState.AVAILABLE else LibState.WANTED, m.optInt("id"), "movie")
             }
         } catch (_: Throwable) {}
         try {
@@ -318,7 +320,7 @@ class DiscoverRepository(private val ctx: Context) {
                 val imdb = s.optString("imdbId")
                 if (!imdb.startsWith("tt")) continue
                 val pct = s.optJSONObject("statistics")?.optDouble("percentOfEpisodes", 0.0) ?: 0.0
-                map[imdb] = LibItem(if (pct >= 99.9) LibState.AVAILABLE else LibState.WANTED, s.optInt("id"))
+                map[imdb] = LibItem(if (pct >= 99.9) LibState.AVAILABLE else LibState.WANTED, s.optInt("id"), "series")
             }
         } catch (_: Throwable) {}
         library = Library(map)
