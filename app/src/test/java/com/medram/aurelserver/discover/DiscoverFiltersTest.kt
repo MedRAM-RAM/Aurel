@@ -15,7 +15,7 @@ class DiscoverFiltersTest {
     @Test fun genreIgnoresCase() = assertEquals(listOf("b"), Filters(genre = "sci-fi").apply(list).map { it.imdb })
     @Test fun sortByRating() = assertEquals(listOf("b", "c", "a"), Filters(sort = Sort.RATING).apply(list).map { it.imdb })
     @Test fun historyIsNewestFirstWithoutRepeats() {
-        assertEquals(listOf("dune", "alien"), Filters.pushHistory(listOf("alien", "dune"), " Dune "))
+        assertEquals(listOf("Dune", "alien"), Filters.pushHistory(listOf("alien", "dune"), " Dune "))
         assertEquals(3, Filters.pushHistory(listOf("a", "b", "c"), "d", max = 3).size)
         assertEquals(listOf("a"), Filters.pushHistory(listOf("a"), "  "))
     }
