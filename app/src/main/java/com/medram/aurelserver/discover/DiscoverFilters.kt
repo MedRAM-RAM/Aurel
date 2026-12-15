@@ -84,4 +84,24 @@ object DiscoverStore {
         sp(c).edit().putString("watch_later", arr.toString()).apply()
         return next
     }
+
+    /** A Trakt list the user turned on as a row: [user] is "me" for their own lists. */
+    data class ListRef(val user: String, val slug: String, val name: String) {
+        val key: String get() = "$user/$slug"
+    }
+
+    fun traktLists(c: Context): List<ListRef> = try {
+        val a = JSONArray(sp(c).getString("trakt_lists", "[]"))
+        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { ListRef(it.optString("user"), it.optString("slug"), it.optString("name")) } }
+            .filter { it.user.isNotEmpty() && it.slug.isNotEmpty() }
+    } catch (_: Throwable) { emptyList() }
+
+    fun toggleTraktList(c: Context, l: ListRef): List<ListRef> {
+        val now = traktLists(c)
+        val next = if (now.any { it.key == l.key }) now.filterNot { it.key == l.key } else now + l
+        val a = JSONArray()
+        next.forEach { a.put(JSONObject().put("user", it.user).put("slug", it.slug).put("name", it.name)) }
+        sp(c).edit().putString("trakt_lists", a.toString()).apply()
+        return next
+    }
 }

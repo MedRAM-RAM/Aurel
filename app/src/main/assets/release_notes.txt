@@ -1,5 +1,6 @@
-What's new in 5.0.19
+What's new in 5.0.20-beta.1
 
-- Discover: a title's sheet now shows the director and the cast, and a row of similar titles (needs the Trakt Client ID in Settings > Trakt).
-- Discover: tap an actor or director to see everything else they made.
-- Discover: new rows from Trakt: Coming soon, Trending, Recommended for you (when signed in to Trakt) and Similar to your library.
+- Discover: the search field now opens from the search button in the top bar, and recent searches show as a short list (last five) when you tap inside the field. The X clears the current search.
+- Discover: your Trakt lists can appear as rows (choose them in Discover settings).
+- Discover: a closable "What's new in Discover" message at the top.
+- Discover (beta test): a closable message for everyone explaining what connecting Trakt adds, with a button to the Trakt settings.

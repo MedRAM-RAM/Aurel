@@ -99,6 +99,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -128,16 +132,21 @@ class DiscoverView(private val act: Activity) {
     /** Bumped by the app header's buttons: reload the lists, open the settings sheet. */
     private var reloadRequest by mutableIntStateOf(0)
     private var settingsRequest by mutableIntStateOf(0)
+    private var searchRequest by mutableIntStateOf(0)
     fun reload() { reloadRequest++ }
+    /** The header's search button: shows or hides the search field. */
+    fun toggleSearch() { searchRequest++ }
     fun openSettings() { settingsRequest++ }
 
     /** Opens the Radarr movie / Sonarr series page (the same page as for titles added earlier). */
+    private val openTrakt: () -> Unit = { (act as? com.medram.aurelserver.AurelActivity)?.openTraktSettings() }
+
     private val openPage: (Boolean, Int) -> Unit = { movie, id ->
         (act as? com.medram.aurelserver.AurelActivity)?.openFromDiscover(movie, id)
     }
 
     val view: ComposeView = ComposeView(act).apply {
-        setContent { DiscoverTheme { DiscoverScreen(repo, tick, reloadRequest, settingsRequest, openPage) } }
+        setContent { DiscoverTheme { DiscoverScreen(repo, tick, reloadRequest, settingsRequest, searchRequest, openTrakt, openPage) } }
     }
 
     /** Called when the tab is shown again: re-reads the library state. */
@@ -187,7 +196,7 @@ private fun shelves(filter: Int): List<Shelf> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: Int, settingsRequest: Int, openPage: (Boolean, Int) -> Unit) {
+private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: Int, settingsRequest: Int, searchRequest: Int, openTrakt: () -> Unit, openPage: (Boolean, Int) -> Unit) {
     val scope = rememberCoroutineScope()
     val appCtxEarly = LocalContext.current.applicationContext
     val snackbar = remember { SnackbarHostState() }
@@ -206,13 +215,22 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     var addOpts by remember { mutableStateOf(AddOptions()) }
     var filters by remember { mutableStateOf(Filters()) }
     var showFilters by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchFocused by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    var listsVersion by remember { mutableIntStateOf(0) }
+    var dismissed by remember { mutableStateOf(DiscoverPrefs.dismissed(appCtxEarly)) }
     var openShelf by remember { mutableStateOf<Shelf?>(null) }
     var person by remember { mutableStateOf<TraktDiscover.Person?>(null) }
-    val traktDefs = remember(reload) { if (TraktDiscover.available(appCtxEarly)) TraktDiscover.defs(appCtxEarly) else emptyList() }
+    val traktDefs = remember(reload, listsVersion) { if (TraktDiscover.available(appCtxEarly)) TraktDiscover.defs(appCtxEarly) else emptyList() }
     val trakt = remember { mutableStateMapOf<String, List<Title>>() }
     val appCtx = LocalContext.current.applicationContext
     var history by remember { mutableStateOf(DiscoverStore.history(appCtx)) }
     var saved by remember { mutableStateOf(DiscoverStore.saved(appCtx)) }
+    LaunchedEffect(searchRequest) {
+        if (searchRequest > 0) { searchOpen = !searchOpen; if (!searchOpen) { query = ""; submitted = "" } }
+    }
+    LaunchedEffect(searchOpen) { if (searchOpen) searchFocus.requestFocus() }
     val search: (String) -> Unit = { q -> if (q.isNotBlank()) { history = DiscoverStore.pushHistory(appCtx, q) }; submitted = q }
     LaunchedEffect(Unit) { addOpts = AddOptions(minAvailability = DiscoverPrefs.minAvailability(appCtx), searchNow = DiscoverPrefs.searchNow(appCtx)) }
     var hideLibrary by remember { mutableStateOf(DiscoverPrefs.hideLibrary(appCtx)) }
@@ -338,13 +356,13 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
             // ---- search and type filter (they slide away while a list scrolls down); the title, refresh and
             // settings buttons are in the app header
             Column(Modifier.collapsing(collapse)) {
-            TextField(
+            if (searchOpen) TextField(
                 value = query,
                 onValueChange = { query = it; if (it.isEmpty()) submitted = "" },
                 placeholder = { Text(tr("Search movies and series")) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = ""; submitted = ""; focus.clearFocus() }) {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = ""; submitted = "" }) {
                         Icon(Icons.Filled.Clear, contentDescription = tr("Clear"))
                     }
                 },
@@ -357,12 +375,25 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { search(query); focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .focusRequester(searchFocus).onFocusChanged { searchFocused = it.isFocused },
             )
-            if (query.isBlank() && history.isNotEmpty()) {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                    items(history) { q -> FilterChip(selected = false, onClick = { query = q; search(q); focus.clearFocus() }, label = { Text(q, maxLines = 1) }) }
-                    item { TextButton(onClick = { DiscoverStore.clearHistory(appCtx); history = emptyList() }) { Text(tr("Clear history")) } }
+            // the last five searches, only while the field is focused; typing narrows them
+            val suggestions = history.filter { query.isBlank() || (it.startsWith(query.trim(), true) && !it.equals(query.trim(), true)) }.take(5)
+            if (searchOpen && searchFocused && suggestions.isNotEmpty()) {
+                Surface(
+                    shape = jxShape(16), tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                ) {
+                    Column {
+                        suggestions.forEach { q ->
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { query = q; search(q); focus.clearFocus() }.padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                        TextButton(onClick = { DiscoverStore.clearHistory(appCtx); history = emptyList() }, modifier = Modifier.padding(start = 8.dp)) { Text(tr("Clear history")) }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -425,6 +456,21 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                         listOfNotNull(first, second).flatMap { it.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(5)
                     }
                     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+                        if ("whatsnew-5.0.20" !in dismissed) item(key = "msg-new", contentType = "msg") {
+                            InfoBanner(
+                                tr("What's new in Discover"),
+                                tr("Add with the quality profile and folder you choose, filter and sort every list, View all, search history, Watch later, trailers, cast and similar titles, and rows from Trakt."),
+                                null, {}, { DiscoverPrefs.dismiss(appCtx, "whatsnew-5.0.20"); dismissed = DiscoverPrefs.dismissed(appCtx) },
+                            )
+                        }
+                        // beta test: shown to everyone; the release will show it only to people without a Trakt account
+                        if ("trakt-promo" !in dismissed && (TRAKT_PROMO_FOR_ALL || !com.medram.aurelserver.services.TraktApi.isConnected(appCtx))) item(key = "msg-trakt", contentType = "msg") {
+                            InfoBanner(
+                                tr("Get more with Trakt"),
+                                tr("Add your Trakt Client ID and sign in to get cast and similar titles, Coming soon and Trending rows, recommendations made for you, and your own Trakt lists as rows."),
+                                tr("Open Trakt settings"), openTrakt, { DiscoverPrefs.dismiss(appCtx, "trakt-promo"); dismissed = DiscoverPrefs.dismissed(appCtx) },
+                            )
+                        }
                         if (filter != 2) item(key = "latest", contentType = "latest") {
                             val fresh = latest
                             if (fresh == null) ShelfSkeleton(tr("Latest releases"), posterW)
@@ -441,8 +487,8 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                         items(traktDefs.filter { filter == 0 || it.type == "both" || (filter == 1) == (it.type == "movie") }, key = { it.key }, contentType = { "shelf" }) { d ->
                             val titles = trakt[d.key]
                             if (titles != null) {
-                                val shown = remember(titles, library, hideLibrary, filters) { filters.apply(titles.filter { !hideLibrary || library[it.imdb] == null }) }
-                                if (shown.isNotEmpty()) ShelfRow(tr(d.title), shown, library, posterW) { selected = it }
+                                val shown = remember(titles, library, hideLibrary, filters, filter) { filters.apply(titles.filter { (!hideLibrary || library[it.imdb] == null) && (filter == 0 || (filter == 1) == (it.type == "movie")) }) }
+                                if (shown.isNotEmpty()) ShelfRow(if (d.key.startsWith("trakt-list-")) d.title else tr(d.title), shown, library, posterW) { selected = it }
                             }
                         }
                         items(shelfList, key = { it.key }, contentType = { "shelf" }) { shelf ->
@@ -508,6 +554,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                 onHide = { hideLibrary = it },
                 onPoster = { posterSize = it },
                 onClearCache = { repo.clearCache(); data.clear(); reload++ },
+                onLists = { listsVersion++ },
             )
         }
     }
@@ -834,6 +881,45 @@ private fun DetailSheet(
 }
 
 
+/** Which of the user's Trakt lists show as rows in Discover. */
+@Composable
+private fun TraktListsSetting(ctx: android.content.Context, onChange: () -> Unit) {
+    var lists by remember { mutableStateOf<List<DiscoverStore.ListRef>?>(null) }
+    var on by remember { mutableStateOf(DiscoverStore.traktLists(ctx).map { it.key }.toSet()) }
+    LaunchedEffect(Unit) { lists = withContext(Dispatchers.IO) { TraktDiscover.availableLists(ctx) } }
+    Text(tr("Trakt lists as rows"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    val all = lists
+    if (all == null) Text(tr("Loading..."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else if (all.isEmpty()) Text(tr("No Trakt lists found."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else all.forEach { l ->
+        SwitchRow(l.name, l.key in on) {
+            on = DiscoverStore.toggleTraktList(ctx, l).map { it.key }.toSet()
+            onChange()
+        }
+    }
+}
+
+/** A message at the top of Discover; the close button hides it for good. */
+@Composable
+private fun InfoBanner(title: String, body: String, action: String?, onAction: () -> Unit, onClose: () -> Unit) {
+    Surface(
+        shape = jxShape(16), color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(body, style = MaterialTheme.typography.bodySmall)
+                if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tr("Close")) }
+        }
+    }
+}
+
+private const val TRAKT_PROMO_FOR_ALL = true
+
 @Composable
 private fun PeopleRow(people: List<TraktDiscover.Person>, onPerson: (TraktDiscover.Person) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1066,6 +1152,7 @@ private fun DiscoverSettings(
     onHide: (Boolean) -> Unit,
     onPoster: (String) -> Unit,
     onClearCache: () -> Unit,
+    onLists: () -> Unit,
 ) {
     var ask by remember { mutableStateOf(DiscoverPrefs.askEpisodes(ctx)) }
     var default by remember { mutableIntStateOf(DiscoverPrefs.defaultMonitor(ctx)) }
@@ -1101,6 +1188,7 @@ private fun DiscoverSettings(
                 ) { Text(label) }
             }
         }
+        if (com.medram.aurelserver.services.TraktApi.isConnected(ctx)) TraktListsSetting(ctx, onLists)
         FilledTonalButton(onClick = onClearCache, modifier = Modifier.padding(top = 16.dp)) { Text(tr("Clear cache")) }
     }
 }
