@@ -1,6 +1,6 @@
-What's new in 5.0.17
+What's new in 5.0.18
 
-- Discover: choose the quality profile and the save folder for a title before adding it (Advanced options in the title sheet).
-- Discover: set a movie's minimum availability and decide whether the search starts right after adding.
-- Discover: a Watch trailer button and the running time in the title sheet.
-- Trakt sign-in now returns through aurel://trakt. Add it as a Redirect URI in your Trakt app (Settings > Trakt shows it). Apps that already use jellyarr://trakt keep working.
+- Discover: Filter and sort every list by rating, year, genre or newest.
+- Discover: View all opens a whole list as a grid that keeps loading as you scroll.
+- Discover: your recent searches appear under the search field.
+- Discover: save titles to Watch later without adding them to Radarr or Sonarr; they show in their own row.
