@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets
 
 /**
  * Code addons (today the Stremio & Nuvio addon). An addon is a jar holding classes.dex, built and released by the
- * MedRAM-RAM/jellyarr-addons repository, loaded here with a class loader of its own and driven through
+ * MedRAM-RAM/aurel-addons repository, loaded here with a class loader of its own and driven through
  * [Addon]. The newest copy wins: one downloaded by [AddonUpdater] or the one shipped inside the app.
  *
  *     files/addons/<id>/addon.jar + meta.json     downloaded and verified copy

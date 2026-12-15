@@ -32,7 +32,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
 - The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
-- Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/jellyarr-addons** and are
+- Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/aurel-addons** and are
   installed, updated and removed from Settings > Addons (`settings/AddonsSettings.kt`). The Stremio addon is a
   code addon: a jar with classes.dex that `services/AddonManager` loads with a DexClassLoader and drives through
   `com.jellyarr.addons.api.Addon` / `Host` (the same two files as in the addons repo: change both together). It draws its
@@ -96,6 +96,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
   or a hash-matched subtitle. Keep `SyncTest`-style synthetic tests (known offset,
   fps ratio, cuts, unrelated and partial files) green when changing it.
 
+- Trakt live scrobble also covers other players on the phone (`services/ExternalPlayback.kt`, `AurelMediaListener`): the
+  media sessions of Stremio / Nuvio with other addons or any video player are read with notification access, the title is
+  matched on Trakt by name (and S/E or year), and a title already scrobbled from Jellyfin is skipped. Own switch
+  (`TraktApi.prefs` key `external`, on by default). Keep `ExternalPlaybackTest` green. The addons are shown as Aurel;
+  their ids (`app.jellyarr.bridge`, the plugin GUID, `JellyarrSubtitles.dll`) and the `Jellyarr Subtitles_<version>` plugin
+  folder prefix stay so old installs keep updating.
 - Messages to users without an update (`services/Announcements.kt`): a dialog shown once per id. Sent from the stats
   dashboard (`stats-worker`, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
   send, edit, pause, delete), served at https://aurel-stats.medram.win/announcements.json from the D1 table `messages`.

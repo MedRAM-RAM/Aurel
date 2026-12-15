@@ -46,7 +46,7 @@ object JellyfinSubtitlesPlugin {
 
     /**
      * Version the app can install: the newer of the copy inside the app and the one downloaded from the
-     * jellyarr-addons releases ([AddonUpdater]); null when there is neither.
+     * aurel-addons releases ([AddonUpdater]); null when there is neither.
      */
     @JvmStatic
     fun bundledVersion(c: Context): String? {
