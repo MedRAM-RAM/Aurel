@@ -470,11 +470,6 @@ class SonarrApi private constructor(private val key: String) {
 
     // ---- preset support: quality profiles, quality definitions and custom formats
 
-    /** The bulk editor changes only the assigned quality profile. */
-    internal fun assignQuality(ids: List<Int>, profile: Int) {
-        val request = JSONObject().put("seriesIds", JSONArray(ids)).put("qualityProfileId", profile)
-        call("PUT", "/series/editor", request.toString(), 60000)
-    }
 
     @Throws(Exception::class)
     fun qualityProfileSchema(): JSONObject = obj("/qualityprofile/schema")

@@ -7,8 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.viewinterop.AndroidView
-import com.medram.aurelserver.settings.PresetsSettings
-import com.medram.aurelserver.settings.SettingsKit
+import com.medram.aurelserver.DownloadQualityView
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.MediaLibrariesView
 import com.medram.aurelserver.MediaStorageManager
@@ -35,7 +34,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * The Media tab: Import (the manual import of Radarr and Sonarr), Libraries and Tools.
+ * The Media tab: Import (the manual import of Radarr and Sonarr), Libraries, Tools and Download quality.
  *
  * Import lists what Radarr or Sonarr find in a download folder (their own `manualimport` answer, with their match and
  * the reasons they reject a file), lets the user fix a match and imports the chosen files with the service's own
@@ -52,7 +51,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
 
     private val libraries by lazy { MediaLibrariesView(act) }
     private val tools by lazy { MediaToolsView(act) }
-    private val quality by lazy { PresetsSettings(SettingsKit(act)) {} }
+    private val quality by lazy { DownloadQualityView(act) }
 
     private var service = ArrManualImport.RADARR
     private var mode = "copy"
@@ -87,11 +86,17 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         if (section == 0) reload() else refresh()
         if (section == 1) libraries.refresh(false)
         if (section == 2) tools.refresh(false)
+        if (section == 3) quality.reload()
     }
 
     /** Opens the Import section and scans again (Downloads > Import to library, the Home card). */
     fun openImport() {
         if (section != 0) go(0) else reload()
+    }
+
+    /** Opens the Download quality section (Settings > Download quality points here). */
+    fun openQuality() {
+        if (section != 3) go(3) else quality.reload()
     }
 
     override fun headerActions(): List<HeaderAction> =
@@ -110,7 +115,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         when (section) {
             1 -> show(listOf(libraries.block))
             2 -> show(listOf(tools.block))
-            3 -> show(listOf(Block.Custom { AndroidView(factory = { quality.build() }, modifier = Modifier.fillMaxWidth()) }))
+            3 -> show(listOf(Block.Custom { AndroidView(factory = { quality.view() }, modifier = Modifier.fillMaxWidth()) }))
             else -> {
                 if (loadedFor != key() && !loading) reload() else showImport()
             }

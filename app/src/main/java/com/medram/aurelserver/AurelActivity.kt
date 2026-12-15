@@ -1067,6 +1067,16 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         mediaTab().openImport()
     }
 
+    /** Settings > Download quality: the Download quality section of the Media tab. */
+    private fun openMediaQuality() {
+        if (!isMediaStackEnabled()) {
+            Toast.makeText(this, I18n.tr("Turn the media stack on to set the download quality."), Toast.LENGTH_LONG).show()
+            return
+        }
+        selectTab(1)
+        mediaTab().openQuality()
+    }
+
     // -- Companion services (Settings > Companion services): ui/services/ServicesTab.kt ----------------
 
     private var servicesTab: ServicesTab? = null
@@ -1158,6 +1168,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             updateBottomNavSelection()
             renderActiveTab()
         }
+        override fun openDownloadQuality() = openMediaQuality()
         override fun isRtl(): Boolean = isRtlLayout()
     }).also { settingsTab = it }
 
