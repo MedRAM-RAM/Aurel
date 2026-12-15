@@ -160,6 +160,13 @@ android {
             all {
                 // Robolectric records a trace entry per Compose frame; the screenshot tests render spinners.
                 maxHeapSize = '3g'
+                // CI downloads Robolectric's Android SDK jars once and caches them; Maven Central rate-limits
+                // (HTTP 429) a shared runner IP that fetches these 100 MB jars on every build.
+                def sdks = System.getenv('ROBOLECTRIC_SDK_DIR')
+                if (sdks) {
+                    systemProperty 'robolectric.offline', 'true'
+                    systemProperty 'robolectric.dependency.dir', sdks
+                }
             }
         }
     }

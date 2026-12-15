@@ -104,7 +104,32 @@ jobs:
           unzip -o -j "$RUNNER_TEMP/stremio-bridge.zip" addon.jar meta.json -d "$DEST"
           ls -l "$DEST"
 
+      - name: Cache Robolectric's Android SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/robolectric
+          key: robolectric-sdks-4.17-v1
+
+      - name: Fetch Robolectric's Android SDK jars
+        run: |
+          # Maven Central answers 429 when a shared runner IP pulls these 100 MB jars on every build, which
+          # fails every Robolectric test. Fetch them once, retrying, into the cached directory above.
+          mkdir -p ~/.cache/robolectric
+          for V in 9-robolectric-4913185-2-i7 14-robolectric-10818077-i7; do
+            F="$HOME/.cache/robolectric/android-all-instrumented-$V.jar"
+            [ -s "$F" ] && { echo "have $V"; continue; }
+            URL="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$V/android-all-instrumented-$V.jar"
+            for i in 1 2 3 4 5; do
+              if curl -fsSL --retry 2 -o "$F.part" "$URL"; then mv "$F.part" "$F"; break; fi
+              echo "attempt $i for $V failed, waiting"; rm -f "$F.part"; sleep $((i * 30))
+            done
+            [ -s "$F" ] || { echo "::error::Could not download the Robolectric SDK jar $V"; exit 1; }
+          done
+          ls -l ~/.cache/robolectric
+
       - name: Run unit tests before publishing
+        env:
+          ROBOLECTRIC_SDK_DIR: /home/runner/.cache/robolectric
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest
