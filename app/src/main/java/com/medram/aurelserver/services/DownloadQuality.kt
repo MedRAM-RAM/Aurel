@@ -19,9 +19,6 @@ object DownloadQuality {
     /** What the screen shows as applied for one service. */
     data class Choice(val resolution: String, val level: Int)
 
-    /** The profile new titles are added with, or 0 while none was chosen. */
-    fun activeId(context: Context, service: String): Int = DiscoverQuality.selected(context, service)
-
     /** The resolution and level last applied to [service], or null when another profile became the active one. */
     fun lastChoice(context: Context, service: String): Choice? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
