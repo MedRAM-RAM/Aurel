@@ -463,12 +463,20 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                                 null, {}, { DiscoverPrefs.dismiss(appCtx, "whatsnew-5.0.20"); dismissed = DiscoverPrefs.dismissed(appCtx) },
                             )
                         }
-                        // beta test: shown to everyone; the release will show it only to people without a Trakt account
+                        // only for people who have not connected Trakt
                         if ("trakt-promo" !in dismissed && (TRAKT_PROMO_FOR_ALL || !com.medram.aurelserver.services.TraktApi.isConnected(appCtx))) item(key = "msg-trakt", contentType = "msg") {
                             InfoBanner(
                                 tr("Get more with Trakt"),
                                 tr("Add your Trakt Client ID and sign in to get cast and similar titles, Coming soon and Trending rows, recommendations made for you, and your own Trakt lists as rows."),
                                 tr("Open Trakt settings"), openTrakt, { DiscoverPrefs.dismiss(appCtx, "trakt-promo"); dismissed = DiscoverPrefs.dismissed(appCtx) },
+                            )
+                        }
+                        // for people who closed both messages above: Trakt lists can replace Discover
+                        if ("trakt-instead" !in dismissed && "whatsnew-5.0.20" in dismissed && "trakt-promo" in dismissed) item(key = "msg-instead", contentType = "msg") {
+                            InfoBanner(
+                                tr("You can do without Discover"),
+                                tr("Trakt can replace this screen: create a private Trakt list called Download, add any movie or series to it on Trakt, and your server adds it by itself. Settings > Trakt > Lists has a button that sets it up."),
+                                tr("Open Trakt settings"), openTrakt, { DiscoverPrefs.dismiss(appCtx, "trakt-instead"); dismissed = DiscoverPrefs.dismissed(appCtx) },
                             )
                         }
                         if (filter != 2) item(key = "latest", contentType = "latest") {
@@ -888,6 +896,21 @@ private fun TraktListsSetting(ctx: android.content.Context, onChange: () -> Unit
     var on by remember { mutableStateOf(DiscoverStore.traktLists(ctx).map { it.key }.toSet()) }
     LaunchedEffect(Unit) { lists = withContext(Dispatchers.IO) { TraktDiscover.availableLists(ctx) } }
     Text(tr("Trakt lists as rows"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    val scope = rememberCoroutineScope()
+    var note by remember { mutableStateOf<String?>(null) }
+    OutlinedButton(
+        onClick = {
+            scope.launch {
+                note = withContext(Dispatchers.IO) {
+                    try { if (com.medram.aurelserver.services.TraktLists.createDownloadList(ctx) == "ALREADY") "The Download list already exists." else "The Download list was created on Trakt and added here." }
+                    catch (t: Throwable) { t.message ?: "Could not create the list." }
+                }
+                lists = withContext(Dispatchers.IO) { TraktDiscover.availableLists(ctx) }
+            }
+        },
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) { Text(tr("Create the Download list")) }
+    note?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     val all = lists
     if (all == null) Text(tr("Loading..."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else if (all.isEmpty()) Text(tr("No Trakt lists found."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -918,7 +941,7 @@ private fun InfoBanner(title: String, body: String, action: String?, onAction: (
     }
 }
 
-private const val TRAKT_PROMO_FOR_ALL = true
+private const val TRAKT_PROMO_FOR_ALL = false
 
 @Composable
 private fun PeopleRow(people: List<TraktDiscover.Person>, onPerson: (TraktDiscover.Person) -> Unit) {

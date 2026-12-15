@@ -364,6 +364,32 @@ object TraktLists {
         return out
     }
 
+    /**
+     * Makes sure a private Trakt list called "Download" exists and that a list of this app reads it, so every movie or
+     * series the user puts in it on Trakt is added to Radarr / Sonarr. Returns the report line. Blocking.
+     */
+    @JvmStatic
+    @Throws(Exception::class)
+    fun createDownloadList(c: Context): String {
+        val have = all(c)
+        for (i in 0 until have.length()) {
+            val l = have.optJSONObject(i) ?: continue
+            if ("personal" == l.optString("source") && "Download".equals(l.optString("name"), true)) return "ALREADY"
+        }
+        var slug = myLists(c).firstOrNull { it[0].equals("Download", true) }?.get(1) ?: ""
+        if (slug.isEmpty()) {
+            val body = JSONObject().put("name", "Download").put("privacy", "private").put("display_numbers", false)
+                .put("allow_comments", false)
+                .put("description", "Movies and series in this list are added to my Aurel Server (Radarr / Sonarr).")
+            slug = JSONObject(TraktApi.post(c, "/users/me/lists", body.toString())).optJSONObject("ids")?.optString("slug", "") ?: ""
+        }
+        if (slug.isEmpty()) throw Exception("Trakt did not return the new list.")
+        val l = newList()
+        l.put("name", "Download").put("source", "personal").put("list_user", "me").put("list_slug", slug)
+        save(c, l)
+        return "CREATED"
+    }
+
     // ------------------------------------------------------------------ runs
 
     /** Called every few minutes by the app: runs every enabled list whose time has come. */
