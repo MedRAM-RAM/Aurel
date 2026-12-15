@@ -90,6 +90,8 @@ object DiscoverPrefs {
     fun minAvailability(c: Context) = sp(c).getString("min_availability", "released") ?: "released"
     fun setMinAvailability(c: Context, v: String) = sp(c).edit().putString("min_availability", v).apply()
     fun searchNow(c: Context) = sp(c).getBoolean("search_now", true)
+    fun dismissed(c: Context): Set<String> = sp(c).getStringSet("dismissed", emptySet()) ?: emptySet()
+    fun dismiss(c: Context, id: String) { sp(c).edit().putStringSet("dismissed", dismissed(c) + id).apply() }
     fun setSearchNow(c: Context, v: Boolean) = sp(c).edit().putBoolean("search_now", v).apply()
 }
 

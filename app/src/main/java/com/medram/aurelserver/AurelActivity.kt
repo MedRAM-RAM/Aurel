@@ -771,6 +771,11 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         }
     }
 
+    fun openTraktSettings() {
+        selectTab(3)
+        openSettingsSectionByName("Trakt")
+    }
+
     /**
      * Opens the page of a title just added from Discover (or already in the library): the Radarr movie or the
      * Sonarr series page, with its seasons and episodes, the same page as for titles added earlier.

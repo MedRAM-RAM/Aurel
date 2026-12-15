@@ -179,6 +179,7 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
             HeaderAction(R.drawable.ic_settings, "Queue & limits", Runnable { downloads?.openQueue() }),
         )
         RadialMenu.TAB_DISCOVER -> listOf(
+            HeaderAction(R.drawable.ic_search, "Search", Runnable { discover?.toggleSearch() }),
             HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { discover?.reload() }),
             HeaderAction(R.drawable.ic_settings, "Settings", Runnable { discover?.openSettings() }),
         )

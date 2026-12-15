@@ -127,6 +127,13 @@ object TraktDiscover {
 
     private fun kind(type: String) = if (type == "movie") "movies" else "shows"
 
+    /** The user's own lists and the lists they liked, for the choice in Discover settings. Empty when not signed in. */
+    fun availableLists(c: Context): List<DiscoverStore.ListRef> = try {
+        val mine = com.medram.aurelserver.services.TraktLists.myLists(c).filter { it[1].isNotEmpty() }.map { DiscoverStore.ListRef("me", it[1], it[0]) }
+        val liked = try { com.medram.aurelserver.services.TraktLists.likedLists(c).filter { it[1].isNotEmpty() && it[2].isNotEmpty() }.map { DiscoverStore.ListRef(it[1], it[2], it[0]) } } catch (_: Throwable) { emptyList() }
+        (mine + liked).distinctBy { it.key }
+    } catch (_: Throwable) { emptyList() }
+
     fun people(c: Context, t: Title): Credits? = try { parsePeople(JSONObject(get(c, "/${kind(t.type)}/${t.imdb}/people"))) } catch (_: Throwable) { null }
 
     fun related(c: Context, t: Title): List<Title> =
@@ -153,6 +160,11 @@ object TraktDiscover {
         if (TraktApi.isConnected(c)) {
             out += Def("trakt-rec-m", "Recommended movies for you", "movie") { ctx, _ -> list(ctx, "/recommendations/movies?extended=full&limit=24", "movie") }
             out += Def("trakt-rec-s", "Recommended series for you", "series") { ctx, _ -> list(ctx, "/recommendations/shows?extended=full&limit=24", "series") }
+        }
+        DiscoverStore.traktLists(c).forEach { l ->
+            out += Def("trakt-list-" + l.key, l.name, "both") { ctx, _ ->
+                list(ctx, "/users/" + android.net.Uri.encode(l.user) + "/lists/" + android.net.Uri.encode(l.slug) + "/items?extended=full", "movie").take(40)
+            }
         }
         out += Def("trakt-similar", "Similar to your library", "both") { ctx, lib -> similarToLibrary(ctx, lib) }
         return out
