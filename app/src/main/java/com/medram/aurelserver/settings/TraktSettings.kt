@@ -132,6 +132,18 @@ class TraktSettings(private val kit: SettingsKit) {
         val listRows = UiKit.column(act)
         lists.addView(listRows)
         lists.addView(UiKit.primary(act, buttonLabel("ADD A LIST")) { editList(TraktLists.newList(), true) }, full(top = 8))
+        lists.addView(kit.caption(I18n.tr(
+            "Quick start: create a private Trakt list called Download. Add any movie or series to it on Trakt (website or app) and it is added to your server automatically.",
+        ), 8, 4))
+        lists.addView(UiKit.tonal(act, buttonLabel("CREATE THE DOWNLOAD LIST")) {
+            kit.toast(I18n.tr("Creating the list..."), false)
+            kit.runBg {
+                val msg = try {
+                    if (TraktLists.createDownloadList(act) == "ALREADY") "The Download list already exists." else "The Download list was created on Trakt and added here."
+                } catch (t: Throwable) { t.message ?: "Could not create the list." }
+                kit.ui { if (kit.isUiAlive) { kit.toast(I18n.tr(msg)); redraw?.run() } }
+            }
+        }, full(top = 4))
 
         redraw = Runnable {
             val hasId = TraktApi.getClientId(act).isNotEmpty()
