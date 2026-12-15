@@ -19,9 +19,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - **While an update is downloading, show that it is in progress** ("جاري التنزيل" / "downloading") in the update bar.
 
 ## Always publish the site too
-- At the end of every task, also publish the website (repo MedRAM-RAM/MedRAM-RAM.github.io): edit it directly on
-  `main` (or merge any site branch into `main`), point `FALLBACK_RELEASE` in `src/i18n.js` and the version in
-  `index.html` at the new app release, push, and check the "Deploy site to GitHub Pages" run succeeded.
+- At the end of every task, also publish the website (repo MedRAM-RAM/Aurel-Dashboard, which is also the
+  stats/feedback worker and the addon setup page — no other repo is involved): edit it directly on `main`
+  (or merge any site branch into `main`), point `FALLBACK_RELEASE` in `src/i18n.js` and the version in
+  `index.html` at the new app release, push, and check that Cloudflare Pages deployed it (it builds
+  straight from `main`; there is no GitHub Actions deploy step to wait on) and that aurel.medram.win
+  shows the change.
 
 ## Working here
 - The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Classes, files and the repo are now named Aurel (5.0.5). Kept on purpose: the site domain `jellyarr.medram.win`, `jellyarr://trakt` and the `com.jellyarr.addons` API (shared with the
@@ -97,7 +100,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
   fps ratio, cuts, unrelated and partial files) green when changing it.
 
 - Messages to users without an update (`services/Announcements.kt`): a dialog shown once per id. Sent from the stats
-  dashboard (`stats-worker`, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
+  dashboard (`stats-worker` in MedRAM-RAM/Aurel-Dashboard, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
   send, edit, pause, delete), served at https://aurel-stats.medram.win/announcements.json from the D1 table `messages`.
   The app also reads the site's static `public/announcements.json` (4.73.0 read only that one). Keep `AnnouncementsTest` green.
 
