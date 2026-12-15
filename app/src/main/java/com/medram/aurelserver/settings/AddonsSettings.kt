@@ -45,7 +45,7 @@ class AddonsSettings(private val kit: SettingsKit, private val restartJellyfin: 
         section.addView(kit.sectionHeader("JELLYFIN SUBTITLES"))
         section.addView(buildSubtitlesPluginCard())
         section.addView(kit.caption(I18n.tr(
-            "Addons come from the jellyarr-addons repository: they are checked for updates every 12 hours, verified and installed by the app itself.",
+            "Addons come from the aurel-addons repository: they are checked for updates every 12 hours, verified and installed by the app itself.",
         ), top = 8).apply { setPadding(dp(4), dp(8), dp(4), 0) })
         redraw = Runnable { renderStremioCard(card) }
         redraw?.run()

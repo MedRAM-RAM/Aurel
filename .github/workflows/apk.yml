@@ -26,8 +26,8 @@ jobs:
     timeout-minutes: 45
     env:
       REQUIRE_RELEASE_SIGNING: 'true'
-      JELLYARR_VERSION_CODE: '120030'
-      JELLYARR_VERSION_NAME: '5.0.20'
+      JELLYARR_VERSION_CODE: '120031'
+      JELLYARR_VERSION_NAME: '5.0.21'
 
     steps:
       - name: Checkout
@@ -94,7 +94,7 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          IDX=$(curl -fsSL https://github.com/MedRAM-RAM/jellyarr-addons/releases/latest/download/addons.json)
+          IDX=$(curl -fsSL https://github.com/MedRAM-RAM/aurel-addons/releases/latest/download/addons.json)
           URL=$(echo "$IDX" | python3 -c 'import sys,json; print([a for a in json.load(sys.stdin)["addons"] if a["id"]=="stremio-bridge"][0]["url"])')
           SHA=$(echo "$IDX" | python3 -c 'import sys,json; print([a for a in json.load(sys.stdin)["addons"] if a["id"]=="stremio-bridge"][0]["sha256"])')
           curl -fsSL -o "$RUNNER_TEMP/stremio-bridge.zip" "$URL"

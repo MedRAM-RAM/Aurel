@@ -1,10 +1,5 @@
-What's new in 5.0.20
+What's new in 5.0.21
 
-- Discover: choose the quality profile and save folder for a title before adding it, set a movie's minimum availability, and decide whether the search starts right after adding.
-- Discover: trailer button, running time, director and cast, and similar titles; tap an actor or director to see their other work.
-- Discover: filter and sort every list, View all as a grid, recent searches, and Watch later.
-- Discover: the search field opens from the search button in the top bar; tap inside it to see your last five searches.
-- Discover: new rows from Trakt (Coming soon, Trending, Recommended for you, Similar to your library) and your own Trakt lists as rows, chosen in Discover settings.
-- Trakt: one button creates a private Trakt list called Download. Anything you add to it on Trakt is added to your server automatically.
-- Trakt sign-in now returns through aurel://trakt. Add it as a Redirect URI in your Trakt app; apps already using jellyarr://trakt keep working.
-- Closable messages in Discover: what's new, and what connecting Trakt adds.
+- Trakt: films and series you watch in other players or addons on your phone, such as Stremio or Nuvio with other addons, are now sent to Trakt live too, even when they are not in your Jellyfin library. It works on phones only (not on TVs), has its own switch (on by default) and needs notification access, which the app only uses to see which title is playing.
+- Trakt: a new "How Trakt sync works" card at the top of the Trakt page explains what is synced and how to use it.
+- The Stremio & Nuvio addon and the Jellyfin subtitles plugin are now named Aurel. Copies you already installed keep working and update by themselves.
