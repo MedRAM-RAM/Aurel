@@ -32,7 +32,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
 - The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
-- Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/jellyarr-addons** and are
+- Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/aurel-addons** and are
   installed, updated and removed from Settings > Addons (`settings/AddonsSettings.kt`). The Stremio addon is a
   code addon: a jar with classes.dex that `services/AddonManager` loads with a DexClassLoader and drives through
   `com.jellyarr.addons.api.Addon` / `Host` (the same two files as in the addons repo: change both together). It draws its

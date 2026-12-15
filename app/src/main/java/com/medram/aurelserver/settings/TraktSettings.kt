@@ -116,7 +116,7 @@ class TraktSettings(private val kit: SettingsKit) {
             "While you watch, in Jellyfin or in Stremio / Nuvio through the addon, Trakt shows it as watching now and keeps your progress (checked every 15 seconds). 80 % or more counts as watched.",
             TraktScrobble.isEnabled(act)) { _, on -> TraktScrobble.setEnabled(act, on) })
         sync.addView(kit.switchRow("Watched in other players",
-            "Films and series you watch in other players or addons on this phone (for example Stremio / Nuvio with other addons) are sent to Trakt too, even when they are not in Jellyfin. Needs notification access.",
+            "Films and series you watch in other players or addons on this phone (for example Stremio / Nuvio with other addons) are sent to Trakt too, even when they are not in Jellyfin. Works only on phones (not on TVs or TV boxes) and needs notification access.",
             ExternalPlayback.isEnabled(act)) { _, on ->
             ExternalPlayback.setEnabled(act, on)
             redraw?.run()
