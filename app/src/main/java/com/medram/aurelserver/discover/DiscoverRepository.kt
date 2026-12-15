@@ -122,6 +122,19 @@ class DiscoverRepository(private val ctx: Context) {
         } catch (_: Throwable) { null }
     }
 
+    /** One page of a list from [skip] on (not cached, not cut to the shelf size), for "View all". Empty when it fails. */
+    fun catalogPage(type: String, catalog: String, extra: String?, skip: Int): List<Title> {
+        val ex = if (extra == null) "skip=$skip" else "$extra&skip=$skip"
+        val arr = getJson("$CINEMETA/catalog/${pathOf(type, catalog, ex)}.json")?.optJSONArray("metas") ?: return emptyList()
+        val slim = JSONArray()
+        for (i in 0 until arr.length()) {
+            val m = arr.optJSONObject(i) ?: continue
+            val id = m.optString("imdb_id", m.optString("id"))
+            if (id.startsWith("tt")) slim.put(m.put("id", id))
+        }
+        return parse(type, slim)
+    }
+
     /** True when the list was fetched in the last 30 minutes (no network needed). */
     fun isFresh(type: String, catalog: String, extra: String? = null): Boolean =
         cache[pathOf(type, catalog, extra)]?.let { System.currentTimeMillis() - it.first < FRESH_MS } ?: false

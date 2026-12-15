@@ -44,6 +44,10 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,6 +85,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -198,7 +203,13 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     var selected by remember { mutableStateOf<Title?>(null) }
     var adding by remember { mutableStateOf<String?>(null) }
     var addOpts by remember { mutableStateOf(AddOptions()) }
+    var filters by remember { mutableStateOf(Filters()) }
+    var showFilters by remember { mutableStateOf(false) }
+    var openShelf by remember { mutableStateOf<Shelf?>(null) }
     val appCtx = LocalContext.current.applicationContext
+    var history by remember { mutableStateOf(DiscoverStore.history(appCtx)) }
+    var saved by remember { mutableStateOf(DiscoverStore.saved(appCtx)) }
+    val search: (String) -> Unit = { q -> if (q.isNotBlank()) { history = DiscoverStore.pushHistory(appCtx, q) }; submitted = q }
     LaunchedEffect(Unit) { addOpts = AddOptions(minAvailability = DiscoverPrefs.minAvailability(appCtx), searchNow = DiscoverPrefs.searchNow(appCtx)) }
     var hideLibrary by remember { mutableStateOf(DiscoverPrefs.hideLibrary(appCtx)) }
     var posterSize by remember { mutableStateOf(DiscoverPrefs.posterSize(appCtx)) }
@@ -332,24 +343,35 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submitted = query; focus.clearFocus() }),
+                keyboardActions = KeyboardActions(onSearch = { search(query); focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                listOf(tr("All"), tr("Movies"), tr("Series")).forEachIndexed { i, label ->
-                    SegmentedButton(
-                        selected = filter == i,
-                        onClick = { filter = i },
-                        shape = SegmentedButtonDefaults.itemShape(i, 3),
-                    ) { Text(label, maxLines = 1) }
+            if (query.isBlank() && history.isNotEmpty()) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                    items(history) { q -> FilterChip(selected = false, onClick = { query = q; search(q); focus.clearFocus() }, label = { Text(q, maxLines = 1) }) }
+                    item { TextButton(onClick = { DiscoverStore.clearHistory(appCtx); history = emptyList() }) { Text(tr("Clear history")) } }
                 }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    listOf(tr("All"), tr("Movies"), tr("Series")).forEachIndexed { i, label ->
+                        SegmentedButton(
+                            selected = filter == i,
+                            onClick = { filter = i },
+                            shape = SegmentedButtonDefaults.itemShape(i, 3),
+                        ) { Text(label, maxLines = 1) }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                if (filters.active) FilledTonalButton(onClick = { showFilters = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Filter")) }
+                else OutlinedButton(onClick = { showFilters = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Filter")) }
             }
             Spacer(Modifier.height(8.dp))
             }
 
             val searching = results != null
             if (searching) {
-                val list = remember(results, library, hideLibrary) { results.orEmpty().filter { !hideLibrary || library[it.imdb] == null } }
+                val list = remember(results, library, hideLibrary, filters) { filters.apply(results.orEmpty().filter { !hideLibrary || library[it.imdb] == null }) }
                 if (list.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (submitted.isNotBlank()) CircularProgressIndicator()
@@ -395,6 +417,10 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                             if (fresh == null) ShelfSkeleton(tr("Latest releases"), posterW)
                             else if (fresh.isNotEmpty()) LatestRow(fresh, library, posterW) { selected = it }
                         }
+                        if (saved.isNotEmpty()) item(key = "later", contentType = "shelf") {
+                            val mine = remember(saved, filter) { saved.filter { filter == 0 || (filter == 1) == (it.type == "movie") } }
+                            if (mine.isNotEmpty()) ShelfRow(tr("Watch later"), mine, library, posterW) { selected = it }
+                        }
                         item(key = "hero", contentType = "hero") {
                             if (hero.isNotEmpty()) Hero(hero, library, adding, primaryAction) { selected = it }
                             else if (first == null) HeroSkeleton()
@@ -404,8 +430,8 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                             if (titles == null) {
                                 ShelfSkeleton(shelf.title, posterW)
                             } else {
-                                val shown = remember(titles, library, hideLibrary) { titles.filter { !hideLibrary || library[it.imdb] == null } }
-                                if (shown.isNotEmpty()) ShelfRow(shelf.title, shown, library, posterW) { selected = it }
+                                val shown = remember(titles, library, hideLibrary, filters) { filters.apply(titles.filter { !hideLibrary || library[it.imdb] == null }) }
+                                if (shown.isNotEmpty()) ShelfRow(shelf.title, shown, library, posterW, onViewAll = { openShelf = shelf }) { selected = it }
                             }
                         }
                     }
@@ -423,7 +449,22 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
             DetailSheet(
                 t, library[t.imdb], library.id(t.imdb) > 0, adding == t.imdb, repo, addOpts,
                 onOpts = { addOpts = it; DiscoverPrefs.setMinAvailability(appCtx, it.minAvailability); DiscoverPrefs.setSearchNow(appCtx, it.searchNow) },
+                saved = saved.any { it.imdb == t.imdb },
+                onSave = { saved = DiscoverStore.toggleSaved(appCtx, t) },
             ) { primaryAction(t) }
+        }
+    }
+    openShelf?.let { sh ->
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { openShelf = null }, sheetState = sheet) {
+            ViewAll(sh, repo, library, posterW, filters, hideLibrary) { selected = it }
+        }
+    }
+    if (showFilters) {
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val genres = remember(data.size, showFilters) { data.values.flatten().flatMap { it.genres }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key } }
+        ModalBottomSheet(onDismissRequest = { showFilters = false }, sheetState = sheet) {
+            FilterSheet(filters, genres) { filters = it }
         }
     }
     picker?.let { (t, lookup) ->
@@ -601,12 +642,15 @@ private fun MetaLine(t: Title, color: Color) {
 }
 
 @Composable
-private fun ShelfRow(title: String, items: List<Title>, library: Library, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
+private fun ShelfRow(
+    title: String, items: List<Title>, library: Library, posterW: androidx.compose.ui.unit.Dp,
+    onViewAll: (() -> Unit)? = null, onOpen: (Title) -> Unit,
+) {
     Column(Modifier.padding(top = 20.dp)) {
-        Text(
-            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+            if (onViewAll != null) TextButton(onClick = onViewAll) { Text(tr("View all")) }
+        }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.imdb }, contentType = { "poster" }) { t -> PosterCard(t, library[t.imdb], Modifier.width(posterW)) { onOpen(t) } }
         }
@@ -642,7 +686,7 @@ private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: 
 @Composable
 private fun DetailSheet(
     t: Title, state: LibState?, canOpen: Boolean, busy: Boolean, repo: DiscoverRepository,
-    opts: AddOptions, onOpts: (AddOptions) -> Unit, onAction: () -> Unit,
+    opts: AddOptions, onOpts: (AddOptions) -> Unit, saved: Boolean, onSave: () -> Unit, onAction: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -724,6 +768,9 @@ private fun DetailSheet(
             Text(if (state == null) tr("Add") else tr("Details"), fontWeight = FontWeight.SemiBold)
         }
         if (state == null) {
+            TextButton(onClick = onSave, modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp)) {
+                Text(if (saved) tr("Remove from watch later") else tr("Save for later"))
+            }
             Text(
                 if (t.type == "movie") tr("Radarr adds it and downloads the best release automatically.")
                 else tr("Sonarr adds it and downloads the episodes you pick."),
@@ -734,6 +781,77 @@ private fun DetailSheet(
     }
 }
 
+
+/** Sort and filter for every list. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FilterSheet(f: Filters, genres: List<String>, onChange: (Filters) -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Text(tr("Filter and sort"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        @Composable fun group(title: String, content: @Composable () -> Unit) {
+            Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+        }
+        group(tr("Sort by")) {
+            listOf(Sort.DEFAULT to tr("Default"), Sort.RATING to tr("Rating"), Sort.YEAR to tr("Newest")).forEach { (v, l) ->
+                FilterChip(selected = f.sort == v, onClick = { onChange(f.copy(sort = v)) }, label = { Text(l) })
+            }
+        }
+        group(tr("Rating")) {
+            listOf(0.0 to tr("Any"), 6.0 to "6+", 7.0 to "7+", 8.0 to "8+").forEach { (v, l) ->
+                FilterChip(selected = f.minRating == v, onClick = { onChange(f.copy(minRating = v)) }, label = { Text(l) })
+            }
+        }
+        group(tr("Year")) {
+            listOf(0 to tr("Any"), 2020 to "2020s", 2010 to "2010s", 2000 to "2000s", 1990 to "1990s").forEach { (v, l) ->
+                FilterChip(selected = f.decade == v, onClick = { onChange(f.copy(decade = v)) }, label = { Text(l) })
+            }
+        }
+        if (genres.isNotEmpty()) group(tr("Genre")) {
+            FilterChip(selected = f.genre.isEmpty(), onClick = { onChange(f.copy(genre = "")) }, label = { Text(tr("Any")) })
+            genres.forEach { g -> FilterChip(selected = f.genre == g, onClick = { onChange(f.copy(genre = g)) }, label = { Text(tr(g)) }) }
+        }
+        if (f.active) TextButton(onClick = { onChange(Filters()) }, modifier = Modifier.padding(top = 12.dp)) { Text(tr("Reset")) }
+    }
+}
+
+/** A whole list as a grid; the next page loads when the end comes near. */
+@Composable
+private fun ViewAll(sh: Shelf, repo: DiscoverRepository, library: Library, posterW: androidx.compose.ui.unit.Dp, filters: Filters, hideLibrary: Boolean, onOpen: (Title) -> Unit) {
+    val all = remember(sh.key) { mutableStateListOf<Title>() }
+    var loading by remember(sh.key) { mutableStateOf(false) }
+    var end by remember(sh.key) { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
+    suspend fun more() {
+        if (loading || end) return
+        loading = true
+        val page = withContext(Dispatchers.IO) { repo.catalogPage(sh.type, sh.catalog, sh.extra, all.size) }
+        val fresh = page.filter { p -> all.none { it.imdb == p.imdb } }
+        if (fresh.isEmpty()) end = true else all.addAll(fresh)
+        loading = false
+    }
+    LaunchedEffect(sh.key) { more() }
+    LaunchedEffect(sh.key) {
+        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.distinctUntilChanged().collect { last ->
+            if (last >= all.size - 8 && all.isNotEmpty()) more()
+        }
+    }
+    val shown = filters.apply(all.filter { !hideLibrary || library[it.imdb] == null })
+    Column(Modifier.fillMaxSize()) {
+        Text(sh.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        LazyVerticalGrid(
+            state = grid, columns = GridCells.Adaptive(posterW - 4.dp),
+            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            items(shown, key = { it.type + it.imdb }) { t -> PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { onOpen(t) } }
+            if (loading) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+            }
+        }
+    }
+}
 
 /** Quality profile, folder, availability and "search now" for the title about to be added. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
