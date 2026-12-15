@@ -121,6 +121,16 @@ class DownloadQualityApplyTest {
         assertEquals(DownloadQuality.Choice("720p", 2), DownloadQuality.lastChoice(context, "sonarr"))
     }
 
+    @Test fun choiceSavedByBeta2AsANumberStillReadsInsteadOfCrashing() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("discover_quality", Context.MODE_PRIVATE).edit().clear().putInt("radarr", 4).putInt("sonarr", 6).commit()
+        context.getSharedPreferences("download_quality", Context.MODE_PRIVATE).edit().clear()
+            .putInt("radarr", 4).putInt("radarr_resolution", 1080).putInt("radarr_size", 2)
+            .putInt("sonarr", 6).putInt("sonarr_resolution", 480).putInt("sonarr_size", 1).commit()
+        assertEquals(DownloadQuality.Choice("1080p", 2), DownloadQuality.lastChoice(context, "radarr"))
+        assertNull("480p no longer exists, so it is not shown as the choice", DownloadQuality.lastChoice(context, "sonarr"))
+    }
+
     @Test fun detailsIncludeOnlyAllowedGroupsAndTheirLimits() {
         val profile = JSONObject("""{"items":[{"allowed":false,"quality":{"name":"SDTV"}},
             {"allowed":true,"items":[{"quality":{"name":"WEBDL-1080p"}}]}]}""")
