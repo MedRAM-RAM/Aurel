@@ -1,3 +1,11 @@
-What's new in 5.0.15-beta.4
+What's new in 5.0.15
 
-- Fixed a crash when opening Media > Download quality after updating from 5.0.15-beta.2.
+- Media > Download quality is now one screen: see the profile Radarr and Sonarr give to new titles, choose a
+  resolution and size level, and apply with one tap.
+- Smart filters, size limits and quality upgrades live in that same screen, written into the profile you use
+  instead of competing with each other.
+- The size level and the exact MB limits are the same numbers; editing one updates the level for that
+  resolution.
+- Get a device-based quality suggestion from your display and available media storage.
+- Titles already in your library keep their profile; the choice applies to new titles only.
+- Indexers moved to Settings > Indexers.
