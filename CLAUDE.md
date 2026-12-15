@@ -96,6 +96,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
   or a hash-matched subtitle. Keep `SyncTest`-style synthetic tests (known offset,
   fps ratio, cuts, unrelated and partial files) green when changing it.
 
+- Trakt live scrobble also covers other players on the phone (`services/ExternalPlayback.kt`, `AurelMediaListener`): the
+  media sessions of Stremio / Nuvio with other addons or any video player are read with notification access, the title is
+  matched on Trakt by name (and S/E or year), and a title already scrobbled from Jellyfin is skipped. Own switch
+  (`TraktApi.prefs` key `external`, on by default). Keep `ExternalPlaybackTest` green. The addons are shown as Aurel;
+  their ids (`app.jellyarr.bridge`, the plugin GUID, `JellyarrSubtitles.dll`) and the `Jellyarr Subtitles_<version>` plugin
+  folder prefix stay so old installs keep updating.
 - Messages to users without an update (`services/Announcements.kt`): a dialog shown once per id. Sent from the stats
   dashboard (`stats-worker`, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
   send, edit, pause, delete), served at https://aurel-stats.medram.win/announcements.json from the D1 table `messages`.
