@@ -23,10 +23,10 @@ object Announcements {
     /** Written from the stats dashboard, and the file on the site (the first release that had this feature read only that). */
     private val SOURCES = listOf(
         "https://aurel-stats.medram.win/announcements.json",
-        "https://jellyarr.medram.win/announcements.json",
+        "https://aurel.medram.win/announcements.json",
     )
     private const val PREFS = "announcements"
-    private const val EVERY_MS = 3 * 60 * 60 * 1000L
+    private const val EVERY_MS = 15 * 60 * 1000L
     private const val MAX_BYTES = 64 * 1024
 
     class Message(val id: String, val title: String, val body: String, val url: String)
@@ -84,13 +84,16 @@ object Announcements {
         } catch (e: Throwable) { false }
     }
 
-    /** Checks the list in the background (at most every few hours) and shows the first new message. */
+    private val running = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Checks the list in the background (at most every 15 minutes) and shows the first new message. */
     @JvmStatic
     fun check(activity: Activity) {
         val app = activity.applicationContext
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (now - p.getLong("last", 0) < EVERY_MS) return
+        if (!running.compareAndSet(false, true)) return
         Thread({
             try {
                 val texts = SOURCES.mapNotNull { download(it) }
@@ -102,14 +105,15 @@ object Announcements {
                 val seen = p.getStringSet("seen", emptySet()) ?: emptySet()
                 val m = pick(text, code, I18n.isArabic(), seen, now) ?: return@Thread
                 activity.runOnUiThread { show(activity, m) }
-            } catch (ignored: Throwable) {}
+            } catch (ignored: Throwable) {
+            } finally { running.set(false) }
         }, "announcements").start()
     }
 
     private fun show(activity: Activity, m: Message) {
-        if (activity.isFinishing || activity.isDestroyed) return
         val p = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        p.edit().putStringSet("seen", (p.getStringSet("seen", emptySet()) ?: emptySet()) + m.id).apply()
+        // Not shown (the activity went away, e.g. a theme switch): look again on the next start instead of losing it.
+        if (activity.isFinishing || activity.isDestroyed) { p.edit().putLong("last", 0).apply(); return }
         val ar = I18n.isArabic()
         val b = ThemedAlert(activity).setMessage(m.body)
         if (m.title.isNotBlank()) b.setTitle(m.title)
@@ -119,6 +123,11 @@ object Announcements {
                 try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.url))) } catch (ignored: Throwable) {}
             }
         }
-        b.show()
+        val d = b.create()
+        d.setOnShowListener {
+            ThemedAlert.paint(d)
+            p.edit().putStringSet("seen", (p.getStringSet("seen", emptySet()) ?: emptySet()) + m.id).apply()
+        }
+        d.show()
     }
 }

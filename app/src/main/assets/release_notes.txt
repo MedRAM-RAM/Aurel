@@ -1,5 +1,3 @@
-What's new in 5.0.21
+What's new in 5.0.22
 
-- Trakt: films and series you watch in other players or addons on your phone, such as Stremio or Nuvio with other addons, are now sent to Trakt live too, even when they are not in your Jellyfin library. It works on phones only (not on TVs), has its own switch (on by default) and needs notification access, which the app only uses to see which title is playing.
-- Trakt: a new "How Trakt sync works" card at the top of the Trakt page explains what is synced and how to use it.
-- The Stremio & Nuvio addon and the Jellyfin subtitles plugin are now named Aurel. Copies you already installed keep working and update by themselves.
+- Bug fixes.

@@ -250,6 +250,27 @@ object JellyfinLibraryClient {
         }
     }
 
+    /**
+     * Jellyfin's sessions active in the last [seconds] (JSON array), for the anonymous usage stats: with the admin key
+     * the addon already uses (it sees every user's sessions), else the normal sign-in. Null when Jellyfin is down.
+     */
+    @JvmStatic
+    fun recentSessionsJson(ctx: Context, seconds: Int): String? {
+        if (!isReachable()) return null
+        val path = "/Sessions?activeWithinSeconds=$seconds"
+        adminKey?.let { k ->
+            var c: HttpURLConnection? = null
+            try {
+                c = open(path, "GET", k)
+                if (c.responseCode == 200) return readAll(c)
+            } catch (_: Throwable) {
+            } finally {
+                c?.disconnect()
+            }
+        }
+        return try { get(ctx, path) } catch (_: Throwable) { null }
+    }
+
     /** HTTP status of GET /System/Info with the token (any signed-in user or API key), -1 when unreachable. */
     private fun check(t: String): Int {
         var c: HttpURLConnection? = null
