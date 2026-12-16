@@ -36,11 +36,13 @@ object SetupTasks {
     const val REASON_NEEDS_PROWLARR = "Radarr and Sonarr need Prowlarr to find downloads, so Prowlarr was selected too."
     const val REASON_PROWLARR_NEEDS = "Prowlarr feeds the search sites to Radarr and Sonarr, so both were selected too."
     const val REASON_DROP_PROWLARR = "Prowlarr was unselected because neither Radarr nor Sonarr is selected."
+    const val REASON_TRANSMISSION_NEEDS = "Transmission only downloads what Radarr and Sonarr ask for, so they were selected too, with Prowlarr."
+    const val REASON_DROP_FOR_TRANSMISSION = "Radarr, Sonarr and Prowlarr were unselected because they need Transmission to download."
     const val REASON_DROP_ALL = "Radarr and Sonarr were unselected because they need Prowlarr."
 
     /**
      * Radarr, Sonarr and Prowlarr go together: picking Radarr or Sonarr also picks Prowlarr, picking Prowlarr also picks
-     * both, unpicking Radarr or Sonarr keeps Prowlarr until both are unpicked, and unpicking Prowlarr unpicks Radarr and Sonarr.
+     * both, picking Transmission picks all three, unpicking Radarr or Sonarr keeps Prowlarr until both are unpicked, and unpicking Prowlarr unpicks Radarr and Sonarr.
      * Services that are already installed ([installed]) are never added to the selection.
      */
     fun pick(selected: Set<String>, id: String, on: Boolean, installed: Set<String>): Pick {
@@ -52,12 +54,14 @@ object SetupTasks {
             when (id) {
                 "radarr", "sonarr" -> if (add("prowlarr")) reason = REASON_NEEDS_PROWLARR
                 "prowlarr" -> { val a = add("radarr"); val b = add("sonarr"); if (a || b) reason = REASON_PROWLARR_NEEDS }
+                "transmission" -> { val a = add("radarr"); val b = add("sonarr"); val c = add("prowlarr"); if (a || b || c) reason = REASON_TRANSMISSION_NEEDS }
             }
         } else {
             out.remove(id)
             when (id) {
                 "radarr", "sonarr" -> if ("radarr" !in out && "sonarr" !in out && out.remove("prowlarr")) reason = REASON_DROP_PROWLARR
                 "prowlarr" -> { val a = out.remove("radarr"); val b = out.remove("sonarr"); if (a || b) reason = REASON_DROP_ALL }
+                "transmission" -> { val a = out.remove("radarr"); val b = out.remove("sonarr"); val c = out.remove("prowlarr"); if (a || b || c) reason = REASON_DROP_FOR_TRANSMISSION }
             }
         }
         return Pick(out, reason)
