@@ -296,6 +296,12 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
             toggleOnTap(allCard, allCb)
             root.addView(allCard)
 
+            val noteView = TextView(act).apply {
+                textSize = 11f
+                setTextColor(AppTheme.accent())
+                setPadding(0, dp(8), 0, 0)
+                visibility = View.GONE
+            }
             val list = UiKit.column(act)
             for (s in candidates) {
                 val card = pill(AppTheme.inner(), AppTheme.outline(), 10, 10)
@@ -322,8 +328,19 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
                 val cb = UiStyle.newCheckBox(act).apply { isChecked = selected.contains(s.id) }
                 cb.setOnCheckedChangeListener { _, on ->
                     if (syncing) return@setOnCheckedChangeListener
-                    if (on) selected.add(s.id) else selected.remove(s.id)
                     syncing = true
+                    if (purgeOption) {
+                        if (on) selected.add(s.id) else selected.remove(s.id)
+                    } else {
+                        // Radarr, Sonarr and Prowlarr go together (same rule as the first-run setup).
+                        val installed = companions().filter { it.isInstalled }.map { it.id }.toSet()
+                        val r = com.medram.aurelserver.ui.setup.SetupTasks.pick(selected.toSet(), s.id, on, installed)
+                        selected.clear()
+                        selected.addAll(r.selected.filter { id -> candidates.any { it.id == id } })
+                        boxes.forEachIndexed { i, b -> b.isChecked = candidates[i].id in selected }
+                        noteView.text = r.reason?.let { com.medram.aurelserver.I18n.displayText(com.medram.aurelserver.I18n.tr(it)) } ?: ""
+                        noteView.visibility = if (r.reason == null) View.GONE else View.VISIBLE
+                    }
                     allCb.isChecked = selected.size == candidates.size
                     syncing = false
                     refreshAction()
@@ -345,6 +362,7 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
             val sv = ScrollView(act).apply { overScrollMode = View.OVER_SCROLL_NEVER }
             sv.addView(list, LinearLayout.LayoutParams(-1, -2))
             root.addView(sv, LinearLayout.LayoutParams(-1, dp(listHeight)))
+            root.addView(noteView)
 
             var purgeCb: CheckBox? = null
             if (purgeOption) {

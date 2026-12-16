@@ -1,3 +1,3 @@
-What's new in 5.0.23
+What's new in 5.0.24
 
-- First-run setup: picking Radarr or Sonarr now also picks Prowlarr, and picking Prowlarr picks both, with a short explanation of why. Unpicking Radarr or Sonarr unpicks Prowlarr.
+- Installing services (first-run setup and Settings > Companion services): picking Radarr or Sonarr also picks Prowlarr, and picking Prowlarr picks both, with a short explanation of why. Unpicking Radarr or Sonarr unpicks Prowlarr.
