@@ -103,6 +103,8 @@ object ServiceInstaller {
                 TermuxPackages.install(context, dep, prefix, progress, "Installing Transmission ($dep)...")
             }
             executable(File(prefix, "bin/transmission-daemon"))
+            checkCancel(progress)
+            TermuxPackages.ensureOpenSslFor(context, File(prefix, "bin/transmission-daemon"), prefix, progress)
             msm.ensureServiceConfigSanitized("transmission")
             msm.autoWireStack(null)
             svc.reconcileInstalledState()
