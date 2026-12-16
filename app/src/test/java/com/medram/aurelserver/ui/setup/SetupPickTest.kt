@@ -41,4 +41,22 @@ class SetupPickTest {
         assertEquals(setOf("radarr"), r.selected)
         assertNull(r.reason)
     }
+
+    @Test fun transmissionPicksTheOtherThree() {
+        val r = SetupTasks.pick(none, "transmission", true, none)
+        assertEquals(setOf("transmission", "radarr", "sonarr", "prowlarr"), r.selected)
+        assertEquals(SetupTasks.REASON_TRANSMISSION_NEEDS, r.reason)
+    }
+
+    @Test fun unpickingTransmissionDropsTheOtherThree() {
+        val r = SetupTasks.pick(setOf("transmission", "radarr", "sonarr", "prowlarr"), "transmission", false, none)
+        assertEquals(none, r.selected)
+        assertEquals(SetupTasks.REASON_DROP_FOR_TRANSMISSION, r.reason)
+    }
+
+    @Test fun unpickingProwlarrOrRadarrKeepsTransmission() {
+        val all = setOf("transmission", "radarr", "sonarr", "prowlarr")
+        assertEquals(setOf("transmission"), SetupTasks.pick(all, "prowlarr", false, none).selected)
+        assertEquals(setOf("transmission", "sonarr", "prowlarr"), SetupTasks.pick(all, "radarr", false, none).selected)
+    }
 }
