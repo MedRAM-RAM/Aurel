@@ -26,8 +26,8 @@ jobs:
     timeout-minutes: 45
     env:
       REQUIRE_RELEASE_SIGNING: 'true'
-      JELLYARR_VERSION_CODE: '120038'
-      JELLYARR_VERSION_NAME: '5.0.28'
+      JELLYARR_VERSION_CODE: '120039'
+      JELLYARR_VERSION_NAME: '5.0.29'
 
     steps:
       - name: Checkout
