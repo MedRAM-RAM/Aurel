@@ -1201,11 +1201,18 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
         ms.recordCrash()
         val crashes = ms.crashCount
+        if ("transmission".equals(id, ignoreCase = true) && crashes >= 2) {
+            // Fails on start again and again: rebuild its settings (2nd crash), then set its saved state aside (4th).
+            val level = if (crashes >= 4) 2 else 1
+            val note = ServiceConfig.repairTransmission(appContext, File(ms.manifest.configDir), level)
+            if (note.isNotEmpty()) ms.appendLog("Self-repair $level: $note")
+        }
+        val lastWords = ms.lastError?.takeIf { it.startsWith("EXIT") }?.let { "\nLast output: " + it.substringAfter(": ", it) } ?: ""
         NotificationCenter.post(appContext, NotificationCenter.SERVICE,
             if (crashes > 5) "Service stopped after repeated crashes" else "Service stopped unexpectedly", ms.displayName)
         if (crashes > 5) {
             recordServiceActive(id, false)
-            ms.lastError = "CRASH_LOOP_PROTECTION: Repeated failures ($crashes crashes). Auto-restart halted."
+            ms.lastError = "CRASH_LOOP_PROTECTION: Repeated failures ($crashes crashes). Auto-restart halted.$lastWords"
             ms.state = ServiceState.CRASH_LOOP_PROTECTION
             ms.isHealthy = false
             ms.processPid = 0

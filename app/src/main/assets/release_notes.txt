@@ -1,8 +1,6 @@
-What's new in 5.0.30
+What's new in 5.0.31
 
-Complete translations and a way to reach us.
+Transmission recovers by itself when it keeps failing to start.
 
-- Every language now has the full set of texts: quality profiles, Discover, Trakt lists, feedback, install options, and the password-reset notification are translated in all 11 languages. Some basic words that were left in English or wrongly translated were fixed.
-- Notifications, widgets and background services now use the language you chose in the app.
-- After "What's new", a one-time message invites you to send suggestions or report problems, with a button that opens the feedback window.
-- Messages from the developer now show on every device, whichever language they were written in, and are checked more often.
+- If Transmission exits again and again at start-up, the app now rebuilds its settings automatically (keeping your download folder), and if that is not enough it sets its saved state aside in a recovery folder instead of giving up. Nothing is deleted.
+- When the app stops retrying, the error now shows the last lines the service printed, so the real cause is visible in the problem report.
