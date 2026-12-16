@@ -332,46 +332,6 @@ object ServiceConfig {
         "  \"port-forwarding-enabled\": true\n" +
         "}\n"
 
-    /**
-     * Self-repair for a Transmission daemon that keeps exiting at start-up. Level 1 keeps the user's folder and
-     * RPC login but rebuilds settings.json from the defaults (the old file is kept as settings.json.bad). Level 2
-     * also moves the saved state (torrents, resume, stats, DHT, blocklists) into a `recovery-<time>` folder so a
-     * corrupted file cannot stop the daemon; nothing is deleted.
-     */
-    @JvmStatic
-    fun repairTransmission(ctx: Context, configDir: File, level: Int): String {
-        val notes = StringBuilder()
-        try {
-            val settings = File(configDir, "settings.json")
-            val torrentsDir = MediaStorageManager.getInstance(ctx).transmissionDownloadsDir.absolutePath
-            var dir = torrentsDir
-            if (settings.exists()) {
-                runCatching { JSONObject(settings.readText()).optString("download-dir", "").trim() }
-                    .getOrDefault("").let { if (it.isNotEmpty()) dir = it }
-                settings.copyTo(File(configDir, "settings.json.bad"), overwrite = true)
-                settings.delete()
-                notes.append("settings.json rebuilt (old copy: settings.json.bad)")
-            }
-            File(dir).mkdirs()
-            settings.writeText(INITIAL_TRANSMISSION.format(dir, dir), Charsets.UTF_8)
-            if (level >= 2) {
-                val bak = File(configDir, "recovery-" + System.currentTimeMillis() / 1000)
-                var moved = 0
-                for (n in arrayOf("torrents", "resume", "blocklists", "stats.json", "dht.dat", "dht.dat.tmp", "bandwidth-groups.json")) {
-                    val f = File(configDir, n)
-                    if (!f.exists()) continue
-                    bak.mkdirs()
-                    if (f.renameTo(File(bak, n))) moved++
-                }
-                if (moved > 0) notes.append("; saved state moved to ").append(bak.name)
-            }
-        } catch (t: Throwable) {
-            Log.w(TAG, "repairTransmission failed: ${t.message}")
-            notes.append("repair failed: ").append(t.message)
-        }
-        return notes.toString()
-    }
-
     @JvmStatic
     fun sanitizeTransmission(ctx: Context, configDir: File) {
         try {

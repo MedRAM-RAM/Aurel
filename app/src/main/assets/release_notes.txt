@@ -1,6 +1,6 @@
 What's new in 5.0.31
 
-Transmission recovers by itself when it keeps failing to start.
+Transmission starts again.
 
-- If Transmission exits again and again at start-up, the app now rebuilds its settings automatically (keeping your download folder), and if that is not enough it sets its saved state aside in a recovery folder instead of giving up. Nothing is deleted.
-- When the app stops retrying, the error now shows the last lines the service printed, so the real cause is visible in the problem report.
+- Fixed: Transmission could stop right after starting, retry five times and give up. The current Transmission package needs a newer system library (OpenSSL 4) that was not installed. The app now adds it when Transmission is installed, and repairs an existing install the next time Transmission starts (a download of about 6 MB). The other services are not changed.
+- When a service keeps stopping and the app stops retrying, the error now includes the last lines the service printed, so the cause shows in the problem report.

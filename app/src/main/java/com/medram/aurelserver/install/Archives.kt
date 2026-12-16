@@ -86,7 +86,8 @@ object Archives {
     /** Unpacks the data part of a Termux .deb into [prefixDir] (bin/, lib/...), rewriting absolute symlinks. */
     @JvmStatic
     @Throws(Exception::class)
-    fun extractDeb(deb: File, prefixDir: File) {
+    @JvmOverloads
+    fun extractDeb(deb: File, prefixDir: File, only: ((String) -> Boolean)? = null) {
         prefixDir.mkdirs()
         val root = prefixDir.canonicalPath
         ArArchiveInputStream(BufferedInputStream(FileInputStream(deb))).use { ais ->
@@ -105,6 +106,7 @@ object Archives {
                         var path = te.name.removePrefix("./")
                         USR_PREFIXES.firstOrNull { path.startsWith(it) }?.let { path = path.substring(it.length) }
                         if (path.isEmpty() || path.contains("..")) continue
+                        if (only != null && !only(path)) continue
                         val out = File(prefixDir, path)
                         if (!inside(out, root)) throw SecurityException("Archive entry is outside prefix directory: ${te.name}")
                         when {
