@@ -82,7 +82,10 @@ class AddonManager private constructor(private val app: Context) {
 
     private val host = object : Host {
         override fun lanIp(): String? = NetworkUtils.getRawLanIp()
-        override fun jellyfinToken(c: Context): String = JellyfinLibraryClient.adminToken(c)
+        override fun jellyfinToken(c: Context): String {
+            PlaybackStats.addonUsed(c)
+            return JellyfinLibraryClient.adminToken(c)
+        }
         override fun tr(english: String?): String = I18n.tr(english)
     }
 

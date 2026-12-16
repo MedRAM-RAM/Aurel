@@ -21,7 +21,8 @@ import java.util.UUID
  * and devices are in use, which services are used). Sends only: a random install id (not linked to the user, the
  * device or any account), app version, Android version and patch level, CPU ABI and cores, the phone's brand, model
  * code and marketing name, memory and storage size, screen size, UI language, theme, and which services are
- * installed or running. Never sends titles, file names, addresses, tokens, API keys, serial numbers, advertising
+ * installed or running, the Stremio addon's version, whether Trakt is connected, and the names of the players that
+ * watched from the app in the last day (the addon, Jellyfin apps, known video players on the phone). Never sends titles, file names, addresses, tokens, API keys, serial numbers, advertising
  * ids or anything from the library.
  * The server does not store IP addresses (only the country Cloudflare derives from the connection).
  */
@@ -123,6 +124,13 @@ object AppStats {
         try {
             o.put("stremio", c.getSharedPreferences("stremio_bridge", Context.MODE_PRIVATE).getBoolean("enabled", false))
         } catch (ignored: Throwable) {}
+        try {
+            val (play, phone) = com.medram.aurelserver.services.PlaybackStats.poll(c)
+            o.put("play", JSONArray(play))
+            o.put("ext", JSONArray(phone))
+        } catch (ignored: Throwable) {}
+        try { o.put("addon", com.medram.aurelserver.services.AddonManager.get(c).installedVersion("stremio-bridge") ?: "") } catch (ignored: Throwable) {}
+        try { o.put("trakt", com.medram.aurelserver.services.TraktApi.isConnected(c)) } catch (ignored: Throwable) {}
 
         val h = URL(ENDPOINT).openConnection() as HttpURLConnection
         h.connectTimeout = 8000
