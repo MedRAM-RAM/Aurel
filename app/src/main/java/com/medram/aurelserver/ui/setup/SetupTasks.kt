@@ -35,12 +35,12 @@ object SetupTasks {
 
     const val REASON_NEEDS_PROWLARR = "Radarr and Sonarr need Prowlarr to find downloads, so Prowlarr was selected too."
     const val REASON_PROWLARR_NEEDS = "Prowlarr feeds the search sites to Radarr and Sonarr, so both were selected too."
-    const val REASON_DROP_PROWLARR = "Prowlarr was unselected because it only serves Radarr and Sonarr."
+    const val REASON_DROP_PROWLARR = "Prowlarr was unselected because neither Radarr nor Sonarr is selected."
     const val REASON_DROP_ALL = "Radarr and Sonarr were unselected because they need Prowlarr."
 
     /**
      * Radarr, Sonarr and Prowlarr go together: picking Radarr or Sonarr also picks Prowlarr, picking Prowlarr also picks
-     * both, unpicking Radarr or Sonarr unpicks Prowlarr, and unpicking Prowlarr unpicks Radarr and Sonarr.
+     * both, unpicking Radarr or Sonarr keeps Prowlarr until both are unpicked, and unpicking Prowlarr unpicks Radarr and Sonarr.
      * Services that are already installed ([installed]) are never added to the selection.
      */
     fun pick(selected: Set<String>, id: String, on: Boolean, installed: Set<String>): Pick {
@@ -56,7 +56,7 @@ object SetupTasks {
         } else {
             out.remove(id)
             when (id) {
-                "radarr", "sonarr" -> if (out.remove("prowlarr")) reason = REASON_DROP_PROWLARR
+                "radarr", "sonarr" -> if ("radarr" !in out && "sonarr" !in out && out.remove("prowlarr")) reason = REASON_DROP_PROWLARR
                 "prowlarr" -> { val a = out.remove("radarr"); val b = out.remove("sonarr"); if (a || b) reason = REASON_DROP_ALL }
             }
         }

@@ -23,10 +23,13 @@ class SetupPickTest {
         assertEquals(SetupTasks.REASON_PROWLARR_NEEDS, r.reason)
     }
 
-    @Test fun unpickingOneOfThemDropsProwlarrButKeepsTheOther() {
-        val r = SetupTasks.pick(setOf("prowlarr", "radarr", "sonarr"), "radarr", false, none)
-        assertEquals(setOf("sonarr"), r.selected)
-        assertEquals(SetupTasks.REASON_DROP_PROWLARR, r.reason)
+    @Test fun unpickingOneKeepsProwlarrUntilBothAreGone() {
+        val one = SetupTasks.pick(setOf("prowlarr", "radarr", "sonarr"), "sonarr", false, none)
+        assertEquals(setOf("prowlarr", "radarr"), one.selected)
+        assertNull(one.reason)
+        val both = SetupTasks.pick(one.selected, "radarr", false, none)
+        assertEquals(none, both.selected)
+        assertEquals(SetupTasks.REASON_DROP_PROWLARR, both.reason)
     }
 
     @Test fun unpickingProwlarrDropsBoth() {
