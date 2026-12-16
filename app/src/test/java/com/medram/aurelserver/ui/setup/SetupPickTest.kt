@@ -6,57 +6,43 @@ import org.junit.Test
 
 class SetupPickTest {
     private val none = emptySet<String>()
+    private val all = setOf("transmission", "radarr", "sonarr", "prowlarr")
 
-    @Test fun radarrPicksProwlarr() {
-        val r = SetupTasks.pick(setOf("transmission"), "radarr", true, none)
-        assertEquals(setOf("transmission", "radarr", "prowlarr"), r.selected)
+    @Test fun radarrOrSonarrPicksProwlarrAndTransmission() {
+        val r = SetupTasks.pick(none, "radarr", true, none)
+        assertEquals(setOf("radarr", "prowlarr", "transmission"), r.selected)
         assertEquals(SetupTasks.REASON_NEEDS_PROWLARR, r.reason)
+        assertEquals(setOf("sonarr", "prowlarr", "transmission"), SetupTasks.pick(none, "sonarr", true, none).selected)
     }
 
-    @Test fun sonarrPicksProwlarr() {
-        assertEquals(setOf("sonarr", "prowlarr"), SetupTasks.pick(none, "sonarr", true, none).selected)
+    @Test fun prowlarrOrTransmissionPicksAllFour() {
+        for (id in listOf("prowlarr", "transmission")) {
+            val r = SetupTasks.pick(none, id, true, none)
+            assertEquals(all, r.selected)
+            assertEquals(SetupTasks.REASON_GROUP_NEEDS, r.reason)
+        }
     }
 
-    @Test fun prowlarrPicksBoth() {
-        val r = SetupTasks.pick(none, "prowlarr", true, none)
-        assertEquals(setOf("prowlarr", "radarr", "sonarr"), r.selected)
-        assertEquals(SetupTasks.REASON_PROWLARR_NEEDS, r.reason)
+    @Test fun unpickingProwlarrOrTransmissionDropsAllFour() {
+        for (id in listOf("prowlarr", "transmission")) {
+            val r = SetupTasks.pick(all, id, false, none)
+            assertEquals(none, r.selected)
+            assertEquals(SetupTasks.REASON_DROP_STACK, r.reason)
+        }
     }
 
-    @Test fun unpickingOneKeepsProwlarrUntilBothAreGone() {
-        val one = SetupTasks.pick(setOf("prowlarr", "radarr", "sonarr"), "sonarr", false, none)
-        assertEquals(setOf("prowlarr", "radarr"), one.selected)
+    @Test fun unpickingOneArrKeepsTheRestUntilBothAreGone() {
+        val one = SetupTasks.pick(all, "sonarr", false, none)
+        assertEquals(setOf("transmission", "radarr", "prowlarr"), one.selected)
         assertNull(one.reason)
         val both = SetupTasks.pick(one.selected, "radarr", false, none)
         assertEquals(none, both.selected)
-        assertEquals(SetupTasks.REASON_DROP_PROWLARR, both.reason)
-    }
-
-    @Test fun unpickingProwlarrDropsBoth() {
-        assertEquals(none, SetupTasks.pick(setOf("prowlarr", "radarr", "sonarr"), "prowlarr", false, none).selected)
+        assertEquals(SetupTasks.REASON_DROP_HELPERS, both.reason)
     }
 
     @Test fun installedServicesAreNotAdded() {
-        val r = SetupTasks.pick(none, "radarr", true, setOf("prowlarr"))
+        val r = SetupTasks.pick(none, "radarr", true, setOf("prowlarr", "transmission"))
         assertEquals(setOf("radarr"), r.selected)
         assertNull(r.reason)
-    }
-
-    @Test fun transmissionPicksTheOtherThree() {
-        val r = SetupTasks.pick(none, "transmission", true, none)
-        assertEquals(setOf("transmission", "radarr", "sonarr", "prowlarr"), r.selected)
-        assertEquals(SetupTasks.REASON_TRANSMISSION_NEEDS, r.reason)
-    }
-
-    @Test fun unpickingTransmissionDropsTheOtherThree() {
-        val r = SetupTasks.pick(setOf("transmission", "radarr", "sonarr", "prowlarr"), "transmission", false, none)
-        assertEquals(none, r.selected)
-        assertEquals(SetupTasks.REASON_DROP_FOR_TRANSMISSION, r.reason)
-    }
-
-    @Test fun unpickingProwlarrOrRadarrKeepsTransmission() {
-        val all = setOf("transmission", "radarr", "sonarr", "prowlarr")
-        assertEquals(setOf("transmission"), SetupTasks.pick(all, "prowlarr", false, none).selected)
-        assertEquals(setOf("transmission", "sonarr", "prowlarr"), SetupTasks.pick(all, "radarr", false, none).selected)
     }
 }
