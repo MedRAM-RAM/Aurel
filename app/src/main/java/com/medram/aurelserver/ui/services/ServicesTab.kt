@@ -460,12 +460,21 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         render()
         s.buttons = listOf(
             Act("Copy", PillStyle.OUTLINE, R.drawable.ic_copy) { copy("logs", shown) },
-            Act("Export .txt", PillStyle.TONAL) { ServiceDiagnostics.export(act, ServiceDiagnostics.report(act, svc), svc.id) },
+            Act("Export .txt", PillStyle.TONAL) { withReport(svc) { ServiceDiagnostics.export(act, it, svc.id) } },
             Act("Report issue", PillStyle.OUTLINE) {
-                com.medram.aurelserver.diagnostics.BugReportHelper.openBugReportFlow(act, "[" + svc.displayName + "] Issue Report",
-                    ServiceDiagnostics.report(act, svc))
+                withReport(svc) {
+                    com.medram.aurelserver.diagnostics.BugReportHelper.openBugReportFlow(act, "[" + svc.displayName + "] Issue Report", it)
+                }
             },
         )
         s.show()
+    }
+
+    /** The report probes Jellyfin over HTTP and reads folders: built off the main thread, used back on it. */
+    private fun withReport(svc: ManagedService, use: (String) -> Unit) {
+        Thread({
+            val text = try { ServiceDiagnostics.report(act, svc) } catch (t: Throwable) { "Report failed: " + t.message }
+            act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) use(text) }
+        }, "service-report").start()
     }
 }

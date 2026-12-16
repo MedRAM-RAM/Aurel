@@ -516,10 +516,12 @@ object UnifiedAccount {
         conn.setRequestProperty("Content-Type", "application/json")
         conn.setRequestProperty("X-Emby-Authorization", auth)
         conn.setRequestProperty("Authorization", auth)
-        conn.outputStream.use { it.write(JSONObject().put("Username", user).put("Pw", pass).toString().toByteArray(Charsets.UTF_8)) }
-        val code = conn.responseCode
-        conn.disconnect()
-        code == 200
+        try {
+            conn.outputStream.use { it.write(JSONObject().put("Username", user).put("Pw", pass).toString().toByteArray(Charsets.UTF_8)) }
+            conn.responseCode == 200
+        } finally {
+            conn.disconnect()
+        }
     } catch (t: Throwable) {
         false
     }

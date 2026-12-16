@@ -1,3 +1,13 @@
-What's new in 5.0.27
+What's new in 5.0.28
 
-- Installing services: Radarr, Sonarr, Prowlarr and Transmission now go together, because they only work as a set. Picking one of them picks the others it needs and explains why; unpicking Prowlarr or Transmission unpicks all four, and unpicking Radarr and Sonarr unpicks Prowlarr and Transmission. Works in the first-run setup and in Settings > Companion services.
+A stability and security check-up of the whole app.
+
+- Faster start: the media library is no longer scanned while the app opens, which could freeze it on large libraries.
+- Security: other apps on the phone can no longer start or stop your services, and the built-in Cloudflare helper only opens web pages.
+- Your account password is now only filled in for the services on this phone, never for other devices on the Wi-Fi.
+- The Jellyfin password-reset PIN is hidden on the lock screen.
+- Saving a password changed in the Jellyfin web page works again.
+- The install screen now really checks whether the service's port is free.
+- Update checks in the background now run on schedule even if you open the app every day, and update notifications show on Android 5 to 7.
+- Discover > View all keeps loading more titles instead of stopping early, and a network hiccup no longer ends the list.
+- Smaller fixes: the home widget and service reports no longer block the screen, and network connections are always closed.

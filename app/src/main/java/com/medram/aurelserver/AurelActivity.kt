@@ -271,7 +271,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         } else if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN) {
             triggerAutoStartOnAppLaunchIfEnabled()
         }
-        if (savedInstanceState == null) handleControlIntent(intent)
     }
 
     // One owner for stack commands, regardless of whether they came from Home or a widget.
@@ -308,22 +307,9 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleControlIntent(intent)
         handleUpdateIntent(intent)
         if (Intent.ACTION_MAIN == intent.action && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
             triggerAutoStartOnAppLaunchIfEnabled()
-        }
-    }
-
-    private fun handleControlIntent(intent: Intent?) {
-        if (intent == null) return
-        when (intent.action) {
-            "com.medram.aurelserver.ACTION_START_SERVICE" ->
-                intent.getStringExtra("service_id")?.let { MediaServiceManager.getInstance(this).startService(it) }
-            "com.medram.aurelserver.ACTION_START_ALL_SERVICES" -> startFullServer()
-            "com.medram.aurelserver.ACTION_STOP_ALL_SERVICES" -> stopFullServer()
-            "com.medram.aurelserver.ACTION_STOP_SERVICE" ->
-                intent.getStringExtra("service_id")?.let { MediaServiceManager.getInstance(this).stopService(it) }
         }
     }
 

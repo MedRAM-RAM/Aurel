@@ -66,15 +66,18 @@ object ArrApi {
     fun verifyApiKey(port: Int, apiKey: String?): Boolean {
         if (apiKey == null || apiKey.trim().isEmpty()) return false
         return try {
-            val url = URL("http://127.0.0.1:$port${prefix(port)}/system/status?apiKey=${apiKey.trim()}")
+            // The key goes in the header only (never in a URL, where it ends up in logs).
+            val url = URL("http://127.0.0.1:$port${prefix(port)}/system/status")
             val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 3000
-            conn.readTimeout = 3000
-            conn.requestMethod = "GET"
-            conn.setRequestProperty("X-Api-Key", apiKey.trim())
-            val code = conn.responseCode
-            conn.disconnect()
-            code == 200
+            try {
+                conn.connectTimeout = 3000
+                conn.readTimeout = 3000
+                conn.requestMethod = "GET"
+                conn.setRequestProperty("X-Api-Key", apiKey.trim())
+                conn.responseCode == 200
+            } finally {
+                conn.disconnect()
+            }
         } catch (e: Exception) {
             false
         }

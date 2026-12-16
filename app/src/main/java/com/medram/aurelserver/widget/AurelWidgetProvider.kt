@@ -78,7 +78,9 @@ class AurelWidgetProvider : AppWidgetProvider() {
             var uptime = 0L
             if (jfState == JellyfinController.State.RUNNING) {
                 online++
-                uptime = jf?.serverHealth?.uptimeSeconds ?: 0L
+                // Start time only: serverHealth makes an HTTP call and scans the transcode folder (main thread here).
+                val started = jf?.getServerStartTimeMs() ?: 0L
+                if (started > 0) uptime = maxOf(0L, (System.currentTimeMillis() - started) / 1000)
             }
             installed++ // Jellyfin is always on the phone
             if (sm != null) {

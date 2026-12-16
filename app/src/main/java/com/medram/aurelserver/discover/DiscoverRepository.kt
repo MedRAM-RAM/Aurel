@@ -126,17 +126,20 @@ class DiscoverRepository(private val ctx: Context) {
         } catch (_: Throwable) { null }
     }
 
-    /** One page of a list from [skip] on (not cached, not cut to the shelf size), for "View all". Empty when it fails. */
-    fun catalogPage(type: String, catalog: String, extra: String?, skip: Int): List<Title> {
+    /** One page of a list and how many entries the server sent (the next skip moves by that, not by what was kept). */
+    class CatalogPage(val titles: List<Title>, val rawCount: Int)
+
+    /** One page of a list from [skip] on (not cached, not cut to the shelf size), for "View all". Null when it fails. */
+    fun catalogPage(type: String, catalog: String, extra: String?, skip: Int): CatalogPage? {
         val ex = if (extra == null) "skip=$skip" else "$extra&skip=$skip"
-        val arr = getJson("$CINEMETA/catalog/${pathOf(type, catalog, ex)}.json")?.optJSONArray("metas") ?: return emptyList()
+        val arr = getJson("$CINEMETA/catalog/${pathOf(type, catalog, ex)}.json")?.optJSONArray("metas") ?: return null
         val slim = JSONArray()
         for (i in 0 until arr.length()) {
             val m = arr.optJSONObject(i) ?: continue
             val id = m.optString("imdb_id", m.optString("id"))
             if (id.startsWith("tt")) slim.put(m.put("id", id))
         }
-        return parse(type, slim)
+        return CatalogPage(parse(type, slim), arr.length())
     }
 
     /** True when the list was fetched in the last 30 minutes (no network needed). */
@@ -440,7 +443,11 @@ class DiscoverRepository(private val ctx: Context) {
         c.connectTimeout = 6000
         c.readTimeout = 10000
         c.instanceFollowRedirects = true
-        if (c.responseCode >= 400) null else JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        try {
+            if (c.responseCode >= 400) null else JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            c.disconnect()
+        }
     } catch (_: Throwable) {
         null
     }

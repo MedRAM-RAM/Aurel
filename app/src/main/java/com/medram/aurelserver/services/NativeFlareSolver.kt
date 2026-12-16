@@ -102,6 +102,9 @@ class NativeFlareSolver private constructor() {
             userAgentString = DEFAULT_UA
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             cacheMode = WebSettings.LOAD_DEFAULT
+            // Only web pages are solved: no file:// or content:// pages, which could read the app's own files.
+            allowFileAccess = false
+            allowContentAccess = false
         }
         val cm = CookieManager.getInstance()
         cm.setAcceptCookie(true)
@@ -172,7 +175,7 @@ class NativeFlareSolver private constructor() {
                     while (true) {
                         val line = reader.readLine()
                         if (line == null || line.isEmpty()) break
-                        if (line.lowercase().startsWith("content-length:")) contentLength = line.substring(15).trim().toInt()
+                        if (line.lowercase().startsWith("content-length:")) contentLength = (line.substring(15).trim().toIntOrNull() ?: 0).coerceIn(0, MAX_BODY_CHARS)
                     }
 
                     var body = ""
@@ -240,6 +243,12 @@ class NativeFlareSolver private constructor() {
             val postData: String? = if (req.isNull("postData")) null else req.optString("postData")
             var maxTimeout = req.optLong("maxTimeout", 60000)
             if (maxTimeout <= 0) maxTimeout = 60000
+            maxTimeout = maxTimeout.coerceAtMost(MAX_TIMEOUT_MS)
+            val scheme = try { java.net.URI(targetUrl).scheme?.lowercase() } catch (_: Exception) { null }
+            if (scheme != "http" && scheme != "https") {
+                sendJsonResponse(out, 400, okResponse(startTime, "Only http and https URLs can be solved.").put("status", "error").toString())
+                return
+            }
 
             // Transparent subdomain resolver for 52BT (subdomains rotate every 30 mins)
             targetUrl = resolveDynamicSubdomains(targetUrl)
@@ -498,6 +507,8 @@ class NativeFlareSolver private constructor() {
         private const val TAG = "NativeFlareSolver"
         private const val PORT = 8191
         private const val VERSION = "v3.3.21"
+        private const val MAX_BODY_CHARS = 1 shl 20
+        private const val MAX_TIMEOUT_MS = 180_000L
         private const val DEFAULT_UA =
             "Mozilla/5.0 (Linux; Android 14; Mobile; rv:130.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
 

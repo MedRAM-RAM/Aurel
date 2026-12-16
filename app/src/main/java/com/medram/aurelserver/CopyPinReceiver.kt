@@ -23,7 +23,7 @@ class CopyPinReceiver : BroadcastReceiver() {
         if (pin != null && pin.trim().isNotEmpty()) {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
             cm?.setPrimaryClip(ClipData.newPlainText("Jellyfin Password Reset PIN", pin.trim()))
-            Toast.makeText(context, "Password Reset PIN copied: " + pin.trim(), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Password reset PIN copied", Toast.LENGTH_LONG).show()
         }
 
         // Cancel the notification once copied

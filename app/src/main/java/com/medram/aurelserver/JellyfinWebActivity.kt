@@ -169,7 +169,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
             /** Transmission's web UI uses HTTP Basic auth: answer it with the unified account (once). */
             override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String?, realm: String?) {
                 try {
-                    if (authAttempts < 2 && isLocalOrLanHost(host) && UnifiedAccount.isConfigured(this@JellyfinWebActivity)) {
+                    if (authAttempts < 2 && isThisDevice(host) && UnifiedAccount.isConfigured(this@JellyfinWebActivity)) {
                         authAttempts++
                         handler.proceed(UnifiedAccount.getUsername(this@JellyfinWebActivity), UnifiedAccount.getPassword(this@JellyfinWebActivity))
                         return
@@ -231,6 +231,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
+                lastPageUrl = url
                 // a responsive mobile viewport for any UI that has no meta tag
                 view.evaluateJavascript(VIEWPORT_JS, null)
                 // the authorized local bridge is only installed on verified local service origins
@@ -277,6 +278,23 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         } else {
             controller.addListener(this)
             checkServerState(controller.state)
+        }
+    }
+
+    /**
+     * The account password goes only to the services on this phone (loopback or one of its own addresses), never to
+     * another machine on the same Wi-Fi.
+     */
+    private fun isThisDevice(host: String?): Boolean {
+        if (host.isNullOrEmpty()) return false
+        if (host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]") return true
+        return try {
+            val target = host.trim('[', ']')
+            java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().any { nif ->
+                nif.inetAddresses.toList().any { it.hostAddress?.substringBefore('%') == target }
+            }
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -404,7 +422,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
             val u = Uri.parse(url)
             val port = u.port
             val arr = port == 8989 || port == 7878 || port == 9696
-            if (arr && isLocalOrLanHost(u.host) && UnifiedAccount.isConfigured(this)) {
+            if (arr && isThisDevice(u.host) && UnifiedAccount.isConfigured(this)) {
                 val path = u.encodedPath.takeUnless { it.isNullOrEmpty() } ?: "/"
                 val base = "${u.scheme}://${u.host}:$port"
                 val form = "username=" + URLEncoder.encode(UnifiedAccount.getUsername(this), "UTF-8") +
@@ -549,10 +567,14 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         super.onDestroy()
     }
 
+    /** Set on the UI thread; the JS bridge runs on its own thread, where WebView.getUrl() throws. */
+    @Volatile
+    private var lastPageUrl: String? = null
+
     inner class AurelWebBridge {
         @JavascriptInterface
         fun notifyPasswordChanged(username: String?, password: String?) {
-            val currentUrl = web?.url
+            val currentUrl = lastPageUrl
             if (!isLocalServiceUrl(currentUrl)) {
                 Log.w(TAG, "Rejected unauthorized AurelWebBridge call from origin: $currentUrl")
                 return
@@ -572,8 +594,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
             val uri = Uri.parse(url)
             val host = uri.host ?: return false
             val port = uri.port
-            val isLocal = host == "127.0.0.1" || host == "localhost" || isLocalOrLanHost(host)
-            isLocal && port in ALLOWED_PORTS
+            isThisDevice(host) && port in ALLOWED_PORTS
         } catch (_: Throwable) {
             false
         }

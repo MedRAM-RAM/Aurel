@@ -148,6 +148,24 @@ class MediaStorageManager private constructor(private val appContext: Context) {
      * recover interrupted atomic writes, consolidate legacy folders and migrate legacy internal media.
      */
     fun initializeOnLaunch(@Suppress("UNUSED_PARAMETER") context: Context?): StorageDiagnosticResult {
+        ensureFolders()
+
+        // /sdcard/Fishbowl and /sdcard/Download/FishBowl_Backups into AurelServerMedia
+        consolidateLegacyExternalFolders()
+
+        if (hasLegacyMedia()) {
+            Log.i(TAG, "Legacy media detected in private app storage. Triggering automatic migration...")
+            performLegacyMigration()
+        }
+
+        return runDiagnostics()
+    }
+
+    /**
+     * The cheap part of [initializeOnLaunch]: folders, saved root and interrupted atomic writes. Safe on the main
+     * thread at process start; the library walk and migrations stay in [initializeOnLaunch] (background only).
+     */
+    fun ensureFolders() {
         val root = mediaRoot
         Log.i(TAG, "Initializing media storage at: " + root.absolutePath)
 
@@ -170,16 +188,6 @@ class MediaStorageManager private constructor(private val appContext: Context) {
 
         // Atomic files interrupted by an OS kill
         recoverOrphanedAtomicBackups(root)
-
-        // /sdcard/Fishbowl and /sdcard/Download/FishBowl_Backups into AurelServerMedia
-        consolidateLegacyExternalFolders()
-
-        if (hasLegacyMedia()) {
-            Log.i(TAG, "Legacy media detected in private app storage. Triggering automatic migration...")
-            performLegacyMigration()
-        }
-
-        return runDiagnostics()
     }
 
     private fun recoverOrphanedAtomicBackups(mediaRoot: File?) {
