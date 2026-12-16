@@ -33,35 +33,34 @@ object SetupTasks {
     /** Result of a tick in the services step: the new selection and, when it changed others, why. */
     data class Pick(val selected: Set<String>, val reason: String?)
 
-    const val REASON_NEEDS_PROWLARR = "Radarr and Sonarr need Prowlarr to find downloads, so Prowlarr was selected too."
-    const val REASON_PROWLARR_NEEDS = "Prowlarr feeds the search sites to Radarr and Sonarr, so both were selected too."
-    const val REASON_DROP_PROWLARR = "Prowlarr was unselected because neither Radarr nor Sonarr is selected."
-    const val REASON_TRANSMISSION_NEEDS = "Transmission only downloads what Radarr and Sonarr ask for, so they were selected too, with Prowlarr."
-    const val REASON_DROP_FOR_TRANSMISSION = "Radarr, Sonarr and Prowlarr were unselected because they need Transmission to download."
-    const val REASON_DROP_ALL = "Radarr and Sonarr were unselected because they need Prowlarr."
+    const val REASON_NEEDS_PROWLARR = "Radarr and Sonarr need Prowlarr and Transmission to find and download, so they were selected too."
+    const val REASON_GROUP_NEEDS = "Transmission and Prowlarr work only with Radarr and Sonarr, so all four were selected together."
+    const val REASON_DROP_STACK = "The other services were unselected because they need each other."
+    const val REASON_DROP_HELPERS = "Prowlarr and Transmission were unselected because neither Radarr nor Sonarr is selected."
+
+    private val STACK = listOf("transmission", "radarr", "sonarr", "prowlarr")
 
     /**
-     * Radarr, Sonarr and Prowlarr go together: picking Radarr or Sonarr also picks Prowlarr, picking Prowlarr also picks
-     * both, picking Transmission picks all three, unpicking Radarr or Sonarr keeps Prowlarr until both are unpicked, and unpicking Prowlarr unpicks Radarr and Sonarr.
+     * The four download services go together. Picking Radarr or Sonarr also picks Prowlarr and Transmission; picking
+     * Prowlarr or Transmission picks all four. Unpicking Prowlarr or Transmission unpicks all four. Unpicking Radarr
+     * or Sonarr keeps the rest until both are gone, then Prowlarr and Transmission go too.
      * Services that are already installed ([installed]) are never added to the selection.
      */
     fun pick(selected: Set<String>, id: String, on: Boolean, installed: Set<String>): Pick {
         val out = selected.toMutableSet()
         var reason: String? = null
-        fun add(x: String): Boolean = x !in installed && out.add(x)
+        if (id !in STACK) return Pick(if (on) out + id else out - id, null)
         if (on) {
             out.add(id)
-            when (id) {
-                "radarr", "sonarr" -> if (add("prowlarr")) reason = REASON_NEEDS_PROWLARR
-                "prowlarr" -> { val a = add("radarr"); val b = add("sonarr"); if (a || b) reason = REASON_PROWLARR_NEEDS }
-                "transmission" -> { val a = add("radarr"); val b = add("sonarr"); val c = add("prowlarr"); if (a || b || c) reason = REASON_TRANSMISSION_NEEDS }
-            }
+            val arr = id == "radarr" || id == "sonarr"
+            val added = (if (arr) listOf("prowlarr", "transmission") else STACK).filter { it !in installed && out.add(it) }
+            if (added.isNotEmpty()) reason = if (arr) REASON_NEEDS_PROWLARR else REASON_GROUP_NEEDS
         } else {
             out.remove(id)
-            when (id) {
-                "radarr", "sonarr" -> if ("radarr" !in out && "sonarr" !in out && out.remove("prowlarr")) reason = REASON_DROP_PROWLARR
-                "prowlarr" -> { val a = out.remove("radarr"); val b = out.remove("sonarr"); if (a || b) reason = REASON_DROP_ALL }
-                "transmission" -> { val a = out.remove("radarr"); val b = out.remove("sonarr"); val c = out.remove("prowlarr"); if (a || b || c) reason = REASON_DROP_FOR_TRANSMISSION }
+            if (id == "prowlarr" || id == "transmission") {
+                if (STACK.filter { out.remove(it) }.isNotEmpty()) reason = REASON_DROP_STACK
+            } else if ("radarr" !in out && "sonarr" !in out) {
+                if (listOf("prowlarr", "transmission").filter { out.remove(it) }.isNotEmpty()) reason = REASON_DROP_HELPERS
             }
         }
         return Pick(out, reason)

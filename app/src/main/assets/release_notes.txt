@@ -1,3 +1,3 @@
-What's new in 5.0.26
+What's new in 5.0.27
 
-- Installing services: picking Transmission now also picks Radarr, Sonarr and Prowlarr, since they are what tell it what to download. Unpicking Transmission unpicks them.
+- Installing services: Radarr, Sonarr, Prowlarr and Transmission now go together, because they only work as a set. Picking one of them picks the others it needs and explains why; unpicking Prowlarr or Transmission unpicks all four, and unpicking Radarr and Sonarr unpicks Prowlarr and Transmission. Works in the first-run setup and in Settings > Companion services.
