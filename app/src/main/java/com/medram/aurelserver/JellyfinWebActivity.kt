@@ -14,6 +14,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
@@ -33,6 +34,10 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.medram.aurelserver.services.MediaServiceManager
 import com.termux.BuildConfig
 import com.termux.R
@@ -54,6 +59,10 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     private var loadingBar: ProgressBar? = null
     private var loadingActionBox: LinearLayout? = null
     private var customView: View? = null
+    private lateinit var screen: FrameLayout
+    private lateinit var pageColumn: LinearLayout
+    private var fullLayer: FrameLayout? = null
+    private var pageProgress: ProgressBar? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private lateinit var controller: JellyfinController
     private var loaded = false
@@ -85,6 +94,14 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         super.onCreate(state)
         supportActionBar?.hide()
         controller = JellyfinController.getInstance()
+
+        // Edge to edge: the bars take the app colour, and full-screen video can hide them completely.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val bars = WindowInsetsControllerCompat(window, window.decorView)
+        bars.isAppearanceLightStatusBars = !AppTheme.isDark()
+        bars.isAppearanceLightNavigationBars = !AppTheme.isDark()
+        window.statusBarColor = AppTheme.bg()
+        window.navigationBarColor = AppTheme.bg()
 
         customUrl = intent?.getStringExtra(EXTRA_URL)
         customTitle = intent?.getStringExtra(EXTRA_TITLE)
@@ -139,23 +156,22 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
                 return true
             }
 
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                val bar = pageProgress ?: return
+                bar.progress = newProgress
+                bar.visibility = if (newProgress in 0..99) View.VISIBLE else View.GONE
+            }
+
             override fun onShowCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
                 if (customView != null) {
-                    onHideCustomView()
+                    callback.onCustomViewHidden()
                     return
                 }
-                customView = view
-                customViewCallback = callback
-                view.setBackgroundColor(AppTheme.bg())
-                rootLayout.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                this@JellyfinWebActivity.web?.visibility = View.GONE
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                enterFullScreen(view, callback)
             }
 
             override fun onHideCustomView() {
-                if (customView == null) return
                 hideCustomView()
-                this@JellyfinWebActivity.web?.visibility = View.VISIBLE
             }
         }
 
@@ -271,7 +287,18 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         container.setBackgroundColor(AppTheme.bg())
         container.addView(createHeaderBar(customUrl), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, -2))
         container.addView(rootLayout, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f))
-        setContentView(I18n.attach(container))
+        pageColumn = container
+        // With the bars showing, keep the page clear of them; in full screen the insets are zero and it fills the display.
+        ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
+            val sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(sys.left, sys.top, sys.right, sys.bottom)
+            insets
+        }
+
+        screen = FrameLayout(this)
+        screen.setBackgroundColor(AppTheme.bg())
+        screen.addView(container, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(I18n.attach(screen))
 
         if (!customUrl.isNullOrEmpty()) {
             connectToCustomService()
@@ -474,8 +501,9 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         val v = ImageView(this)
         v.setImageResource(res)
         v.setColorFilter(AppTheme.text())
-        v.contentDescription = description
-        v.setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+        v.contentDescription = I18n.tr(description)
+        v.setPadding(dp(pad + 2), dp(pad + 2), dp(pad + 2), dp(pad + 2))
+        v.background = UiKit.rowRipple(this)
         v.isClickable = true
         v.isFocusable = true
         v.setOnClickListener { onClick() }
@@ -485,19 +513,28 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     private fun createHeaderBar(initialUrl: String?): View {
         val wrapper = LinearLayout(this)
         wrapper.orientation = LinearLayout.VERTICAL
+        wrapper.setBackgroundColor(AppTheme.bg())
 
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
-        bar.setBackgroundColor(AppTheme.bg())
-        bar.setPadding(dp(8), 0, dp(8), 0)
+        bar.setPadding(dp(6), 0, dp(6), 0)
 
         val icon = { v: View -> bar.addView(v, LinearLayout.LayoutParams(dp(44), dp(44))) }
         icon(headerIcon(R.drawable.ic_back, "Back", 10) { if (web?.canGoBack() == true) web?.goBack() else finish() })
-        // flexible spacer between Back and the action controls
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1.0f))
-        icon(headerIcon(R.drawable.ic_restart, "Refresh", 11) { web?.reload() })
-        icon(headerIcon(R.drawable.ic_open_in_browser, "Open in Browser", 10) {
+
+        // the service name, with its address underneath
+        val titles = LinearLayout(this)
+        titles.orientation = LinearLayout.VERTICAL
+        titles.setPadding(dp(6), 0, dp(6), 0)
+        val name = customTitle ?: initialUrl?.let { serviceNameForUrl(it) } ?: "Jellyfin"
+        titles.addView(UiKit.singleLine(UiKit.title(this, name)))
+        val address = (initialUrl ?: "http://127.0.0.1:8096").substringAfter("://").trimEnd('/').substringBefore('/')
+        titles.addView(UiKit.singleLine(UiKit.caption(this, address)))
+        bar.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f))
+
+        icon(headerIcon(R.drawable.ic_restart, "Refresh", 9) { web?.reload() })
+        icon(headerIcon(R.drawable.ic_open_in_browser, "Open in Browser", 9) {
             try {
                 val current = web?.url
                 val target = if (!current.isNullOrEmpty()) current else (initialUrl ?: "http://127.0.0.1:8096/web/")
@@ -505,23 +542,88 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
             } catch (_: Exception) {
             }
         })
-        icon(headerIcon(R.drawable.ic_close, "Close", 10) { finish() })
+        icon(headerIcon(R.drawable.ic_close, "Close", 9) { finish() })
 
-        wrapper.addView(bar, LinearLayout.LayoutParams(-1, dp(44)))
-        // hairline bottom border
-        val hairline = View(this)
-        hairline.setBackgroundColor(AppTheme.outline())
-        wrapper.addView(hairline, LinearLayout.LayoutParams(-1, dp(1)))
+        wrapper.addView(bar, LinearLayout.LayoutParams(-1, dp(52)))
+
+        // page load progress sits on the bottom edge of the header (it is the hairline when idle)
+        val line = FrameLayout(this)
+        val rule = View(this)
+        rule.setBackgroundColor(AppTheme.outline())
+        line.addView(rule, FrameLayout.LayoutParams(-1, dp(1), Gravity.BOTTOM))
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        progress.max = 100
+        progress.progressDrawable = android.graphics.drawable.ClipDrawable(
+            android.graphics.drawable.ColorDrawable(AppTheme.accent()), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL,
+        )
+        progress.visibility = View.GONE
+        pageProgress = progress
+        line.addView(progress, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM))
+        wrapper.addView(line, LinearLayout.LayoutParams(-1, dp(2)))
         return wrapper
+    }
+
+    private fun serviceNameForUrl(url: String): String = when {
+        url.contains(":8096") -> "Jellyfin"
+        url.contains(":7878") -> "Radarr"
+        url.contains(":8989") -> "Sonarr"
+        url.contains(":9696") -> "Prowlarr"
+        url.contains(":9091") -> "Transmission"
+        else -> "Aurel Server"
+    }
+
+    /**
+     * HTML5 full screen (the video player's button): the video covers the whole display on its own layer, the header and
+     * the system bars go away (swipe from an edge shows them for a moment), the screen stays on and turns to landscape.
+     */
+    private fun enterFullScreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+        customView = view
+        customViewCallback = callback
+        val layer = FrameLayout(this)
+        layer.setBackgroundColor(android.graphics.Color.BLACK)
+        (view.parent as? ViewGroup)?.removeView(view)
+        layer.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        screen.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        fullLayer = layer
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.also {
+                it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        applyImmersive(true)
+    }
+
+    private fun applyImmersive(on: Boolean) {
+        val c = WindowInsetsControllerCompat(window, window.decorView)
+        if (on) {
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            c.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            c.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // bars can come back after a dialog or the notification shade: hide them again while the video is full screen
+        if (hasFocus && customView != null) applyImmersive(true)
     }
 
     /** Leaves HTML5 full screen: removes the video view and restores the orientation. */
     private fun hideCustomView() {
         val view = customView ?: return
-        rootLayout.removeView(view)
+        fullLayer?.let {
+            it.removeView(view)
+            screen.removeView(it)
+        }
+        fullLayer = null
         customView = null
         customViewCallback?.onCustomViewHidden()
         customViewCallback = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        applyImmersive(false)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
@@ -529,7 +631,6 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     override fun onBackPressed() {
         if (customView != null) {
             hideCustomView()
-            web?.visibility = View.VISIBLE
         } else if (web?.canGoBack() == true) {
             web?.goBack()
         } else {
