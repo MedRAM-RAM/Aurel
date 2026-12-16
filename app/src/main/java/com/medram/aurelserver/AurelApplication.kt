@@ -31,6 +31,8 @@ class AurelApplication : TermuxApplication(), coil.ImageLoaderFactory {
         val context = applicationContext
         Log.i(TAG, "Initializing Aurel Server standalone media server application")
 
+        // Notifications and toasts made without an activity (widgets, services) speak the chosen language too.
+        try { I18n.init(context) } catch (ignored: Throwable) {}
         try { UpdateNotifier.schedule(context) } catch (ignored: Throwable) {}
         try { AppStats.start(context) } catch (ignored: Throwable) {}
         // Addons (Jellyfin plugin, ...) from the aurel-addons releases, at most every 12 hours.

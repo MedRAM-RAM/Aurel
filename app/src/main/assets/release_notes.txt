@@ -1,13 +1,8 @@
-What's new in 5.0.28
+What's new in 5.0.30
 
-A stability and security check-up of the whole app.
+Complete translations and a way to reach us.
 
-- Faster start: the media library is no longer scanned while the app opens, which could freeze it on large libraries.
-- Security: other apps on the phone can no longer start or stop your services, and the built-in Cloudflare helper only opens web pages.
-- Your account password is now only filled in for the services on this phone, never for other devices on the Wi-Fi.
-- The Jellyfin password-reset PIN is hidden on the lock screen.
-- Saving a password changed in the Jellyfin web page works again.
-- The install screen now really checks whether the service's port is free.
-- Update checks in the background now run on schedule even if you open the app every day, and update notifications show on Android 5 to 7.
-- Discover > View all keeps loading more titles instead of stopping early, and a network hiccup no longer ends the list.
-- Smaller fixes: the home widget and service reports no longer block the screen, and network connections are always closed.
+- Every language now has the full set of texts: quality profiles, Discover, Trakt lists, feedback, install options, and the password-reset notification are translated in all 11 languages. Some basic words that were left in English or wrongly translated were fixed.
+- Notifications, widgets and background services now use the language you chose in the app.
+- After "What's new", a one-time message invites you to send suggestions or report problems, with a button that opens the feedback window.
+- Messages from the developer now show on every device, whichever language they were written in, and are checked more often.

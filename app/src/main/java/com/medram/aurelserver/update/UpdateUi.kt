@@ -183,9 +183,11 @@ class UpdateUi(private val act: Activity, private val host: Host) {
         "No release notes available."
     }
 
-    fun showWhatsNew() {
-        Widgets.dialog(act, "What's new", "Aurel Server v" + mgr.getCurrentVersionName(act),
+    /** [thenContact]: the once-only invitation to send suggestions or report problems follows this dialog. */
+    fun showWhatsNew(thenContact: Boolean = false) {
+        val d = Widgets.dialog(act, "What's new", "Aurel Server v" + mgr.getCurrentVersionName(act),
             notesView(bundledNotes()), "OK", AppTheme.accent(), null, null, null)
+        if (thenContact) d.setOnDismissListener { ContactPrompt.showOnce(act, 300) }
     }
 
     /** Once after each update: show the summary of the new version. */
@@ -200,9 +202,13 @@ class UpdateUi(private val act: Activity, private val host: Host) {
     fun maybeShowWhatsNew() {
         try {
             val cur = mgr.getCurrentVersionCode(act)
-            if (UpdateNotifier.lastSeenVersion(act) == cur) return
+            if (UpdateNotifier.lastSeenVersion(act) == cur) {
+                // No release notes this time (first start after setup, or already read): the invitation still comes once.
+                ContactPrompt.showOnce(act, 900)
+                return
+            }
             UpdateNotifier.setLastSeenVersion(act, cur)
-            handler.postDelayed({ if (!act.isFinishing) showWhatsNew() }, 600)
+            handler.postDelayed({ if (!act.isFinishing) showWhatsNew(thenContact = true) }, 600)
         } catch (_: Throwable) {
         }
     }

@@ -32,6 +32,16 @@ class AnnouncementsTest {
         assertNull(Announcements.pick("not json", 1, true, emptySet(), now))
     }
 
+    // The dashboard worker sends both languages for every message; the one that was not written has an empty body.
+    @Test fun usesTheOtherLanguageWhenTheDevicesOwnIsEmpty() {
+        val served = """{"messages":[{"id":"x","min":0,"max":0,"until":"","url":"",
+            "ar":{"title":"عنوان","body":"نص عربي"},"en":{"title":"","body":""}}]}"""
+        assertEquals("نص عربي", Announcements.pick(served, 120038, false, emptySet(), now)?.body)
+        assertEquals("نص عربي", Announcements.pick(served, 120038, true, emptySet(), now)?.body)
+        val noBody = """{"messages":[{"id":"y","ar":{"body":" "},"en":{"body":""}}]}"""
+        assertNull(Announcements.pick(noBody, 1, false, emptySet(), now))
+    }
+
     @Test fun mergesSourcesAndSkipsABrokenOne() {
         val a = """{"messages":[{"id":"a","ar":{"body":"x"}}]}"""
         val b = """{"messages":[{"id":"b","ar":{"body":"y"}}]}"""
