@@ -626,14 +626,21 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     private fun ServicesStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val svcs = SetupTasks.companions(app)
         var selected by remember { mutableStateOf(svcs.filter { !it.isInstalled }.map { it.id }.toSet()) }
+        var note by remember { mutableStateOf<String?>(null) }
+        val installedIds = svcs.filter { it.isInstalled }.map { it.id }.toSet()
         val running = SetupTasks.installRunning
         StepTitle("Add the download services", "They find, download and organize movies and series for Jellyfin. Recommended, but you can skip them now and add them later in Settings > Companion services.")
         JxCard(Modifier.fillMaxWidth()) {
             svcs.forEachIndexed { i, s ->
                 if (i > 0) JxDivider(Modifier.padding(vertical = 10.dp))
-                ServiceRow(s, s.id in selected, running) { on -> selected = if (on) selected + s.id else selected - s.id }
+                ServiceRow(s, s.id in selected, running) { on ->
+                    val r = SetupTasks.pick(selected, s.id, on, installedIds)
+                    selected = r.selected
+                    note = r.reason
+                }
             }
         }
+        note?.let { Caption(tr(it), Jx.accent, modifier = Modifier.padding(top = 8.dp)) }
         if (running) {
             val cur = SetupTasks.installCurrent?.let { mgr().getService(it)?.displayName }
             JxCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
