@@ -1018,14 +1018,25 @@ private fun ViewAll(sh: Shelf, repo: DiscoverRepository, library: Library, poste
     val all = remember(sh.key) { mutableStateListOf<Title>() }
     var loading by remember(sh.key) { mutableStateOf(false) }
     var end by remember(sh.key) { mutableStateOf(false) }
+    // The server's offset: pages can hold entries that are dropped (no IMDb id) or already shown.
+    var offset by remember(sh.key) { mutableStateOf(0) }
     val grid = rememberLazyGridState()
     suspend fun more() {
         if (loading || end) return
         loading = true
-        val page = withContext(Dispatchers.IO) { repo.catalogPage(sh.type, sh.catalog, sh.extra, all.size) }
-        val fresh = page.filter { p -> all.none { it.imdb == p.imdb } }
-        if (fresh.isEmpty()) end = true else all.addAll(fresh)
-        loading = false
+        try {
+            // A page made only of repeats moves on to the next one (a few at most) instead of ending the list.
+            repeat(3) {
+                val page = withContext(Dispatchers.IO) { repo.catalogPage(sh.type, sh.catalog, sh.extra, offset) }
+                    ?: return // network failure: not the end, the next scroll tries again
+                if (page.rawCount == 0) { end = true; return }
+                offset += page.rawCount
+                val fresh = page.titles.filter { p -> all.none { it.imdb == p.imdb } }
+                if (fresh.isNotEmpty()) { all.addAll(fresh); return }
+            }
+        } finally {
+            loading = false
+        }
     }
     LaunchedEffect(sh.key) { more() }
     LaunchedEffect(sh.key) {

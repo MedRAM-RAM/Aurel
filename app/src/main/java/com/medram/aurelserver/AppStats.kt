@@ -138,8 +138,11 @@ object AppStats {
         h.requestMethod = "POST"
         h.doOutput = true
         h.setRequestProperty("Content-Type", "application/json")
-        h.outputStream.use { it.write(o.toString().toByteArray(Charsets.UTF_8)) }
-        h.responseCode
-        h.disconnect()
+        try {
+            h.outputStream.use { it.write(o.toString().toByteArray(Charsets.UTF_8)) }
+            h.responseCode
+        } finally {
+            h.disconnect()
+        }
     }
 }

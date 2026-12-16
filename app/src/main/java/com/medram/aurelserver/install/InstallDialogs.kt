@@ -50,7 +50,14 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
     // ---- one service ----
 
     fun showInstall(svc: ManagedService) {
-        val rep = ServiceDiagnostics.checkCompatibility(act, svc)
+        // The check probes the service port with a socket: off the main thread, where it always read "available".
+        Thread({
+            val rep = ServiceDiagnostics.checkCompatibility(act, svc)
+            act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) showInstallDialog(svc, rep) }
+        }, "install-check").start()
+    }
+
+    private fun showInstallDialog(svc: ManagedService, rep: ServiceDiagnostics.Compatibility) {
         val m = svc.manifest
         val content = UiKit.column(act)
         val list = UiKit.column(act).apply {

@@ -74,6 +74,8 @@ class PasswordResetManager private constructor(context: Context) {
         }
     }
 
+    private var poll: java.util.concurrent.ScheduledFuture<*>? = null
+
     /** Starts continuous monitoring for Jellyfin password reset token files. */
     @Synchronized
     fun startMonitoring() {
@@ -81,7 +83,8 @@ class PasswordResetManager private constructor(context: Context) {
         isMonitoring = true
 
         // Periodic background poll every 3 seconds to ensure reliability across all Android versions
-        scheduler.scheduleWithFixedDelay({ checkAndProcessTokens() }, 1, 3, TimeUnit.SECONDS)
+        poll?.cancel(false)
+        poll = scheduler.scheduleWithFixedDelay({ checkAndProcessTokens() }, 1, 3, TimeUnit.SECONDS)
 
         // FileObserver for instantaneous inotify dispatch
         try {
@@ -115,6 +118,9 @@ class PasswordResetManager private constructor(context: Context) {
     fun stopMonitoring() {
         if (!isMonitoring) return
         isMonitoring = false
+        // Without this every start/stop cycle of the server service left one more 3 s poll running.
+        poll?.cancel(false)
+        poll = null
         try { fileObserver?.stopWatching() } catch (ignored: Throwable) {}
         fileObserver = null
     }
@@ -296,7 +302,15 @@ class PasswordResetManager private constructor(context: Context) {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(detailedText))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                // The PIN resets the Jellyfin admin password: hidden on the lock screen.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(appContext, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_aurel_logo)
+                        .setContentTitle("Jellyfin password reset")
+                        .setContentText("Unlock the phone to see the PIN")
+                        .build()
+                )
                 .setAutoCancel(true)
                 .setTimeoutAfter(EXPIRATION_DURATION_MS)
                 .setContentIntent(activityPendingIntent)

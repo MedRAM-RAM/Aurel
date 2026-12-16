@@ -35,7 +35,7 @@ internal object ProcessControl {
         conn.connectTimeout = 1500
         conn.readTimeout = 1500
         conn.doOutput = true
-        conn.outputStream.write("{\"method\":\"session-close\"}".toByteArray(Charsets.UTF_8))
+        conn.outputStream.use { it.write("{\"method\":\"session-close\"}".toByteArray(Charsets.UTF_8)) }
         return conn
     }
 

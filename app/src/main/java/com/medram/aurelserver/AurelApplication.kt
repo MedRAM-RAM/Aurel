@@ -38,8 +38,9 @@ class AurelApplication : TermuxApplication(), coil.ImageLoaderFactory {
         // After a restore every service is checked again with the restored account (statuses in the backup are stale).
         try { UnifiedAccount.afterRestoreIfNeeded(context) } catch (ignored: Throwable) {}
         try {
-            // Scaffold and ensure core unified external storage paths
-            MediaStorageManager.getInstance(context).initializeOnLaunch(context)
+            // Folders only: the library scan and migrations run on AurelActivity's "AurelStorageInit" thread,
+            // never here on the main thread (a large library froze every process start).
+            MediaStorageManager.getInstance(context).ensureFolders()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize unified AurelServerMedia storage directories", e)
         }

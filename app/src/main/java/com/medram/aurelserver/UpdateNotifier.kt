@@ -186,18 +186,22 @@ object UpdateNotifier {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             if (nm == null) false
             else {
-                nm.createNotificationChannel(NotificationChannel(NOTIF_CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
+                if (Build.VERSION.SDK_INT >= 26) {
+                    nm.createNotificationChannel(NotificationChannel(NOTIF_CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
+                }
                 val open = Intent(ctx, AurelActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     .putExtra(EXTRA_OPEN_UPDATE, true)
                 val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                val b = Notification.Builder(ctx, NOTIF_CHANNEL_ID)
+                // Android 5-7 have no channels (the two-argument builder does not exist there).
+                @Suppress("DEPRECATION")
+                val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, NOTIF_CHANNEL_ID) else Notification.Builder(ctx))
                     .setSmallIcon(R.drawable.ic_aurel_logo)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setContentIntent(pi)
                     .setAutoCancel(true)
-                    .setTimeoutAfter(86_400_000L)
+                if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(86_400_000L)
                 if (style != null) b.setStyle(style)
                 nm.notify(id, b.build())
                 true
@@ -219,6 +223,10 @@ object UpdateNotifier {
                 return
             }
             val interval = maxOf(1, intervalHours(app)) * 60L * 60L * 1000L
+            // Scheduling again restarts the period; this runs on every app open, so only (re)schedule when the job is
+            // missing or its interval changed, or someone who opens the app daily never gets a background check.
+            val current = if (Build.VERSION.SDK_INT >= 24) js.getPendingJob(JOB_ID) else js.allPendingJobs.firstOrNull { it.id == JOB_ID }
+            if (current != null && current.intervalMillis == interval) return
             val info = JobInfo.Builder(JOB_ID, ComponentName(app, UpdateJobService::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPeriodic(interval)
