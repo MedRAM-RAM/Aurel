@@ -26,8 +26,8 @@ object Announcements {
         "https://aurel.medram.win/announcements.json",
     )
     private const val PREFS = "announcements"
-    private const val EVERY_MS = 15 * 60 * 1000L
-    private const val MAX_BYTES = 64 * 1024
+    private const val EVERY_MS = 60 * 1000L
+    private const val MAX_BYTES = 256 * 1024
 
     class Message(val id: String, val title: String, val body: String, val url: String)
 
@@ -42,9 +42,11 @@ object Announcements {
             val max = m.optLong("max", 0)
             if (versionCode < min || (max > 0 && versionCode > max)) continue
             if (expired(m.optString("until"), nowMs)) continue
-            val text = m.optJSONObject(if (arabic) "ar" else "en") ?: m.optJSONObject(if (arabic) "en" else "ar") ?: continue
+            // The dashboard always sends both languages, the unwritten one with an empty body: use the other one then.
+            val first = m.optJSONObject(if (arabic) "ar" else "en")
+            val second = m.optJSONObject(if (arabic) "en" else "ar")
+            val text = listOfNotNull(first, second).firstOrNull { it.optString("body").isNotBlank() } ?: continue
             val body = text.optString("body").take(1500)
-            if (body.isBlank()) continue
             val link = m.optString("url")
             return Message(id, text.optString("title").take(120), body, if (link.startsWith("https://")) link else "")
         }
@@ -86,7 +88,7 @@ object Announcements {
 
     private val running = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /** Checks the list in the background (at most every 15 minutes) and shows the first new message. */
+    /** Checks the list in the background (at most once a minute; the server file is cached for a minute too) and shows the first new message. */
     @JvmStatic
     fun check(activity: Activity) {
         val app = activity.applicationContext
@@ -114,12 +116,11 @@ object Announcements {
         val p = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // Not shown (the activity went away, e.g. a theme switch): look again on the next start instead of losing it.
         if (activity.isFinishing || activity.isDestroyed) { p.edit().putLong("last", 0).apply(); return }
-        val ar = I18n.isArabic()
         val b = ThemedAlert(activity).setMessage(m.body)
         if (m.title.isNotBlank()) b.setTitle(m.title)
-        b.setNegativeButton(if (ar) "إغلاق" else "Close", null)
+        b.setNegativeButton(I18n.tr("Close"), null)
         if (m.url.isNotEmpty()) {
-            b.setPositiveButton(if (ar) "فتح" else "Open") { _, _ ->
+            b.setPositiveButton(I18n.tr("Open")) { _, _ ->
                 try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.url))) } catch (ignored: Throwable) {}
             }
         }

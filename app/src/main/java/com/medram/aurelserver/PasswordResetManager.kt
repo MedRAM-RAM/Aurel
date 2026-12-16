@@ -297,9 +297,9 @@ class PasswordResetManager private constructor(context: Context) {
 
             val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_aurel_logo)
-                .setContentTitle(title)
-                .setContentText(shortText)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(detailedText))
+                .setContentTitle(I18n.tr(title))
+                .setContentText(I18n.tr(shortText))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(I18n.tr(detailedText)))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 // The PIN resets the Jellyfin admin password: hidden on the lock screen.
@@ -307,14 +307,14 @@ class PasswordResetManager private constructor(context: Context) {
                 .setPublicVersion(
                     NotificationCompat.Builder(appContext, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_aurel_logo)
-                        .setContentTitle("Jellyfin password reset")
-                        .setContentText("Unlock the phone to see the PIN")
+                        .setContentTitle(I18n.tr("Jellyfin password reset"))
+                        .setContentText(I18n.tr("Unlock the phone to see the PIN"))
                         .build()
                 )
                 .setAutoCancel(true)
                 .setTimeoutAfter(EXPIRATION_DURATION_MS)
                 .setContentIntent(activityPendingIntent)
-                .addAction(android.R.drawable.ic_menu_save, "COPY PIN", copyPendingIntent)
+                .addAction(android.R.drawable.ic_menu_save, I18n.tr("COPY PIN"), copyPendingIntent)
 
             NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, builder.build())
             Log.i(TAG, "Dedicated Password Reset PIN system notification posted successfully!")
