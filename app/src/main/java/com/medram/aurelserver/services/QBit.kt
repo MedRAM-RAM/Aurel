@@ -171,6 +171,10 @@ internal class QBit(private val ctx: Context) {
             "queuePosition" to "priority", "downloadedEver" to "downloaded", "uploadedEver" to "uploaded",
             "magnetLink" to "magnet_uri", "activityDate" to "last_activity", "peersSendingToUs" to "num_seeds",
             "peersGettingFromUs" to "num_leechs")) o.put(key, t.opt(src))
+        for ((key, src) in mapOf("download" to "dl_limit", "upload" to "up_limit")) {
+            val limit = t.optLong(src)
+            o.put("${key}Limited", limit > 0).put("${key}Limit", limit.coerceAtLeast(0) / 1024)
+        }
         if ("files" in fields) {
             val files = JSONArray()
             for (f in JSONArray(get("torrents/files?hash=$hash")).rows()) {
@@ -231,9 +235,13 @@ internal class QBit(private val ctx: Context) {
             }
         }
         if (a == null) return o.put("version", get("app/version")).put("rpc-version", 2)
+            .put("encryption", when (prefs.optInt("encryption")) { 1 -> "required"; 2 -> "tolerated"; else -> "preferred" })
             .put("start-added-torrents", !prefs.optBoolean("add_stopped_enabled"))
             .put("seed-queue-enabled", prefs.optBoolean("queueing_enabled"))
             .put("alt-speed-enabled", get("transfer/speedLimitsMode").trim() == "1")
+        if (a.has("encryption")) prefs.put("encryption", when (a.getString("encryption")) {
+            "required" -> 1; "tolerated" -> 2; else -> 0
+        })
         if (a.has("start-added-torrents")) prefs.put("add_stopped_enabled", !a.getBoolean("start-added-torrents"))
         if (a.has("alt-speed-enabled") && a.getBoolean("alt-speed-enabled") != (get("transfer/speedLimitsMode").trim() == "1"))
             post("transfer/toggleSpeedLimitsMode")

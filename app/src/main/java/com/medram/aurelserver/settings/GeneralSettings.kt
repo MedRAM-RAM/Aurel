@@ -64,7 +64,9 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
                     tr("Stop the download client before switching. Install and start the selected client in Services, then sync. Each client keeps its own queue. Sharing files makes them available to others. Only share content you have permission to distribute."),
                     useQbit,
                 ) { checked ->
-                    if (mgr.chooseDownloader(checked)) useQbit = checked
+                    if (checked && Build.VERSION.SDK_INT < 26) {
+                        android.widget.Toast.makeText(act, "qBittorrent requires Android 8+", android.widget.Toast.LENGTH_LONG).show()
+                    } else if (mgr.chooseDownloader(checked)) useQbit = checked
                     else android.widget.Toast.makeText(act, tr("Stop the download client first"), android.widget.Toast.LENGTH_LONG).show()
                 }
                 JxDivider(Modifier.padding(vertical = 10.dp))

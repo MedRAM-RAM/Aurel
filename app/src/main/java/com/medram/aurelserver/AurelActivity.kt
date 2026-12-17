@@ -700,7 +700,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         TAB_DISCOVER -> "Discover"
         TAB_DOWNLOADS -> "Downloads"
         TAB_NOTIFICATIONS -> "Notifications"
-        TAB_TRANSMISSION -> "Transmission"
+        TAB_TRANSMISSION -> com.medram.aurelserver.services.QBit.name(this)
         5 -> "Library"
         6 -> "Sonarr"
         TAB_RADARR -> "Radarr"

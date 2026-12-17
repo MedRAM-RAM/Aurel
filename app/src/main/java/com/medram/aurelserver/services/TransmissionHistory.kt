@@ -37,7 +37,7 @@ object TransmissionHistory {
         @JvmField val detail: String
     )
 
-    private fun file(ctx: Context) = File(ctx.applicationContext.filesDir, FILE_NAME)
+    private fun file(ctx: Context) = File(ctx.applicationContext.filesDir, if (QBit.enabled(ctx)) "qbit_history.jsonl" else FILE_NAME)
 
     @Synchronized
     @JvmStatic

@@ -69,12 +69,9 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         // 3. Configure Media Management (atomic move / hardlinks)
         ArrApi.configureMediaManagement(port, apiKey, false) // plain copy: hard links do not work on phone storage
 
-        // 4. Link Transmission if running
-        var clientOk = true
-        if (up(QBit.port(ctx)) || up(port)) {
-            clientOk = ArrApi.useTransmission(ctx, port, apiKey, id, log)
-            ArrApi.repairIndexerDownloadClients(port, apiKey, log)
-        }
+        // 4. Both download client records must survive a switch or an offline daemon.
+        val clientOk = ArrApi.useTransmission(ctx, port, apiKey, id, log)
+        ArrApi.repairIndexerDownloadClients(port, apiKey, log)
 
         // 5. Link into Prowlarr if running
         linkIntoProwlarr(name, "http://127.0.0.1:$port", apiKey, contract, log)

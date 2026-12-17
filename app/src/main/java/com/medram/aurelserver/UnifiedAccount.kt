@@ -308,7 +308,8 @@ object UnifiedAccount {
             val arr = JSONArray(http("GET", "$base/downloadclient", key, null, null))
             for (i in 0 until arr.length()) {
                 val cl = arr.optJSONObject(i)
-                if (cl == null || cl.optString("implementation") !in listOf("Transmission", "QBittorrent")) continue
+                if (cl == null || cl.optString("implementation") !in listOf("Transmission", "QBittorrent") ||
+                    cl.optString("name") !in listOf("Transmission", "qBittorrent")) continue
                 val fields = cl.optJSONArray("fields") ?: continue
                 var sawUser = false
                 var sawPass = false

@@ -236,6 +236,25 @@ object ArrApi {
             .put("removeCompletedDownloads", true).put("removeFailedDownloads", true)
     }
 
+    internal fun clientUpdates(current: JSONArray, clients: List<JSONObject>, selected: String): List<JSONObject> {
+        require(clients.count { it.getString("name") == selected } == 1)
+        return clients.sortedBy { it.getString("name") == selected }.map { body ->
+            val name = body.getString("name")
+            body.put("enable", name == selected)
+            for (i in 0 until current.length()) {
+                val existing = current.getJSONObject(i)
+                if (!name.equals(existing.optString("name"), true)) continue
+                require(existing.optString("implementation").equals(body.getString("implementation"), true)) {
+                    "A different download client is already named $name"
+                }
+                body.put("id", existing.getInt("id"))
+                existing.optJSONArray("tags")?.let { body.put("tags", it) }
+                break
+            }
+            body
+        }
+    }
+
     /** Keep both client IDs stable. Save the inactive client first, even when its daemon is offline. */
     @JvmStatic @Synchronized
     fun ensureTransmissionClient(ctx: Context, port: Int, apiKey: String, forService: String, log: StringBuilder?): Boolean {
@@ -245,18 +264,10 @@ object ArrApi {
             val selected = QBit.name(ctx)
             val clients = listOf(JSONObject(transmissionClientJson(ctx, forService)),
                 qbitClient(forService.lowercase(Locale.ROOT), QBit.user(ctx), QBit.password(ctx)))
-            for (body in clients.sortedBy { it.getString("name") == selected }) {
+            for (body in clientUpdates(current, clients, selected)) {
                 val name = body.getString("name")
-                val enabled = name == selected
-                val existing = (0 until current.length()).map { current.getJSONObject(it) }
-                    .firstOrNull { name.equals(it.optString("name"), true) }
-                body.put("enable", enabled)
-                val path = if (existing == null) "" else {
-                    val id = existing.getInt("id")
-                    body.put("id", id)
-                    "/$id"
-                }
-                val error = ArrHttp.submit(if (existing == null) "POST" else "PUT",
+                val path = if (body.has("id")) "/${body.getInt("id")}" else ""
+                val error = ArrHttp.submit(if (path.isEmpty()) "POST" else "PUT",
                     "$base$path?forceSave=true&apiKey=$apiKey", body.toString())
                 if (error != null) {
                     log?.append("[FAIL] $forService: $name: $error\n")

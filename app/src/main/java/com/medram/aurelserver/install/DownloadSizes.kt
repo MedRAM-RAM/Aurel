@@ -15,13 +15,17 @@ object DownloadSizes {
 
     /** The size in bytes if already learned, else null. */
     @JvmStatic
-    fun cached(id: String): Long? = known[id.lowercase()]
+    fun cached(id: String): Long? {
+        if (id == "transmission" && com.medram.aurelserver.services.MediaServiceManager.getInstance()
+            ?.getService(id)?.displayName == "qBittorrent") return 70952072L
+        return known[id.lowercase()]
+    }
 
     /** Looks the size up (network, call off the main thread). Null when no server answered. */
     @JvmStatic
     fun fetch(id: String): Long? {
         val key = id.lowercase()
-        known[key]?.let { return it }
+        cached(key)?.let { return it }
         val size = try {
             if (key == "transmission") transmissionSize() else archiveSize(key)
         } catch (t: Throwable) {
