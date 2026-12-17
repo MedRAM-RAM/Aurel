@@ -942,6 +942,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         Log.i(TAG, "[ServiceManager] ${ms.displayName} API_READY")
                         ms.appendLog("HTTP API verified and ready.")
                         if ("transmission".equals(id, ignoreCase = true)) {
+                            if (QBit.enabled(appContext)) runCatching { QBit(appContext).syncFolders() }
+                                .onFailure { ms.appendLog("qBittorrent folder sync failed: ${it.message}") }
                             MediaStorageManager.getInstance(appContext)?.setTransmissionSessionLimits(true, 0.0)
                         }
 
@@ -1657,9 +1659,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
             // Shared folders: Transmission's download folders, the Radarr / Sonarr root folders and the Jellyfin
             // libraries are the same folders; Radarr and Sonarr get their own Jellyfin API key and connection.
-            wireStep(progress, "… Linking folders and Jellyfin (Transmission → Radarr / Sonarr → Jellyfin)")
+            wireStep(progress, "… Linking folders and Jellyfin (${QBit.name(appContext)} → Radarr / Sonarr → Jellyfin)")
             StackFolderSync.syncFolders(appContext, log)
-            wireStep(progress, "✓ Folders linked: Radarr / Sonarr import from Transmission into Movies / TV, read by Jellyfin")
+            wireStep(progress, "✓ Folders linked: Radarr / Sonarr import from ${QBit.name(appContext)} into Movies / TV, read by Jellyfin")
 
             // Unified account: only services that are not signed in with it yet are touched.
             if (UnifiedAccount.isConfigured(appContext)) {

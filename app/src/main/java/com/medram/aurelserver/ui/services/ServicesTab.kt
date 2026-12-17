@@ -88,7 +88,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         sb.append(host.controller()?.state ?: "-").append('|')
         for (s in mgr.allServices) {
             sb.append(s.id).append(':').append(s.state).append(':')
-                .append(s.isInstalled).append(s.isRunning).append(s.isStarting).append(s.isBlocked).append(';')
+                .append(s.displayName).append(s.isInstalled).append(s.isRunning).append(s.isStarting).append(s.isBlocked).append(';')
         }
         sb.toString()
     } catch (_: Throwable) {

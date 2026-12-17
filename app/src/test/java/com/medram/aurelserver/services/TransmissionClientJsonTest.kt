@@ -52,4 +52,20 @@ class TransmissionClientJsonTest {
             assertFalse(client.getBoolean("enable"))
         }
     }
+
+    @Test fun switchingPreservesBothIdsAndDisablesThePreviousClientFirst() {
+        for (service in listOf("radarr", "sonarr")) {
+            fun clients() = listOf(JSONObject(ArrApi.transmissionClientJson(service == "radarr", "/d/$service")),
+                ArrApi.qbitClient(service, "user", "test-password"))
+            val existing = org.json.JSONArray(clients().mapIndexed { index, client -> client.put("id", index + 1) })
+            for (active in listOf("qBittorrent", "Transmission")) {
+                val updates = ArrApi.clientUpdates(existing, clients(), active)
+                assertEquals(2, updates.size)
+                assertFalse(updates.first().getBoolean("enable"))
+                assertTrue(updates.last().getBoolean("enable"))
+                assertEquals(active, updates.last().getString("name"))
+                assertEquals(if (active == "Transmission") 1 else 2, updates.last().getInt("id"))
+            }
+        }
+    }
 }

@@ -53,6 +53,8 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
     // ================================================================== contract
 
+    private val qbit get() = com.medram.aurelserver.services.QBit.enabled(act)
+
     override fun api(): TransmissionApi = TransmissionApi.get(act)
 
     override val tickMs: Long = 3000L
@@ -110,7 +112,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     }
 
     override fun errorText(t: Throwable): String = when {
-        TransmissionApi.isNotRunning(t) -> F.tr("Transmission is not running")
+        TransmissionApi.isNotRunning(t) -> if (qbit) "qBittorrent is not running" else F.tr("Transmission is not running")
         TransmissionApi.isAuthError(t) -> F.tr(TransmissionApi.AUTH_FAILED)
         else -> F.firstLine(t)
     }
@@ -144,7 +146,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
     private fun showFailure(t: Throwable, what: String) {
         show(listOf(when {
-            TransmissionApi.isNotRunning(t) -> offlineBlock("transmission", "Transmission", {
+            TransmissionApi.isNotRunning(t) -> offlineBlock("transmission", com.medram.aurelserver.services.QBit.name(act), {
                 try {
                     api().sessionGet(); true
                 } catch (e: Throwable) {
@@ -404,7 +406,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         )))
         out.add(Block.Panel("Details", rows))
         val bp = t.optInt("bandwidthPriority").coerceIn(-1, 1)
-        out.add(Block.Panel("Bandwidth priority", listOf(Block.Segments(PRIORITIES, bp + 1) { sel ->
+        if (!qbit) out.add(Block.Panel("Bandwidth priority", listOf(Block.Segments(PRIORITIES, bp + 1) { sel ->
             if (sel - 1 != bp) run(null, "Priority updated.") { api -> api.setBandwidthPriority(intArrayOf(id), sel - 1) }
         })))
     }
@@ -416,9 +418,9 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         val dir = mutableStateOf(currentDir)
         val move = mutableStateOf(true)
         val s = Sheet("Move torrent")
-        s.blocks = listOf(
+        s.blocks = listOfNotNull(
             Block.Field("New location", dir, mono = true),
-            Block.Toggle("Move existing data", "Off: only point Transmission at data that is already there.", move),
+            if (qbit) null else Block.Toggle("Move existing data", "Off: only point Transmission at data that is already there.", move),
         )
         s.confirmButtons("Move", key = "tr-move") {
             val loc = dir.value.trim()
@@ -808,7 +810,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         val info = arrayListOf<Block>(Block.KV("Version", ltr(s.optString("version", ""))), Block.KV("RPC version", num(s.optInt("rpc-version"))))
         val free = s.optLong("_free", -1)
         if (free >= 0) info.add(Block.KV("Free space", ltr(F.size(free))))
-        show(listOf(
+        show(listOfNotNull(
             Block.Panel("Daemon", info),
             Block.Panel("Folders", listOf(
                 Block.Field("Download folder", f.dir, mono = true),
@@ -822,12 +824,12 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                 Block.Toggle("Stop seeding when inactive", null, f.idleOn),
                 Block.Field("Inactive for (minutes)", f.idle, number = true),
             )),
-            Block.Panel("Peers and queues", listOf(
+            Block.Panel("Peers and queues", listOfNotNull(
                 Block.Field("Global peer limit", f.peersGlobal, number = true),
                 Block.Field("Peer limit per torrent", f.peersTorrent, number = true),
                 Block.Toggle("Limit active downloads", null, f.dqOn),
                 Block.Field("Max active downloads", f.dq, number = true),
-                Block.Toggle("Limit active seeds", null, f.sqOn),
+                if (qbit) null else Block.Toggle("Limit active seeds", null, f.sqOn),
                 Block.Field("Max active seeds", f.sq, number = true),
             )),
             Block.Panel("Network", listOf(
@@ -836,7 +838,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                 Block.Toggle("LPD", "Local peer discovery.", f.lpd),
                 Block.Choice("Encryption", ENC_LABELS, f.enc),
             )),
-            Block.Panel("Blocklist", listOf(
+            if (qbit) null else Block.Panel("Blocklist", listOf(
                 Block.Toggle("Enable blocklist", null, f.blOn),
                 Block.Field("Blocklist URL", f.blUrl, mono = true),
                 Block.Body(F.tf("Rules loaded: {0}", num(f.blSize)), small = true),
