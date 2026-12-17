@@ -150,3 +150,13 @@ Rules:
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+<!-- token-workflow:start -->
+## Token-efficiency workflow (permanent)
+- **Language and voice:** answer the user in Arabic, caveman style: answer first, no greeting, recap or progress chatter. Code, commands, paths and errors stay exact. Skills `caveman` (JuliusBrussee/caveman) and `ponytail` (DietrichGebert/ponytail) stay on; repo rules (English release notes, etc.) win.
+- **Shell output:** RTK compresses it through a PreToolUse hook (`.claude/hooks/token-tools.sh`, `rtk gain` shows savings). If a result is empty or garbled, rerun it as `rtk bypass <cmd>`. Do not prefix `rtk` by hand or add another compressor on top. Headroom is local-only (`headroom wrap claude`, telemetry off): cloud sessions own `ANTHROPIC_BASE_URL`, so never wrap or re-route them.
+- **Models:** Haiku for search, listing, renames, log triage and boilerplate; Sonnet for normal features and debugging; Opus for architecture, hard bugs and critical review. Use the cheapest that fits. Never enable extra paid usage. `/advisor` (Opus advising a Sonnet session) bills usage credits and needs the user's one-time consent: do not set `advisorModel`; when it is on, call it only before an architectural choice, after two failed fixes, and before a critical review.
+- **Context:** one task per session (`/clear` between unrelated tasks). Do not re-read unchanged files. Read ranges (offset/limit), use graphify or a targeted grep first, `git diff --stat` then per-file diffs. Never load whole repositories.
+- **CI and builds:** read only the failing job's log tail first (`gh api repos/{o}/{r}/actions/jobs/{id}/logs | tail -n 80`). Do not rebuild when inputs are unchanged; use incremental Gradle. Never skip required tests or release checks.
+- **Handoff:** near context exhaustion, or when asked, write `HANDOFF.md` (about 40 lines): objective, done, modified files, decisions, remaining, known issues, branch and commit, build and test status, exact next steps. On resume read it first and continue without redoing work; delete it when the task ends.
+<!-- token-workflow:end -->
