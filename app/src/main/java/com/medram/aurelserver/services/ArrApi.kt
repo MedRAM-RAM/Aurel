@@ -262,10 +262,15 @@ object ArrApi {
             val base = local(port) + "/downloadclient"
             val current = arrayOrNull("$base?apiKey=$apiKey") ?: return false
             val selected = QBit.name(ctx)
+            val online = MediaServiceManager.getInstance(ctx).isPortOccupied(QBit.port(ctx))
             val clients = listOf(JSONObject(transmissionClientJson(ctx, forService)),
                 qbitClient(forService.lowercase(Locale.ROOT), QBit.user(ctx), QBit.password(ctx)))
             for (body in clientUpdates(current, clients, selected)) {
                 val name = body.getString("name")
+                if (!online && body.getBoolean("enable")) {
+                    if (body.has("id")) continue
+                    body.put("enable", false)
+                }
                 val path = if (body.has("id")) "/${body.getInt("id")}" else ""
                 val error = ArrHttp.submit(if (path.isEmpty()) "POST" else "PUT",
                     "$base$path?forceSave=true&apiKey=$apiKey", body.toString())
@@ -274,7 +279,11 @@ object ArrApi {
                     return false
                 }
             }
-            log?.append("[OK] $forService: Transmission + qBittorrent, active: $selected\n")
+            if (QBit.name(ctx) == selected) {
+                ctx.getSharedPreferences("fishbowl", 0).edit().putBoolean("switch_$forService", !online).apply()
+            }
+            val status = if (online) "active" else "waiting for"
+            log?.append("[OK] $forService: Transmission + qBittorrent, $status: $selected\n")
             true
         } catch (e: Exception) {
             log?.append("[FAIL] $forService: ${e.message}\n")
