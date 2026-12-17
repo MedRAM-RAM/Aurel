@@ -233,7 +233,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         }
         box.visibility = View.VISIBLE
         val ids = ServiceTiles.custom(act)
-        val names = ServiceTiles.KNOWN.toMap()
+        val names = ServiceTiles.KNOWN.toMap() + ("transmission" to com.medram.aurelserver.services.QBit.name(act))
         ids.forEachIndexed { pos, id ->
             val row = UiKit.row(act)
             row.setPadding(dp(12), 0, dp(4), 0)

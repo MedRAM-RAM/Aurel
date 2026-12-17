@@ -52,9 +52,10 @@ class AurelDownloadsWidgetProvider : AppWidgetProvider() {
             val tr = kit.svc(context, "transmission")
             val snap = DownloadFeed.snapshot
             val active = tr.cat == 2 && snap.active
+            val client = com.medram.aurelserver.services.QBit.name(context)
             val sub = when {
-                !tr.installed -> kit.tr("Transmission غير مثبّت", "Transmission is not installed")
-                tr.cat != 2 -> kit.tr("Transmission متوقف", "Transmission is off")
+                !tr.installed -> kit.tr("$client غير مثبّت", "$client is not installed")
+                tr.cat != 2 -> kit.tr("$client متوقف", "$client is off")
                 snap.active -> kit.tr("${snap.count} قيد التنزيل", "${snap.count} downloading")
                 else -> kit.tr("لا تنزيلات الآن", "Nothing downloading")
             }
@@ -93,7 +94,7 @@ class AurelDownloadsWidgetProvider : AppWidgetProvider() {
                     val more = snap.count - snap.items.size
                     v.setTextViewText(
                         R.id.dl_footer,
-                        if (active && more > 0) kit.tr("و$more أخرى", "+$more more") else "Transmission",
+                        if (active && more > 0) kit.tr("و$more أخرى", "+$more more") else client,
                     )
                     v.setTextColor(R.id.dl_footer, p.textMuted)
                 }

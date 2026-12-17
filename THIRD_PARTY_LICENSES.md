@@ -157,4 +157,4 @@ In accordance with open-source development transparency standards:
 
 ### qBittorrent-nox (optional download)
 
-qBittorrent 5.3.1, GPL-2.0-or-later. [Source](https://github.com/qbittorrent/qBittorrent/tree/release-5.3.1) and [static build and dependencies](https://github.com/userdocs/qbittorrent-nox-static/releases/tag/release-5.3.1_v2.1.3). The binary is downloaded separately on request.
+qBittorrent 5.3.1, GPL-2.0-or-later. [Source](https://github.com/qbittorrent/qBittorrent/tree/release-5.3.1) and [static build and dependencies](https://github.com/userdocs/qbittorrent-nox-static/releases/tag/release-5.3.1_v2.1.3). The binary is downloaded separately on request. The qBittorrent logo (`logo_qbittorrent.png`) is rendered from the project's own icon and is used only to name the service.

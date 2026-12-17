@@ -62,6 +62,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var isDestroyedFlag = false
     private var jellyfinAutoSignInAttempts = 0
+    private var qbitAutoSignInAttempts = 0
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(I18n.wrap(newBase))
@@ -237,6 +238,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
                 // the authorized local bridge is only installed on verified local service origins
                 if (!isLocalServiceUrl(url)) return
                 maybeAutoSignInJellyfin(view, url)
+                maybeAutoSignInQbit(view, url)
                 view.evaluateJavascript(HOOKS_JS, null)
             }
 
@@ -421,6 +423,23 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         try {
             val u = Uri.parse(url)
             val port = u.port
+            if (port == 9092 && isThisDevice(u.host)) {
+                // qBittorrent: sign in natively with the account the app gave it and hand the session cookie to
+                // the web view, so its page opens signed in like the other services.
+                Thread({
+                    val cookie = com.medram.aurelserver.services.QBit.sessionCookie(this)
+                    runOnUiThread {
+                        if (isDestroyedFlag) return@runOnUiThread
+                        if (cookie != null) {
+                            val cm = CookieManager.getInstance()
+                            cm.setCookie("${u.scheme}://${u.host}:$port", "$cookie; path=/")
+                            cm.flush()
+                        }
+                        web?.loadUrl(url)
+                    }
+                }, "qbit-sign-in").start()
+                return
+            }
             val arr = port == 8989 || port == 7878 || port == 9696
             if (arr && isThisDevice(u.host) && UnifiedAccount.isConfigured(this)) {
                 val path = u.encodedPath.takeUnless { it.isNullOrEmpty() } ?: "/"
@@ -451,6 +470,19 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
             view.evaluateJavascript("$AUTO_LOGIN_JS($u,$p);", null)
         } catch (t: Throwable) {
             Log.w(TAG, "Jellyfin auto sign-in skipped: ${t.message}")
+        }
+    }
+
+    /** Fallback when qBittorrent still shows its login form: fill in its account and submit once or twice. */
+    private fun maybeAutoSignInQbit(view: WebView, url: String?) {
+        try {
+            if (url == null || !url.contains(":9092") || qbitAutoSignInAttempts >= 2) return
+            qbitAutoSignInAttempts++
+            val u = JSONObject.quote(com.medram.aurelserver.services.QBit.user(this))
+            val p = JSONObject.quote(com.medram.aurelserver.services.QBit.password(this))
+            view.evaluateJavascript("$QBIT_LOGIN_JS($u,$p);", null)
+        } catch (t: Throwable) {
+            Log.w(TAG, "qBittorrent auto sign-in skipped: ${t.message}")
         }
     }
 
@@ -667,6 +699,15 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
                 "})();"
 
         /** A function(u, p) that fills in and submits Jellyfin's manual sign-in form; called with the two quoted values. */
+        private const val QBIT_LOGIN_JS =
+            "(function(u,p){" +
+                "var f=document.getElementById('loginform'),un=document.getElementById('username'),pw=document.getElementById('password');" +
+                "if(!f||!un||!pw)return;" +
+                "un.value=u;pw.value=p;" +
+                "var b=document.getElementById('loginButton');" +
+                "if(b)b.click();else if(f.requestSubmit)f.requestSubmit();else f.submit();" +
+            "})"
+
         private const val AUTO_LOGIN_JS =
             "(function(u,p){" +
                 "  if (window._jaAutoLogin) return; window._jaAutoLogin = true;" +

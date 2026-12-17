@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.AurelQuickSettingsTileService
 import com.medram.aurelserver.services.MediaServiceManager
-import com.medram.aurelserver.services.DownloadSwitchGuard
 import com.medram.aurelserver.ui.design.Caption
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
@@ -63,29 +62,21 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
             JxCard(Modifier.fillMaxWidth()) {
                 SwitchLine(
                     tr("Use qBittorrent instead of Transmission"),
-                    tr("Pause active and queued downloads before switching clients. Install and start the selected client in Services, then sync. Each client keeps its own queue. Sharing files makes them available to others. Only share content you have permission to distribute."),
+                    tr("Both clients can be installed; only the selected one runs and is enabled in Radarr and Sonarr. Pause active and queued downloads before switching. Each client keeps its own queue. Only share content you have permission to distribute."),
                     useQbit,
                 ) { checked ->
-                    if (checked && Build.VERSION.SDK_INT < 26) {
-                        android.widget.Toast.makeText(act, "qBittorrent requires Android 8+", android.widget.Toast.LENGTH_LONG).show()
-                    } else if (!checking) {
+                    if (!checking) {
                         checking = true
-                        mgr.chooseDownloader(checked) { result ->
+                        com.medram.aurelserver.ui.services.DownloadClientSwitch.switchTo(act, checked) { ok ->
                             checking = false
-                            if (result == DownloadSwitchGuard.Result.READY) useQbit = checked
-                            else {
-                                val message = if (result == DownloadSwitchGuard.Result.ACTIVE)
-                                    "Pause active and queued downloads before switching clients."
-                                else "Could not verify the download client. Try again when it is ready."
-                                android.widget.Toast.makeText(act, I18n.tr(message), android.widget.Toast.LENGTH_LONG).show()
-                            }
+                            if (ok) useQbit = checked
                         }
                     }
                 }
                 JxDivider(Modifier.padding(vertical = 10.dp))
                 SwitchLine(
                     tr("Start on App Launch"),
-                    tr("Automatically start the full server (Jellyfin + Radarr, Sonarr, Prowlarr, Transmission and other installed services) when opening Aurel Server"),
+                    tr("Automatically start the full server (Jellyfin + Radarr, Sonarr, Prowlarr, the download client and other installed services) when opening Aurel Server"),
                     onLaunch,
                 ) { checked ->
                     onLaunch = checked

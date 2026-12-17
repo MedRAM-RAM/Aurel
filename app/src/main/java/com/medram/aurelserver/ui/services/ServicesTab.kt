@@ -16,6 +16,7 @@ import com.medram.aurelserver.UnifiedAccount
 import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.model.ServiceState
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.services.QBit
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.PillStyle
@@ -224,7 +225,40 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             blocks.add(Block.Label(F.tf("Available services ({0})", available.size)))
             available.forEach { blocks.add(serviceItem(it)) }
         }
+        otherClientItem()?.let {
+            blocks.add(Block.Label("Other download client"))
+            blocks.add(it)
+        }
         show(blocks, Block.Summary(0, "$running / ${installed.size}", null, "Services active"))
+    }
+
+    /**
+     * The download client the slot is not using: Transmission and qBittorrent can both be installed, one runs.
+     * Installed: "Use" switches to it. Not installed: "Install" adds it beside the current one.
+     */
+    private fun otherClientItem(): Block? {
+        val slot = mgr.getService("transmission") ?: return null
+        if (slot.isBlocked) return null
+        val qbit = !QBit.enabled(act)
+        val name = if (qbit) "qBittorrent" else "Transmission"
+        val installed = if (qbit) QBit.installed() else QBit.transmissionInstalled()
+        val tooOld = qbit && android.os.Build.VERSION.SDK_INT < 26
+        val acts = ArrayList<Act>()
+        when {
+            tooOld -> acts.add(Act("Incompatible", PillStyle.OUTLINE, enabled = false) {})
+            installed -> acts.add(Act("Use", PillStyle.PRIMARY) { DownloadClientSwitch.switchTo(act, qbit) { afterAction() } })
+            else -> acts.add(Act("Install", PillStyle.TONAL) {
+                com.medram.aurelserver.install.ServiceInstaller.installClientWithDialog(act, qbit) { afterAction() }
+            })
+        }
+        return Block.Item(
+            title = name,
+            subtitle = F.tr(if (installed) "Installed, not in use" else "Not installed"),
+            meta = F.tr(if (qbit) "Categories, its own web page, port 9092" else "Light and simple, port 9091"),
+            icon = ServiceLooks.iconRes(if (qbit) "qbittorrent" else "transmission-daemon"),
+            acts = acts,
+            key = "other-client",
+        )
     }
 
     private fun serviceItem(svc: ManagedService): Block {
@@ -315,7 +349,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val urls = ArrayList<Block>()
         fun urlRow(label: String, url: String, what: String) =
             Block.Item(label, meta = url, trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(what, url) }, titleLines = 1)
-        if (svc.displayName != "qBittorrent") NetworkUtils.getAllAvailableLanEndpoints()?.forEach { e ->
+        NetworkUtils.getAllAvailableLanEndpoints()?.forEach { e ->
             val u = e.getUrl(port, webPath)
             urls.add(urlRow(e.label, u, svc.displayName + " " + e.label + " URL"))
         }
@@ -334,7 +368,8 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         when (id) {
             "jellyfin" -> if (!unified) cred.add(Block.Body("Admin account created during initial setup", small = true, translate = true))
             "transmission" -> if (!unified && svc.displayName == "qBittorrent") {
-                cred.add(Block.Item("admin", trailing = IconAct(R.drawable.ic_copy, "Copy password") {
+                cred.add(Block.Item("admin", meta = F.tr("The app signs in for you; copy the password to sign in from another device."),
+                    trailing = IconAct(R.drawable.ic_copy, "Copy password") {
                     copy("qBittorrent password", com.medram.aurelserver.services.QBit.password(act))
                 }))
             } else if (!unified) cred.add(Block.Body(

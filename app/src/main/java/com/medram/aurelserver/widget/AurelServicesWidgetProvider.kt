@@ -93,6 +93,7 @@ class AurelServicesWidgetProvider : AppWidgetProvider() {
                 kit.tint(v, t.ring, if (s.cat == 0) p.outline else color)
                 kit.tint(v, t.dot, if (s.cat == 0) p.textMuted else color)
                 v.setInt(t.icon, "setImageAlpha", if (s.cat == 0) 110 else 255)
+                if (t.id == "transmission") v.setImageViewResource(t.icon, com.medram.aurelserver.ui.ServiceLooks.iconRes("transmission"))
                 if (size != kit.COMPACT) {
                     v.setTextViewText(t.name, displayName(t.id))
                     v.setTextColor(t.name, if (s.cat == 0) p.textSec else p.text)
@@ -120,7 +121,7 @@ class AurelServicesWidgetProvider : AppWidgetProvider() {
             "radarr" -> "Radarr"
             "sonarr" -> "Sonarr"
             "prowlarr" -> "Prowlarr"
-            else -> "Transmission"
+            else -> if (com.medram.aurelserver.services.QBit.activeSlot()) "qBittorrent" else "Transmission"
         }
 
         /** Refreshes every services widget at once. */

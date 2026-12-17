@@ -33,38 +33,48 @@ object SetupTasks {
     /** Result of a tick in the services step: the new selection and, when it changed others, why. */
     data class Pick(val selected: Set<String>, val reason: String?)
 
-    const val REASON_NEEDS_PROWLARR = "Radarr and Sonarr need Prowlarr and Transmission to find and download, so they were selected too."
-    const val REASON_GROUP_NEEDS = "Transmission and Prowlarr work only with Radarr and Sonarr, so all four were selected together."
+    const val REASON_NEEDS_PROWLARR = "Radarr and Sonarr need Prowlarr and a download client to find and download, so they were selected too."
+    const val REASON_GROUP_NEEDS = "Download clients and Prowlarr work only with Radarr and Sonarr, so they were selected together."
     const val REASON_DROP_STACK = "The other services were unselected because they need each other."
-    const val REASON_DROP_HELPERS = "Prowlarr and Transmission were unselected because neither Radarr nor Sonarr is selected."
+    const val REASON_DROP_HELPERS = "Prowlarr and the download clients were unselected because neither Radarr nor Sonarr is selected."
 
-    private val STACK = listOf("transmission", "radarr", "sonarr", "prowlarr")
+    /** The two download clients: either or both can be picked; only one runs at a time. */
+    const val QBITTORRENT = "qbittorrent"
+    private val CLIENTS = listOf("transmission", QBITTORRENT)
+    private val CORE = listOf("radarr", "sonarr", "prowlarr")
 
     /**
-     * The four download services go together. Picking Radarr or Sonarr also picks Prowlarr and Transmission; picking
-     * Prowlarr or Transmission picks all four. Unpicking Prowlarr or Transmission unpicks all four. Unpicking Radarr
-     * or Sonarr keeps the rest until both are gone, then Prowlarr and Transmission go too.
-     * Services that are already installed ([installed]) are never added to the selection.
+     * The download services go together. Picking Radarr or Sonarr also picks Prowlarr and a download client
+     * (Transmission, unless a client is already picked or installed); picking Prowlarr or a client picks Radarr,
+     * Sonarr and Prowlarr. Transmission and qBittorrent can be picked together or alone. Unpicking Prowlarr, or the
+     * last download client, unpicks everything. Unpicking Radarr or Sonarr keeps the rest until both are gone, then
+     * Prowlarr and the clients go too. Services that are already installed ([installed]) are never added.
      */
     fun pick(selected: Set<String>, id: String, on: Boolean, installed: Set<String>): Pick {
         val out = selected.toMutableSet()
         var reason: String? = null
-        if (id !in STACK) return Pick(if (on) out + id else out - id, null)
+        if (id !in CORE && id !in CLIENTS) return Pick(if (on) out + id else out - id, null)
+        fun hasClient() = CLIENTS.any { it in out || it in installed }
         if (on) {
             out.add(id)
             val arr = id == "radarr" || id == "sonarr"
-            val added = (if (arr) listOf("prowlarr", "transmission") else STACK).filter { it !in installed && out.add(it) }
+            val want = if (arr) listOf("prowlarr") else CORE
+            val added = want.filter { it !in installed && out.add(it) }.toMutableList()
+            if (!hasClient() && out.add("transmission")) added.add("transmission")
             if (added.isNotEmpty()) reason = if (arr) REASON_NEEDS_PROWLARR else REASON_GROUP_NEEDS
         } else {
             out.remove(id)
-            if (id == "prowlarr" || id == "transmission") {
-                if (STACK.filter { out.remove(it) }.isNotEmpty()) reason = REASON_DROP_STACK
-            } else if ("radarr" !in out && "sonarr" !in out) {
-                if (listOf("prowlarr", "transmission").filter { out.remove(it) }.isNotEmpty()) reason = REASON_DROP_HELPERS
+            if (id == "prowlarr" || (id in CLIENTS && !hasClient())) {
+                if ((CORE + CLIENTS).filter { out.remove(it) }.isNotEmpty()) reason = REASON_DROP_STACK
+            } else if (id !in CLIENTS && "radarr" !in out && "sonarr" !in out) {
+                if ((listOf("prowlarr") + CLIENTS).filter { out.remove(it) }.isNotEmpty()) reason = REASON_DROP_HELPERS
             }
         }
         return Pick(out, reason)
     }
+
+    fun clientInstalled(id: String) =
+        if (id == QBITTORRENT) com.medram.aurelserver.services.QBit.installed() else com.medram.aurelserver.services.QBit.transmissionInstalled()
 
     fun companions(c: Context) = COMPANIONS.mapNotNull { (id, _) -> MediaServiceManager.getInstance(c).getService(id) }
 
@@ -92,9 +102,11 @@ object SetupTasks {
         ids.forEach { installResults.remove(it) }
         Thread({
             val mgr = MediaServiceManager.getInstance(app)
+            val clientsDone = HashSet<String>()
             for (id in ids) {
                 if (installCancel) break
-                val svc = mgr.getService(id) ?: continue
+                val client = id == "transmission" || id == QBITTORRENT
+                val svc = mgr.getService(if (client) "transmission" else id) ?: continue
                 val newlyInstalled = !svc.isInstalled
                 ui {
                     installCurrent = id
@@ -114,9 +126,15 @@ object SetupTasks {
                     }
                 }
                 val error: String? = try {
-                    ServiceInstaller.install(app, svc, progress)
-                    svc.reconcileInstalledState()
-                    if (svc.isInstalled) null else "Not installed"
+                    if (client) {
+                        val qbit = id == QBITTORRENT
+                        ServiceInstaller.installClient(app, qbit, progress)
+                        if (clientInstalled(id)) null.also { clientsDone.add(id) } else "Not installed"
+                    } else {
+                        ServiceInstaller.install(app, svc, progress)
+                        svc.reconcileInstalledState()
+                        if (svc.isInstalled) null else "Not installed"
+                    }
                 } catch (t: Throwable) {
                     ServiceInstaller.cleanupPartial(app, id)
                     svc.reconcileInstalledState()
@@ -129,6 +147,10 @@ object SetupTasks {
                 }
                 ui { installResults[id] = error }
             }
+            // The slot runs the client picked alone; with both picked it stays on Transmission (switch in Settings).
+            if (clientsDone.size == 1) mgr.selectDownloaderWhileStopped(QBITTORRENT in clientsDone)
+            mgr.reconcileDownloader()
+            mgr.getService("transmission")?.reconcileInstalledState()
             ui {
                 installRunning = false
                 installCurrent = null
