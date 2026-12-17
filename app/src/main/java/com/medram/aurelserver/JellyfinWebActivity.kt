@@ -373,7 +373,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
                 target.contains(":7878") -> "radarr"
                 target.contains(":8989") -> "sonarr"
                 target.contains(":9696") -> "prowlarr"
-                target.contains(":9091") -> "transmission"
+                target.contains(":9091") || target.contains(":9092") -> "transmission"
                 else -> null
             }
         }
@@ -608,7 +608,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_SERVICE_ID = "extra_service_id"
 
-        private val ALLOWED_PORTS = setOf(8096, 7878, 8989, 9696, 9091, 5055, 8686)
+        private val ALLOWED_PORTS = setOf(8096, 7878, 8989, 9696, 9091, 9092, 5055, 8686)
 
         private const val VIEWPORT_JS =
             "(function() {" +

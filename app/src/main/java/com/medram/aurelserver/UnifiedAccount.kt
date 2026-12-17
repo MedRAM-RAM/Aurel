@@ -308,7 +308,7 @@ object UnifiedAccount {
             val arr = JSONArray(http("GET", "$base/downloadclient", key, null, null))
             for (i in 0 until arr.length()) {
                 val cl = arr.optJSONObject(i)
-                if (cl == null || !"Transmission".equals(cl.optString("implementation"), ignoreCase = true)) continue
+                if (cl == null || cl.optString("implementation") !in listOf("Transmission", "QBittorrent")) continue
                 val fields = cl.optJSONArray("fields") ?: continue
                 var sawUser = false
                 var sawPass = false
@@ -369,7 +369,7 @@ object UnifiedAccount {
                 setStatus(c, "transmission", "pending", "Not installed", cb)
                 return
             }
-            if (!portOpen(9091)) {
+            if (!portOpen(svc.manifest.defaultPort)) {
                 // Not running: the credentials are written into settings.json the next time it starts.
                 setStatus(c, "transmission", "pending", "Will apply at next start", cb)
                 return
@@ -384,12 +384,12 @@ object UnifiedAccount {
             // Transmission only reads rpc-username / rpc-password from settings.json at start-up.
             mgr.stopService("transmission")
             var end = System.currentTimeMillis() + 20000
-            while (portOpen(9091) && System.currentTimeMillis() < end) Thread.sleep(500)
+            while (portOpen(svc.manifest.defaultPort) && System.currentTimeMillis() < end) Thread.sleep(500)
             Thread.sleep(800)
             mgr.startService("transmission")
             end = System.currentTimeMillis() + 40000
-            while (!portOpen(9091) && System.currentTimeMillis() < end) Thread.sleep(800)
-            if (!portOpen(9091)) {
+            while (!portOpen(svc.manifest.defaultPort) && System.currentTimeMillis() < end) Thread.sleep(800)
+            if (!portOpen(svc.manifest.defaultPort)) {
                 setStatus(c, "transmission", "failed", "Did not come back after restart", cb)
                 return
             }
@@ -403,6 +403,10 @@ object UnifiedAccount {
     }
 
     private fun rpcProbe(c: Context, withAccount: Boolean): Int {
+        if (com.medram.aurelserver.services.QBit.enabled(c)) {
+            if (!withAccount) return 401
+            return if (com.medram.aurelserver.services.QBit.verifyLogin(c)) 200 else -1
+        }
         var conn: HttpURLConnection? = null
         return try {
             conn = URL("http://127.0.0.1:9091/transmission/rpc").openConnection() as HttpURLConnection

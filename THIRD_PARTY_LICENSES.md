@@ -154,3 +154,7 @@ Aurel Server is an open-source Android hosting environment designed exclusively 
 In accordance with open-source development transparency standards:
 - Software architecture, code implementation, continuous integration workflows, bug fixes, and documentation across this repository are developed with the assistance of advanced artificial intelligence systems (including Google DeepMind Antigravity and Gemini CLI).
 - All AI-assisted contributions undergo human review, static code analysis, automated unit testing, and empirical verification on physical Android hardware before deployment.
+
+### qBittorrent-nox (optional download)
+
+qBittorrent 5.3.1, GPL-2.0-or-later. [Source](https://github.com/qbittorrent/qBittorrent/tree/release-5.3.1) and [static build and dependencies](https://github.com/userdocs/qbittorrent-nox-static/releases/tag/release-5.3.1_v2.1.3). The binary is downloaded separately on request.

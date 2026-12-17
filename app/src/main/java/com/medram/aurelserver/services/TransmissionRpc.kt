@@ -22,6 +22,10 @@ object TransmissionRpc {
     @JvmOverloads
     fun call(ctx: Context, method: String, arguments: JSONObject?, readBody: Boolean = false,
              connectTimeoutMs: Int = 2500, readTimeoutMs: Int = 2500): Reply {
+        if (QBit.enabled(ctx)) {
+            val result = QBit(ctx).rpc(method, arguments ?: JSONObject())
+            return Reply(200, if (readBody) JSONObject().put("result", "success").put("arguments", result).toString() else null)
+        }
         val payload = JSONObject().put("method", method).apply { if (arguments != null) put("arguments", arguments) }.toString()
         var code = 0
         for (attempt in 0 until 2) {

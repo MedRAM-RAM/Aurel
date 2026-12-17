@@ -406,15 +406,50 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             File(home, ".config/Prowlarr").absolutePath, File(home, ".config/Prowlarr").absolutePath,
             File(home, ".config/Prowlarr/logs").absolutePath, ".NET 10.0 ARM64", false, 150, 24,
         ))
-        // 5. Download client: Transmission
-        add(ServiceManifest(
+        add(downloadManifest(QBit.enabled(appContext)))
+    }
+
+    fun chooseDownloader(qbit: Boolean): Boolean {
+        val service = services.getValue("transmission")
+        synchronized(service) {
+            if (qbit && Build.VERSION.SDK_INT < 26) return false
+            if (service.state.isTransitioning || service.isRunning || service.id in pendingStops ||
+                activeProcesses[service.id]?.isAlive == true) return false
+            appContext.getSharedPreferences("fishbowl", 0).edit().putBoolean("qbit", qbit).apply()
+            service.manifest = downloadManifest(qbit)
+            Thread {
+                for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+                    if (isPortOccupied(port)) getServiceApiKey(id)?.let {
+                        ArrApi.ensureTransmissionClient(appContext, port, it, id, null)
+                        ArrApi.repairIndexerDownloadClients(port, it, null)
+                    }
+                }
+            }.start()
+            service.reconcileInstalledState()
+            notifyListeners(service.id, service.state)
+            return true
+        }
+    }
+
+    private fun downloadManifest(qbit: Boolean): ServiceManifest {
+        val home = TermuxConstants.TERMUX_HOME_DIR
+        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
+        // Keep the existing download slot so saved stacks, widgets and automations follow the selection.
+        if (qbit) return ServiceManifest(
+            "transmission", "qBittorrent", "Downloads", QBit.VERSION,
+            "qBittorrent-nox with local Web UI", 9092, "/", "/",
+            File(prefix, "bin").absolutePath, File(prefix, "bin/qbittorrent-nox").absolutePath,
+            File(home, ".config/qBittorrent").absolutePath, File(home, ".local/share/qBittorrent").absolutePath,
+            File(home, ".local/share/qBittorrent/logs").absolutePath, "Static ARM64", false, 80, 26,
+        )
+        return ServiceManifest(
             "transmission", "Transmission", "Downloads", "4.1.4",
             "Lightweight, headless native BitTorrent download daemon.",
             9091, "/transmission/web/", "/transmission/web/",
             File(prefix, "bin").absolutePath, File(prefix, "bin/transmission-daemon").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, File(home, "downloads").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, "Native ARM64 Bionic", false, 50, 24,
-        ))
+        )
     }
 
     // ── Jellyfin bridge ────────────────────────────────────────────────────────────────────────────────
@@ -614,7 +649,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
                 // Transmission from Termux may need a newer OpenSSL than the bundled runtime has (4.1.5-1 links
                 // libssl.so.4): without it the daemon cannot even load and exits at once, again and again.
-                if ("transmission".equals(id, ignoreCase = true)) {
+                if ("transmission".equals(id, ignoreCase = true) && !QBit.enabled(appContext)) {
                     val daemon = File(ms.manifest.executableOrDllPath)
                     val prefix = TermuxConstants.TERMUX_PREFIX_DIR
                     val missing = TermuxPackages.missingOpenSslLibs(daemon, File(prefix, "lib"))
@@ -725,6 +760,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         makeExecutable(pythonBin)
                         makeExecutable(target)
                         pb = ProcessBuilder(pythonBin.absolutePath, "-u", target.absolutePath, "--port=$port", "--host=127.0.0.1")
+                    } else if (id == "transmission" && QBit.enabled(appContext)) {
+                        QBit.configure(appContext, configDir)
+                        makeExecutable(target)
+                        pb = ProcessBuilder(target.absolutePath, "--confirm-legal-notice", "--webui-port=9092")
                     } else if ("transmission".equals(id, ignoreCase = true)) {
                         // Native BitTorrent daemon
                         sanitizeTransmissionConfig(configDir)
@@ -737,6 +776,11 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
                     val env = pb.environment()
                     env["HOME"] = home.absolutePath
+                    if (id == "transmission" && QBit.enabled(appContext)) {
+                        env["XDG_CONFIG_HOME"] = File(home, ".config").absolutePath
+                        env["XDG_DATA_HOME"] = File(home, ".local/share").absolutePath
+                        env["XDG_CACHE_HOME"] = File(home, ".cache").absolutePath
+                    }
                     env["DOTNET_ROOT"] = File(prefix, "lib/dotnet").absolutePath
                     env["DOTNET_ROLL_FORWARD"] = "Major"
                     env["TMPDIR"] = tmpDir.absolutePath
@@ -1606,7 +1650,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     }
                 }
             }
-            sync("transmission", "Transmission", 9091) { wireTransmission(it) }
+            sync("transmission", QBit.name(appContext), QBit.port(appContext)) { wireTransmission(it) }
             sync("radarr", "Radarr", 7878) { wireRadarr(it) }
             sync("sonarr", "Sonarr", 8989) { wireSonarr(it) }
             sync("prowlarr", "Prowlarr", 9696) { wireProwlarr(it) }

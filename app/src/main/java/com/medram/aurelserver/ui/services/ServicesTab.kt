@@ -315,7 +315,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val urls = ArrayList<Block>()
         fun urlRow(label: String, url: String, what: String) =
             Block.Item(label, meta = url, trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(what, url) }, titleLines = 1)
-        NetworkUtils.getAllAvailableLanEndpoints()?.forEach { e ->
+        if (svc.displayName != "qBittorrent") NetworkUtils.getAllAvailableLanEndpoints()?.forEach { e ->
             val u = e.getUrl(port, webPath)
             urls.add(urlRow(e.label, u, svc.displayName + " " + e.label + " URL"))
         }
@@ -333,7 +333,11 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(svc.displayName + " Username", user ?: "") }, titleLines = 1))
         when (id) {
             "jellyfin" -> if (!unified) cred.add(Block.Body("Admin account created during initial setup", small = true, translate = true))
-            "transmission" -> if (!unified) cred.add(Block.Body(
+            "transmission" -> if (!unified && svc.displayName == "qBittorrent") {
+                cred.add(Block.Item("admin", trailing = IconAct(R.drawable.ic_copy, "Copy password") {
+                    copy("qBittorrent password", com.medram.aurelserver.services.QBit.password(act))
+                }))
+            } else if (!unified) cred.add(Block.Body(
                 "No login required. Set a unified account in Settings > Security & Identity to protect it.", small = true, translate = true))
             else -> {
                 val key = mgr.getServiceApiKey(id)

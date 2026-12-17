@@ -142,7 +142,7 @@ object StackFolderSync {
                     setField(cl, prefix + "Category", "")
                     change = true
                 }
-                if (!cl.optBoolean("enable", true)) { cl.put("enable", true); change = true }
+                if (!cl.optBoolean("enable", true)) continue
                 if (!cl.optBoolean("removeCompletedDownloads", false)) { cl.put("removeCompletedDownloads", true); change = true }
                 if (!change) continue
                 http("PUT", port, "/api/v3/downloadclient/${cl.optInt("id")}?forceSave=true", key, cl.toString())
@@ -160,7 +160,7 @@ object StackFolderSync {
      * imports them with its completed download handling. Only torrents in the service's own grab history are touched.
      */
     private fun moveGrabbedTorrents(app: Context, sm: MediaStorageManager, port: Int, key: String, category: String, name: String, log: StringBuilder?) {
-        if (!portOpen(9091)) return
+        if (!portOpen(QBit.port(app))) return
         try {
             val grabbed = HashSet<String>()
             val hist = JSONObject(http("GET", port, "/api/v3/history?page=1&pageSize=500&sortKey=date&sortDirection=descending", key, null))
