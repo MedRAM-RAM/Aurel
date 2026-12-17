@@ -409,7 +409,47 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         add(downloadManifest(QBit.enabled(appContext)))
     }
 
-    fun chooseDownloader(qbit: Boolean): Boolean {
+    private val switchingDownloader = AtomicBoolean(false)
+
+    internal fun chooseDownloader(qbit: Boolean, done: (DownloadSwitchGuard.Result) -> Unit) {
+        if (!switchingDownloader.compareAndSet(false, true)) {
+            done(DownloadSwitchGuard.Result.UNAVAILABLE)
+            return
+        }
+        fun finish(result: DownloadSwitchGuard.Result) {
+            switchingDownloader.set(false)
+            mainHandler.post { done(result) }
+        }
+        val service = services.getValue("transmission")
+        fun commit(restart: Boolean) {
+            val changed = !isPortOccupied(service.manifest.defaultPort) && applyDownloader(qbit)
+            if (changed && restart && service.isInstalled) startService(service.id)
+            finish(if (changed) DownloadSwitchGuard.Result.READY else DownloadSwitchGuard.Result.UNAVAILABLE)
+        }
+        try {
+            serviceExecutor.execute {
+                try {
+                    if (service.state.isTransitioning || service.id in pendingStops) {
+                        finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                    } else if (service.isRunning || isPortOccupied(service.manifest.defaultPort)) {
+                        val result = DownloadSwitchGuard.inspect(appContext)
+                        if (result != DownloadSwitchGuard.Result.READY) finish(result)
+                        else if (!service.isRunning) finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                        else stopService(service.id) { stopped ->
+                            if (stopped is ServiceLifecycleResult.Success) commit(true)
+                            else finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                        }
+                    } else commit(false)
+                } catch (_: Exception) {
+                    finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+        }
+    }
+
+    private fun applyDownloader(qbit: Boolean): Boolean {
         val service = services.getValue("transmission")
         synchronized(service) {
             if (qbit && Build.VERSION.SDK_INT < 26) return false

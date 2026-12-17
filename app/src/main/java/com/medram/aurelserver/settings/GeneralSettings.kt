@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.AurelQuickSettingsTileService
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.services.DownloadSwitchGuard
 import com.medram.aurelserver.ui.design.Caption
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
@@ -48,6 +49,7 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
     private fun Section() {
         val prefs = act.getSharedPreferences("fishbowl", android.content.Context.MODE_PRIVATE)
         val mgr = MediaServiceManager.getInstance(act)
+        var checking by remember { mutableStateOf(false) }
         var useQbit by remember { mutableStateOf(prefs.getBoolean("qbit", false)) }
         var onLaunch by remember { mutableStateOf(prefs.getBoolean("auto_start_app", prefs.getBoolean("auto_start", false))) }
         var companion by remember { mutableStateOf(mgr.isCompanionAutoStartEnabled) }
@@ -61,13 +63,24 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
             JxCard(Modifier.fillMaxWidth()) {
                 SwitchLine(
                     tr("Use qBittorrent instead of Transmission"),
-                    tr("Stop the download client before switching. Install and start the selected client in Services, then sync. Each client keeps its own queue. Sharing files makes them available to others. Only share content you have permission to distribute."),
+                    tr("Pause active and queued downloads before switching clients. Install and start the selected client in Services, then sync. Each client keeps its own queue. Sharing files makes them available to others. Only share content you have permission to distribute."),
                     useQbit,
                 ) { checked ->
                     if (checked && Build.VERSION.SDK_INT < 26) {
                         android.widget.Toast.makeText(act, "qBittorrent requires Android 8+", android.widget.Toast.LENGTH_LONG).show()
-                    } else if (mgr.chooseDownloader(checked)) useQbit = checked
-                    else android.widget.Toast.makeText(act, tr("Stop the download client first"), android.widget.Toast.LENGTH_LONG).show()
+                    } else if (!checking) {
+                        checking = true
+                        mgr.chooseDownloader(checked) { result ->
+                            checking = false
+                            if (result == DownloadSwitchGuard.Result.READY) useQbit = checked
+                            else {
+                                val message = if (result == DownloadSwitchGuard.Result.ACTIVE)
+                                    "Pause active and queued downloads before switching clients."
+                                else "Could not verify the download client. Try again when it is ready."
+                                android.widget.Toast.makeText(act, I18n.tr(message), android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                 }
                 JxDivider(Modifier.padding(vertical = 10.dp))
                 SwitchLine(

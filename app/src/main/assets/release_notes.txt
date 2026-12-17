@@ -1,5 +1,5 @@
 What's new in 5.0.34
 
-• Choose qBittorrent or Transmission in Settings → General & Startup. Stop the current client before switching, then install and start your choice in Services.
+• Choose qBittorrent or Transmission in Settings → General & Startup. Pause active and queued downloads before switching. Install and start your choice in Services if needed.
 • Sonarr and Radarr keep both clients registered. Only your selection is enabled. Sync the stack after setup.
 • Manage qBittorrent from Downloads, with separate movie and TV categories and a local Web UI on port 9092. Queues stay with their original client.
