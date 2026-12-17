@@ -51,6 +51,8 @@ internal object ProcessControl {
     fun stopTransmissionGracefully(ctx: Context, p: Process?, ms: ManagedService?) {
         ms?.appendLog("Sending Transmission session-close RPC to flush resume data...")
         try {
+            if (QBit.enabled(ctx)) QBit(ctx).post("app/shutdown")
+            else {
             val rpcUrl = "http://127.0.0.1:9091/transmission/rpc"
             var conn = postSessionClose(ctx, rpcUrl, null)
             if (conn.responseCode == 409) {
@@ -63,6 +65,7 @@ internal object ProcessControl {
                 }
             } else {
                 conn.disconnect()
+            }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Transmission session-close RPC error: " + t.message)
@@ -88,7 +91,7 @@ internal class PortReclaimer(private val mgr: MediaServiceManager) {
         "radarr" to listOf("Radarr.dll", "radarr"),
         "sonarr" to listOf("Sonarr.dll", "sonarr"),
         "prowlarr" to listOf("Prowlarr.dll", "prowlarr"),
-        "transmission" to listOf("transmission-daemon")
+        "transmission" to listOf("transmission-daemon", "qbittorrent-nox")
     )
 
     fun reclaim(port: Int, serviceId: String?): Boolean {
@@ -125,7 +128,7 @@ internal class PortReclaimer(private val mgr: MediaServiceManager) {
     /** Reclaims every stack port whose service is not running under the manager. Returns how many were freed. */
     fun reclaimAllZombies(): Int {
         var reclaimed = 0
-        val stack = listOf(8096 to "jellyfin", 7878 to "radarr", 8989 to "sonarr", 9696 to "prowlarr", 9091 to "transmission")
+        val stack = listOf(8096 to "jellyfin", 7878 to "radarr", 8989 to "sonarr", 9696 to "prowlarr", 9091 to "transmission", 9092 to "transmission")
         for ((port, id) in stack) {
             val managedRunning = if (id == "jellyfin") {
                 when (JellyfinController.getInstance().state) {

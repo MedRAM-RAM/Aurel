@@ -97,6 +97,30 @@ object ServiceInstaller {
         val id = svc.id.lowercase(Locale.ROOT)
         val msm = MediaServiceManager.getInstance(context)
 
+        if (id == "transmission" && com.medram.aurelserver.services.QBit.enabled(context)) {
+            val target = File(svc.manifest.executableOrDllPath)
+            target.parentFile?.mkdirs()
+            val temp = File.createTempFile("qbit-", ".part", target.parentFile)
+            try {
+                val step = "Downloading qBittorrent..."
+                progress?.setMessage(step)
+                Downloader.download(com.medram.aurelserver.services.QBit.URL_BINARY, temp, object : Downloader.Callback {
+                    override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
+                        progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
+                    }
+                    override fun isCancelled() = progress?.isCancelled == true
+                })
+                checkCancel(progress)
+                ServiceChecksums.verify(temp, "49e6c3b60b5a6235c1d149d9a56ce0a0c2e34f9a6603cfa60b5ac71eb2cc3ad2")
+                executable(temp)
+                Os.rename(temp.absolutePath, target.absolutePath)
+            } finally {
+                temp.delete()
+            }
+            svc.reconcileInstalledState()
+            msm.autoWireStack(null)
+            return
+        }
         if (id == "transmission") {
             for (dep in TRANSMISSION_DEPS) {
                 checkCancel(progress)

@@ -41,4 +41,15 @@ class TransmissionClientJsonTest {
         val err = "[{\"propertyName\":\"TvCategory\",\"errorMessage\":\"Cannot use Category and Directory\"}]"
         assertEquals("HTTP 400: Cannot use Category and Directory", ArrHttp.reason(400, err))
     }
+
+    @Test fun qbitUsesSeparateCategoriesAndLocalPort() {
+        for ((service, category) in mapOf("radarr" to "movieCategory", "sonarr" to "tvCategory")) {
+            val client = ArrApi.qbitClient(service, "user", "test-password")
+            assertEquals("QBittorrentSettings", client.getString("configContract"))
+            assertEquals(service, field(client, category))
+            assertEquals("127.0.0.1", field(client, "host"))
+            assertEquals(9092, field(client, "port"))
+            assertFalse(client.getBoolean("enable"))
+        }
+    }
 }

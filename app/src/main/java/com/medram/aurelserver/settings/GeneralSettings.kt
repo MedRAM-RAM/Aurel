@@ -48,6 +48,7 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
     private fun Section() {
         val prefs = act.getSharedPreferences("fishbowl", android.content.Context.MODE_PRIVATE)
         val mgr = MediaServiceManager.getInstance(act)
+        var useQbit by remember { mutableStateOf(prefs.getBoolean("qbit", false)) }
         var onLaunch by remember { mutableStateOf(prefs.getBoolean("auto_start_app", prefs.getBoolean("auto_start", false))) }
         var companion by remember { mutableStateOf(mgr.isCompanionAutoStartEnabled) }
         var stack by remember { mutableStateOf(host.isMediaStackEnabled()) }
@@ -58,6 +59,15 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
                 letterSpacing = 0.08.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
             )
             JxCard(Modifier.fillMaxWidth()) {
+                SwitchLine(
+                    tr("Use qBittorrent instead of Transmission"),
+                    tr("Stop the download client before switching. Install and start the selected client in Services, then sync. Each client keeps its own queue. Sharing files makes them available to others. Only share content you have permission to distribute."),
+                    useQbit,
+                ) { checked ->
+                    if (mgr.chooseDownloader(checked)) useQbit = checked
+                    else android.widget.Toast.makeText(act, tr("Stop the download client first"), android.widget.Toast.LENGTH_LONG).show()
+                }
+                JxDivider(Modifier.padding(vertical = 10.dp))
                 SwitchLine(
                     tr("Start on App Launch"),
                     tr("Automatically start the full server (Jellyfin + Radarr, Sonarr, Prowlarr, Transmission and other installed services) when opening Aurel Server"),

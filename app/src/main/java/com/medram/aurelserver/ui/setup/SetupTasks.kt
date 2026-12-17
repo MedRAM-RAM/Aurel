@@ -150,7 +150,7 @@ object SetupTasks {
 
     /** Ids (Jellyfin first) that the setup waits for: Jellyfin and every installed companion. */
     fun startTargets(c: Context): List<Pair<String, Int>> =
-        listOf("jellyfin" to JELLYFIN_PORT) + COMPANIONS.filter { (id, _) -> MediaServiceManager.getInstance(c).getService(id)?.isInstalled == true }
+        listOf("jellyfin" to JELLYFIN_PORT) + COMPANIONS.map { (id, port) -> id to (MediaServiceManager.getInstance(c).getService(id)?.manifest?.defaultPort ?: port) }.filter { (id, _) -> MediaServiceManager.getInstance(c).getService(id)?.isInstalled == true }
 
     /** Blocking: waits until every target answers or [timeoutMs] passes. Updates [serviceUp] as they come up. */
     private fun waitForServices(app: Context, timeoutMs: Long): Boolean {
