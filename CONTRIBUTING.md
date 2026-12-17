@@ -41,9 +41,13 @@ To contribute code to Aurel Server:
 2. **Branch from main:** `git checkout -b feature/your-feature-name`
 3. **Make Surgical Edits:** Keep changes targeted and modular. Avoid unnecessary formatting churn.
 4. **Adhere to Code Style:**
-   - Pure Dark Mode palette for UI components (`#121316` background, `#1E2025` card surface, `#272930` elevated/pressed, `#00A4DC` cyan accent).
-   - Zero emojis in Java code, strings, log messages, and documentation.
-   - Maintain backwards compatibility across Android 5.0 through Android 16 (API 21 to 36).
+   - Colors come from the theme, never from hard-coded hex values: Views use `AppTheme` (the user picks the style and
+     accent in Settings > Appearance), Compose screens use `jxColorScheme()`. Reusable tokens live in `design-system/`.
+   - New code is Kotlin (Java files already in the project stay Java). Put new settings and installer code in
+     `settings/` and `install/`, not in `AurelActivity`.
+   - Zero emojis in code, strings, log messages, and documentation.
+   - Keep working on every supported device: `minSdk` 21 in `gradle.properties`, Android 7.0 or newer is the documented requirement.
+   - Add or update unit tests (JUnit4, Robolectric where Android classes are needed) for the logic you change.
 5. **Verify on Physical Hardware:**
    - Build and test on a physical ARM64 Android device.
    - Confirm `./gradlew assembleDebug` and `./gradlew assembleRelease` pass with zero errors.
@@ -56,20 +60,16 @@ To contribute code to Aurel Server:
 ### Prerequisites
 - Windows 10/11, macOS, or Linux
 - OpenJDK 17 or OpenJDK 21
-- Android SDK Platform Tools (API 21 through 36)
-- Android NDK (r25+)
+- Android SDK (platform 36, build-tools 36.0.0) and NDK 29.0.14206865 (see `.github/workflows/apk.yml`)
 - Physical ARM64 Android device with USB debugging enabled (recommended)
 
 ### Build and Verification Commands
 ```bash
 # Clone the repository
 git clone https://github.com/MedRAM-RAM/Aurel.git
-cd Aurel Server
+cd Aurel
 
-# Download Termux bootstrap packages
-./gradlew downloadBootstraps
-
-# Compile Java and native C/C++ components
+# Compile the Kotlin / Java sources (needs sdk.dir in local.properties)
 ./gradlew :app:compileDebugJavaWithJavac
 
 # Run unit tests
@@ -82,7 +82,7 @@ cd Aurel Server
 ./gradlew assembleDebug
 
 # Install directly to connected device
-adb install -r -d app/build/outputs/apk/debug/Aurel Server-*-debug-*.apk
+adb install -r -d app/build/outputs/apk/debug/AurelServer-v*-debug-*.apk
 
 # Compile production release universal APK
 ./gradlew assembleRelease
@@ -95,6 +95,8 @@ adb install -r -d app/build/outputs/apk/debug/Aurel Server-*-debug-*.apk
 Before submitting your pull request, verify:
 - [ ] Code builds cleanly with `./gradlew assembleDebug` and `./gradlew assembleRelease`.
 - [ ] No emojis in code, commits, comments, or documentation.
-- [ ] UI changes adhere to the Pure Dark Mode palette (`#121316`, `#1E2025`, `#272930`, `#00A4DC`).
+- [ ] No secrets, tokens or API keys in code, logs or URLs.
+- [ ] UI changes use theme colors (`AppTheme`, `jxColorScheme()`), not fixed hex values, and look right in every theme (including AMOLED).
+- [ ] `./gradlew testDebugUnitTest` and `./gradlew :app:lintDebug` pass.
 - [ ] Storage paths respect Android SELinux constraints (test external drive handling if applicable).
 - [ ] Commit message is descriptive, concise, and follows conventional commit formatting.

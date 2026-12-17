@@ -58,6 +58,7 @@ android {
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         versionCode 120042
         versionName "5.0.32"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()
@@ -130,6 +131,9 @@ android {
 
         debug {
             // Android's own debug key, only for builds on a developer machine and for the tests.
+            // Coverage (JaCoCo through AGP) is opt-in: ./gradlew testDebugUnitTest -Pcoverage, then
+            // :app:createDebugUnitTestCoverageReport. Off by default because it slows the tests down.
+            enableUnitTestCoverage = project.hasProperty('coverage')
         }
     }
 
@@ -143,7 +147,12 @@ android {
 
 
     lint {
-        abortOnError false
+        // Lint fails the build as soon as a baseline exists (app/lint-baseline.xml, created with
+        // `./gradlew :app:updateLintBaseline` and committed): old findings stay recorded, new ones break the build.
+        // Without a baseline file nothing changes, so the first CI run cannot fail on years of old findings.
+        def lintBaselineFile = file('lint-baseline.xml')
+        if (lintBaselineFile.exists()) baseline = lintBaselineFile
+        abortOnError lintBaselineFile.exists()
         checkReleaseBuilds false
         disable 'ProtectedPermissions'
         warningsAsErrors false
@@ -210,6 +219,9 @@ dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.robolectric:robolectric:4.17"
     testImplementation "org.json:json:20231013"
+    // On-device tests (app/src/androidTest, see docs/DEVICE_TESTS.md); they are not part of the unit-test run.
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:1.1.5"
 }
 
@@ -224,12 +236,5 @@ def validateVersionName(String versionName) {
     // ^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$
     if (!java.util.regex.Pattern.matches("^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:\\.(0|[1-9]\\d*))?(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?\$", versionName))
         throw new GradleException("The versionName '"  + versionName + "' is not a valid version as per semantic version '2.0.0' spec in the format 'major.minor.patch(-prerelease)(+buildmetadata)'. https://semver.org/spec/v2.0.0.html.")
-}
-
-// Termux native bootstrap archives retired in favor of embedded JellyfinBootstrapper.
-task downloadBootstraps() {
-    doLast {
-        logger.info("Termux native bootstrap archives retired; runtime managed by JellyfinBootstrapper.")
-    }
 }
 

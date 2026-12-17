@@ -19,7 +19,8 @@ import java.util.zip.ZipInputStream
  *
  * Today this covers the Jellyfin plugin ("jellyfin-subtitles"): a newer version is downloaded, checked against
  * its SHA-256, kept in the app's files and installed into Jellyfin (it loads at Jellyfin's next start). The copy
- * inside the app stays as the offline fallback.
+ * inside the app stays as the offline fallback. The index itself must carry a valid signature ([AddonSignature])
+ * as soon as the app has a signing key, so a hijacked release cannot make phones run other code.
  */
 object AddonUpdater {
 
@@ -55,7 +56,14 @@ object AddonUpdater {
     /** One check. Returns a short note of what changed, or null when nothing did. Blocking. */
     @Throws(Exception::class)
     private fun check(c: Context, force: Boolean): String? {
-        val text = String(get(INDEX_URL, 256 * 1024), StandardCharsets.UTF_8)
+        val raw = get(INDEX_URL, 256 * 1024)
+        // an index nobody signed is not trusted once the app carries a signing key
+        val keys = AddonSignature.trustedKeys(c)
+        if (keys.isNotEmpty()) {
+            val sig = try { get("$INDEX_URL.sig", 4 * 1024) } catch (t: Throwable) { ByteArray(0) }
+            if (!AddonSignature.verify(raw, sig, keys)) throw IllegalStateException("The addon list is not signed by Aurel Server")
+        }
+        val text = String(raw, StandardCharsets.UTF_8)
         val index = JSONObject(text)
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("index", text).apply()
         val addons = index.optJSONArray("addons")

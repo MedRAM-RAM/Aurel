@@ -1,0 +1,12 @@
+title = "Aurel Server gitleaks config"
+
+[extend]
+useDefault = true
+
+# Two false positives found in the first scan: a cache key name and a fake key in an old unit test.
+[[allowlists]]
+description = "Cache key and test fixture, not secrets"
+regexes = [
+  '''robolectric-sdks-[0-9.]+-v[0-9]+''',
+  '''abc123def456bazarrtestkey''',
+]
