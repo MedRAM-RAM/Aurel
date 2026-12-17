@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/apk.yml": {
-    "mtime": 1797528554.9262023,
-    "seen": 1797530472.700159,
-    "ast_hash": "9ff43a56bee1bd0ee65acc53349919a0",
+    "mtime": 1797530532.4979956,
+    "seen": 1797530584.2427008,
+    "ast_hash": "b6b6ef3ac1984f625ba623995274bfd2",
     "semantic_hash": ""
   },
   ".github/workflows/build.yml": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "app/build.gradle": {
-    "mtime": 1797530199.9749584,
-    "seen": 1797530472.7001789,
-    "ast_hash": "28d562858ac264d4373c0f8a56e14346",
+    "mtime": 1797530537.4334867,
+    "seen": 1797530584.2428882,
+    "ast_hash": "e73b4c5bc8f8c6736fcfa9f10bf10cd7",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_ar.json": {
@@ -822,9 +822,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/install/Archives.kt": {
-    "mtime": 1797528554.9656212,
-    "seen": 1797530472.7002769,
-    "ast_hash": "e0a583aba0024330ae12f8d60f795f19",
+    "mtime": 1797530532.4979956,
+    "seen": 1797530584.2443185,
+    "ast_hash": "c300327a596eb554b39490a87f3a6c2d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/install/DownloadSizes.kt": {
@@ -864,9 +864,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/install/ServiceInstaller.kt": {
-    "mtime": 1797528554.9667299,
-    "seen": 1797530472.7002869,
-    "ast_hash": "cda4778b9b735b4dc7e132573c00a17c",
+    "mtime": 1797530532.4979956,
+    "seen": 1797530584.244454,
+    "ast_hash": "fe2543ac6aae922ab36dc2d1d8f8c5ac",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/install/StagedInstall.kt": {
@@ -882,9 +882,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/install/TermuxPackages.kt": {
-    "mtime": 1797528554.9667299,
-    "seen": 1797530472.7002919,
-    "ast_hash": "da59025d24c2fac860799efb714cae50",
+    "mtime": 1797530532.4979956,
+    "seen": 1797530584.2445002,
+    "ast_hash": "33be7d6c7abcd73926c4beed5cb88521",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/model/ManagedService.kt": {
@@ -1044,9 +1044,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/MediaServiceManager.kt": {
-    "mtime": 1797529953.6836774,
-    "seen": 1797530472.7003393,
-    "ast_hash": "3c1fedba26433e05fe45c10d399da9f0",
+    "mtime": 1797530532.4979956,
+    "seen": 1797530584.2451806,
+    "ast_hash": "e7db52db6cb2010fbe927c71e9fe1fe5",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/NativeFlareSolver.kt": {
@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/install/TermuxPackagesTest.kt": {
-    "mtime": 1797528554.985124,
-    "seen": 1797530472.7005541,
-    "ast_hash": "1bd4a071fca35013d00f442b8767bf54",
+    "mtime": 1797530532.4979956,
+    "seen": 1797530584.2482798,
+    "ast_hash": "26c192ab09937098873211c57a04e23e",
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/notifications/NoticeStoreTest.kt": {
@@ -3900,9 +3900,9 @@
     "semantic_hash": ""
   },
   "app/src/main/assets/release_notes.txt": {
-    "mtime": 1797530199.9788086,
-    "seen": 1797530472.7010458,
-    "ast_hash": "fb57a98ace0ab7324ee0d64435656d51",
+    "mtime": 1797530537.4315104,
+    "seen": 1797530584.256189,
+    "ast_hash": "bd51f22adda7c149e640112ebd4cff42",
     "semantic_hash": ""
   },
   "design-system/jellyarr/MASTER.md": {

@@ -229,6 +229,44 @@ object TermuxPackages {
             Log.i(TAG, "$pkgName already in the prefix, not downloaded")
             return
         }
+        fetchAndExtract(context, pkgName, prefixDir, progress, step, null)
+    }
+
+    private val SSL_SONAME = Regex("lib(?:ssl|crypto)\\.so\\.\\d+")
+
+    /**
+     * The versioned OpenSSL libraries (libssl.so.4, libcrypto.so.4...) that [binary] links and [libDir] lacks.
+     * Read from the names in the binary's string table, so it also works for a binary that cannot be loaded.
+     */
+    @JvmStatic
+    fun missingOpenSslLibs(binary: File, libDir: File): List<String> {
+        if (!binary.isFile) return emptyList()
+        val text = runCatching { String(binary.readBytes(), Charsets.ISO_8859_1) }.getOrNull() ?: return emptyList()
+        return SSL_SONAME.findAll(text).map { it.value }.distinct().filter { !File(libDir, it).exists() }.sorted().toList()
+    }
+
+    /**
+     * Adds the OpenSSL libraries [binary] needs from Termux's newest openssl package: only those library files,
+     * so the runtime's own OpenSSL 3 (used by curl, .NET and Jellyfin), its links and modules stay as they are.
+     */
+    @JvmStatic
+    @Throws(Exception::class)
+    fun ensureOpenSslFor(context: Context, binary: File, prefixDir: File, progress: InstallProgress?) {
+        val lib = File(prefixDir, "lib")
+        val missing = missingOpenSslLibs(binary, lib)
+        if (missing.isEmpty()) return
+        val wanted = missing.map { "lib/$it" }.toSet()
+        fetchAndExtract(context, "openssl", prefixDir, progress, "Installing ${missing.joinToString()}...") { it in wanted }
+        val still = missingOpenSslLibs(binary, lib)
+        if (still.isNotEmpty()) throw IOException("The openssl package has no " + still.joinToString())
+        for (n in missing) runCatching { Os.chmod(File(lib, n).absolutePath, "755".toInt(8)) }
+    }
+
+    @Throws(Exception::class)
+    private fun fetchAndExtract(
+        context: Context, pkgName: String, prefixDir: File, progress: InstallProgress?, step: String,
+        only: ((String) -> Boolean)?,
+    ) {
         fun checkCancel(deb: File? = null) {
             if (progress?.isCancelled == true) {
                 deb?.delete()
@@ -287,7 +325,7 @@ object TermuxPackages {
         }
         checkCancel(deb)
         progress?.setStep("Extracting $pkgName...", "")
-        Archives.extractDeb(deb, prefixDir)
+        Archives.extractDeb(deb, prefixDir, only)
         deb.delete()
     }
 }

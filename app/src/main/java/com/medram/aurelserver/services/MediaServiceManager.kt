@@ -16,6 +16,7 @@ import com.medram.aurelserver.model.ServiceManifest
 import com.medram.aurelserver.model.ServiceState
 import com.medram.aurelserver.widget.AurelServicesWidgetProvider
 import com.medram.aurelserver.widget.AurelWidgetProvider
+import com.medram.aurelserver.install.TermuxPackages
 import com.termux.shared.termux.TermuxConstants
 import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
@@ -611,6 +612,24 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     return@launch
                 }
 
+                // Transmission from Termux may need a newer OpenSSL than the bundled runtime has (4.1.5-1 links
+                // libssl.so.4): without it the daemon cannot even load and exits at once, again and again.
+                if ("transmission".equals(id, ignoreCase = true)) {
+                    val daemon = File(ms.manifest.executableOrDllPath)
+                    val prefix = TermuxConstants.TERMUX_PREFIX_DIR
+                    val missing = TermuxPackages.missingOpenSslLibs(daemon, File(prefix, "lib"))
+                    if (missing.isNotEmpty()) {
+                        ms.appendLog("Installing missing libraries: ${missing.joinToString()}")
+                        try {
+                            TermuxPackages.ensureOpenSslFor(appContext, daemon, prefix, null)
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "[ServiceManager] Transmission libraries could not be installed", t)
+                            fail(ServiceState.ERROR, "MISSING_LIBRARY: ${missing.joinToString()} could not be downloaded (${t.message}). Check the internet and start again.")
+                            return@launch
+                        }
+                    }
+                }
+
                 // Configuration exists and is sanitized before the process launches
                 ensureServiceConfigSanitized(id)
 
@@ -1203,11 +1222,12 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
         ms.recordCrash()
         val crashes = ms.crashCount
+        val lastWords = ms.lastError?.takeIf { it.startsWith("EXIT") }?.let { "\nLast output: " + it.substringAfter(": ", it) } ?: ""
         NotificationCenter.post(appContext, NotificationCenter.SERVICE,
             if (crashes > 5) "Service stopped after repeated crashes" else "Service stopped unexpectedly", ms.displayName)
         if (crashes > 5) {
             recordServiceActive(id, false)
-            ms.lastError = "CRASH_LOOP_PROTECTION: Repeated failures ($crashes crashes). Auto-restart halted."
+            ms.lastError = "CRASH_LOOP_PROTECTION: Repeated failures ($crashes crashes). Auto-restart halted.$lastWords"
             ms.state = ServiceState.CRASH_LOOP_PROTECTION
             ms.isHealthy = false
             ms.processPid = 0

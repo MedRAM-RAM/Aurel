@@ -1,4 +1,4 @@
-What's new in 5.0.31
+What's new in 5.0.32
 
 Languages and subtitles, set up once for all of Jellyfin.
 
