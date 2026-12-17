@@ -147,7 +147,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         row("Indexers", "Ready-made Prowlarr sites for Radarr and Sonarr",
             IndexersSettings(kit) { host.onCompanionServicesShown() }.build())
         row("Playback & Streaming", "Codecs and transcoding", aboutSettings().buildStreaming())
-        row("Addons", "Stremio & Nuvio, Jellyfin subtitles: install, update and settings", addonsSection())
+        row("Addons & Subtitles", "Jellyfin languages, automatic subtitles, skip intro, Stremio & Nuvio", addonsSection())
         row("Trakt", "Account, watched history with Jellyfin and the Stremio addon, lists for Radarr / Sonarr",
             TraktSettings(kit).also { trakt = it }.build())
         row("Permissions & Health", "Background survival and system permissions", permissionsSection())
@@ -230,7 +230,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             "Download quality" -> 1 to R.drawable.ic_tune
             "Indexers" -> 1 to R.drawable.ic_search
             "Playback & Streaming" -> 1 to R.drawable.ic_play
-            "Addons" -> 2 to R.drawable.ic_puzzle
+            "Addons & Subtitles" -> 2 to R.drawable.ic_puzzle
             "Trakt" -> 2 to R.drawable.ic_refresh
             "Permissions & Health" -> 3 to R.drawable.ic_shield
             "Security & Identity" -> 3 to R.drawable.ic_key
@@ -273,7 +273,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
                 "Permissions & Health" -> refreshPermissions()
                 "Security & Identity" -> refreshSecurity()
                 "Backup & Restore" -> refreshBackup()
-                "Addons" -> addons?.refresh()
+                "Addons & Subtitles" -> addons?.refresh()
                 "Companion services" -> host.onCompanionServicesShown()
                 "Sync" -> sync?.refresh()
             }

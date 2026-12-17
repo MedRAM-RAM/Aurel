@@ -344,6 +344,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             every(1, 1, TimeUnit.MINUTES, "Trakt sync") { TraktSync.tick(appContext) }
             every(4, 5, TimeUnit.MINUTES, "Trakt lists") { TraktLists.tick(appContext) }
             try { TraktScrobble.start(appContext) } catch (t: Throwable) { Log.w(TAG, "[Trakt] scrobble: ${t.message}") }
+            // Jellyfin languages, automatic subtitles and intro skipping (Settings > Addons & Subtitles)
+            try { JellyfinMediaSetup.start(appContext) } catch (t: Throwable) { Log.w(TAG, "[Media setup] ${t.message}") }
             NetworkPolicyEnforcer.start(appContext, this)
             NetworkRecovery.start(appContext, this)
             ExitDiagnostics.install(appContext, this)

@@ -19,15 +19,19 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * Settings > Addons: every addon in one place. A code addon (Stremio & Nuvio) is installed, updated and removed
+ * Settings > Addons & Subtitles: Jellyfin's languages, automatic subtitles and intro skipping ([SubtitlesSettings]),
+ * then every addon. A code addon (Stremio & Nuvio) is installed, updated and removed
  * here and draws its own settings from what it describes (`Addon.describe()`); the Jellyfin plugin keeps its card.
  */
 class AddonsSettings(private val kit: SettingsKit, private val restartJellyfin: Runnable) {
     private val act = kit.act
     private var redraw: Runnable? = null
 
+    private val subtitles = SubtitlesSettings(kit)
+
     /** Redraws the section with fresh values (no-op until it is built). */
     fun refresh() {
+        subtitles.refresh()
         redraw?.run()
     }
     private var pluginRefresh: Runnable? = null
@@ -39,6 +43,7 @@ class AddonsSettings(private val kit: SettingsKit, private val restartJellyfin: 
 
     fun build(): View {
         val section = UiKit.column(act)
+        section.addView(subtitles.build())
         section.addView(kit.sectionHeader("STREMIO & NUVIO"))
         val card = kit.sectionCard()
         section.addView(card)

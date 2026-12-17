@@ -88,6 +88,9 @@ object I18n {
 
     @JvmStatic fun getChoice(): String = choice
 
+    /** The language the app's texts are shown in ("en", "ar", ...). */
+    @JvmStatic fun currentLanguage(): String = language
+
     @JvmStatic fun isArabic(): Boolean = language == LANG_AR
 
     @JvmStatic

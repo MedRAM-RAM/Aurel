@@ -934,7 +934,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             }
             servicesTab().quickAction(id, action)
         }
-        override fun openAddons() = openSettingsSectionByName("Addons")
+        override fun openAddons() = openSettingsSectionByName("Addons & Subtitles")
         override fun startServer() = startFullServer()
         override fun stopServer() = stopFullServer()
         override fun restartServer() = triggerServerAction(JellyfinServerService.ACTION_RESTART_ALL)

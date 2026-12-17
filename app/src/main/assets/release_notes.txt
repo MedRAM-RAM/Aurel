@@ -1,8 +1,9 @@
-What's new in 5.0.30
+What's new in 5.0.31
 
-Complete translations and a way to reach us.
+Languages and subtitles, set up once for all of Jellyfin.
 
-- Every language now has the full set of texts: quality profiles, Discover, Trakt lists, feedback, install options, and the password-reset notification are translated in all 11 languages. Some basic words that were left in English or wrongly translated were fixed.
-- Notifications, widgets and background services now use the language you chose in the app.
-- After "What's new", a one-time message invites you to send suggestions or report problems, with a button that opens the feedback window.
-- Messages from the developer now show on every device, whichever language they were written in, and are checked more often.
+- Settings > Addons is now "Addons & Subtitles".
+- Pick Jellyfin's language from a list of full language names in alphabetical order: titles, descriptions and artwork of the whole library follow it, and the titles already there are updated.
+- Pick the audio language and a list of subtitle languages. The first one is your preferred language and Jellyfin always shows it when a video has it. This applies to every Jellyfin user right away.
+- Subtitles are downloaded automatically for every new movie and episode as soon as it reaches Jellyfin, then for the rest of the library in the background: up to 5 per language, the best timed first. Subtitles that do not match the video's timing are left out, and ones that are off by a fixed delay are corrected.
+- Skip intro: the app installs and sets up the Intro Skipper plugin, so Jellyfin's apps show a Skip intro button on episodes. Jellyfin restarts once to load it, only when nothing is playing.
