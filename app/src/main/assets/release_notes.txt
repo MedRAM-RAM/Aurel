@@ -1,9 +1,9 @@
-What's new in 5.0.32
+qBittorrent support is coming soon.
 
-Languages and subtitles, set up once for all of Jellyfin.
+What's new in 5.0.33
 
-- Settings > Addons is now "Addons & Subtitles".
-- Pick Jellyfin's language from a list of full language names in alphabetical order: titles, descriptions and artwork of the whole library follow it, and the titles already there are updated.
-- Pick the audio language and a list of subtitle languages. The first one is your preferred language and Jellyfin always shows it when a video has it. This applies to every Jellyfin user right away.
-- Subtitles are downloaded automatically for every new movie and episode as soon as it reaches Jellyfin, then for the rest of the library in the background: up to 5 per language, the best timed first. Subtitles that do not match the video's timing are left out, and ones that are off by a fixed delay are corrected.
-- Skip intro: the app installs and sets up the Intro Skipper plugin, so Jellyfin's apps show a Skip intro button on episodes. Jellyfin restarts once to load it, only when nothing is playing.
+Safer downloads and addons.
+
+- Radarr, Sonarr and Prowlarr are now checked against their official checksum before they are installed, so a damaged or tampered download is rejected.
+- The addon list can now be verified with a digital signature before the Stremio addon is installed or updated.
+- Smaller fixes to keep the app's downloads and updates reliable.

@@ -56,8 +56,8 @@ android {
         applicationId "com.medram.aurelserver"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 120042
-        versionName "5.0.32"
+        versionCode 120043
+        versionName "5.0.33"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         if (project.hasProperty("appVersionCode")) {
@@ -151,7 +151,7 @@ android {
         // `./gradlew :app:updateLintBaseline` and committed): old findings stay recorded, new ones break the build.
         // Without a baseline file nothing changes, so the first CI run cannot fail on years of old findings.
         def lintBaselineFile = file('lint-baseline.xml')
-        if (lintBaselineFile.exists()) baseline = lintBaselineFile
+        baseline = lintBaselineFile
         abortOnError lintBaselineFile.exists()
         checkReleaseBuilds false
         disable 'ProtectedPermissions'

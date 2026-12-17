@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.32](https://github.com/MedRAM-RAM/Aurel/releases)** · Settings › Addons & Subtitles: pick Jellyfin's language, the audio and subtitle languages, get up to 5 automatic subtitles per language (best timed first) and a built-in Skip intro button.
+**Latest release: [5.0.33](https://github.com/MedRAM-RAM/Aurel/releases)** · Radarr, Sonarr and Prowlarr downloads are checksum-verified and the addon list can be signature-checked. qBittorrent support is coming soon.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
