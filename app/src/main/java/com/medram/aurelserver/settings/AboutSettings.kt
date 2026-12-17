@@ -61,6 +61,7 @@ class AboutSettings(private val kit: SettingsKit, private val runtimeStatus: () 
             addView(UiKit.kv(act, "FFmpeg Transcoder", "LGPL v2.1+ / GPL v2.0+"))
             addView(UiKit.kv(act, "Microsoft .NET Runtime", "MIT License"))
             addView(UiKit.kv(act, "Transmission Daemon", "GNU GPL v2.0 / v3.0"))
+            addView(UiKit.kv(act, "qBittorrent-nox", "GNU GPL v2.0+"))
             addView(UiKit.kv(act, "Termux Android Environment", "Apache License 2.0"))
             addView(UiKit.kv(act, "Servarr Stack (Radarr/Sonarr/Prowlarr)", "GNU GPL v3.0"))
             addView(UiKit.kv(act, "FlareSolverr Cloudflare Proxy", "MIT License"))
@@ -222,7 +223,9 @@ class AboutSettings(private val kit: SettingsKit, private val runtimeStatus: () 
             "4. Microsoft .NET Runtime (MIT)\n" +
             "Copyright (c) .NET Foundation and Contributors\n\n" +
             "5. Transmission Daemon (GPL-2.0 / GPL-3.0)\n" +
-            "Copyright (c) Transmission Project\n\n" +
+            "Copyright (c) Transmission Project\n" +
+            "qBittorrent-nox (GPL-2.0-or-later), optional download\n" +
+            "Copyright (c) qBittorrent Project\n\n" +
             "6. Termux Android Environment (Apache-2.0)\n" +
             "Copyright (c) Termux Open Source Project\n\n" +
             "7. Servarr Stack (Radarr, Sonarr, Prowlarr) (GPL-3.0)\n" +

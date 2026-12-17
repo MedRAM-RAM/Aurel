@@ -449,6 +449,20 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         }
     }
 
+    /**
+     * Keeps the download slot on an installed client: when the selected one is missing and the other one is
+     * installed, the slot switches to it. Returns true when it switched.
+     */
+    fun reconcileDownloader(): Boolean {
+        val qbit = QBit.enabled(appContext)
+        val selected = if (qbit) QBit.installed() else QBit.transmissionInstalled()
+        val other = if (qbit) QBit.transmissionInstalled() else QBit.installed()
+        return !selected && other && applyDownloader(!qbit)
+    }
+
+    /** Sets the selected client while the slot is stopped (first-run setup). False when it is running. */
+    fun selectDownloaderWhileStopped(qbit: Boolean): Boolean = QBit.enabled(appContext) == qbit || applyDownloader(qbit)
+
     private fun applyDownloader(qbit: Boolean): Boolean {
         val service = services.getValue("transmission")
         synchronized(service) {
@@ -1205,6 +1219,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             ms.appendLog("Service uninstalled and storage reclaimed.")
             notifyListeners(id, ServiceState.NOT_INSTALLED)
             Log.i(TAG, "[ServiceManager] ${ms.displayName} uninstalled successfully.")
+
+            // The other download client takes over the slot when it is still installed.
+            if (id == "transmission") reconcileDownloader()
 
             // Resynchronize the stack wiring after the removal
             autoWireStack(null)

@@ -112,7 +112,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     }
 
     override fun errorText(t: Throwable): String = when {
-        TransmissionApi.isNotRunning(t) -> if (qbit) "qBittorrent is not running" else F.tr("Transmission is not running")
+        TransmissionApi.isNotRunning(t) -> F.tr(if (qbit) "qBittorrent is not running" else "Transmission is not running")
         TransmissionApi.isAuthError(t) -> F.tr(TransmissionApi.AUTH_FAILED)
         else -> F.firstLine(t)
     }

@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.34 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · Choose qBittorrent or Transmission in General & Startup. Sonarr and Radarr keep both clients registered and enable only the selected one.
+**Latest release: [5.0.35 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent joins first-time setup next to Transmission (install one or both), signs in by itself and has its own logo everywhere.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

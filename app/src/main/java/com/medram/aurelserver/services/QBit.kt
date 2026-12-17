@@ -20,6 +20,7 @@ internal class QBit(private val ctx: Context) {
     companion object {
         const val VERSION = "5.3.1"
         const val URL_BINARY = "https://github.com/userdocs/qbittorrent-nox-static/releases/download/release-5.3.1_v2.1.3/aarch64-qbittorrent-nox"
+        const val SHA256 = "49e6c3b60b5a6235c1d149d9a56ce0a0c2e34f9a6603cfa60b5ac71eb2cc3ad2"
         private const val BASE = "http://127.0.0.1:9092"
         fun enabled(ctx: Context) = ctx.getSharedPreferences("fishbowl", 0).getBoolean("qbit", false)
         fun port(ctx: Context) = if (enabled(ctx)) 9092 else 9091
@@ -41,6 +42,20 @@ internal class QBit(private val ctx: Context) {
             return runCatching { QBit(ctx).get("app/version").startsWith("v") }.getOrDefault(false)
         }
 
+        /** qBittorrent's own binary and Transmission's daemon: either, both or neither can be installed. */
+        fun binary(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "bin/qbittorrent-nox")
+        fun installed(): Boolean = binary().isFile
+        fun transmissionInstalled(): Boolean =
+            File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "bin/transmission-daemon").exists()
+
+        /** True while the download slot runs qBittorrent; for code without a Context (logos, sizes). */
+        fun activeSlot(): Boolean =
+            MediaServiceManager.getInstance()?.getService("transmission")?.manifest?.displayName == "qBittorrent"
+
+        /**
+         * Writes the Web UI login into qBittorrent.conf. qBittorrent reads it from the [Preferences] group as
+         * `WebUI\Username` etc. (a [WebUI] group is ignored, which is why 5.0.34 could not sign in).
+         */
         fun configure(ctx: Context, dir: File) {
             cookie = null
             dir.mkdirs()
@@ -49,32 +64,60 @@ internal class QBit(private val ctx: Context) {
             val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")
                 .generateSecret(PBEKeySpec(password(ctx).toCharArray(), salt, 100000, 512)).encoded
             fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            val settings = mapOf(
-                "Address" to "127.0.0.1", "Port" to "9092", "LocalHostAuth" to "true",
-                "Username" to JSONObject.quote(user(ctx)),
-                "Password_PBKDF2" to "\"@ByteArray(${b64(salt)}:${b64(key)})\""
-            )
-            // Preserve the daemon's other preferences and resume database across restarts.
-            var web = false
-            var found = false
-            val lines = mutableListOf<String>()
-            for (line in if (config.exists()) config.readLines() else emptyList()) {
-                if (line.startsWith("[")) web = line.trim() == "[WebUI]"
-                if (web && line.substringBefore('=') in settings) continue
-                lines.add(line)
-                if (line.trim() == "[WebUI]") {
-                    found = true
-                    settings.forEach { (k, v) -> lines.add("$k=$v") }
-                }
+            val text = if (config.exists()) config.readText() else ""
+            File(dir, "qBittorrent.conf.new").apply {
+                writeText(conf(text, user(ctx), "@ByteArray(${b64(salt)}:${b64(key)})"))
+                check(renameTo(config))
             }
-            if (!found) {
-                lines.add("[WebUI]")
-                settings.forEach { (k, v) -> lines.add("$k=$v") }
-            }
-            val temp = File(dir, "qBittorrent.conf.new")
-            temp.writeText(lines.joinToString("\n", postfix = "\n"))
-            check(temp.renameTo(config))
         }
+
+        /** The config text with the login, port and address set; every other line is kept. */
+        internal fun conf(old: String, user: String, hash: String): String {
+            val web = linkedMapOf(
+                "WebUI\\Enabled" to "true", "WebUI\\Address" to "*", "WebUI\\Port" to "9092",
+                "WebUI\\LocalHostAuth" to "true",
+                "WebUI\\Username" to "\"" + user.replace("\\", "\\\\").replace("\"", "\\\"") + "\"", "WebUI\\Password_PBKDF2" to "\"$hash\"",
+            )
+            val legal = mapOf("Accepted" to "true")
+            val out = mutableListOf<String>()
+            var group = ""
+            val seen = HashSet<String>()
+            fun flush() {
+                val want = when (group) { "[Preferences]" -> web; "[LegalNotice]" -> legal; else -> return }
+                if (seen.add(group)) want.forEach { (k, v) -> out.add("$k=$v") }
+            }
+            for (line in old.lines()) {
+                val t = line.trim()
+                if (t.startsWith("[")) {
+                    flush()
+                    group = t
+                    // The ignored [WebUI] group written by 5.0.34 is dropped.
+                    if (t == "[WebUI]") continue
+                    out.add(line)
+                    continue
+                }
+                if (group == "[WebUI]") continue
+                val k = t.substringBefore('=')
+                if (group == "[Preferences]" && k in web) continue
+                if (group == "[LegalNotice]" && k in legal) continue
+                out.add(line)
+            }
+            flush()
+            for (g in listOf("[LegalNotice]", "[Preferences]")) if (g !in seen) {
+                if (out.isNotEmpty() && out.last().isNotBlank()) out.add("")
+                out.add(g)
+                group = g
+                flush()
+            }
+            while (out.isNotEmpty() && out.last().isBlank()) out.removeAt(out.size - 1)
+            return out.joinToString("\n", postfix = "\n")
+        }
+
+        /** Signs in with the configured account; returns the session cookie (name=value) or null. */
+        fun sessionCookie(ctx: Context): String? = runCatching {
+            QBit(ctx).get("app/version")
+            cookie
+        }.getOrNull()
 
         // IDs are never reused while the app is alive, even if two hashes have the same prefix.
         private val ids = mutableMapOf<String, Int>()

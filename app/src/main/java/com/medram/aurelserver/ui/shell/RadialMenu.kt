@@ -75,7 +75,7 @@ class RadialMenu(private val act: Activity, private val host: Host) {
                 Item(6, R.drawable.logo_sonarr, "Sonarr", true, "sonarr"),
                 Item(TAB_RADARR, R.drawable.logo_radarr, "Radarr", true, "radarr"),
                 Item(TAB_PROWLARR, R.drawable.logo_prowlarr, "Prowlarr", true, "prowlarr"),
-                Item(TAB_TRANSMISSION, R.drawable.logo_transmission, com.medram.aurelserver.services.QBit.name(act), true, "transmission"),
+                Item(TAB_TRANSMISSION, com.medram.aurelserver.ui.ServiceLooks.iconRes("transmission"), com.medram.aurelserver.services.QBit.name(act), true, "transmission"),
             )
             inner = listOf(
                 Item(1, R.drawable.ic_services, "Media", false, null),

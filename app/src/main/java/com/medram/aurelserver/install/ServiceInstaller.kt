@@ -97,40 +97,9 @@ object ServiceInstaller {
         val id = svc.id.lowercase(Locale.ROOT)
         val msm = MediaServiceManager.getInstance(context)
 
-        if (id == "transmission" && com.medram.aurelserver.services.QBit.enabled(context)) {
-            val target = File(svc.manifest.executableOrDllPath)
-            target.parentFile?.mkdirs()
-            val temp = File.createTempFile("qbit-", ".part", target.parentFile)
-            try {
-                val step = "Downloading qBittorrent..."
-                progress?.setMessage(step)
-                Downloader.download(com.medram.aurelserver.services.QBit.URL_BINARY, temp, object : Downloader.Callback {
-                    override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
-                        progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
-                    }
-                    override fun isCancelled() = progress?.isCancelled == true
-                })
-                checkCancel(progress)
-                ServiceChecksums.verify(temp, "49e6c3b60b5a6235c1d149d9a56ce0a0c2e34f9a6603cfa60b5ac71eb2cc3ad2")
-                executable(temp)
-                Os.rename(temp.absolutePath, target.absolutePath)
-            } finally {
-                temp.delete()
-            }
-            svc.reconcileInstalledState()
-            msm.autoWireStack(null)
-            return
-        }
         if (id == "transmission") {
-            for (dep in TRANSMISSION_DEPS) {
-                checkCancel(progress)
-                TermuxPackages.install(context, dep, prefix, progress, "Installing Transmission ($dep)...")
-            }
-            executable(File(prefix, "bin/transmission-daemon"))
-            checkCancel(progress)
-            TermuxPackages.ensureOpenSslFor(context, File(prefix, "bin/transmission-daemon"), prefix, progress)
-            msm.ensureServiceConfigSanitized("transmission")
-            msm.autoWireStack(null)
+            // The download slot installs the client it is set to; the other one is installed with installClient.
+            installClient(context, com.medram.aurelserver.services.QBit.enabled(context), progress)
             svc.reconcileInstalledState()
             return
         }
@@ -251,6 +220,74 @@ object ServiceInstaller {
             File(context.cacheDir, "$id.zip").delete()
             Files.deleteRecursively(File(File(TermuxConstants.TERMUX_HOME_DIR, "services"), id))
         }
+    }
+
+    /**
+     * Installs one download client, qBittorrent ([qbit]) or Transmission, whichever the download slot is set to.
+     * Both can be installed side by side; only the selected one runs and is enabled in Radarr / Sonarr.
+     */
+    @JvmStatic
+    @Throws(Exception::class)
+    fun installClient(context: Context, qbit: Boolean, progress: InstallProgress?) {
+        checkCancel(progress)
+        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
+        val msm = MediaServiceManager.getInstance(context)
+        if (qbit) {
+            val target = com.medram.aurelserver.services.QBit.binary()
+            target.parentFile?.mkdirs()
+            val temp = File.createTempFile("qbit-", ".part", target.parentFile)
+            try {
+                val step = I18n.tr("Downloading qBittorrent...")
+                progress?.setMessage(step)
+                Downloader.download(com.medram.aurelserver.services.QBit.URL_BINARY, temp, object : Downloader.Callback {
+                    override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
+                        progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
+                    }
+                    override fun isCancelled() = progress?.isCancelled == true
+                })
+                checkCancel(progress)
+                ServiceChecksums.verify(temp, com.medram.aurelserver.services.QBit.SHA256)
+                executable(temp)
+                Os.rename(temp.absolutePath, target.absolutePath)
+            } finally {
+                temp.delete()
+            }
+        } else {
+            for (dep in TRANSMISSION_DEPS) {
+                checkCancel(progress)
+                TermuxPackages.install(context, dep, prefix, progress, "Installing Transmission ($dep)...")
+            }
+            executable(File(prefix, "bin/transmission-daemon"))
+            checkCancel(progress)
+            TermuxPackages.ensureOpenSslFor(context, File(prefix, "bin/transmission-daemon"), prefix, progress)
+            if (!com.medram.aurelserver.services.QBit.enabled(context)) msm.ensureServiceConfigSanitized("transmission")
+        }
+        msm.getService("transmission")?.reconcileInstalledState()
+        msm.autoWireStack(null)
+    }
+
+    /** Installs the download client that is not selected now, behind a progress dialog. */
+    @JvmStatic
+    fun installClientWithDialog(act: Activity, qbit: Boolean, onChanged: Runnable) {
+        val name = if (qbit) "qBittorrent" else "Transmission"
+        val progress = TaskProgressDialog.show(act, I18n.tr("Installing") + " " + name, "Preparing runtime environment...", true)
+        Thread {
+            val error = try {
+                installClient(act, qbit, progress)
+                null
+            } catch (t: Throwable) {
+                if (progress.isCancelled || t is InterruptedException) "" else (t.message ?: t.javaClass.simpleName)
+            }
+            act.runOnUiThread {
+                progress.dismiss()
+                onChanged.run()
+                when (error) {
+                    null -> toast(act, "$name installed successfully!")
+                    "" -> toast(act, "Installation cancelled.", false)
+                    else -> toast(act, "Installation failed: $error")
+                }
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------------ with a progress dialog
