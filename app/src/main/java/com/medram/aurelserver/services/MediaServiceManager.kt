@@ -259,7 +259,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         }
     }
 
-    /** Stops every companion service and purges their binary and configuration folders to reclaim space. */
+    /**
+     * Stops every companion service and removes their programs to reclaim space. Settings, databases and API keys
+     * stay, so installing the services again (Media Stack turned back on) brings everything back as it was.
+     */
     @Synchronized
     fun uninstallAllCompanionServices() {
         stopAllServices()
@@ -276,14 +279,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     }
                 }
             }
-            val configDir = File(home, ".config")
-            if (configDir.exists()) {
-                val canonicalConfig = configDir.canonicalPath
-                for (c in arrayOf("radarr", "sonarr", "prowlarr", "transmission-daemon", "Radarr", "Sonarr", "Prowlarr")) {
-                    val cf = File(configDir, c)
-                    if (cf.exists() && cf.canonicalPath.startsWith(canonicalConfig + File.separator)) deleteRecursive(cf)
-                }
-            }
+            // The download clients are single files in prefix/bin (Transmission, qBittorrent); their data stays.
+            val bin = File(TermuxConstants.TERMUX_PREFIX_DIR, "bin")
+            for (name in arrayOf("transmission-daemon", "qbittorrent-nox")) File(bin, name).delete()
             for (s in allServices) {
                 if (!"jellyfin".equals(s.id, ignoreCase = true)) s.reconcileInstalledState()
             }
