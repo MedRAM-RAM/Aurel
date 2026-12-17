@@ -13,7 +13,7 @@ npx wrangler deploy
 Then add the custom domain `aurel-stats.medram.win` (Workers → jellyarr-stats → Settings → Domains), or change
 `ENDPOINT` in `AppStats.java` to the `*.workers.dev` address.
 
-Dashboard: `https://aurel-stats.medram.win/dashboard?key=<ADMIN_KEY>` (JSON at `/stats?key=...`).
+This copy is older; the live worker is in MedRAM-RAM/Aurel-Dashboard (`stats-worker`). The admin key is sent in a header (`curl -H "Authorization: Bearer $ADMIN_KEY" https://aurel-stats.medram.win/stats`), never in the address.
 
 ## Detailed statistics (4.72.0)
 The app also sends brand, model code, marketing name, Android release and patch level, CPU cores, RAM, storage size and free space,

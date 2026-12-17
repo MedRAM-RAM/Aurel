@@ -54,8 +54,8 @@ From `gradle-build-performance` (December 2026), in `gradle.properties`:
 
 Checked locally with Android SDK 36: `./gradlew clean :app:testDebugUnitTest` passes (137 tests, 0 failures).
 Not enabled yet: the configuration cache. `--configuration-cache` worked for `:app:testDebugUnitTest`
-here, but the APK path (`downloadBootstraps`, NDK build, assembleDebug) was not tried (no NDK in this check). Try
-`./gradlew --configuration-cache downloadBootstraps assembleDebug` in CI before adding `org.gradle.configuration-cache=true`.
+here, but the APK path (NDK build, assembleDebug) was not tried (no NDK in this check). Try
+`./gradlew --configuration-cache assembleDebug` in CI before adding `org.gradle.configuration-cache=true`.
 
 ## Drift check
 

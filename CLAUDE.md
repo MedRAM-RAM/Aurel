@@ -18,12 +18,22 @@ The owner wants every app build published as a GitHub **release**, not left as a
   (shown in the app's update dialog and used as the GitHub release text) with `What's new in <version>` and only
   what changed since the previous build. Write release notes in English only. Never keep the notes of earlier versions in it.
 - App release notes and in-app update messages must describe app user-facing changes only. Never include website, dashboard, deployment, or administrative changes.
+- **Update the README on every release:** the "Latest release" line near the top of `README.md` must name the new version
+  and say what is new in one sentence, and the README must always point to the addons repo by its real name
+  (`MedRAM-RAM/aurel-addons`).
 - **While an update is downloading, show that it is in progress** ("جاري التنزيل" / "downloading") in the update bar.
 
 ## Always publish the site too
 - At the end of every task, also publish the website (repo MedRAM-RAM/MedRAM-RAM.github.io): edit it directly on
   `main` (or merge any site branch into `main`), point `FALLBACK_RELEASE` in `src/i18n.js` and the version in
   `index.html` at the new app release, push, and check the "Deploy site to GitHub Pages" run succeeded.
+
+## Security and CI rules
+- Third-party GitHub Actions are pinned to a commit SHA with the tag as a comment (Dependabot keeps them current); never use `@v4`-style tags.
+- Radarr / Sonarr / Prowlarr downloads are checked against the SHA-256 from Servarr's update API (`install/ServiceChecksums`).
+- The addon list can be signed (`services/AddonSignature`, keys in `assets/addons_public_keys.txt`, tooling in `tools/addons-signing/`); do not turn enforcement on before a signed `addons.json` release exists.
+- Lint fails the build once `app/lint-baseline.xml` exists; coverage is opt-in (`-Pcoverage`); device tests are in `docs/DEVICE_TESTS.md`.
+- The stats dashboard takes its admin key only in a header or the sign-in cookie, never in a URL.
 
 ## Working here
 - The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Classes, files and the repo are now named Aurel (5.0.5). Kept on purpose: the site domain `jellyarr.medram.win` and the `com.jellyarr.addons` API (shared with the

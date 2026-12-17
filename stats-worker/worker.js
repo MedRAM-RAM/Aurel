@@ -41,7 +41,9 @@ export default {
       }));
       return new Response(JSON.stringify({ messages }), { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' } });
     }
-    const authed = !!env.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY;
+    // the admin key goes in a header, never in the address (addresses are logged and kept in browser history)
+    const sent = (/^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') || '') || [])[1] || req.headers.get('x-admin-key') || '';
+    const authed = !!env.ADMIN_KEY && !!sent && sent.trim() === env.ADMIN_KEY;
     if (url.pathname === '/msg' && req.method === 'POST') {
       if (!authed) return j({ ok: false, error: 'forbidden' }, 403);
       let b; try { b = await req.json(); } catch { return j({ ok: false, error: 'json' }, 400); }

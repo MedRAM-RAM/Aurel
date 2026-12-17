@@ -16,7 +16,7 @@
 
 ---
 
-**5.0.11 Stable** · The dashboard uses smaller download and upload readings on the same background as the CPU stats.
+**Latest release: [5.0.32](https://github.com/MedRAM-RAM/Aurel/releases)** · Settings › Addons & Subtitles: pick Jellyfin's language, the audio and subtitle languages, get up to 5 automatic subtitles per language (best timed first) and a built-in Skip intro button.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
@@ -102,8 +102,8 @@ All services listen on the phone and on your local network only.
 - **Arabic, Bengali, Simplified Chinese, English, French, German, Hindi, Indonesian, Japanese, Portuguese, Russian and Spanish** with offline dictionaries. **Home screen widgets** and a quick-settings tile.
 
 ### Streaming and subtitles
-- **Stremio addon.** Installed from Settings › **Addons** (it is downloaded from
-  [jellyarr-addons](https://github.com/MedRAM-RAM/jellyarr-addons) and kept up to date). Add its URL to Stremio, or to
+- **Stremio addon.** Installed from Settings › **Addons & Subtitles** (it is downloaded from
+  [aurel-addons](https://github.com/MedRAM-RAM/aurel-addons) and kept up to date). Add its URL to Stremio, or to
   any app that takes Stremio addons (OPEN IN NUVIO hands the address to Nuvio), and you get your Jellyfin library with
   direct play, plus subtitles from Jellyfin, SubDL, Wyzie, SubSource, OpenSubtitles.com (your own keys), OpenSubtitles V3
   and any other Stremio subtitle addon (shown in turn so no source fills the list), in the languages you pick, with the
@@ -116,10 +116,14 @@ All services listen on the phone and on your local network only.
   players) says the source, the fit percentage and what was done. Jellyfin's key never appears in a URL.
   It works on your home network: the device that plays must be on the same Wi-Fi as the phone. No tunnel, account or
   domain is needed.
+- **Languages and automatic subtitles.** Settings › Addons & Subtitles holds Jellyfin's metadata, audio and subtitle
+  languages (chosen from full language names, applied to the server, the libraries and every user), downloads up to 5
+  subtitles per language for each new title as soon as it reaches the library (best timing first, saved beside the
+  video), and installs Intro Skipper for a Skip intro button. You never need Jellyfin's web settings for this.
 - **Subtitles inside Jellyfin.** A small Jellyfin plugin, *Jellyarr Subtitles* (`jellyfin-plugin/`, built in CI; its
   structure follows [subbuzz](https://github.com/josdion/subbuzz) by josdion, GPLv3), adds an Aurel Server source to Jellyfin's own
   *Search for subtitles*. It asks the app on the same phone, so Jellyfin gets the same sources, ranking and sync as the
-  Stremio addon. The app installs and updates it by itself and manages it from Settings › Addons.
+  Stremio addon. The app installs and updates it by itself and manages it from Settings › Addons & Subtitles.
 
 ## Download quality
 
@@ -180,7 +184,7 @@ You are responsible for what you download; check the laws that apply to you.
 4. Create the unified account when asked, then tap **START SERVER**.
 5. Install the companion services from Settings › **Companion services** and tap **FULL SYNC**.
 6. Optional: add indexers in Settings › **Indexers**, set Media › **Download quality** (see *Download quality* above),
-   and open Settings › **Addons** for the Stremio addon and the Jellyfin subtitles plugin.
+   and open Settings › **Addons & Subtitles** for the languages, automatic subtitles, skip intro, the Stremio addon and the Jellyfin subtitles plugin.
 
 Jellyfin is then available at `http://<phone-ip>:8096` from any device on your network.
 

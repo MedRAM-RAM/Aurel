@@ -1,0 +1,2 @@
+# Public keys (base64 X.509, one per line) whose signature of addons.json the app accepts.
+# While this file has no key, addons are checked by their SHA-256 only. See tools/addons-signing/README.md.

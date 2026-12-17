@@ -112,7 +112,12 @@ object ServiceInstaller {
         }
 
         // Servarr applications (.NET ARM64): Radarr, Sonarr, Prowlarr
-        val url = downloadUrl(id) ?: return
+        if (downloadUrl(id) == null) return
+        checkCancel(progress)
+        // the address and SHA-256 of the newest build come from the project's release service; a file that does
+        // not match is deleted and never unpacked
+        progress?.setMessage(I18n.tr("Checking the newest " + svc.displayName + " release..."))
+        val release = ServiceChecksums.resolve(id)
         checkCancel(progress)
         val step = "Downloading " + svc.displayName + "..."
         progress?.setMessage(I18n.tr(step))
@@ -123,20 +128,14 @@ object ServiceInstaller {
             }
             override fun isCancelled() = progress?.isCancelled == true
         }
-        try {
-            Downloader.download(url, tar, cb)
-        } catch (e: Exception) {
-            if (progress?.isCancelled == true) throw e
-            val fallback = gitHubFallbackUrl(id)
-            if (fallback.isNullOrEmpty() || fallback == url) throw e
-            Log.i(TAG, "Direct download failed for $id, trying GitHub: $fallback")
-            progress?.setMessage(I18n.tr("Resolving direct asset stream for " + svc.displayName + "..."))
-            Downloader.download(fallback, tar, cb)
-        }
+        Downloader.download(release.url, tar, cb)
         if (progress?.isCancelled == true) {
             tar.delete()
             throw InterruptedException("Installation cancelled")
         }
+        progress?.setMessage(I18n.tr("Verifying " + svc.displayName + "..."))
+        ServiceChecksums.verify(tar, release.sha256)
+        Log.i(TAG, "${svc.id} ${release.version}: checksum verified")
 
         progress?.setStep("Extracting " + svc.displayName + " binaries...", "")
         val targetDir = File(servicesDir, id)
