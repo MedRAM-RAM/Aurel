@@ -269,8 +269,9 @@ object ServiceInstaller {
     /** Installs the download client that is not selected now, behind a progress dialog. */
     @JvmStatic
     fun installClientWithDialog(act: Activity, qbit: Boolean, onChanged: Runnable) {
+        if (busy(act)) return
         val name = if (qbit) "qBittorrent" else "Transmission"
-        val progress = TaskProgressDialog.show(act, I18n.tr("Installing") + " " + name, "Preparing runtime environment...", true)
+        val progress = TaskProgressDialog.show(act, I18n.tr("Installing") + " " + name, "Preparing runtime environment...", true, hideable = true)
         Thread {
             val error = try {
                 installClient(act, qbit, progress)
@@ -295,11 +296,20 @@ object ServiceInstaller {
     private fun toast(act: Activity, text: String, long: Boolean = true) =
         Toast.makeText(act, I18n.tr(text), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 
+    /** One install at a time: a second request waits for the one that is running (shown in the top bar). */
+    private fun busy(act: Activity): Boolean {
+        if (!InstallTracker.active) return false
+        toast(act, "Another install is running. Wait for it to finish; it shows at the top.")
+        return true
+    }
+
     /** Installs one service behind a progress dialog; [onChanged] runs on the UI thread afterwards. */
     @JvmStatic
     fun installWithDialog(act: Activity, svc: ManagedService, onChanged: Runnable) {
+        if (busy(act)) return
         val progress = TaskProgressDialog.show(
             act, "INSTALLING " + svc.displayName.uppercase(Locale.ROOT), "Preparing runtime environment...", true,
+            hideable = true,
         )
         Thread {
             try {
@@ -328,8 +338,8 @@ object ServiceInstaller {
     /** Installs several services one after the other behind one progress dialog. */
     @JvmStatic
     fun installAllWithDialog(act: Activity, services: List<ManagedService>, onChanged: Runnable) {
-        if (services.isEmpty()) return
-        val progress = TaskProgressDialog.show(act, "INSTALLING SERVICES", "Preparing batch setup...", true)
+        if (services.isEmpty() || busy(act)) return
+        val progress = TaskProgressDialog.show(act, "INSTALLING SERVICES", "Preparing batch setup...", true, hideable = true)
         Thread {
             var ok = 0
             var cancelled = false
@@ -362,6 +372,62 @@ object ServiceInstaller {
                 if (cancelled) toast(act, "Installation cancelled ($ok installed).")
                 else if (failures.isNotEmpty()) toast(act, "Installed $ok. Failed: " + failures.joinToString("; "))
                 else toast(act, "Batch installation complete ($ok installed)!")
+            }
+        }.start()
+    }
+
+    /**
+     * Puts back what turning the Media Stack off removed. [ids] are radarr, sonarr, prowlarr and the download
+     * clients as [CLIENT_TRANSMISSION] / [CLIENT_QBITTORRENT]. Each one that installs is taken off [pending] (the
+     * saved list), so a cancelled or failed run can be finished later. The card can be hidden.
+     */
+    const val CLIENT_TRANSMISSION = "client-transmission"
+    const val CLIENT_QBITTORRENT = "client-qbittorrent"
+
+    @JvmStatic
+    fun restoreWithDialog(act: Activity, ids: List<String>, pending: MutableSet<String>, onStep: Runnable, onChanged: Runnable) {
+        if (ids.isEmpty() || busy(act)) return
+        val progress = TaskProgressDialog.show(act, I18n.tr("RESTORING SERVICES"), "Preparing...", true, hideable = true)
+        Thread {
+            val mgr = MediaServiceManager.getInstance(act)
+            var ok = 0
+            var cancelled = false
+            val failures = ArrayList<String>()
+            for ((i, id) in ids.withIndex()) {
+                if (progress.isCancelled) { cancelled = true; break }
+                val name = when (id) {
+                    CLIENT_TRANSMISSION -> "Transmission"
+                    CLIENT_QBITTORRENT -> "qBittorrent"
+                    else -> mgr.getService(id)?.displayName ?: id
+                }
+                progress.setTitle(I18n.tr("RESTORING (" + (i + 1) + "/" + ids.size + ") " + name.uppercase(Locale.ROOT)))
+                progress.setProgress(0)
+                try {
+                    when (id) {
+                        CLIENT_TRANSMISSION -> installClient(act, false, progress)
+                        CLIENT_QBITTORRENT -> installClient(act, true, progress)
+                        else -> mgr.getService(id)?.let { install(act, it, progress) }
+                    }
+                    ok++
+                    pending.remove(id)
+                    onStep.run()
+                } catch (ie: InterruptedException) {
+                    cancelled = true
+                    break
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Restore failed for $id", t)
+                    failures.add(name + ": " + (t.message ?: t.javaClass.simpleName))
+                    if (id != CLIENT_TRANSMISSION && id != CLIENT_QBITTORRENT) cleanupPartial(act, id)
+                }
+            }
+            act.runOnUiThread {
+                progress.dismiss()
+                mgr.allServices.forEach { it.reconcileInstalledState() }
+                runCatching { mgr.reconcileDownloader() }
+                onChanged.run()
+                if (cancelled) toast(act, "Restore cancelled ($ok restored). Install the rest from Companion services.")
+                else if (failures.isNotEmpty()) toast(act, "Restored $ok. Failed: " + failures.joinToString("; "))
+                else toast(act, "Services restored ($ok)!")
             }
         }.start()
     }

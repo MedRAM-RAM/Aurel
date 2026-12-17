@@ -18,6 +18,7 @@ import android.widget.TextView
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.UiKit
+import com.medram.aurelserver.install.InstallTracker
 import com.medram.aurelserver.UpdateManager
 import com.medram.aurelserver.UpdateManager.State
 import com.medram.aurelserver.UpdateNotifier
@@ -57,6 +58,11 @@ class UpdateUi(private val act: Activity, private val host: Host) {
     private var bannerInstall: Button? = null
     private var bannerCancel: Button? = null
     private var bannerLastPct = -1
+    private var updateRow: View? = null
+    private var svcRow: View? = null
+    private var svcText: TextView? = null
+    private var svcProgress: ProgressBar? = null
+    private val trackerListener = Runnable { refreshBanner() }
 
     val isBannerShown: Boolean get() = banner?.visibility == View.VISIBLE
 
@@ -69,6 +75,7 @@ class UpdateUi(private val act: Activity, private val host: Host) {
             gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(16), dp(6), dp(8), dp(6))
         }
+        updateRow = row
         bannerText = UiKit.text(act, "", 12.5f, AppTheme.text(), Typeface.create("sans-serif-medium", Typeface.NORMAL))
             .also { row.addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
 
@@ -105,8 +112,44 @@ class UpdateUi(private val act: Activity, private val host: Host) {
             max = 100
             visibility = View.GONE
         }.also { bar.addView(it, LinearLayout.LayoutParams(-1, dp(3))) }
+        // A service install that goes on in the background (the card was hidden): same place, own row.
+        val sRow = UiKit.row(act).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(16), dp(6), dp(8), dp(6))
+            visibility = View.GONE
+        }
+        svcText = UiKit.text(act, "", 12.5f, AppTheme.text(), Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            .also { sRow.addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+        sRow.addView(Widgets.button(act, I18n.tr("Cancel"), AppTheme.card(), AppTheme.text()).apply {
+            textSize = 11f
+            setOnClickListener { InstallTracker.cancel() }
+        }, LinearLayout.LayoutParams(-2, dp(34)))
+        svcRow = sRow
+        bar.addView(sRow)
+        svcProgress = ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+        }.also { bar.addView(it, LinearLayout.LayoutParams(-1, dp(3))) }
+        InstallTracker.addListener(trackerListener)
         banner = bar
         return bar
+    }
+
+    /** Draws the install row; true when it is showing. */
+    private fun drawInstallRow(): Boolean {
+        val snap = InstallTracker.current
+        val row = svcRow ?: return false
+        if (snap == null) {
+            row.visibility = View.GONE
+            svcProgress?.visibility = View.GONE
+            return false
+        }
+        row.visibility = View.VISIBLE
+        svcProgress?.visibility = View.VISIBLE
+        svcProgress?.progress = snap.percent
+        val title = snap.title.lowercase().replaceFirstChar { it.uppercase() }
+        svcText?.text = title + (if (snap.percent > 0) " — " + snap.percent + "%" else "")
+        return true
     }
 
     /**
@@ -125,11 +168,15 @@ class UpdateUi(private val act: Activity, private val host: Host) {
         val progress = bannerProgress ?: return
         val install = bannerInstall ?: return
         val pinned = mgr.bannerCode
+        val installing = drawInstallRow()
         if (mgr.isUpdatesStopped || pinned <= 0 || pinned <= mgr.getCurrentVersionCode(act)) {
             bannerLastPct = -1
-            bar.visibility = View.GONE
+            updateRow?.visibility = View.GONE
+            bannerProgress?.visibility = View.GONE
+            bar.visibility = if (installing) View.VISIBLE else View.GONE
             return
         }
+        updateRow?.visibility = View.VISIBLE
         val st = mgr.currentState
         val verifying = st == State.VERIFYING
         // the running download is the truth, whatever state a parallel update check left behind
@@ -143,17 +190,19 @@ class UpdateUi(private val act: Activity, private val host: Host) {
         bannerCancel?.visibility = if (downloading) View.VISIBLE else View.GONE
         progress.visibility = if (downloading) View.VISIBLE else View.GONE
         install.visibility = if (!downloading && !verifying && ready) View.VISIBLE else View.GONE
+        install.alpha = if (installing) 0.4f else 1f
         when {
             downloading -> {
                 val total = mgr.totalApkSize
                 val pct = if (total > 0) minOf(100L, mgr.downloadedBytes * 100 / total).toInt() else 0
-                if (pct == bannerLastPct && bar.visibility == View.VISIBLE) return
+                if (pct == bannerLastPct && bar.visibility == View.VISIBLE && !installing) return
                 bannerLastPct = pct
                 text.text = I18n.tr("Downloading update") + v + " — " + pct + "%"
                 progress.progress = pct
             }
             verifying -> text.text = I18n.tr("Verifying update") + v + "..."
-            ready -> text.text = I18n.tr("Update") + v + " " + I18n.tr("ready to install") + " — 100%"
+            ready -> text.text = I18n.tr("Update") + v + " " + I18n.tr("ready to install") + " — 100%" +
+                (if (installing) " · " + I18n.tr("waits for the service install") else "")
             else -> text.text = I18n.tr("Update") + v + " " +
                 I18n.tr(if (mgr.getPartialBytes(act) > 0) "download paused" else "available")
         }
@@ -307,7 +356,10 @@ class UpdateUi(private val act: Activity, private val host: Host) {
         }, "fishbowl-update-intent").start()
     }
 
-    fun dispose() = handler.removeCallbacksAndMessages(null)
+    fun dispose() {
+        handler.removeCallbacksAndMessages(null)
+        InstallTracker.removeListener(trackerListener)
+    }
 
     val listener: UpdateManager.UpdateListener = object : UpdateManager.UpdateListener {
         override fun onUpdateStateChanged(state: State) {

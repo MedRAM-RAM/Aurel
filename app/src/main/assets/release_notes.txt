@@ -1,7 +1,6 @@
-What's new in 5.0.35
+What's new in 5.0.36
 
-• qBittorrent now signs in by itself: the full sync, Radarr, Sonarr and its web page use your account directly, with no login screen.
-• First-time setup offers qBittorrent next to Transmission. Pick one or both; picking either also picks Radarr, Sonarr and Prowlarr, like Transmission.
-• Both download clients can be installed side by side. Companion services shows the other client with Install or Use.
-• Switching between Transmission and qBittorrent changes the name and logo everywhere: Home, the menu, Downloads, widgets and settings.
-• qBittorrent has its own logo, and its web page can be opened from other devices on your home network with your account.
+• Settings > General & Startup: the download client is now a clear choice between Transmission and qBittorrent, with each one's install state shown.
+• Turning the Media Stack off now lists the services it will remove and asks you to confirm. Your settings, libraries and downloads stay, and turning it on again installs the removed services again.
+• Installing services no longer blocks the app: hide the progress card and keep using Aurel while it installs. Progress shows at the top, next to the update bar, with a Cancel button.
+• An app update cannot be installed while a service is still installing, so the two never interrupt each other.

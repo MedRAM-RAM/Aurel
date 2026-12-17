@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.35 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent joins first-time setup next to Transmission (install one or both), signs in by itself and has its own logo everywhere.
+**Latest release: [5.0.36 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · A clear Transmission / qBittorrent choice, a confirmation before the Media Stack is turned off, and service installs that keep running in the background.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

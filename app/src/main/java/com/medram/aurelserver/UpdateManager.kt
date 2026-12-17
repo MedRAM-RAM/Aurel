@@ -669,6 +669,12 @@ class UpdateManager private constructor(context: Context) {
     }
 
     fun installUpdate(activity: Activity) {
+        // Installing the app restarts it and would cut a service download in half: wait for it.
+        if (com.medram.aurelserver.install.InstallTracker.active) {
+            android.widget.Toast.makeText(activity,
+                I18n.tr("A service is still installing. Install the update when it finishes."), android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val apk = downloadedApkFile
         if (apk == null || !apk.exists()) {
             notifyStateChanged(State.DOWNLOAD_FAILED)
