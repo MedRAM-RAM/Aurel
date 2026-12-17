@@ -415,16 +415,17 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             if (qbit && Build.VERSION.SDK_INT < 26) return false
             if (service.state.isTransitioning || service.isRunning || service.id in pendingStops ||
                 activeProcesses[service.id]?.isAlive == true) return false
-            appContext.getSharedPreferences("fishbowl", 0).edit().putBoolean("qbit", qbit).apply()
+            appContext.getSharedPreferences("fishbowl", 0).edit().putBoolean("qbit", qbit)
+                .putBoolean("switch_radarr", true).putBoolean("switch_sonarr", true).apply()
             service.manifest = downloadManifest(qbit)
-            Thread {
+            serviceExecutor.execute {
                 for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
                     if (isPortOccupied(port)) getServiceApiKey(id)?.let {
                         ArrApi.ensureTransmissionClient(appContext, port, it, id, null)
                         ArrApi.repairIndexerDownloadClients(port, it, null)
                     }
                 }
-            }.start()
+            }
             service.reconcileInstalledState()
             notifyListeners(service.id, service.state)
             return true
@@ -957,6 +958,20 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         ms.appendLog("Service is running and fully operational.")
                         callback?.onResult(ServiceLifecycleResult.Success(id, ms.displayName + " running and operational"))
 
+                        // The Arr APIs validate the selected client on enable. Retry a pending
+                        // switch when either endpoint comes online, even without periodic sync.
+                        if (id in listOf("transmission", "radarr", "sonarr")) {
+                            val prefs = appContext.getSharedPreferences("fishbowl", 0)
+                            for ((arrPort, arr) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+                                if ((id == "transmission" || id == arr) && prefs.getBoolean("switch_$arr", false)
+                                    && isPortOccupied(arrPort) && isPortOccupied(QBit.port(appContext))) {
+                                    getServiceApiKey(arr)?.let { key ->
+                                        ArrApi.ensureTransmissionClient(appContext, arrPort, key, arr, null)
+                                        ArrApi.repairIndexerDownloadClients(arrPort, key, null)
+                                    }
+                                }
+                            }
+                        }
                         // Wire the service into the stack in the background
                         try {
                             scheduleAutoWireDebounced(2500)

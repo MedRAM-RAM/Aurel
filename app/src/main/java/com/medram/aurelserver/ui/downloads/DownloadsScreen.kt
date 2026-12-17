@@ -328,7 +328,7 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
                 CircularProgressIndicator()
             }
             s.offline && s.items.isEmpty() -> EmptyCard(
-                tr(com.medram.aurelserver.services.QBit.name(act) + " is not responding"),
+                tr(com.medram.aurelserver.services.QBit.name(androidx.compose.ui.platform.LocalContext.current) + " is not responding"),
                 tr("Start it from the menu, then come back."),
             )
             shown.isEmpty() -> if (s.items.isEmpty()) {
@@ -405,7 +405,7 @@ private fun QueueSheet(sort: DSort, a: DownloadsView.Actions, onLimits: () -> Un
             SheetRow(R.drawable.ic_check_all, tr("Clear finished"), tr("Removes completed and failed downloads from the list. Files stay.")) {
                 a.clearFinished(); onClose()
             }
-            SheetRow(R.drawable.ic_settings, tr("Speed and queue limits"), tr(com.medram.aurelserver.services.QBit.name(act) + " settings")) { onClose(); onLimits() }
+            SheetRow(R.drawable.ic_settings, tr("Speed and queue limits"), tr(com.medram.aurelserver.services.QBit.name(androidx.compose.ui.platform.LocalContext.current) + " settings")) { onClose(); onLimits() }
             SheetRow(R.drawable.ic_sort, tr("Order"), tr(SORT_LABELS.getValue(sort))) { sorting = !sorting }
             if (sorting) {
                 Column(Modifier.padding(start = 58.dp, bottom = 4.dp)) {
