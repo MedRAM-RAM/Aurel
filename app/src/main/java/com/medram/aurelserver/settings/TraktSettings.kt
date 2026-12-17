@@ -600,14 +600,14 @@ class TraktSettings(private val kit: SettingsKit) {
         val addon = AddonManager.get(act).addon(AddonManager.STREMIO)
         if (addon == null) {
             box.addView(kit.caption(I18n.tr(
-                "The Stremio & Nuvio addon is not installed. Install it in Settings > Addons so what you watch there reaches Jellyfin and Trakt.",
+                "The Stremio & Nuvio addon is not installed. Install it in Settings > Addons & Subtitles so what you watch there reaches Jellyfin and Trakt.",
             ), 4, 4))
         } else {
             box.addView(kit.caption(I18n.tr(
                 "Linked with the Stremio & Nuvio addon: a title played there is marked as watched in Jellyfin, which sends it to Trakt at once.",
             ), 4, 4))
             if (addon.getSetting("watched_pct").isNullOrEmpty()) {
-                box.addView(UiKit.caption(act, I18n.tr("Update the Stremio & Nuvio addon (Settings > Addons) to change these.")))
+                box.addView(UiKit.caption(act, I18n.tr("Update the Stremio & Nuvio addon (Settings > Addons & Subtitles) to change these.")))
             } else {
                 box.addView(kit.switchRow("Mark Stremio / Nuvio plays as watched",
                     "Turn off to keep Stremio from changing your watched list.",

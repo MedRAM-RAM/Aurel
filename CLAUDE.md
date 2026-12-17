@@ -32,8 +32,17 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
 - The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
+- Settings > Addons & Subtitles (`settings/AddonsSettings.kt`, top part `settings/SubtitlesSettings.kt`): Jellyfin's
+  metadata / audio / subtitle languages (`services/MediaLanguages`, ISO 639-2/B codes, names sorted by the UI language),
+  automatic subtitles and intro skipping, all kept on the server by `services/JellyfinMediaSetup` (5-minute idempotent
+  pass: server + library metadata language, every user's SubtitleMode "Always" and language choices, Intro Skipper
+  plugin installed from intro-skipper.org with intros only, Jellyfin restarted for it only when nothing plays).
+  `services/AutoSubtitles` asks the addon's `/jellyfin/subtitles` endpoint, keeps up to 5 per language picked by
+  `services/SubtitleTiming` (speech-timing agreement with the video's own text subtitles or between candidates, constant
+  offsets corrected) and writes `<video>.Aurel <n>.<lang>.srt` beside the video. Keep `SubtitleTimingTest` and
+  `JellyfinMediaSetupTest` green.
 - Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/aurel-addons** and are
-  installed, updated and removed from Settings > Addons (`settings/AddonsSettings.kt`). The Stremio addon is a
+  installed, updated and removed from Settings > Addons & Subtitles. The Stremio addon is a
   code addon: a jar with classes.dex that `services/AddonManager` loads with a DexClassLoader and drives through
   `com.jellyarr.addons.api.Addon` / `Host` (the same two files as in the addons repo: change both together). It draws its
   own settings from `Addon.describe()`, so a new setting needs no app release. `services/AddonUpdater` reads the latest
