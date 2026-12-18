@@ -3,6 +3,9 @@ name: Build qBittorrent for Android
 # Builds qbittorrent-nox with the Android NDK (bionic, ARM64) and publishes it as a release the app downloads.
 # Run it by hand: Actions > Build qBittorrent for Android. It is separate from apk.yml (about an hour on a cold cache).
 on:
+  push:
+    branches: [ 'claude/**' ]
+    paths: [ 'tools/qbit-android/**', '.github/workflows/qbit-android.yml' ]
   workflow_dispatch:
     inputs:
       publish:
@@ -39,7 +42,7 @@ jobs:
           bash tools/qbit-android/build.sh
 
       - name: Publish
-        if: ${{ inputs.publish == 'true' }}
+        if: ${{ github.event_name == 'push' || inputs.publish == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
