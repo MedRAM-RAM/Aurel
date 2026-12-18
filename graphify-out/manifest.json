@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/apk.yml": {
-    "mtime": 1797620081.457599,
-    "seen": 1797620553.7153027,
-    "ast_hash": "280f07373f2aad4da30cac20f10ad5ac",
+    "mtime": 1797620937.2657197,
+    "seen": 1797620950.5350316,
+    "ast_hash": "7bd555d2fb7bbe530b1f1064d9548961",
     "semantic_hash": ""
   },
   ".github/workflows/build.yml": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "app/build.gradle": {
-    "mtime": 1797620081.4558017,
-    "seen": 1797620553.7153332,
-    "ast_hash": "9f86ff5e9fd8e9b8f45c334468df9e44",
+    "mtime": 1797620937.2650962,
+    "seen": 1797620950.535251,
+    "ast_hash": "58f7c12e4c9640307d1199c85f35c32b",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_ar.json": {
@@ -3870,9 +3870,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797620546.9542773,
-    "seen": 1797620553.7290134,
-    "ast_hash": "aec349c6e413f764ee7c8ad7faedfa5f",
+    "mtime": 1797620937.2670965,
+    "seen": 1797620950.5492394,
+    "ast_hash": "50e505882b440f561e0c870935459a4b",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -3882,9 +3882,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797620081.4755435,
-    "seen": 1797620553.729016,
-    "ast_hash": "938e17e717422d3667c38c162df519d1",
+    "mtime": 1797620937.266764,
+    "seen": 1797620950.5492542,
+    "ast_hash": "eea450b0e18bdf704ecce6ef8a37f01e",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -3900,9 +3900,9 @@
     "semantic_hash": ""
   },
   "app/src/main/assets/release_notes.txt": {
-    "mtime": 1797620081.4591846,
-    "seen": 1797620553.7290227,
-    "ast_hash": "e0a2247d2df532787fd5e5f95a8e5990",
+    "mtime": 1797620937.2661371,
+    "seen": 1797620950.5493221,
+    "ast_hash": "b304b9be4880cc9d140a2919f2316d90",
     "semantic_hash": ""
   },
   "design-system/jellyarr/MASTER.md": {

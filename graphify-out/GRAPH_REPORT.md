@@ -1,7 +1,7 @@
 # Graph Report - Aurel  (2026-12-18)
 
 ## Corpus Check
-- 703 files · ~1,215,481 words
+- 703 files · ~1,215,534 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 201 file(s) not represented in the graph (top: .xml 114, .csv 38, .upstream 26)
 - WARNING: 201 of 940 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `721b4bcc`
+- Built from commit: `8f61939f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1790,24 +1790,24 @@ Cohesion: 0.09
 Nodes (14): cleanEmptyDirsRecursive(), collectFilesRecursive(), consolidateLegacyExternalFolders(), copyFileWithChannel(), ensureFolders(), hasLegacyMedia(), hasStoragePermission(), initializeOnLaunch() (+6 more)
 
 ## Knowledge Gaps
-- **223 isolated node(s):** `PATH`, `Bare`, `AddSlash`, `Asset`, `Api` (+218 more)
+- **223 isolated node(s):** `Failure`, `Skipped`, `AddSlash`, `Api`, `Asset` (+218 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2783 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **183 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `TerminalEmulator` connect `TerminalEmulator` to `androidx.annotation.Nullable`, `TerminalRenderer.java`, `.withTerminalSized`, `TerminalView.java`, `TerminalColors`, `file`, `OperatingSystemControlTest`, `.setTerminalCursorBlinkerState`, `TerminalSession`, `TerminalBuffer`, `TerminalView`, `TerminalTestCase`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+- **Why does `AurelActivity` connect `AurelActivity` to `AppTheme`, `AurelActivity.kt`, `.text`, `.showDialog`, `MediaTab`, `PasswordResetBanner`, `SettingsTab`, `ServiceState`, `RadialMenu`, `ConnectCard.kt`, `Host`, `JellyfinController`, `HomeTab`, `ManagedService`, `.attachBaseContext`, `ErrorDiagnosis`, `.show`, `Host`, `ServerStatus`, `ConsoleTab`, `Working here`, `.accent`?**
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `AurelActivity` (e.g. with `Working here` and `Submit Code Changes`) actually correct?**
   _`AurelActivity` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `PATH`, `Bare`, `AddSlash` to the rest of the system?**
+- **What connects `Failure`, `Skipped`, `AddSlash` to the rest of the system?**
   _223 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `androidx.annotation.Nullable` be split into smaller, more focused modules?**
   _Cohesion score 0.029389788293897882 - nodes in this community are weakly interconnected._
 - **Why does `Row` connect `PageUi.kt` to `DownloadQualityView.kt`, `MediaLibrariesView`, `1. Lazy layout directives`, `RadialMenu`, `AppTheme`, `UiKit`, `.tr`, `Compose slot API pattern`, `HomeShots.kt`, `DiscoverScreen.kt`, `SetupOverlay.kt`, `HomeDashboard.kt`, `.textMuted`, `StackPresets`, `Jx.kt`, `.Section`, `.text`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
 - **Should `LocalSocketManager` be split into smaller, more focused modules?**
   _Cohesion score 0.037505904581955594 - nodes in this community are weakly interconnected._
-- **Why does `Working here` connect `Working here` to `AppTheme`, `.tr`, `GatewayLinks`, `.text`, `JellyfinMediaSetup`, `QBit`, `SettingsTab`, `HttpHead`, `ServiceTilesTest`, `AurelActivity`, `ArrManualImportTest`, `.Section`, `DiscoverPrefs`, `AurelGateway`, `DownloadQualityView.kt`, `.conf`, `Monitor`, `AurelGatewayTest.kt`, `ParallelDownloaderTest`, `DownloadsScreen.kt`, `.textMuted`, `JellyfinServerService`, `ExternalPlayback`, `.pick`, `.download`, `TraktApi`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `TerminalEmulator` connect `TerminalEmulator` to `androidx.annotation.Nullable`, `TerminalRenderer.java`, `.withTerminalSized`, `TerminalView.java`, `TerminalColors`, `file`, `OperatingSystemControlTest`, `.setTerminalCursorBlinkerState`, `TerminalSession`, `TerminalBuffer`, `TerminalView`, `TerminalTestCase`?**
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._

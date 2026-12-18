@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.2.0](https://github.com/MedRAM-RAM/Aurel/releases)** · Watch links: paste a link into the Jellyfin app and get Aurel's own watch page, with requests and downloads.
+**Latest release: [5.1.01](https://github.com/MedRAM-RAM/Aurel/releases)** · Watch links: paste a link into the Jellyfin app and get Aurel's own watch page, with requests and downloads.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
