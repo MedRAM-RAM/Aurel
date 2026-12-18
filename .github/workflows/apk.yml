@@ -3,6 +3,7 @@ name: Build APK (Aurel Server)
 on:
   push:
     branches: [ 'feature/**', 'ccr-*', 'claude/**' ]
+    paths-ignore: [ 'tools/qbit-android/**', '.github/workflows/qbit-android.yml' ]
   workflow_dispatch:
     inputs:
       channel:
