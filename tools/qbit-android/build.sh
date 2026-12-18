@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Builds qbittorrent-nox for Android (bionic, arm64, API 26) as ONE static-Qt binary, no GUI.
+# Why: the static musl build from userdocs has no DNS on Android (no /etc/resolv.conf), and Termux's own
+# qbittorrent-nox pulls ~600 MB of Qt/Mesa/LLVM. This one links Qt, OpenSSL and libtorrent statically.
+# Run by .github/workflows/qbit-android.yml; needs ANDROID_NDK_HOME, cmake, ninja, perl, curl, JDK.
+set -euxo pipefail
+
+QT=6.8.3; QBT=5.3.1; LT=2.0.11; SSL=3.0.15; BOOST=1.86.0
+API=26
+W=${WORK:-$PWD/work}; OUT=${OUT:-$PWD/out}; JOBS=$(nproc)
+NDK=${ANDROID_NDK_HOME:?}; TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
+mkdir -p "$W" "$OUT"; cd "$W"
+PFX=$W/prefix; HOSTQT=$W/hostqt; mkdir -p "$PFX"
+
+fetch() { [ -f "$2" ] || curl -fL --retry 4 -o "$2" "$1"; }
+fetch https://download.qt.io/archive/qt/${QT%.*}/$QT/submodules/qtbase-everywhere-src-$QT.tar.xz qt.tar.xz
+fetch https://github.com/qbittorrent/qBittorrent/archive/refs/tags/release-$QBT.tar.gz qbt.tar.gz
+fetch https://github.com/arvidn/libtorrent/releases/download/v$LT/libtorrent-rasterbar-$LT.tar.gz lt.tar.gz
+fetch https://github.com/openssl/openssl/releases/download/openssl-$SSL/openssl-$SSL.tar.gz ssl.tar.gz
+fetch https://archives.boost.io/release/$BOOST/source/boost_${BOOST//./_}.tar.bz2 boost.tar.bz2
+for f in qt.tar.xz qbt.tar.gz lt.tar.gz ssl.tar.gz boost.tar.bz2; do d=${f%%.*}; [ -d src-$d ] || { mkdir src-$d; tar xf $f -C src-$d --strip-components=1; }; done
+
+# 1. Qt for the build machine: only moc, rcc, cmake tools (no GUI, static).
+if [ ! -d "$HOSTQT/lib" ]; then
+  cmake -S src-qt -B build-qt-host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOSTQT" \
+    -DBUILD_SHARED_LIBS=OFF -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_dbus=OFF -DFEATURE_testlib=OFF \
+    -DFEATURE_printsupport=OFF -DFEATURE_opengl=OFF -DFEATURE_sql=OFF -DFEATURE_network=OFF -DFEATURE_xml=ON \
+    -DFEATURE_icu=OFF -DFEATURE_openssl=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF
+  cmake --build build-qt-host -j"$JOBS" && cmake --install build-qt-host
+fi
+
+# 2. OpenSSL (static).
+if [ ! -f "$PFX/lib/libssl.a" ]; then
+  ( cd src-ssl && PATH=$TC/bin:$PATH ANDROID_NDK_ROOT=$NDK ./Configure android-arm64 -D__ANDROID_API__=$API \
+      no-shared no-tests no-docs --prefix="$PFX" --openssldir="$PFX/ssl" && make -j"$JOBS" build_libs && make install_dev )
+fi
+
+# 3. Boost (headers only are enough for libtorrent 2.x).
+mkdir -p "$PFX/include" && [ -d "$PFX/include/boost" ] || cp -r src-boost/boost "$PFX/include/"
+
+CM_ANDROID=(-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a
+  -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_PREFIX_PATH="$PFX" -DCMAKE_FIND_ROOT_PATH="$PFX")
+
+# 4. Qt for Android: Core, Network, Sql (sqlite), Xml. Static, no GUI.
+if [ ! -f "$PFX/lib/libQt6Core.a" ]; then
+  cmake -S src-qt -B build-qt -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX" -DQT_HOST_PATH="$HOSTQT" \
+    -DQT_HOST_PATH_CMAKE_DIR="$HOSTQT/lib/cmake" -DANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" \
+    -DBUILD_SHARED_LIBS=OFF -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_dbus=OFF -DFEATURE_testlib=OFF \
+    -DFEATURE_printsupport=OFF -DFEATURE_opengl=OFF -DFEATURE_sql=ON -DFEATURE_sql_sqlite=ON -DFEATURE_system_sqlite=OFF \
+    -DFEATURE_network=ON -DFEATURE_xml=ON -DFEATURE_icu=OFF -DFEATURE_openssl=ON -DFEATURE_openssl_linked=ON \
+    -DFEATURE_system_zlib=ON -DFEATURE_concurrent=ON -DFEATURE_androiddeployqt=OFF \
+    -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF
+  cmake --build build-qt -j"$JOBS" && cmake --install build-qt
+fi
+
+# 5. libtorrent-rasterbar (static).
+if [ ! -f "$PFX/lib/libtorrent-rasterbar.a" ]; then
+  cmake -S src-lt -B build-lt -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX" -DBUILD_SHARED_LIBS=OFF \
+    -Dstatic_runtime=OFF -Ddeprecated-functions=OFF -Dbuild_tests=OFF -Dbuild_examples=OFF -Dbuild_tools=OFF \
+    -Dpython-bindings=OFF -DBOOST_ROOT="$PFX" -DBoost_INCLUDE_DIR="$PFX/include" -DOPENSSL_ROOT_DIR="$PFX" \
+    -DOPENSSL_USE_STATIC_LIBS=ON -DCMAKE_CXX_STANDARD=17
+  cmake --build build-lt -j"$JOBS" && cmake --install build-lt
+fi
+
+# 6. qBittorrent-nox.
+cmake -S src-qbt -B build-qbt -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX/qbt" -DQT_HOST_PATH="$HOSTQT" \
+  -DGUI=OFF -DWEBUI=ON -DSTACKTRACE=OFF -DSYSTEMD=OFF -DTESTING=OFF -DQT6=ON -DBoost_INCLUDE_DIR="$PFX/include" \
+  -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections" \
+  -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections"
+cmake --build build-qbt -j"$JOBS"
+BIN=$(find build-qbt -name qbittorrent-nox -type f | head -1)
+"$TC/bin/llvm-strip" "$BIN" -o "$OUT/qbittorrent-nox"
+file "$OUT/qbittorrent-nox" || true
+( cd "$OUT" && sha256sum qbittorrent-nox | tee qbittorrent-nox.sha256 && ls -l qbittorrent-nox )

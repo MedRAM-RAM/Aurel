@@ -1,0 +1,50 @@
+name: Build qBittorrent for Android
+
+# Builds qbittorrent-nox with the Android NDK (bionic, ARM64) and publishes it as a release the app downloads.
+# Run it by hand: Actions > Build qBittorrent for Android. It is separate from apk.yml (about an hour on a cold cache).
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the binary as a release (tag qbit-<version>-android)'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Cache the toolchain libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/work
+          key: qbit-android-${{ hashFiles('tools/qbit-android/build.sh') }}
+          restore-keys: qbit-android-
+
+      - name: Build
+        env:
+          WORK: ${{ github.workspace }}/work
+          OUT: ${{ github.workspace }}/out
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build perl
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash tools/qbit-android/build.sh
+
+      - name: Publish
+        if: ${{ inputs.publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=qbit-5.3.1-android
+          gh release delete "$tag" --yes --cleanup-tag || true
+          gh release create "$tag" out/qbittorrent-nox out/qbittorrent-nox.sha256 --prerelease \
+            --title "qBittorrent 5.3.1 for Android (bionic, ARM64)" \
+            --notes "Built by qbit-android.yml from the official sources. Used by Aurel Server for the qBittorrent download client."
