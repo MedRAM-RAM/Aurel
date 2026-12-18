@@ -227,32 +227,42 @@ object ServiceInstaller {
      * Both can be installed side by side; only the selected one runs and is enabled in Radarr / Sonarr.
      */
     @JvmStatic
+    /**
+     * Downloads qBittorrent's archive (bin/qbittorrent-nox and lib/qbittorrent/libc++_shared.so, found through the
+     * binary's RPATH), checks its SHA-256, unpacks it and stamps the build, so an older binary is replaced on start.
+     */
+    @Throws(Exception::class)
+    fun installQbitBinary(progress: InstallProgress?) {
+        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
+        val target = com.medram.aurelserver.services.QBit.binary()
+        target.parentFile?.mkdirs()
+        val temp = File.createTempFile("qbit-", ".tar.gz.part", target.parentFile)
+        try {
+            val step = I18n.tr("Downloading qBittorrent...")
+            progress?.setMessage(step)
+            Downloader.download(com.medram.aurelserver.services.QBit.URL_BINARY, temp, object : Downloader.Callback {
+                override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
+                    progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
+                }
+                override fun isCancelled() = progress?.isCancelled == true
+            })
+            checkCancel(progress)
+            ServiceChecksums.verify(temp, com.medram.aurelserver.services.QBit.SHA256)
+            Archives.extractTarGz(temp, prefix)
+            executable(target)
+            com.medram.aurelserver.services.QBit.stamp().writeText(com.medram.aurelserver.services.QBit.SHA256)
+        } finally {
+            temp.delete()
+        }
+    }
+
     @Throws(Exception::class)
     fun installClient(context: Context, qbit: Boolean, progress: InstallProgress?) {
         checkCancel(progress)
         val prefix = TermuxConstants.TERMUX_PREFIX_DIR
         val msm = MediaServiceManager.getInstance(context)
         if (qbit) {
-            val target = com.medram.aurelserver.services.QBit.binary()
-            target.parentFile?.mkdirs()
-            val temp = File.createTempFile("qbit-", ".tar.gz.part", target.parentFile)
-            try {
-                val step = I18n.tr("Downloading qBittorrent...")
-                progress?.setMessage(step)
-                Downloader.download(com.medram.aurelserver.services.QBit.URL_BINARY, temp, object : Downloader.Callback {
-                    override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
-                        progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
-                    }
-                    override fun isCancelled() = progress?.isCancelled == true
-                })
-                checkCancel(progress)
-                ServiceChecksums.verify(temp, com.medram.aurelserver.services.QBit.SHA256)
-                // bin/qbittorrent-nox and lib/qbittorrent/libc++_shared.so (found through the binary's RPATH).
-                Archives.extractTarGz(temp, prefix)
-                executable(target)
-            } finally {
-                temp.delete()
-            }
+            installQbitBinary(progress)
         } else {
             for (dep in TRANSMISSION_DEPS) {
                 checkCancel(progress)

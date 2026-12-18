@@ -47,6 +47,10 @@ internal class QBit(private val ctx: Context) {
         /** The shared C++ runtime that ships with the binary; an older musl install lacks it and is installed again. */
         fun runtimeLib(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "lib/qbittorrent/libc++_shared.so")
         fun installed(): Boolean = binary().isFile && runtimeLib().isFile
+        /** The SHA-256 of the archive the installed binary came from. */
+        fun stamp(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "lib/qbittorrent/build")
+        /** An installed binary from another build (5.0.36-5.0.38 crashed or could not download): replace it. */
+        fun outdated(): Boolean = installed() && runCatching { stamp().readText().trim() }.getOrNull() != SHA256
         fun transmissionInstalled(): Boolean =
             File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "bin/transmission-daemon").exists()
 

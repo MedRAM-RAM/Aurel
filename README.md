@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.38](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent gets its own settings and log, and switching download clients now moves your downloads instead of leaving them behind.
+**Latest release: [5.0.39](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent now actually downloads: it is rebuilt to run as a plain Android program and updates itself on the next start.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

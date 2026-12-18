@@ -1,6 +1,5 @@
-What's new in 5.0.38
+What's new in 5.0.39
 
-• qBittorrent has its own settings: save folders, listening port, UPnP, connections, DHT / PeX / LSD, encryption, queue, seeding limits and disk access, plus its connection status and DHT nodes.
-• Downloads show what qBittorrent is doing, for example "Stalled: no peers yet" or "Fetching metadata", instead of only "Downloading".
-• qBittorrent's own log (ports, trackers, file errors) now appears in Console.
-• Switching between Transmission and qBittorrent moves your downloads to the new client. Nothing is deleted: the files stay where they are, and the new client checks them and continues.
+• qBittorrent now downloads. The previous build could add torrents but never started them; it is rebuilt to run as a plain Android program and was tested downloading real torrents.
+• Adding a torrent from an https link works, and qBittorrent can fetch its peer-country database.
+• An installed qBittorrent is updated to the new build automatically the next time it starts. Your torrents and settings are kept.
