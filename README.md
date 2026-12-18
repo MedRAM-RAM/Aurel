@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.39](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent now actually downloads: it is rebuilt to run as a plain Android program and updates itself on the next start.
+**Latest release: [5.0.40](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent keeps its login across restarts, shows its own name everywhere, and follows the Wi-Fi only rule when you switch clients.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

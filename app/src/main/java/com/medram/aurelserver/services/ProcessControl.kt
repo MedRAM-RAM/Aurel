@@ -49,7 +49,7 @@ internal object ProcessControl {
     }
 
     fun stopTransmissionGracefully(ctx: Context, p: Process?, ms: ManagedService?) {
-        ms?.appendLog("Sending Transmission session-close RPC to flush resume data...")
+        ms?.appendLog(if (QBit.enabled(ctx)) "Asking qBittorrent to save its torrents and exit..." else "Sending Transmission session-close RPC to flush resume data...")
         try {
             if (QBit.enabled(ctx)) QBit(ctx).post("app/shutdown")
             else {

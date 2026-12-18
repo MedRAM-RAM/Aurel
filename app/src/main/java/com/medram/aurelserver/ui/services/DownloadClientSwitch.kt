@@ -63,6 +63,9 @@ object DownloadClientSwitch {
                 com.medram.aurelserver.widget.AurelWidgetProvider.updateAllWidgets(act)
                 done(true)
                 if (!act.isFinishing) ThemeSwitch.restart(act)
+            } else if (result == DownloadSwitchGuard.Result.WIFI_ONLY) {
+                toast(act, I18n.tr("Downloads are set to Wi-Fi only and the phone is on mobile data. Connect to Wi-Fi to switch, so the downloads can move."))
+                done(false)
             } else {
                 toast(act, I18n.tr("Could not reach the download client to move its downloads. Nothing was changed; try again when it is ready."))
                 done(false)

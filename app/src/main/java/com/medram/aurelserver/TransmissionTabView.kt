@@ -113,7 +113,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
     override fun errorText(t: Throwable): String = when {
         TransmissionApi.isNotRunning(t) -> F.tr(if (qbit) "qBittorrent is not running" else "Transmission is not running")
-        TransmissionApi.isAuthError(t) -> F.tr(TransmissionApi.AUTH_FAILED)
+        TransmissionApi.isAuthError(t) -> if (qbit) F.tr("qBittorrent login failed — check the account in Settings > Security & Identity") else F.tr(TransmissionApi.AUTH_FAILED)
         else -> F.firstLine(t)
     }
 
@@ -153,7 +153,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                     TransmissionApi.isAuthError(e)
                 }
             })
-            TransmissionApi.isAuthError(t) -> errorBlock("Transmission login failed", "Check the account in Settings > Security & Identity, then retry.")
+            TransmissionApi.isAuthError(t) -> errorBlock(if (qbit) "qBittorrent login failed" else "Transmission login failed", "Check the account in Settings > Security & Identity, then retry.")
             else -> errorBlock(what, F.firstLine(t))
         }), key = "failure")
         failureShown = true
