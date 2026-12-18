@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.40](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent keeps its login across restarts, shows its own name everywhere, and follows the Wi-Fi only rule when you switch clients.
+**Latest release: [5.1.0](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent joins Transmission as a download client that really downloads; switching clients is refused while downloads would be lost.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

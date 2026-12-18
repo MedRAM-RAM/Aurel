@@ -1,44 +1,25 @@
 package com.medram.aurelserver.services
 
 import android.content.Context
-import android.util.Base64
 import com.medram.aurelserver.MediaStorageManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Moves the torrents from one download client to the other when the user switches between Transmission and
- * qBittorrent. The files on disk are never touched: each torrent is taken out of the old client without its data,
- * kept in a pending list (with its .torrent file) and added to the new client in the same folder, which checks the
- * files and continues. Radarr / Sonarr keep finding them: the folder (Transmission) and category (qBittorrent) match.
+ * Counts the torrents of the running download client (the switch between Transmission and qBittorrent is refused
+ * while it holds any), and adds the ones that 5.0.38 / 5.0.39 moved into a pending list to the client now selected:
+ * the files on disk are never touched, the client checks them and continues. Radarr / Sonarr keep finding them: the
+ * folder (Transmission) and category (qBittorrent) match.
  */
 internal object DownloadMigration {
     private fun file(ctx: Context) = File(ctx.filesDir, "download_migration.json")
 
     /** Torrents in the running client: (unfinished, total). Null when it does not answer. */
     fun count(ctx: Context): Pair<Int, Int>? = runCatching {
-        val rows = read(ctx)
-        Pair(rows.count { !it.optBoolean("done") }, rows.size)
+        val rows = listing(ctx)
+        Pair(rows.count { !it.second }, rows.size)
     }.getOrNull()
-
-    /** Moves every torrent of the running client into the pending list, then takes them out of it (data kept). */
-    @Synchronized
-    fun export(ctx: Context): Int {
-        val rows = read(ctx)
-        if (rows.isEmpty()) return 0
-        val pending = load(ctx)
-        val known = (0 until pending.length()).map { pending.getJSONObject(it).optString("hash") }.toMutableSet()
-        for (r in rows) if (known.add(r.getString("hash"))) pending.put(r)
-        save(ctx, pending)
-        if (QBit.enabled(ctx)) {
-            QBit(ctx).post("torrents/delete", "hashes" to rows.joinToString("|") { it.getString("hash") }, "deleteFiles" to false)
-        } else {
-            val ids = JSONArray(rows.map { it.getInt("tid") })
-            TransmissionApi.get(ctx).rpc("torrent-remove", JSONObject().put("ids", ids).put("delete-local-data", false))
-        }
-        return rows.size
-    }
 
     /** Adds the pending torrents to the client now selected (call once it answers). Returns how many were added. */
     @Synchronized
@@ -46,7 +27,7 @@ internal object DownloadMigration {
         val pending = load(ctx)
         if (pending.length() == 0) return 0
         val qbit = QBit.enabled(ctx)
-        val have = runCatching { read(ctx).map { it.getString("hash") }.toSet() }.getOrElse { return 0 }
+        val have = runCatching { listing(ctx).map { it.first }.toSet() }.getOrElse { return 0 }
         val sm = MediaStorageManager.getInstance(ctx)
         val left = JSONArray()
         var added = 0
@@ -78,41 +59,22 @@ internal object DownloadMigration {
         }
     }
 
-    /** The running client's torrents as pending entries: hash, name, dir, stopped, done, label, torrent / magnet. */
-    private fun read(ctx: Context): List<JSONObject> {
-        val out = ArrayList<JSONObject>()
+    /** The running client's torrents as (lower-case hash, finished). */
+    private fun listing(ctx: Context): List<Pair<String, Boolean>> {
         if (QBit.enabled(ctx)) {
-            val q = QBit(ctx)
-            val rows = JSONArray(q.get("torrents/info"))
-            for (i in 0 until rows.length()) {
+            val rows = JSONArray(QBit(ctx).get("torrents/info"))
+            return (0 until rows.length()).map { i ->
                 val t = rows.getJSONObject(i)
-                val hash = t.getString("hash")
-                val state = t.optString("state")
-                out.add(entry(hash, t.optString("name"), t.optString("save_path"),
-                    state.startsWith("stopped") || state.startsWith("paused"), t.optDouble("progress") >= 1.0,
-                    t.optString("category"), q.exportTorrent(hash), t.optString("magnet_uri")))
-            }
-        } else {
-            val args = JSONObject().put("fields", JSONArray(listOf("id", "hashString", "name", "downloadDir", "status",
-                "percentDone", "torrentFile", "magnetLink", "labels")))
-            val rows = TransmissionApi.get(ctx).rpc("torrent-get", args).optJSONArray("torrents") ?: JSONArray()
-            for (i in 0 until rows.length()) {
-                val t = rows.getJSONObject(i)
-                val bytes = t.optString("torrentFile").takeIf { it.isNotEmpty() }?.let { File(it) }
-                    ?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
-                out.add(entry(t.getString("hashString"), t.optString("name"), t.optString("downloadDir"),
-                    t.optInt("status") == 0, t.optDouble("percentDone") >= 1.0,
-                    t.optJSONArray("labels")?.optString(0).orEmpty(), bytes, t.optString("magnetLink")).put("tid", t.optInt("id")))
+                Pair(t.getString("hash").lowercase(), t.optDouble("progress") >= 1.0)
             }
         }
-        return out
+        val args = JSONObject().put("fields", JSONArray(listOf("hashString", "percentDone")))
+        val rows = TransmissionApi.get(ctx).rpc("torrent-get", args).optJSONArray("torrents") ?: JSONArray()
+        return (0 until rows.length()).map { i ->
+            val t = rows.getJSONObject(i)
+            Pair(t.getString("hashString").lowercase(), t.optDouble("percentDone") >= 1.0)
+        }
     }
-
-    internal fun entry(hash: String, name: String, dir: String, stopped: Boolean, done: Boolean, label: String,
-                       torrent: ByteArray?, magnet: String): JSONObject = JSONObject()
-        .put("hash", hash.lowercase()).put("name", name).put("dir", dir).put("stopped", stopped).put("done", done)
-        .put("label", label).put("magnet", magnet.ifEmpty { "magnet:?xt=urn:btih:$hash" })
-        .put("torrent", torrent?.let { Base64.encodeToString(it, Base64.NO_WRAP) } ?: "")
 
     private fun load(ctx: Context): JSONArray =
         runCatching { JSONArray(file(ctx).readText()) }.getOrElse { JSONArray() }

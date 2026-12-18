@@ -154,10 +154,6 @@ internal class QBit(private val ctx: Context) {
     private fun request(path: String, data: ByteArray?, type: String = "application/x-www-form-urlencoded"): String =
         String(requestBytes(path, data, type), Charsets.UTF_8)
 
-    /** A torrent's .torrent file (qBittorrent keeps it), or null for a magnet still without metadata. */
-    fun exportTorrent(hash: String): ByteArray? = runCatching { requestBytes("torrents/export?hash=$hash", null) }
-        .getOrNull()?.takeIf { it.isNotEmpty() && it[0] == 'd'.code.toByte() }
-
     private fun requestBytes(path: String, data: ByteArray?, type: String = "application/x-www-form-urlencoded", retry: Boolean = true): ByteArray {
         val login = path == "auth/login"
         if (!login && cookie == null) synchronized(Companion) {

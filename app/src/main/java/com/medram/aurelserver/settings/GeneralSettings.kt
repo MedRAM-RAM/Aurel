@@ -81,7 +81,7 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
                         tr(if (qbInstalled) "Installed" else "Not installed"),
                     modifier = Modifier.padding(top = 8.dp),
                 )
-                Caption(tr("Pause active and queued downloads before switching. Each client keeps its own queue. Only share content you have permission to distribute."),
+                Caption(tr("You can switch only when the current client has no downloads: wait for running ones to finish and for Radarr / Sonarr to import finished ones, or remove them in Downloads. Each client keeps its own queue. Only share content you have permission to distribute."),
                     modifier = Modifier.padding(top = 2.dp))
                 JxDivider(Modifier.padding(vertical = 10.dp))
                 SwitchLine(
