@@ -1,5 +1,6 @@
-What's new in 5.0.37
+What's new in 5.0.38
 
-• qBittorrent is rebuilt for Android to fix downloads that never started. It can now look up trackers and web addresses the way the phone does.
-• The qBittorrent download is about 12 MB instead of 71 MB.
-• If you installed qBittorrent before, open Settings > Companion services and install it again to get this version.
+• qBittorrent has its own settings: save folders, listening port, UPnP, connections, DHT / PeX / LSD, encryption, queue, seeding limits and disk access, plus its connection status and DHT nodes.
+• Downloads show what qBittorrent is doing, for example "Stalled: no peers yet" or "Fetching metadata", instead of only "Downloading".
+• qBittorrent's own log (ports, trackers, file errors) now appears in Console.
+• Switching between Transmission and qBittorrent moves your downloads to the new client. Nothing is deleted: the files stay where they are, and the new client checks them and continues.
