@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.37](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent is rebuilt for Android to fix downloads that never started and is a much smaller download.
+**Latest release: [5.0.38](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent gets its own settings and log, and switching download clients now moves your downloads instead of leaving them behind.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
