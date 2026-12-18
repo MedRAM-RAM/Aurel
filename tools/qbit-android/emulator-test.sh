@@ -4,6 +4,7 @@
 # Prints qBittorrent's own log and the torrents' state, so a failure shows its cause.
 set -uxo pipefail
 PACK=${1:?pack dir with bin/ and lib/}
+UNSTRIPPED=${2:-}
 SDK=${ANDROID_HOME:?}; ADB=$SDK/platform-tools/adb
 D=/data/local/tmp/q
 IMG="system-images;android-34;default;x86_64"
@@ -74,5 +75,11 @@ echo "===== qBittorrent log"
 curl -fs "$Q/log/main" | python3 -c 'import json,sys; [print(e["type"], e["message"]) for e in json.load(sys.stdin)]'
 echo "===== stdout"; "$ADB" shell cat $D/out.log
 "$ADB" shell "ls -la /sdcard/Download/qbt $D/data; find $D/home -maxdepth 4 | head -30"
-"$ADB" logcat -d | grep -i -E "qbittorrent|avc: denied" | tail -30
+"$ADB" logcat -d | grep -i -E "qbittorrent|avc: denied" | tail -40
+# A crash: name the functions of its backtrace from the unstripped build.
+if [ -n "$UNSTRIPPED" ] && "$ADB" logcat -d | grep -q "pc .*qbittorrent-nox"; then
+  SYM=$(ls "${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-symbolizer)
+  "$ADB" logcat -d | grep -o "pc [0-9a-f]* *[^ ]*qbittorrent-nox" | awk '{print "0x"$2}' | head -40 \
+    | "$SYM" --obj="$UNSTRIPPED" --demangle --inlines=false | grep -v "^$" | paste - - | cut -c1-220
+fi
 [ $ok = 1 ] && echo "RESULT: downloads work" || { echo "RESULT: downloads did not start"; exit 1; }
