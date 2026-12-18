@@ -12,8 +12,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="app.css">
-<!-- The Jellyfin Android app looks for a script named main.<x>.bundle.js to know the page has loaded, then adds its native shell. -->
-<script src="main.aurel.bundle.js"></script>
+<!-- The Jellyfin Android app looks for a script named main.<x>.bundle.js to know the page has loaded, then swaps it for
+     its own script that appends the native shell to document.body: this tag must be `defer`, or body is still null. -->
+<script defer src="main.aurel.bundle.js"></script>
 </head>
 <body>
 <div id="app" aria-live="polite">
