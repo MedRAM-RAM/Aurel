@@ -148,6 +148,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             IndexersSettings(kit) { host.onCompanionServicesShown() }.build())
         row("Playback & Streaming", "Codecs and transcoding", aboutSettings().buildStreaming())
         row("Addons & Subtitles", "Jellyfin languages, automatic subtitles, skip intro, Stremio & Nuvio", addonsSection())
+        row("Watch links", "Aurel's own page inside the Jellyfin app, one link per user",
+            com.medram.aurelserver.settings.WatchLinksSettings(kit).build())
         row("Trakt", "Account, watched history with Jellyfin and the Stremio addon, lists for Radarr / Sonarr",
             TraktSettings(kit).also { trakt = it }.build())
         row("Permissions & Health", "Background survival and system permissions", permissionsSection())

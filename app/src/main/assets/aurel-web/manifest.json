@@ -1,0 +1,8 @@
+{
+  "name": "Aurel",
+  "short_name": "Aurel",
+  "display": "standalone",
+  "background_color": "#07081a",
+  "theme_color": "#07081a",
+  "icons": [{ "src": "logo.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

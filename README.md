@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.0](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent joins Transmission as a download client that really downloads; switching clients is refused while downloads would be lost.
+**Latest release: [5.2.0](https://github.com/MedRAM-RAM/Aurel/releases)** · Watch links: paste a link into the Jellyfin app and get Aurel's own watch page, with requests and downloads.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

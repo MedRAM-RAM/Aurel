@@ -1,8 +1,7 @@
-What's new in 5.1.0
+What's new in 5.2.0
 
-• qBittorrent is now a download client beside Transmission. Install it in Settings > Companion services, then choose it there (Use) or in Settings > General & Startup. Only the chosen client runs; Radarr and Sonarr follow it by themselves, with separate movie and TV categories.
-• qBittorrent is rebuilt for Android (about 12 MB): it starts reliably, downloads, signs in by itself, keeps its login across restarts and opens https torrent links.
-• qBittorrent has its own settings (save folders, port, UPnP, connections, DHT / PeX / LSD, encryption, queue, seeding limits, disk), real states such as "Stalled: no peers yet", and its own log in Console.
-• Switching the download client is refused while the current one still holds downloads, running or finished but not yet imported by Radarr / Sonarr, so nothing is lost. The Wi-Fi only rule covers both clients.
-• Turning the Media Stack off lists the services it removes and asks you to confirm. Service installs run in the background with their progress next to the update bar, and an app update waits for them.
-• After this update a short message explains the new qBittorrent and how to switch to it.
+• Watch links: a new way to watch on your home network. In Settings > Watch links, copy a user's link and paste it into the Jellyfin app as the server address. The app then opens Aurel's own watch page, already signed in as that user, with no password needed.
+• The watch page has Home (continue watching, next up, newest in each library, favorites), full libraries with sorting, filters and genres, movie and series pages with seasons and episodes, cast, similar titles, search, and favorite / watched buttons.
+• Videos play in the Jellyfin app's own player when "Integrated player" is chosen in its settings, with your audio and subtitle choice. Otherwise they play in the page.
+• Request movies and series from the page (popular, top rated, new releases or search). Requests go to Radarr / Sonarr, and a Downloads page shows their progress.
+• The page comes in Arabic and English. Each link works for one user only, and NEW LINK replaces it at once.
