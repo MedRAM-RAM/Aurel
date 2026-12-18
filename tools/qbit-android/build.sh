@@ -64,7 +64,9 @@ if [ ! -f "$PFX/lib/libtorrent-rasterbar.a" ]; then
   cmake --build build-lt -j"$JOBS" && cmake --install build-lt
 fi
 
-# 6. qBittorrent-nox.
+# 6. qBittorrent-nox. Translations need Qt's LinguistTools (qttools, a GUI-side package): the nox build skips them.
+grep -rn -E "LinguistTools|add_subdirectory\(.*lang|lrelease|add_translation|qt_add_translations|lang\.qrc" src-qbt --include=CMakeLists.txt --include=*.cmake || true
+grep -rl "LinguistTools" src-qbt --include=CMakeLists.txt --include=*.cmake | xargs -r sed -i 's/\bLinguistTools\b//g'
 cmake -S src-qbt -B build-qbt -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX/qbt" -DQT_HOST_PATH="$HOSTQT" \
   -DGUI=OFF -DWEBUI=ON -DSTACKTRACE=OFF -DSYSTEMD=OFF -DTESTING=OFF -DQT6=ON -DBoost_INCLUDE_DIR="$PFX/include" \
   -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections" \
