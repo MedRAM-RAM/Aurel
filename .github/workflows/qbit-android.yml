@@ -1,0 +1,68 @@
+name: Build qBittorrent for Android
+
+# Builds qbittorrent-nox with the Android NDK (bionic, ARM64) and publishes it as a release the app downloads.
+# Run it by hand: Actions > Build qBittorrent for Android. It is separate from apk.yml (about an hour on a cold cache).
+on:
+  push:
+    branches: [ 'claude/**' ]
+    paths: [ 'tools/qbit-android/**', '.github/workflows/qbit-android.yml' ]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the binary as a release (tag qbit-<version>-android)'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Restore the toolchain libraries
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ github.workspace }}/work
+          key: qbit-android-${{ github.run_id }}
+          restore-keys: qbit-android-
+
+      - name: Build
+        id: build
+        env:
+          WORK: ${{ github.workspace }}/work
+          OUT: ${{ github.workspace }}/out
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build perl patchelf
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash tools/qbit-android/build.sh
+          ABI=x86_64 bash tools/qbit-android/build.sh
+
+      - name: Save the toolchain libraries
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ github.workspace }}/work
+          key: qbit-android-${{ github.run_id }}
+
+      - name: Test on an Android emulator (x86_64 build)
+        id: test
+        timeout-minutes: 30
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash tools/qbit-android/emulator-test.sh "${{ github.workspace }}/work/pack-x86_64" \
+            "$(find "${{ github.workspace }}/work/build-qbt-x86_64" -name qbittorrent-nox -type f | head -1)"
+
+      - name: Publish
+        if: ${{ always() && steps.build.outcome == 'success' && steps.test.outcome == 'success' && (contains(github.event.head_commit.message, '[qbit-publish]') || inputs.publish == 'true') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=qbit-5.3.1-android-${{ github.run_number }}
+          gh release create "$tag" out/qbittorrent-nox-android-arm64.tar.gz out/qbittorrent-nox-android-arm64.tar.gz.sha256 --prerelease \
+            --title "qBittorrent 5.3.1 for Android (bionic, ARM64)" \
+            --notes "Built by qbit-android.yml from the official sources. Used by Aurel Server for the qBittorrent download client."

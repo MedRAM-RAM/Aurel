@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.33](https://github.com/MedRAM-RAM/Aurel/releases)** · Radarr, Sonarr and Prowlarr downloads are checksum-verified and the addon list can be signature-checked. qBittorrent support is coming soon.
+**Latest release: [5.1.0](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent joins Transmission as a download client that really downloads; switching clients is refused while downloads would be lost.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

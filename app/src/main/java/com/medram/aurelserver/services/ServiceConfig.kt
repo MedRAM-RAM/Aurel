@@ -44,6 +44,7 @@ object ServiceConfig {
     @JvmStatic
     fun ensureSanitized(ctx: Context, serviceId: String) {
         if ("transmission".equals(serviceId, ignoreCase = true)) {
+            if (QBit.enabled(ctx)) return
             sanitizeTransmission(ctx, File(TermuxConstants.TERMUX_HOME_DIR, ".config/transmission-daemon"))
             return
         }

@@ -166,6 +166,11 @@ class ConsoleTab(private val act: Activity) {
         status = "[ALL] - ${rows.size} lines (ALL)"
     }
 
+    /** Line tag of a service: the download slot is tagged by the client that runs in it. */
+    private fun tagOf(id: String): String =
+        if (id.equals("transmission", true) && com.medram.aurelserver.services.QBit.activeSlot()) "QBITTORRENT"
+        else id.uppercase(Locale.ROOT)
+
     private fun serviceLabel(id: String) = when (id) {
         "ALL" -> "All"
         "JELLYFIN" -> "Jellyfin"
@@ -281,7 +286,7 @@ class ConsoleTab(private val act: Activity) {
                     if (s.manifest.isCore || "jellyfin".equals(s.id, ignoreCase = true)) continue
                     val logs = s.getRecentLogs(50)
                     if (logs.isNullOrBlank() || logs.startsWith("--- No logs")) continue
-                    add(logs.split("\n"), s.id.uppercase(Locale.ROOT))
+                    add(logs.split("\n"), tagOf(s.id))
                 }
             }
             "JELLYFIN".equals(service, ignoreCase = true) -> {
@@ -301,7 +306,7 @@ class ConsoleTab(private val act: Activity) {
                     return Result(emptyList(), "This service is not installed", "[$service] - Not installed")
                 }
                 val raw = s.getRecentLogs(250)
-                if (!raw.isNullOrEmpty() && !raw.startsWith("--- No logs")) add(raw.split("\n"), service)
+                if (!raw.isNullOrEmpty() && !raw.startsWith("--- No logs")) add(raw.split("\n"), tagOf(service))
             }
         }
         val subtitle = "[$service] - ${out.size} lines ($level)"

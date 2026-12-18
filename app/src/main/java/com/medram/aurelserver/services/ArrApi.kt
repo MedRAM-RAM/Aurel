@@ -180,37 +180,9 @@ object ArrApi {
         return cat.isNotEmpty() || !dir.equals(ownDir.trimEnd('/'), ignoreCase = true) || !client.optBoolean("enable", true)
     }
 
-    /**
-     * Makes Transmission the download client of one Radarr / Sonarr: its client is created when missing and switched on.
-     * A client left over from the removed aria2 engine is deleted.
-     */
     @JvmStatic
-    fun useTransmission(ctx: Context, port: Int, apiKey: String, forService: String, log: StringBuilder?): Boolean {
-        return try {
-            val base = local(port)
-            if (!ensureTransmissionClient(ctx, port, apiKey, forService, log)) return false
-            findClient(base, apiKey, "Aria2")?.let { ArrHttp.delete("$base/downloadclient/${it.optInt("id")}?apiKey=$apiKey") }
-            val c = findClient(base, apiKey, "Transmission")
-            if (c != null && !c.optBoolean("enable")) {
-                c.put("enable", true)
-                ArrHttp.put("$base/downloadclient/${c.optInt("id")}?apiKey=$apiKey", c.toString())
-            }
-            log?.append("[OK] Transmission is the download client of ")?.append(forService)?.append("\n")
-            true
-        } catch (t: Throwable) {
-            Log.w(TAG, "useTransmission failed for $forService: ${t.message}")
-            false
-        }
-    }
-
-    private fun findClient(base: String, apiKey: String, name: String): JSONObject? {
-        val arr = arrayOrNull("$base/downloadclient?apiKey=$apiKey") ?: return null
-        for (i in 0 until arr.length()) {
-            val c = arr.optJSONObject(i)
-            if (c != null && name.equals(c.optString("name"), ignoreCase = true)) return c
-        }
-        return null
-    }
+    fun useTransmission(ctx: Context, port: Int, apiKey: String, forService: String, log: StringBuilder?): Boolean =
+        ensureTransmissionClient(ctx, port, apiKey, forService, log)
 
     /**
      * Indexers in Radarr / Sonarr can name a download client by id. When the Transmission client is re-created it
@@ -225,7 +197,11 @@ object ArrApi {
             val clients = arrayOrNull("$base/downloadclient?apiKey=$apiKey") ?: return
             val indexers = arrayOrNull("$base/indexer?apiKey=$apiKey") ?: return
             val ids = HashSet<Int>()
-            for (i in 0 until clients.length()) ids.add(clients.getJSONObject(i).optInt("id"))
+            for (i in 0 until clients.length()) {
+                val c = clients.getJSONObject(i)
+                if (c.optString("name") in listOf("Transmission", "qBittorrent") && !c.optBoolean("enable")) continue
+                ids.add(c.optInt("id"))
+            }
             var fixed = 0
             for (i in 0 until indexers.length()) {
                 val o = indexers.getJSONObject(i)
@@ -243,42 +219,74 @@ object ArrApi {
         }
     }
 
-    /**
-     * Makes sure this Radarr / Sonarr has a working Transmission client. Returns false (and logs [FAIL] with the
-     * server's reason) when it could not be created or updated: the sync must not report success then.
-     */
-    @JvmStatic
+    internal fun qbitClient(service: String, user: String, password: String): JSONObject {
+        val fields = JSONArray()
+        fun field(name: String, value: Any) {
+            fields.put(JSONObject().put("name", name).put("value", value))
+        }
+        field("host", "127.0.0.1")
+        field("port", 9092)
+        field("useSsl", false)
+        field("username", user)
+        field("password", password)
+        field(if (service == "radarr") "movieCategory" else "tvCategory", service)
+        return JSONObject().put("name", "qBittorrent").put("implementation", "QBittorrent")
+            .put("configContract", "QBittorrentSettings").put("protocol", "torrent")
+            .put("enable", false).put("priority", 1).put("tags", JSONArray()).put("fields", fields)
+            .put("removeCompletedDownloads", true).put("removeFailedDownloads", true)
+    }
+
+    internal fun clientUpdates(current: JSONArray, clients: List<JSONObject>, selected: String): List<JSONObject> {
+        require(clients.count { it.getString("name") == selected } == 1)
+        return clients.sortedBy { it.getString("name") == selected }.map { body ->
+            val name = body.getString("name")
+            body.put("enable", name == selected)
+            for (i in 0 until current.length()) {
+                val existing = current.getJSONObject(i)
+                if (!name.equals(existing.optString("name"), true)) continue
+                require(existing.optString("implementation").equals(body.getString("implementation"), true)) {
+                    "A different download client is already named $name"
+                }
+                body.put("id", existing.getInt("id"))
+                existing.optJSONArray("tags")?.let { body.put("tags", it) }
+                break
+            }
+            body
+        }
+    }
+
+    /** Keep both client IDs stable. Save the inactive client first, even when its daemon is offline. */
+    @JvmStatic @Synchronized
     fun ensureTransmissionClient(ctx: Context, port: Int, apiKey: String, forService: String, log: StringBuilder?): Boolean {
-        val label = if ("radarr".equals(forService, ignoreCase = true)) "Radarr" else "Sonarr"
         return try {
-            val base = local(port)
-            val isRadarr = label == "Radarr"
-            val sm = MediaStorageManager.getInstance(ctx)
-            val own = (if (isRadarr) sm.radarrDownloadsDir else sm.sonarrDownloadsDir).absolutePath
-            val existing = findClient(base, apiKey, "Transmission")
-            val body = transmissionClientJson(ctx, forService)
-            val error: String? = when {
-                existing == null -> ArrHttp.submit("POST", "$base/downloadclient?apiKey=$apiKey", body)
-                transmissionNeedsUpdate(existing, isRadarr, own) -> {
-                    // Update in place (keeps the id that indexers may point to); never delete first.
-                    val id = existing.optInt("id")
-                    ArrHttp.submit("PUT", "$base/downloadclient/$id?apiKey=$apiKey", JSONObject(body).put("id", id).toString())
+            val base = local(port) + "/downloadclient"
+            val current = arrayOrNull("$base?apiKey=$apiKey") ?: return false
+            val selected = QBit.name(ctx)
+            val online = MediaServiceManager.getInstance(ctx).isPortOccupied(QBit.port(ctx))
+            val clients = listOf(JSONObject(transmissionClientJson(ctx, forService)),
+                qbitClient(forService.lowercase(Locale.ROOT), QBit.user(ctx), QBit.password(ctx)))
+            for (body in clientUpdates(current, clients, selected)) {
+                val name = body.getString("name")
+                if (!online && body.getBoolean("enable")) {
+                    if (body.has("id")) continue
+                    body.put("enable", false)
                 }
-                else -> {
-                    log?.append("[OK] Transmission verified in ")?.append(label)?.append("\n")
-                    return true
+                val path = if (body.has("id")) "/${body.getInt("id")}" else ""
+                val error = ArrHttp.submit(if (path.isEmpty()) "POST" else "PUT",
+                    "$base$path?forceSave=true&apiKey=$apiKey", body.toString())
+                if (error != null) {
+                    log?.append("[FAIL] $forService: $name: $error\n")
+                    return false
                 }
             }
-            if (error == null) {
-                log?.append("[OK] Transmission ")?.append(if (existing == null) "linked into " else "updated in ")?.append(label)?.append("\n")
-                true
-            } else {
-                log?.append("[FAIL] Could not link Transmission into ")?.append(label)?.append(": ")?.append(error)?.append("\n")
-                false
+            if (QBit.name(ctx) == selected) {
+                ctx.getSharedPreferences("fishbowl", 0).edit().putBoolean("switch_$forService", !online).apply()
             }
-        } catch (t: Throwable) {
-            Log.w(TAG, "ensureTransmissionClient failed for $forService: ${t.message}")
-            log?.append("[FAIL] Could not link Transmission into ")?.append(label)?.append(": ")?.append(t.message)?.append("\n")
+            val status = if (online) "active" else "waiting for"
+            log?.append("[OK] $forService: Transmission + qBittorrent, $status: $selected\n")
+            true
+        } catch (e: Exception) {
+            log?.append("[FAIL] $forService: ${e.message}\n")
             false
         }
     }

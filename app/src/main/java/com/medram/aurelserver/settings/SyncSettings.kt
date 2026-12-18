@@ -96,7 +96,7 @@ class SyncSettings(private val kit: SettingsKit, private val accountCard: @Compo
                 Caption(tr("Only services that are installed and running take part."), modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
                 for (item in listOf(
                     "Download folders and the Movies / TV libraries",
-                    "Transmission as the download client of Radarr and Sonarr",
+                    "The download client (Transmission or qBittorrent) signed in and linked to Radarr and Sonarr",
                     "Prowlarr indexers in Radarr and Sonarr",
                     "Media already on the phone added to Radarr / Sonarr",
                     "API keys and the Jellyfin connection",
@@ -138,7 +138,7 @@ class SyncSettings(private val kit: SettingsKit, private val accountCard: @Compo
 
     @Composable
     private fun Services() {
-        val ids = listOf("transmission" to "Transmission", "radarr" to "Radarr", "sonarr" to "Sonarr", "prowlarr" to "Prowlarr")
+        val ids = listOf("transmission" to com.medram.aurelserver.services.QBit.name(act), "radarr" to "Radarr", "sonarr" to "Sonarr", "prowlarr" to "Prowlarr")
         val installed = ids.mapNotNull { (id, name) ->
             runCatching { mgr.getService(id) }.getOrNull()?.takeIf { it.isInstalled }?.let { name to it.isRunning }
         }

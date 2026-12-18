@@ -21,6 +21,8 @@ class DownloadItem(
     val queuePos: Int,
     val addedDate: Long,
     val ratio: Double,
+    /** qBittorrent only: what it is doing when "Downloading" would hide it (stalled, metadata...). */
+    val note: String = "",
 ) {
     val state: DState
         get() = when {
@@ -91,6 +93,7 @@ object DownloadsModel {
             queuePos = t.optInt("queuePosition"),
             addedDate = t.optLong("addedDate"),
             ratio = t.optDouble("uploadRatio", 0.0),
+            note = t.optString("stateNote", ""),
         )
     }
 

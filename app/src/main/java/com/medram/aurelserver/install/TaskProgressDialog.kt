@@ -41,12 +41,14 @@ class TaskProgressDialog private constructor(
     private val statsTv: TextView,
     private val pctTv: TextView,
     private val cancelBtn: TextView?,
+    private val track: Boolean = false,
 ) : InstallProgress {
     private val cancelled = AtomicBoolean(false)
     private var onCancelListener: Runnable? = null
 
     init {
         cancelBtn?.setOnClickListener { cancel() }
+        if (track) InstallTracker.begin(titleTv.text.toString(), Runnable { cancel() })
     }
 
     private fun ui(block: () -> Unit) = act.runOnUiThread(block)
@@ -68,15 +70,23 @@ class TaskProgressDialog private constructor(
 
     override val isCancelled: Boolean get() = cancelled.get()
 
-    override fun setTitle(title: String) = ui { titleTv.text = title }
+    override fun setTitle(title: String) = ui {
+        titleTv.text = title
+        if (track) InstallTracker.update(title = title)
+    }
 
-    override fun setMessage(msg: String) = ui { if (!isCancelled) messageTv.text = msg }
+    override fun setMessage(msg: String) = ui {
+        if (isCancelled) return@ui
+        messageTv.text = msg
+        if (track) InstallTracker.update(message = msg)
+    }
 
     override fun setProgress(pct: Int) = ui {
         if (isCancelled) return@ui
         progressBar.isIndeterminate = false
         progressBar.progress = pct
         pctTv.text = "$pct%"
+        if (track) InstallTracker.update(percent = pct)
     }
 
     fun setIndeterminate(indeterminate: Boolean) = ui { if (!isCancelled) progressBar.isIndeterminate = indeterminate }
@@ -87,6 +97,7 @@ class TaskProgressDialog private constructor(
         if (stats != null) statsTv.text = stats
         progressBar.isIndeterminate = true
         pctTv.text = ""
+        if (track && stepDescription != null) InstallTracker.update(message = stepDescription)
     }
 
     override fun updateDownloadProgress(stepDescription: String?, currentBytes: Long, totalBytes: Long, speedKbps: Double) = ui {
@@ -104,6 +115,7 @@ class TaskProgressDialog private constructor(
                 eta = if (sec < 60) " (${sec}s)" else " (${sec / 60}m ${sec % 60}s)"
             }
             pctTv.text = "$pct%$eta"
+            if (track) InstallTracker.update(message = stepDescription, percent = pct)
         } else {
             progressBar.isIndeterminate = true
             statsTv.text = Downloader.formatBytes(currentBytes) +
@@ -112,14 +124,21 @@ class TaskProgressDialog private constructor(
         }
     }
 
+    /** Closes the card for good: the task is over (finished, failed or cancelled). */
     fun dismiss() = ui {
+        if (track) InstallTracker.end()
+        if (dialog.isShowing) runCatching { dialog.dismiss() }
+    }
+
+    /** Hides the card but lets the task run on; the top bar keeps showing it. */
+    fun hide() = ui {
         if (dialog.isShowing) runCatching { dialog.dismiss() }
     }
 
     companion object {
         @JvmStatic
         @JvmOverloads
-        fun show(act: Activity, title: String, initialMessage: String, cancellable: Boolean = true): TaskProgressDialog {
+        fun show(act: Activity, title: String, initialMessage: String, cancellable: Boolean = true, hideable: Boolean = false): TaskProgressDialog {
             val d = androidx.activity.ComponentDialog(act)
             d.requestWindowFeature(Window.FEATURE_NO_TITLE)
             d.setCancelable(false)
@@ -133,6 +152,17 @@ class TaskProgressDialog private constructor(
             val titleTv = UiKit.title(act, title)
             titleRow.addView(titleTv, LinearLayout.LayoutParams(0, -2, 1f))
             var cancelBtn: TextView? = null
+            var hideBtn: TextView? = null
+            if (hideable) {
+                hideBtn = UiKit.text(act, "—", 16f, AppTheme.textSecondary(), UiKit.MEDIUM).apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = I18n.tr("Continue in the background")
+                    background = UiKit.rowRipple(act)
+                    isClickable = true
+                    isFocusable = true
+                }
+                titleRow.addView(hideBtn, LinearLayout.LayoutParams(dp(36), dp(36)))
+            }
             if (cancellable) {
                 cancelBtn = UiKit.text(act, "✕", 16f, AppTheme.textSecondary(), UiKit.MEDIUM).apply {
                     gravity = Gravity.CENTER
@@ -167,6 +197,10 @@ class TaskProgressDialog private constructor(
             pctTv.gravity = Gravity.END
             footer.addView(pctTv, LinearLayout.LayoutParams(-2, -2))
             root.addView(footer)
+            if (hideable) {
+                root.addView(UiKit.caption(act, "You can hide this card with the dash: the install goes on in the background and shows at the top.")
+                    .apply { setPadding(0, dp(8), 0, 0) })
+            }
 
             d.setContentView(I18n.attach(root))
             d.window?.let { w ->
@@ -185,7 +219,9 @@ class TaskProgressDialog private constructor(
                     Log.w("TaskProgressDialog", "show failed: " + t.message)
                 }
             }
-            return TaskProgressDialog(act, d, titleTv, msgTv, pb, statsTv, pctTv, cancelBtn)
+            val result = TaskProgressDialog(act, d, titleTv, msgTv, pb, statsTv, pctTv, cancelBtn, hideable)
+            hideBtn?.setOnClickListener { result.hide() }
+            return result
         }
     }
 }

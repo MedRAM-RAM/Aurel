@@ -11,7 +11,9 @@ import java.util.Locale
  * Runtime state representation and log collector for an individual media service.
  * Every accessor takes the instance lock: the state is read from UI, monitor and process threads.
  */
-class ManagedService(val manifest: ServiceManifest) {
+class ManagedService(manifest: ServiceManifest) {
+    @Volatile var manifest = manifest
+        internal set
     private var st = ServiceState.NOT_INSTALLED
     private var startTimeMs = 0L
     private var lastCrashTime = 0L
@@ -42,7 +44,7 @@ class ManagedService(val manifest: ServiceManifest) {
     private fun computeInstalled(): Boolean {
             val id = manifest.id
             if (id.equals("jellyfin", true) || id.equals("flaresolverr", true)) return true
-            if (id.equals("transmission", true)) return File(TermuxConstants.TERMUX_PREFIX_DIR, "bin/transmission-daemon").exists()
+            if (id.equals("transmission", true)) return File(manifest.executableOrDllPath).isFile
             if (File(manifest.executableOrDllPath).exists()) return true
             val dir = File(manifest.installDir)
             if (dir.exists() && dir.isDirectory) {

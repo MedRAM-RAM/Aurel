@@ -72,7 +72,7 @@ object BackupRestoreManager {
     fun inspect(context: Context, uri: Uri): Map<BackupPart, Int> =
         (context.contentResolver.openInputStream(uri) ?: throw IOException("Failed to read selected backup stream.")).use { BackupPart.inspect(BufferedInputStream(it)) }
 
-    private val SERVICE_PORTS = intArrayOf(8096, 8989, 7878, 9696, 9091)
+    private val SERVICE_PORTS = intArrayOf(8096, 8989, 7878, 9696, 9091, 9092)
     private val EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor()
 
     private val ALLOWED_EXTENSIONS = setOf(

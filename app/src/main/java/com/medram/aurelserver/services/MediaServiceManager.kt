@@ -259,8 +259,33 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         }
     }
 
-    /** Stops every companion service and purges their binary and configuration folders to reclaim space. */
+    /**
+     * Stops every companion service and removes their programs to reclaim space. Settings, databases and API keys
+     * stay, so installing the services again (Media Stack turned back on) brings everything back as it was.
+     */
     @Synchronized
+    /**
+     * Copies qBittorrent's own log (listen ports, trackers, file errors) into the service log every 10 s while this
+     * process runs, so Console shows why a torrent does not move.
+     */
+    private fun watchQbitLog(ms: ManagedService, alive: () -> Boolean) {
+        Thread({
+            var last = -1
+            while (alive()) {
+                runCatching {
+                    val log = QBit(appContext).rpc("qbit-log", org.json.JSONObject().put("after", last)).getJSONArray("log")
+                    for (i in 0 until log.length()) {
+                        val e = log.getJSONObject(i)
+                        last = maxOf(last, e.optInt("id"))
+                        val level = when (e.optInt("type")) { 8 -> "[ERROR] "; 4 -> "[WARN] "; else -> "" }
+                        ms.appendLog("qBittorrent: $level" + e.optString("message"))
+                    }
+                }
+                try { Thread.sleep(10_000) } catch (_: InterruptedException) { return@Thread }
+            }
+        }, "qbit-log").apply { isDaemon = true }.start()
+    }
+
     fun uninstallAllCompanionServices() {
         stopAllServices()
         try {
@@ -276,14 +301,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     }
                 }
             }
-            val configDir = File(home, ".config")
-            if (configDir.exists()) {
-                val canonicalConfig = configDir.canonicalPath
-                for (c in arrayOf("radarr", "sonarr", "prowlarr", "transmission-daemon", "Radarr", "Sonarr", "Prowlarr")) {
-                    val cf = File(configDir, c)
-                    if (cf.exists() && cf.canonicalPath.startsWith(canonicalConfig + File.separator)) deleteRecursive(cf)
-                }
-            }
+            // The download clients are single files in prefix/bin (Transmission, qBittorrent); their data stays.
+            val bin = File(TermuxConstants.TERMUX_PREFIX_DIR, "bin")
+            for (name in arrayOf("transmission-daemon", "qbittorrent-nox")) File(bin, name).delete()
             for (s in allServices) {
                 if (!"jellyfin".equals(s.id, ignoreCase = true)) s.reconcileInstalledState()
             }
@@ -406,15 +426,126 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             File(home, ".config/Prowlarr").absolutePath, File(home, ".config/Prowlarr").absolutePath,
             File(home, ".config/Prowlarr/logs").absolutePath, ".NET 10.0 ARM64", false, 150, 24,
         ))
-        // 5. Download client: Transmission
-        add(ServiceManifest(
+        add(downloadManifest(QBit.enabled(appContext)))
+    }
+
+    private val switchingDownloader = AtomicBoolean(false)
+
+    /**
+     * Switches the download slot. It refuses while the current client still holds any torrent: a running one would
+     * lose its task, a finished one may not be imported by Radarr / Sonarr yet. [done] gets the result and, for
+     * HAS_DOWNLOADS, (unfinished, total) torrents of the current client.
+     */
+    internal fun chooseDownloader(qbit: Boolean, done: (DownloadSwitchGuard.Result, Pair<Int, Int>?) -> Unit) {
+        if (!switchingDownloader.compareAndSet(false, true)) {
+            done(DownloadSwitchGuard.Result.UNAVAILABLE, null)
+            return
+        }
+        fun finish(result: DownloadSwitchGuard.Result, counts: Pair<Int, Int>? = null) {
+            switchingDownloader.set(false)
+            mainHandler.post { done(result, counts) }
+        }
+        val service = services.getValue("transmission")
+        fun commit(restart: Boolean) {
+            val changed = !isPortOccupied(service.manifest.defaultPort) && applyDownloader(qbit)
+            if (changed && restart && service.isInstalled) startService(service.id)
+            finish(if (changed) DownloadSwitchGuard.Result.READY else DownloadSwitchGuard.Result.UNAVAILABLE)
+        }
+        try {
+            serviceExecutor.execute {
+                try {
+                    if (service.state.isTransitioning || service.id in pendingStops) {
+                        finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                    } else if (service.isRunning || service.isInstalled || isPortOccupied(service.manifest.defaultPort)) {
+                        // The current client must answer so its torrents can be counted: start it for a moment if it
+                        // is stopped, unless the slot's Wi-Fi only rule forbids that on mobile data (it covers both clients).
+                        val wasRunning = service.isRunning
+                        if (!wasRunning && !wifiStartAllowedSafe(service.id)) {
+                            finish(DownloadSwitchGuard.Result.WIFI_ONLY)
+                            return@execute
+                        }
+                        if (!wasRunning && !waitUntilServiceReady(service.id, 90_000)) {
+                            finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                            return@execute
+                        }
+                        val counts = DownloadMigration.count(appContext)
+                        if (counts == null || counts.second > 0) {
+                            // Refused: leave the client as it was (stopped again if only the check started it).
+                            val result = if (counts == null) DownloadSwitchGuard.Result.UNAVAILABLE else DownloadSwitchGuard.Result.HAS_DOWNLOADS
+                            if (wasRunning) finish(result, counts)
+                            else stopService(service.id) { finish(result, counts) }
+                            return@execute
+                        }
+                        stopService(service.id) { stopped ->
+                            if (stopped is ServiceLifecycleResult.Success) commit(true)
+                            else finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                        }
+                    } else commit(false)
+                } catch (_: Exception) {
+                    finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+        }
+    }
+
+    /**
+     * Keeps the download slot on an installed client: when the selected one is missing and the other one is
+     * installed, the slot switches to it. Returns true when it switched.
+     */
+    fun reconcileDownloader(): Boolean {
+        val qbit = QBit.enabled(appContext)
+        val selected = if (qbit) QBit.installed() else QBit.transmissionInstalled()
+        val other = if (qbit) QBit.transmissionInstalled() else QBit.installed()
+        return !selected && other && applyDownloader(!qbit)
+    }
+
+    /** Sets the selected client while the slot is stopped (first-run setup). False when it is running. */
+    fun selectDownloaderWhileStopped(qbit: Boolean): Boolean = QBit.enabled(appContext) == qbit || applyDownloader(qbit)
+
+    private fun applyDownloader(qbit: Boolean): Boolean {
+        val service = services.getValue("transmission")
+        synchronized(service) {
+            if (qbit && Build.VERSION.SDK_INT < 26) return false
+            if (service.state.isTransitioning || service.isRunning || service.id in pendingStops ||
+                activeProcesses[service.id]?.isAlive == true) return false
+            appContext.getSharedPreferences("fishbowl", 0).edit().putBoolean("qbit", qbit)
+                .putBoolean("switch_radarr", true).putBoolean("switch_sonarr", true).apply()
+            service.manifest = downloadManifest(qbit)
+            serviceExecutor.execute {
+                for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+                    if (isPortOccupied(port)) getServiceApiKey(id)?.let {
+                        ArrApi.ensureTransmissionClient(appContext, port, it, id, null)
+                        ArrApi.repairIndexerDownloadClients(port, it, null)
+                    }
+                }
+            }
+            service.reconcileInstalledState()
+            notifyListeners(service.id, service.state)
+            return true
+        }
+    }
+
+    private fun downloadManifest(qbit: Boolean): ServiceManifest {
+        val home = TermuxConstants.TERMUX_HOME_DIR
+        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
+        // Keep the existing download slot so saved stacks, widgets and automations follow the selection.
+        if (qbit) return ServiceManifest(
+            "transmission", "qBittorrent", "Downloads", QBit.VERSION,
+            "qBittorrent-nox with local Web UI", 9092, "/", "/",
+            File(prefix, "bin").absolutePath, File(prefix, "bin/qbittorrent-nox").absolutePath,
+            File(home, ".config/qBittorrent").absolutePath, File(home, ".local/share/qBittorrent").absolutePath,
+            File(home, ".local/share/qBittorrent/logs").absolutePath, "Static ARM64", false, 80, 26,
+        )
+        return ServiceManifest(
             "transmission", "Transmission", "Downloads", "4.1.4",
             "Lightweight, headless native BitTorrent download daemon.",
             9091, "/transmission/web/", "/transmission/web/",
             File(prefix, "bin").absolutePath, File(prefix, "bin/transmission-daemon").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, File(home, "downloads").absolutePath,
             File(home, ".config/transmission-daemon").absolutePath, "Native ARM64 Bionic", false, 50, 24,
-        ))
+        )
     }
 
     // ── Jellyfin bridge ────────────────────────────────────────────────────────────────────────────────
@@ -614,7 +745,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
                 // Transmission from Termux may need a newer OpenSSL than the bundled runtime has (4.1.5-1 links
                 // libssl.so.4): without it the daemon cannot even load and exits at once, again and again.
-                if ("transmission".equals(id, ignoreCase = true)) {
+                if ("transmission".equals(id, ignoreCase = true) && !QBit.enabled(appContext)) {
                     val daemon = File(ms.manifest.executableOrDllPath)
                     val prefix = TermuxConstants.TERMUX_PREFIX_DIR
                     val missing = TermuxPackages.missingOpenSslLibs(daemon, File(prefix, "lib"))
@@ -725,6 +856,18 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         makeExecutable(pythonBin)
                         makeExecutable(target)
                         pb = ProcessBuilder(pythonBin.absolutePath, "-u", target.absolutePath, "--port=$port", "--host=127.0.0.1")
+                    } else if (id == "transmission" && QBit.enabled(appContext)) {
+                        if (QBit.outdated()) {
+                            ms.appendLog("Updating qBittorrent to the current build...")
+                            try {
+                                com.medram.aurelserver.install.ServiceInstaller.installQbitBinary(null)
+                            } catch (e: Exception) {
+                                ms.appendLog("qBittorrent update failed: ${e.message}")
+                            }
+                        }
+                        QBit.configure(appContext, configDir)
+                        makeExecutable(target)
+                        pb = ProcessBuilder(target.absolutePath, "--confirm-legal-notice", "--webui-port=9092")
                     } else if ("transmission".equals(id, ignoreCase = true)) {
                         // Native BitTorrent daemon
                         sanitizeTransmissionConfig(configDir)
@@ -737,6 +880,11 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
                     val env = pb.environment()
                     env["HOME"] = home.absolutePath
+                    if (id == "transmission" && QBit.enabled(appContext)) {
+                        env["XDG_CONFIG_HOME"] = File(home, ".config").absolutePath
+                        env["XDG_DATA_HOME"] = File(home, ".local/share").absolutePath
+                        env["XDG_CACHE_HOME"] = File(home, ".cache").absolutePath
+                    }
                     env["DOTNET_ROOT"] = File(prefix, "lib/dotnet").absolutePath
                     env["DOTNET_ROLL_FORWARD"] = "Major"
                     env["TMPDIR"] = tmpDir.absolutePath
@@ -898,6 +1046,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         Log.i(TAG, "[ServiceManager] ${ms.displayName} API_READY")
                         ms.appendLog("HTTP API verified and ready.")
                         if ("transmission".equals(id, ignoreCase = true)) {
+                            if (QBit.enabled(appContext)) runCatching { QBit(appContext).syncFolders() }
+                                .onFailure { ms.appendLog("qBittorrent folder sync failed: ${it.message}") }
                             MediaStorageManager.getInstance(appContext)?.setTransmissionSessionLimits(true, 0.0)
                         }
 
@@ -909,8 +1059,30 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         notifyListeners(id, ServiceState.RUNNING)
                         Log.i(TAG, "[ServiceManager] ${ms.displayName} RUNNING")
                         ms.appendLog("Service is running and fully operational.")
+                        if ("transmission".equals(id, ignoreCase = true) && QBit.enabled(appContext)) watchQbitLog(ms) { current() }
+                        if ("transmission".equals(id, ignoreCase = true) && DownloadMigration.hasPending(appContext)) {
+                            Thread({
+                                val n = runCatching { DownloadMigration.importPending(appContext) }.getOrDefault(0)
+                                if (n > 0) ms.appendLog("Moved $n downloads here. Their files stay in place and are checked first.")
+                                if (DownloadMigration.hasPending(appContext)) ms.appendLog("[WARN] Some downloads could not be moved yet; retrying at the next start.")
+                            }, "download-move").start()
+                        }
                         callback?.onResult(ServiceLifecycleResult.Success(id, ms.displayName + " running and operational"))
 
+                        // The Arr APIs validate the selected client on enable. Retry a pending
+                        // switch when either endpoint comes online, even without periodic sync.
+                        if (id in listOf("transmission", "radarr", "sonarr")) {
+                            val prefs = appContext.getSharedPreferences("fishbowl", 0)
+                            for ((arrPort, arr) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+                                if ((id == "transmission" || id == arr) && prefs.getBoolean("switch_$arr", false)
+                                    && isPortOccupied(arrPort) && isPortOccupied(QBit.port(appContext))) {
+                                    getServiceApiKey(arr)?.let { key ->
+                                        ArrApi.ensureTransmissionClient(appContext, arrPort, key, arr, null)
+                                        ArrApi.repairIndexerDownloadClients(arrPort, key, null)
+                                    }
+                                }
+                            }
+                        }
                         // Wire the service into the stack in the background
                         try {
                             scheduleAutoWireDebounced(2500)
@@ -1104,6 +1276,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             ms.appendLog("Service uninstalled and storage reclaimed.")
             notifyListeners(id, ServiceState.NOT_INSTALLED)
             Log.i(TAG, "[ServiceManager] ${ms.displayName} uninstalled successfully.")
+
+            // The other download client takes over the slot when it is still installed.
+            if (id == "transmission") reconcileDownloader()
 
             // Resynchronize the stack wiring after the removal
             autoWireStack(null)
@@ -1606,16 +1781,16 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     }
                 }
             }
-            sync("transmission", "Transmission", 9091) { wireTransmission(it) }
+            sync("transmission", QBit.name(appContext), QBit.port(appContext)) { wireTransmission(it) }
             sync("radarr", "Radarr", 7878) { wireRadarr(it) }
             sync("sonarr", "Sonarr", 8989) { wireSonarr(it) }
             sync("prowlarr", "Prowlarr", 9696) { wireProwlarr(it) }
 
             // Shared folders: Transmission's download folders, the Radarr / Sonarr root folders and the Jellyfin
             // libraries are the same folders; Radarr and Sonarr get their own Jellyfin API key and connection.
-            wireStep(progress, "… Linking folders and Jellyfin (Transmission → Radarr / Sonarr → Jellyfin)")
+            wireStep(progress, "… Linking folders and Jellyfin (${QBit.name(appContext)} → Radarr / Sonarr → Jellyfin)")
             StackFolderSync.syncFolders(appContext, log)
-            wireStep(progress, "✓ Folders linked: Radarr / Sonarr import from Transmission into Movies / TV, read by Jellyfin")
+            wireStep(progress, "✓ Folders linked: Radarr / Sonarr import from ${QBit.name(appContext)} into Movies / TV, read by Jellyfin")
 
             // Unified account: only services that are not signed in with it yet are touched.
             if (UnifiedAccount.isConfigured(appContext)) {

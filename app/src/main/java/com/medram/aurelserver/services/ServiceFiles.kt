@@ -61,7 +61,8 @@ internal object ServiceFiles {
         if (purgeConfig && config != home) deleteRecursive(config)
 
         val data = File(m.dataDir)
-        if (data != home && data != config && data != install) deleteRecursive(data)
+        // qBittorrent keeps BT_backup (torrent metadata and resume state) in its data directory.
+        if ((purgeConfig || exe.name != "qbittorrent-nox") && data != home && data != config && data != install) deleteRecursive(data)
 
         val log = File(m.logDir)
         if (log != home && log != config) deleteRecursive(log)

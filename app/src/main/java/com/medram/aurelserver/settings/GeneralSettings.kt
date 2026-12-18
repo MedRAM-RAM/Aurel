@@ -28,6 +28,7 @@ import com.medram.aurelserver.ui.design.JxDivider
 import com.medram.aurelserver.ui.design.JxTheme
 import com.medram.aurelserver.ui.design.PillButton
 import com.medram.aurelserver.ui.design.PillStyle
+import com.medram.aurelserver.ui.design.SegmentedTabs
 import com.medram.aurelserver.ui.design.tr
 
 /** Settings > General & Startup: start on launch, companion auto-start, media stack, Quick Settings tile. */
@@ -48,6 +49,8 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
     private fun Section() {
         val prefs = act.getSharedPreferences("fishbowl", android.content.Context.MODE_PRIVATE)
         val mgr = MediaServiceManager.getInstance(act)
+        var checking by remember { mutableStateOf(false) }
+        var useQbit by remember { mutableStateOf(prefs.getBoolean("qbit", false)) }
         var onLaunch by remember { mutableStateOf(prefs.getBoolean("auto_start_app", prefs.getBoolean("auto_start", false))) }
         var companion by remember { mutableStateOf(mgr.isCompanionAutoStartEnabled) }
         var stack by remember { mutableStateOf(host.isMediaStackEnabled()) }
@@ -58,9 +61,32 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
                 letterSpacing = 0.08.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
             )
             JxCard(Modifier.fillMaxWidth()) {
+                Text(tr("Download client"), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Caption(tr("Choose which client downloads. Only the chosen one runs and is enabled in Radarr and Sonarr; you can install both."),
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+                SegmentedTabs(listOf("Transmission", "qBittorrent"), if (useQbit) 1 else 0, { i ->
+                    val qbit = i == 1
+                    if (!checking && qbit != useQbit) {
+                        checking = true
+                        com.medram.aurelserver.ui.services.DownloadClientSwitch.switchTo(act, qbit) { ok ->
+                            checking = false
+                            if (ok) useQbit = qbit
+                        }
+                    }
+                })
+                val tmInstalled = com.medram.aurelserver.services.QBit.transmissionInstalled()
+                val qbInstalled = com.medram.aurelserver.services.QBit.installed()
+                Caption(
+                    "Transmission: " + tr(if (tmInstalled) "Installed" else "Not installed") + "  ·  qBittorrent: " +
+                        tr(if (qbInstalled) "Installed" else "Not installed"),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Caption(tr("You can switch only when the current client has no downloads: wait for running ones to finish and for Radarr / Sonarr to import finished ones, or remove them in Downloads. Each client keeps its own queue. Only share content you have permission to distribute."),
+                    modifier = Modifier.padding(top = 2.dp))
+                JxDivider(Modifier.padding(vertical = 10.dp))
                 SwitchLine(
                     tr("Start on App Launch"),
-                    tr("Automatically start the full server (Jellyfin + Radarr, Sonarr, Prowlarr, Transmission and other installed services) when opening Aurel Server"),
+                    tr("Automatically start the full server (Jellyfin + Radarr, Sonarr, Prowlarr, the download client and other installed services) when opening Aurel Server"),
                     onLaunch,
                 ) { checked ->
                     onLaunch = checked
@@ -80,12 +106,17 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
                 JxDivider(Modifier.padding(vertical = 10.dp))
                 SwitchLine(
                     tr("Media Stack Subsystem"),
-                    tr("Enable Radarr, Sonarr, Prowlarr & companion services. Disable for Jellyfin-only mode to save storage."),
+                    tr("Enable Radarr, Sonarr, Prowlarr & companion services. Turning it off removes their programs to save storage; turning it on installs them again."),
                     stack,
                 ) { checked ->
-                    stack = checked
-                    host.setMediaStackEnabled(checked)
-                    kit.toast(I18n.tr(if (checked) "Media Stack enabled." else "Media Stack disabled (Jellyfin-only mode)."), false)
+                    if (checked) {
+                        stack = true
+                        host.setMediaStackEnabled(true)
+                        kit.toast(I18n.tr("Media Stack enabled. Removed services are installing again."), false)
+                    } else {
+                        // Removing every service is not a one-tap action: the switch moves only after a confirmation.
+                        confirmStackOff(mgr) { stack = false }
+                    }
                 }
                 JxDivider(Modifier.padding(vertical = 10.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -98,6 +129,27 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
                 }
             }
         }
+    }
+
+    /** Lists what turning the Media Stack off removes and asks for an explicit confirmation. */
+    private fun confirmStackOff(mgr: MediaServiceManager, onConfirmed: () -> Unit) {
+        val names = ArrayList<String>()
+        for (id in listOf("radarr", "sonarr", "prowlarr")) mgr.getService(id)?.takeIf { it.isInstalled }?.let { names.add(it.displayName) }
+        if (com.medram.aurelserver.services.QBit.transmissionInstalled()) names.add("Transmission")
+        if (com.medram.aurelserver.services.QBit.installed()) names.add("qBittorrent")
+        val list = if (names.isEmpty()) I18n.tr("No companion services are installed.") else names.joinToString("\n") { "• $it" }
+        val msg = I18n.tr("This stops and removes these services (their programs, hundreds of MB):") + "\n\n" + list + "\n\n" +
+            I18n.tr("Settings, libraries and downloaded files stay. Turning the Media Stack on again downloads and installs them again.")
+        com.medram.aurelserver.ui.ThemedAlert(act)
+            .setTitle(I18n.tr("Turn the Media Stack off?"))
+            .setMessage(msg)
+            .setNegativeButton(I18n.tr("Cancel"), null)
+            .setPositiveButton(I18n.tr("Remove services")) { _, _ ->
+                host.setMediaStackEnabled(false)
+                kit.toast(I18n.tr("Media Stack disabled (Jellyfin-only mode)."), false)
+                onConfirmed()
+            }
+            .show()
     }
 
     private fun addTile() {

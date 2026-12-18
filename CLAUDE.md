@@ -91,6 +91,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - No aria2: it was an experimental second torrent engine (4.59-4.70) and was removed in 4.71.0. Transmission is the only
   download client; `LegacyCleanup.removeAria2` cleans old installs (binary, config, engine pref, Arr client). Do not bring an
   engine switch back.
+- Download clients: the "transmission" slot runs Transmission or qBittorrent (`QBit.enabled`, `ui/services/DownloadClientSwitch`,
+  `MediaServiceManager.chooseDownloader`). Switching is **refused** while the current client holds any torrent (running, or
+  finished and not yet imported by Radarr / Sonarr): moving torrents between clients lost tasks in 5.0.38-5.0.40, so do not
+  bring automatic moving back. qBittorrent is our own NDK build (`tools/qbit-android`, CI `qbit-android.yml`): Qt built as
+  plain Linux on bionic (a Qt-for-Android build calls Java and crashes). Never release a new binary without its emulator
+  test passing; `QBit.URL_BINARY` / `SHA256` / `DownloadSizes.QBIT_BYTES` point at the published `qbit-5.3.1-android-<run>`
+  release. The Web UI login lives in qBittorrent.conf's `[WebUI]` group (`QBit.conf`); `QBit.outdated()` reinstalls an
+  older binary at start. `QbitIntro` is the once-only message after the update that explains the new client.
 - Installed services (start/stop/install/remove) live in Settings > Companion services (`ui/services/ServicesTab.kt`,
   shown full page by `SettingsTab`), not in the Media tab.
 - Download quality has **one** screen and one Apply: Media > Download quality (`DownloadQualityView`), which shows the

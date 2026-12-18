@@ -614,35 +614,52 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     // ------------------------------------------------------------------ 3. services
 
     private fun describe(id: String): String = when (id) {
-        "transmission" -> "Downloads the torrents."
-        "radarr" -> "Finds movies, sends them to Transmission and files them in Movies."
+        "transmission" -> "Downloads the torrents. Light and simple."
+        SetupTasks.QBITTORRENT -> "Downloads the torrents, with categories and its own web page. Pick it instead of Transmission, or keep both."
+        "radarr" -> "Finds movies, sends them to the download client and files them in Movies."
         "sonarr" -> "Does the same for series and new episodes."
         "prowlarr" -> "Manages the search sites (indexers) that Radarr and Sonarr use."
         else -> ""
     }
 
+    /** One line of the services step; the download slot is shown as its two clients. */
+    private class SetupRow(val id: String, val name: String, val installed: Boolean, val blocked: Boolean = false)
+
+    private fun setupRows(): List<SetupRow> = SetupTasks.companions(app).flatMap { s ->
+        if (s.id == "transmission") listOf(
+            SetupRow("transmission", "Transmission", com.medram.aurelserver.services.QBit.transmissionInstalled(), s.isBlocked),
+            SetupRow(SetupTasks.QBITTORRENT, "qBittorrent", com.medram.aurelserver.services.QBit.installed(),
+                s.isBlocked || android.os.Build.VERSION.SDK_INT < 26),
+        ) else listOf(SetupRow(s.id, s.displayName, s.isInstalled, s.isBlocked))
+    }
+
     @Composable
     @NonSkippableComposable
     private fun ServicesStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
-        val svcs = SetupTasks.companions(app)
-        var selected by remember { mutableStateOf(svcs.filter { !it.isInstalled }.map { it.id }.toSet()) }
+        // Re-read after every install result so a finished client shows as installed.
+        @Suppress("UNUSED_VARIABLE") val results = SetupTasks.installResults.size
+        val rows = setupRows()
+        val installedIds = rows.filter { it.installed }.map { it.id }.toSet()
+        var selected by remember { mutableStateOf(rows.filter { !it.installed && !it.blocked && it.id != SetupTasks.QBITTORRENT }.map { it.id }.toSet()) }
         var note by remember { mutableStateOf<String?>(null) }
-        val installedIds = svcs.filter { it.isInstalled }.map { it.id }.toSet()
         val running = SetupTasks.installRunning
         StepTitle("Add the download services", "They find, download and organize movies and series for Jellyfin. Recommended, but you can skip them now and add them later in Settings > Companion services.")
         JxCard(Modifier.fillMaxWidth()) {
-            svcs.forEachIndexed { i, s ->
+            rows.forEachIndexed { i, r ->
                 if (i > 0) JxDivider(Modifier.padding(vertical = 10.dp))
-                ServiceRow(s, s.id in selected, running) { on ->
-                    val r = SetupTasks.pick(selected, s.id, on, installedIds)
-                    selected = r.selected
-                    note = r.reason
+                ServiceRow(r, r.id in selected, running) { on ->
+                    val p = SetupTasks.pick(selected, r.id, on, installedIds)
+                    selected = p.selected
+                    note = p.reason
                 }
             }
         }
         note?.let { Caption(tr(it), Jx.accent, modifier = Modifier.padding(top = 8.dp)) }
+        val clients = listOf("transmission", SetupTasks.QBITTORRENT).count { it in selected || it in installedIds }
+        if (clients == 2) Caption(tr("Both download clients will be ready. Transmission is used first; switch any time in Settings > General & Startup."),
+            modifier = Modifier.padding(top = 8.dp))
         if (running) {
-            val cur = SetupTasks.installCurrent?.let { mgr().getService(it)?.displayName }
+            val cur = SetupTasks.installCurrent?.let { id -> rows.firstOrNull { it.id == id }?.name }
             JxCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Installing") + " " + (cur ?: ""), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
@@ -653,8 +670,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 Caption(tr(SetupTasks.installMessage))
             }
         }
-        val todo = svcs.filter { !it.isInstalled && it.id in selected }
-        val anyInstalled = svcs.any { it.isInstalled }
+        val todo = rows.filter { !it.installed && !it.blocked && it.id in selected }
+        val anyInstalled = rows.any { it.installed }
         Footer {
             when {
                 running -> Secondary("Cancel") { SetupTasks.cancelInstall() }
@@ -677,11 +694,11 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
 
     @Composable
     @NonSkippableComposable
-    private fun ServiceRow(s: ManagedService, checked: Boolean, locked: Boolean, onCheck: (Boolean) -> Unit) {
+    private fun ServiceRow(s: SetupRow, checked: Boolean, locked: Boolean, onCheck: (Boolean) -> Unit) {
         val id = s.id
         val installing = SetupTasks.installCurrent == id
         val error = if (SetupTasks.installResults.containsKey(id)) SetupTasks.installResults[id] else null
-        val canPick = !s.isInstalled && !locked
+        val canPick = !s.installed && !locked && !s.blocked
         Row(
             Modifier.fillMaxWidth().clip(jxShape(12))
                 .clickable(enabled = canPick, role = Role.Checkbox) { onCheck(!checked) }
@@ -692,9 +709,9 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 Image(painterResource(ServiceLooks.iconRes(id)), contentDescription = null, modifier = Modifier.size(26.dp))
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(s.displayName, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.name, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr(describe(id)), color = Jx.muted, fontSize = 12.5.sp, lineHeight = 17.sp)
-                if (!s.isInstalled) {
+                if (!s.installed) {
                     // The size of the download, not of the unpacked service.
                     var bytes by remember(id) { mutableStateOf(com.medram.aurelserver.install.DownloadSizes.cached(id)) }
                     androidx.compose.runtime.LaunchedEffect(id) {
@@ -702,12 +719,13 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                     }
                     bytes?.let { Text(tr("Download") + ": " + com.medram.aurelserver.ui.design.ltr(com.medram.aurelserver.util.Fmt.bytes(it)), color = Jx.muted, fontSize = 11.5.sp) }
                 }
-                if (error != null && !s.isInstalled) {
+                if (error != null && !s.installed) {
                     Text(tr("Failed") + ": " + error, color = Jx.bad, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             when {
-                s.isInstalled -> Badge(tr("Installed"), Jx.ok)
+                s.installed -> Badge(tr("Installed"), Jx.ok)
+                s.blocked -> Badge(tr("Incompatible"), Jx.muted)
                 installing -> Spinner(Modifier.size(22.dp), 2.5.dp)
                 else -> Checkbox(checked, { onCheck(it) }, enabled = canPick,
                     colors = CheckboxDefaults.colors(checkedColor = Jx.accent, checkmarkColor = Jx.onAccent, uncheckedColor = Jx.lineStrong))
@@ -798,7 +816,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         SetupTasks.accountTick // read: a service reported
         var editing by remember { mutableStateOf(!UnifiedAccount.isConfigured(app)) }
 
-        StepTitle("One account for every service", "Choose a username and password. Jellyfin, Sonarr, Radarr, Prowlarr and Transmission all use them, so you sign in everywhere with the same login.")
+        StepTitle("One account for every service", "Choose a username and password. Jellyfin, Sonarr, Radarr, Prowlarr, Transmission and qBittorrent all use them, so you sign in everywhere with the same login.")
 
         if (SetupState.wasRestored(app) && phase == SetupTasks.Phase.IDLE && editing) {
             JxCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
@@ -937,7 +955,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                     else -> "Not running" to Jx.warn
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(names[id] ?: id, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(if (id == "transmission") com.medram.aurelserver.services.QBit.name(app) else names[id] ?: id, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Badge(tr(label), color)
                 }
                 val msg = UnifiedAccount.getMessage(app, id)
@@ -952,7 +970,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     @NonSkippableComposable
     private fun SyncStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val anyCompanion = SetupTasks.companions(app).any { it.isInstalled }
-        StepTitle("Link the services together", "The full sync connects everything: Transmission becomes the download client of Radarr and Sonarr, Prowlarr gives them its search sites, and the Movies / TV folders are shared with Jellyfin.")
+        StepTitle("Link the services together", "The full sync connects everything: your download client (Transmission or qBittorrent) is signed in and linked to Radarr and Sonarr, Prowlarr gives them its search sites, and the Movies / TV folders are shared with Jellyfin.")
         if (!anyCompanion) {
             JxCard(Modifier.fillMaxWidth()) {
                 Text(tr("Nothing to link"), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -974,7 +992,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                     val up = SetupTasks.serviceUp[id] == true
                     Row(Modifier.fillMaxWidth().padding(start = 30.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         StatusDot(if (up) Jx.ok else Jx.lineStrong, 7.dp)
-                        Text(names[id] ?: id, color = Jx.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                        Text(if (id == "transmission") com.medram.aurelserver.services.QBit.name(app) else names[id] ?: id, color = Jx.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
                         Text(tr(if (up) "Running" else "Starting…"), color = if (up) Jx.ok else Jx.muted, fontSize = 12.sp)
                     }
                 }

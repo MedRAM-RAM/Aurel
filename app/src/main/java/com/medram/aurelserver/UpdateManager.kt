@@ -669,6 +669,12 @@ class UpdateManager private constructor(context: Context) {
     }
 
     fun installUpdate(activity: Activity) {
+        // Installing the app restarts it and would cut a service download in half: wait for it.
+        if (com.medram.aurelserver.install.InstallTracker.active) {
+            android.widget.Toast.makeText(activity,
+                I18n.tr("A service is still installing. Install the update when it finishes."), android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val apk = downloadedApkFile
         if (apk == null || !apk.exists()) {
             notifyStateChanged(State.DOWNLOAD_FAILED)
@@ -741,7 +747,9 @@ class UpdateManager private constructor(context: Context) {
             ServiceVersionInfo("radarr", "Radarr", "6.4.4", "6.4.4", false, "Current release up to date (.NET 10 ARM64 Bionic runtime ready)."),
             ServiceVersionInfo("sonarr", "Sonarr", "4.0.13", "4.0.13", false, "Current release up to date (.NET 10 ARM64)."),
             ServiceVersionInfo("prowlarr", "Prowlarr", "1.31.2", "1.31.2", false, "Current release up to date (.NET 10 ARM64)."),
-            ServiceVersionInfo("transmission", "Transmission", "4.1.4", "4.1.4", false, "Active native BitTorrent client v4.1.4 up to date."),
+            if (com.medram.aurelserver.services.QBit.activeSlot())
+                ServiceVersionInfo("transmission", "qBittorrent", com.medram.aurelserver.services.QBit.VERSION, com.medram.aurelserver.services.QBit.VERSION, false, "qBittorrent-nox ${com.medram.aurelserver.services.QBit.VERSION} (static ARM64) up to date.")
+            else ServiceVersionInfo("transmission", "Transmission", "4.1.4", "4.1.4", false, "Active native BitTorrent client v4.1.4 up to date."),
         )
 
     class JellyfinCompatibilityReport(
