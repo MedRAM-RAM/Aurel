@@ -66,9 +66,19 @@ fi
 
 # 6. qBittorrent-nox. Translations need Qt's LinguistTools (qttools, a GUI-side package): the nox build skips them.
 grep -rn -E "LinguistTools|add_subdirectory\(.*lang|lrelease|add_translation|qt_add_translations|lang\.qrc" src-qbt --include=CMakeLists.txt --include=*.cmake || true
+cat > "$W/stub.cmake" <<'CM'
+# nox build without LinguistTools: no translations, so lupdate / qt_add_translation do nothing.
+if(NOT TARGET Qt::lupdate)
+  add_executable(Qt::lupdate IMPORTED GLOBAL)
+  set_target_properties(Qt::lupdate PROPERTIES IMPORTED_LOCATION /bin/true)
+endif()
+function(qt_add_translation)
+endfunction()
+CM
+printf '<RCC>\n  <qresource prefix="/lang">\n  </qresource>\n</RCC>\n' > src-qbt/src/lang/lang.qrc
 grep -rl "LinguistTools" src-qbt --include=CMakeLists.txt --include=*.cmake | xargs -r sed -i 's/\bLinguistTools\b//g'
 cmake -S src-qbt -B build-qbt -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX/qbt" -DQT_HOST_PATH="$HOSTQT" \
-  -DGUI=OFF -DWEBUI=ON -DSTACKTRACE=OFF -DSYSTEMD=OFF -DTESTING=OFF -DQT6=ON -DBoost_INCLUDE_DIR="$PFX/include" \
+  -DCMAKE_PROJECT_INCLUDE="$W/stub.cmake" -DGUI=OFF -DWEBUI=ON -DSTACKTRACE=OFF -DSYSTEMD=OFF -DTESTING=OFF -DQT6=ON -DBoost_INCLUDE_DIR="$PFX/include" \
   -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections" \
   -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections"
 cmake --build build-qbt -j"$JOBS"
