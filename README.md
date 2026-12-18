@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.02](https://github.com/MedRAM-RAM/Aurel/releases)** · Fix: the watch link now opens inside the Jellyfin app instead of staying on the logo.
+**Latest release: [5.1.03](https://github.com/MedRAM-RAM/Aurel/releases)** · New watch page player: gestures, skip intro, next episode, automatic transcode when a video has no picture, and player settings.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

@@ -1,3 +1,7 @@
-What's new in 5.1.02
+What's new in 5.1.03
 
-• Fixed watch links: pasted into the Jellyfin app, the link now opens the watch page instead of staying frozen on the Aurel logo.
+• New player on the watch page (used when the Jellyfin app's own player is off, or in a browser): double tap to skip 10 seconds, swipe to seek, change volume or brightness, hold to speed up, pinch to fill the screen, lock the controls, and a real seek bar.
+• Skip intro and skip credits buttons (or skip automatically), and the next episode starts by itself with a countdown you can cancel.
+• Videos that played sound with no picture now switch to a compatible format automatically. The player checks what the screen can decode smoothly before asking for a direct play.
+• Choose a maximum quality, playback speed, subtitle size, colour, background and delay, and the audio language, in the player or in Me > Player settings.
+• Resuming a transcoded video now starts at the saved position.

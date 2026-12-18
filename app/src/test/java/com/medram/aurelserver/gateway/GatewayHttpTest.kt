@@ -21,6 +21,7 @@ class GatewayHttpTest {
         assertEquals(GatewayHttp.Route.Asset(key, "index.html"), GatewayHttp.route("/k/$key/web/index.html"))
         // the Jellyfin app asks for the bundle again with "?deferred=true"
         assertEquals(GatewayHttp.Route.Asset(key, "main.aurel.bundle.js"), GatewayHttp.route("/k/$key/main.aurel.bundle.js?deferred=true&ts=1"))
+        assertEquals(GatewayHttp.Route.Asset(key, "hls.min.js"), GatewayHttp.route("/k/$key/hls.min.js"))
         assertEquals(GatewayHttp.Route.Api(key, "discover", "type=movie"), GatewayHttp.route("/k/$key/aurel/api/discover?type=movie"))
         assertEquals(GatewayHttp.Route.Proxy(key, "/Items?userId=1"), GatewayHttp.route("/k/$key/Items?userId=1"))
         assertEquals(GatewayHttp.Route.Proxy(key, "/System/Info/Public"), GatewayHttp.route("/k/$key/System/Info/Public"))

@@ -265,20 +265,69 @@ select.field { appearance: none; padding-inline-end: 34px; background-image: lin
 .me-user .avatar { width: 52px; height: 52px; font-size: 1.2rem; }
 
 /* ---------- web player (used when the Jellyfin app's own player is off, or in a browser) ---------- */
-.player { position: fixed; inset: 0; z-index: 90; background: #000; display: flex; flex-direction: column; }
-.player video { flex: 1; width: 100%; min-height: 0; background: #000; }
-.player .p-top { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px 26px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), transparent); transition: opacity 0.3s; }
-.player.idle .p-top { opacity: 0; pointer-events: none; }
+.player { position: fixed; inset: 0; z-index: 90; background: #000; color: #fff; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; outline: 0; }
+.player video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
+.player .p-surface { position: absolute; inset: 0; z-index: 1; }
+.player .p-dim { position: absolute; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; }
+.player .p-top, .player .p-center, .player .p-bottom { transition: opacity 0.25s; }
+.player.idle .p-top, .player.idle .p-center, .player.idle .p-bottom { opacity: 0; pointer-events: none; }
+.player.locked .p-top, .player.locked .p-center, .player.locked .p-bottom { opacity: 0; pointer-events: none; }
+.player .p-top { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; align-items: center; gap: 6px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 28px max(12px, env(safe-area-inset-left)); background: linear-gradient(to bottom, rgba(0, 0, 0, 0.78), transparent); }
 .player .p-top .t { flex: 1; min-width: 0; }
-.player .p-top .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player .p-top .t span { font-size: 0.8rem; color: #c9cbe6; }
-.player .p-top .icon-btn { color: #fff; }
-.player .p-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #c9cbe6; pointer-events: none; }
-.p-menu { position: absolute; z-index: 3; top: calc(max(10px, env(safe-area-inset-top)) + 52px); inset-inline-end: 12px; width: min(320px, calc(100% - 24px)); max-height: 70vh; overflow: auto; background: rgba(14, 16, 40, 0.97); border: 1px solid var(--line-2); border-radius: 16px; padding: 8px; }
-.p-menu h4 { margin: 8px 10px 4px; font-size: 0.74rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
-.p-menu button { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: start; cursor: pointer; font-size: 0.88rem; }
+.player .p-top .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.player .p-top .t span { font-size: 0.8rem; color: #c9cbe6; unicode-bidi: plaintext; }
+.player .icon-btn { color: #fff; }
+.player .p-center { direction: ltr; position: absolute; z-index: 2; inset-inline: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: center; align-items: center; gap: clamp(24px, 12vw, 64px); pointer-events: none; }
+.player .p-center > * { pointer-events: auto; }
+.player .p-center .icon-btn { width: 52px; height: 52px; }
+.player .p-center .icon-btn svg { width: 34px; height: 34px; }
+.player .p-play { width: 68px; height: 68px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.16); color: #fff; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px); }
+.player .p-play svg { width: 34px; height: 34px; }
+.player .p-bottom { position: absolute; z-index: 2; inset: auto 0 0; padding: 30px max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent); }
+.player .p-seekrow { display: flex; align-items: center; gap: 12px; direction: ltr; }
+.player .tm { font-size: 0.78rem; font-variant-numeric: tabular-nums; min-width: 2.6em; text-align: center; color: #e4e5f8; }
+.player .p-bar { position: relative; flex: 1; height: 28px; cursor: pointer; touch-action: none; }
+.player .p-bar::before { content: ""; position: absolute; inset-inline: 0; top: 12px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); }
+.player .p-bar i { position: absolute; top: 12px; height: 4px; border-radius: 4px; inset-inline-start: 0; }
+.player .p-bar .buf { background: rgba(255, 255, 255, 0.28); width: 0; }
+.player .p-bar .pos { background: var(--accent); width: 0; }
+.player .p-bar .knob { top: 7px; width: 14px; height: 14px; margin-inline-start: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(157, 136, 255, 0.3); }
+.player .p-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.player .p-actions { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px; }
+.player .p-chipbtn { direction: ltr; min-width: 52px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: #fff; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.player .p-tip { position: absolute; z-index: 3; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); padding: 4px 10px; border-radius: 8px; background: rgba(14, 16, 40, 0.95); border: 1px solid var(--line-2); font-size: 0.8rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+.player .p-msg { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; text-align: center; padding: 24px; color: #c9cbe6; pointer-events: none; }
+.player .p-hud { position: absolute; z-index: 4; top: 22%; inset-inline: 0; margin-inline: auto; width: fit-content; max-width: 80%; display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; background: rgba(14, 16, 40, 0.85); border: 1px solid var(--line-2); font-weight: 600; pointer-events: none; }
+[dir=rtl] .player .p-top > .icon-btn:first-child svg { transform: scaleX(-1); }
+.player .p-hud { direction: ltr; }
+.player .p-hud svg { width: 22px; height: 22px; }
+.player .p-skip { position: absolute; z-index: 3; inset-inline-end: max(16px, env(safe-area-inset-right)); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 96px); min-height: 44px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+.player .p-nextcard { position: absolute; z-index: 3; inset-inline-end: max(16px, env(safe-area-inset-right)); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 150px); width: min(300px, calc(100% - 32px)); display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: rgba(14, 16, 40, 0.96); border: 1px solid var(--line-2); box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55); }
+.player .p-nextcard small { color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
+.player .p-nextcard span { font-weight: 600; unicode-bidi: plaintext; }
+.player .p-nextcard b { color: var(--accent); font-size: 0.85rem; }
+.player .p-unlock { position: absolute; z-index: 5; inset-inline-end: max(16px, env(safe-area-inset-right)); top: 50%; width: 52px; height: 52px; margin-top: -26px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(14, 16, 40, 0.85); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.player .p-unlock svg { width: 24px; height: 24px; }
+.player.locked.idle .p-unlock { opacity: 0.0; }
+.p-menu { position: absolute; z-index: 4; top: calc(max(10px, env(safe-area-inset-top)) + 52px); inset-inline-end: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 120px); overflow: auto; background: rgba(14, 16, 40, 0.97); border: 1px solid var(--line-2); border-radius: 16px; padding: 8px; touch-action: pan-y; }
+.p-menu h4 { margin: 10px 10px 4px; font-size: 0.74rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.p-menu button { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: inherit; text-align: start; cursor: pointer; font-size: 0.88rem; }
 .p-menu button:hover { background: rgba(255, 255, 255, 0.06); }
 .p-menu button.on { color: var(--accent); font-weight: 600; }
+.p-menu .p-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 6px; }
+.p-menu .p-chips button { direction: ltr; width: auto; min-height: 38px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; }
+.p-menu .p-chips button.on { border-color: var(--accent); background: rgba(157, 136, 255, 0.14); }
+.p-menu .p-stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px; }
+.p-menu .p-stepper button { width: 48px; justify-content: center; border: 1px solid var(--line-2); font-size: 1.1rem; }
+.p-menu .p-stepper span { font-variant-numeric: tabular-nums; }
+
+/* player settings on the Me page */
+.set-row { display: grid; gap: 6px; font-size: 0.9rem; color: var(--muted); }
+.set-row:has(input.switch) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.switch { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); position: relative; cursor: pointer; transition: background 0.2s; border: 1px solid var(--line-2); }
+.switch::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.2s; }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { inset-inline-start: 21px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
