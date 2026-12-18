@@ -47,7 +47,7 @@ CM_ANDROID=(-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DAN
   -DCMAKE_PREFIX_PATH="$PFX" -DCMAKE_FIND_ROOT_PATH="$PFX")
 
 # 4. Qt for Android: Core, Network, Sql (sqlite), Xml. Static, no GUI.
-if [ ! -f "$PFX/lib/libQt6Core.a" ]; then
+if ! ls "$PFX"/lib/libQt6Core*.a >/dev/null 2>&1; then
   cmake -S src-qt -B build-qt$SFX -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX" -DQT_HOST_PATH="$HOSTQT" \
     -DQT_HOST_PATH_CMAKE_DIR="$HOSTQT/lib/cmake" -DANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" \
     -DBUILD_SHARED_LIBS=OFF -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_dbus=OFF -DFEATURE_testlib=OFF \
@@ -87,7 +87,7 @@ function(qt_add_translation)
 endfunction()
 CM
 printf '<RCC>\n  <qresource prefix="/lang">\n  </qresource>\n</RCC>\n' > src-qbt/src/lang/lang.qrc
-grep -rl "LinguistTools" src-qbt --include=CMakeLists.txt --include=*.cmake | xargs -r sed -i 's/\bLinguistTools\b//g'
+grep -rl "LinguistTools" src-qbt --include=CMakeLists.txt --include=*.cmake | xargs -r sed -i 's/\bLinguistTools\b//g' || true
 cmake -S src-qbt -B build-qbt$SFX -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX/qbt" -DQT_HOST_PATH="$HOSTQT" \
   -DCMAKE_PROJECT_INCLUDE="$W/stub.cmake" -DGUI=OFF -DWEBUI=ON -DSTACKTRACE=OFF -DSYSTEMD=OFF -DTESTING=OFF -DQT6=ON -DBoost_INCLUDE_DIR="$PFX/include" \
   -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections" \
