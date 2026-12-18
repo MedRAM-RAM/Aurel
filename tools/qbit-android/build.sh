@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds qbittorrent-nox for Android (bionic, arm64, API 26) as ONE static-Qt binary, no GUI.
+# Builds qbittorrent-nox for Android (bionic, arm64, API 26) as ONE static-Qt binary, no GUI, no Java.
 # Why: the static musl build from userdocs has no DNS on Android (no /etc/resolv.conf), and Termux's own
 # qbittorrent-nox pulls ~600 MB of Qt/Mesa/LLVM. This one links Qt, OpenSSL and libtorrent statically.
 # Run by .github/workflows/qbit-android.yml; needs ANDROID_NDK_HOME, cmake, ninja, perl, curl, JDK.
@@ -14,7 +14,7 @@ W=${WORK:-$PWD/work}; OUT=${OUT:-$PWD/out}; JOBS=$(nproc)
 NDK=${ANDROID_NDK_HOME:?}; TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 export PATH=$TC/bin:$PATH ANDROID_NDK_ROOT=$NDK
 mkdir -p "$W" "$OUT"; cd "$W"
-PFX=$W/prefix$SFX; HOSTQT=$W/hostqt; mkdir -p "$PFX"
+PFX=$W/prefix-linux$SFX; HOSTQT=$W/hostqt; mkdir -p "$PFX"
 
 fetch() { [ -f "$2" ] || curl -fL --retry 4 -o "$2" "$1"; }
 fetch https://download.qt.io/archive/qt/${QT%.*}/$QT/submodules/qtbase-everywhere-src-$QT.tar.xz qt.tar.xz
@@ -42,18 +42,60 @@ fi
 # 3. Boost (headers only are enough for libtorrent 2.x).
 mkdir -p "$PFX/include" && [ -d "$PFX/include/boost" ] || cp -r src-boost/boost "$PFX/include/"
 
-CM_ANDROID=(-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=$ABI
-  -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release
-  -DCMAKE_PREFIX_PATH="$PFX" -DCMAKE_FIND_ROOT_PATH="$PFX")
+# Qt, libtorrent and qBittorrent are built as plain Linux programs with the NDK's compiler (bionic), the way Termux
+# builds Qt. A Qt "for Android" build calls Java (JNI) from QCoreApplication, time zones, standard paths and TLS
+# certificates; a command-line process has no Java VM, so it crashed at start (SIGSEGV in QJniEnvironment).
+case $ABI in arm64-v8a) PROC=aarch64;; x86_64) PROC=x86_64;; esac
+TCF=$W/linux-$ABI.cmake
+cat > "$TCF" <<CM
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR $PROC)
+set(CMAKE_C_COMPILER $TC/bin/$TRIPLE$API-clang)
+set(CMAKE_CXX_COMPILER $TC/bin/$TRIPLE$API-clang++)
+set(CMAKE_AR $TC/bin/llvm-ar CACHE FILEPATH "")
+set(CMAKE_RANLIB $TC/bin/llvm-ranlib CACHE FILEPATH "")
+set(CMAKE_STRIP $TC/bin/llvm-strip CACHE FILEPATH "")
+set(CMAKE_SYSROOT $TC/sysroot)
+set(CMAKE_FIND_ROOT_PATH $PFX $TC/sysroot)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(ZLIB_LIBRARY $TC/sysroot/usr/lib/$TRIPLE/$API/libz.so CACHE FILEPATH "")
+set(ZLIB_INCLUDE_DIR $TC/sysroot/usr/include CACHE PATH "")
+CM
+export PKG_CONFIG_LIBDIR="$PFX/lib/pkgconfig" PKG_CONFIG_PATH=""
+CM_ANDROID=(-DCMAKE_TOOLCHAIN_FILE="$TCF" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PFX")
 
-# 4. Qt for Android: Core, Network, Sql (sqlite), Xml. Static, no GUI.
+# Qt sources: no Q_OS_ANDROID (so no JNI); keep the bionic workarounds Qt applies on Android by keying them on
+# __ANDROID__ instead (no statx, no hard links, no pthread_cancel, flock); Android's CA store for TLS.
+if [ ! -f src-qt/.linux-bionic ]; then
+  sed -i 's/#  define Q_OS_ANDROID$/#  define Q_OS_ANDROID_EMBEDDED/' src-qt/src/corelib/global/qsystemdetection.h
+  grep -q "Q_OS_ANDROID_EMBEDDED" src-qt/src/corelib/global/qsystemdetection.h
+  for f in io/qfilesystemengine_unix.cpp thread/qthread_unix.cpp io/qstorageinfo_unix.cpp io/qstorageinfo_p.h io/qlockfile_unix.cpp; do
+    sed -i -e 's/defined(Q_OS_ANDROID)/defined(__ANDROID__)/g' -e 's/^#ifdef Q_OS_ANDROID$/#if defined(__ANDROID__)/' src-qt/src/corelib/$f
+  done
+  sed -i '0,/^#if defined(Q_OS_ANDROID)$/s//#if defined(__ANDROID__)/' src-qt/src/corelib/io/qstorageinfo_linux.cpp
+  sed -i 's/^#if defined(Q_OS_LINUX) && QT_CONFIG(linkat)$/& \&\& !defined(__ANDROID__)/' src-qt/src/corelib/io/qtemporaryfile_p.h
+  sed -i 's|        ba("/etc/ssl/certs/"), // (K)ubuntu|        ba("/system/etc/security/cacerts/"), // Android\n&|' src-qt/src/network/ssl/qsslsocket.cpp
+  grep -q 'linkat) && !defined(__ANDROID__)' src-qt/src/corelib/io/qtemporaryfile_p.h
+  grep -q '/system/etc/security/cacerts/' src-qt/src/network/ssl/qsslsocket.cpp
+  touch src-qt/.linux-bionic
+fi
+
+# 4. Qt (Linux on bionic): Core, Network, Sql (sqlite), Xml. Static, no GUI.
 if ! ls "$PFX"/lib/libQt6Core*.a >/dev/null 2>&1; then
   cmake -S src-qt -B build-qt$SFX -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX" -DQT_HOST_PATH="$HOSTQT" \
-    -DQT_HOST_PATH_CMAKE_DIR="$HOSTQT/lib/cmake" -DANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" \
+    -DQT_HOST_PATH_CMAKE_DIR="$HOSTQT/lib/cmake" \
     -DBUILD_SHARED_LIBS=OFF -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_dbus=OFF -DFEATURE_testlib=OFF \
     -DFEATURE_printsupport=OFF -DFEATURE_opengl=OFF -DFEATURE_sql=ON -DFEATURE_sql_sqlite=ON -DFEATURE_system_sqlite=OFF \
     -DFEATURE_network=ON -DFEATURE_xml=ON -DFEATURE_icu=OFF -DFEATURE_openssl=ON -DFEATURE_openssl_linked=ON \
-    -DFEATURE_system_zlib=ON -DFEATURE_concurrent=ON -DFEATURE_androiddeployqt=OFF \
+    -DFEATURE_system_zlib=ON -DFEATURE_concurrent=ON -DFEATURE_glib=OFF -DFEATURE_libudev=OFF -DFEATURE_journald=OFF \
+    -DFEATURE_zstd=OFF -DFEATURE_brotli=OFF -DFEATURE_libproxy=OFF -DFEATURE_gssapi=OFF -DFEATURE_system_pcre2=OFF \
+    -DFEATURE_system_doubleconversion=OFF -DFEATURE_system_libb2=OFF -DFEATURE_backtrace=OFF -DFEATURE_slog2=OFF \
+    -DFEATURE_sharedmemory=OFF -DFEATURE_systemsemaphore=OFF -DFEATURE_sysv_sem=OFF -DFEATURE_sysv_shm=OFF \
+    -DFEATURE_ipc_posix=OFF -DFEATURE_forkfd_pidfd=OFF -DFEATURE_renameat2=OFF -DFEATURE_getentropy=OFF -DFEATURE_linkat=OFF \
     -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF
   cmake --build build-qt$SFX -j"$JOBS" && cmake --install build-qt$SFX
 fi
@@ -94,7 +136,7 @@ cmake -S src-qbt -B build-qbt$SFX -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PR
   -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections"
 cmake --build build-qbt$SFX -j"$JOBS"
 BIN=$(find build-qbt$SFX -name qbittorrent-nox -type f | head -1)
-# Qt on Android needs the shared C++ runtime: ship libc++_shared.so beside the binary (RPATH finds it).
+# The NDK clang++ links the shared C++ runtime: ship libc++_shared.so beside the binary (RPATH finds it).
 PK=$W/pack$SFX; rm -rf "$PK"; mkdir -p "$PK/bin" "$PK/lib/qbittorrent"
 "$TC/bin/llvm-strip" "$BIN" -o "$PK/bin/qbittorrent-nox"
 cp "$TC/sysroot/usr/lib/$TRIPLE/libc++_shared.so" "$PK/lib/qbittorrent/"
