@@ -121,6 +121,18 @@ internal class QBit(private val ctx: Context) {
             cookie
         }.getOrNull()
 
+        /** What qBittorrent is doing, in words, when "Downloading" alone would hide it (for example no peers yet). */
+        internal fun stateNote(state: String, t: JSONObject): String = when (state) {
+            "metaDL", "forcedMetaDL" -> "Fetching metadata"
+            "stalledDL" -> if (t.optInt("num_seeds") + t.optInt("num_leechs") == 0) "Stalled: no peers yet" else "Stalled: peers send nothing"
+            "allocating" -> "Reserving disk space"
+            "moving" -> "Moving files"
+            "checkingResumeData", "checkingDL", "checkingUP" -> "Verifying"
+            "missingFiles" -> "Files missing"
+            "error" -> "Error"
+            else -> ""
+        }
+
         // IDs are never reused while the app is alive, even if two hashes have the same prefix.
         private val ids = mutableMapOf<String, Int>()
         @Synchronized private fun id(hash: String) = ids.getOrPut(hash) {
@@ -137,7 +149,14 @@ internal class QBit(private val ctx: Context) {
     fun get(path: String) = request(path, null)
     fun post(path: String, vararg fields: Pair<String, Any>) = request(path, form(fields).toByteArray())
 
-    private fun request(path: String, data: ByteArray?, type: String = "application/x-www-form-urlencoded", retry: Boolean = true): String {
+    private fun request(path: String, data: ByteArray?, type: String = "application/x-www-form-urlencoded"): String =
+        String(requestBytes(path, data, type), Charsets.UTF_8)
+
+    /** A torrent's .torrent file (qBittorrent keeps it), or null for a magnet still without metadata. */
+    fun exportTorrent(hash: String): ByteArray? = runCatching { requestBytes("torrents/export?hash=$hash", null) }
+        .getOrNull()?.takeIf { it.isNotEmpty() && it[0] == 'd'.code.toByte() }
+
+    private fun requestBytes(path: String, data: ByteArray?, type: String = "application/x-www-form-urlencoded", retry: Boolean = true): ByteArray {
         val login = path == "auth/login"
         if (!login && cookie == null) synchronized(Companion) {
             if (cookie == null) post("auth/login", "username" to user(ctx), "password" to password(ctx))
@@ -157,7 +176,7 @@ internal class QBit(private val ctx: Context) {
             val code = conn.responseCode
             if (!login && code == 403 && retry) {
                 cookie = null
-                return request(path, data, type, false)
+                return requestBytes(path, data, type, false)
             }
             if (login) {
                 val sid = conn.getHeaderField("Set-Cookie")?.substringBefore(';')
@@ -166,7 +185,7 @@ internal class QBit(private val ctx: Context) {
                 cookie = sid
             }
             check(code in 200..299) { "qBittorrent ${path.substringBefore('?')} HTTP $code" }
-            return conn.inputStream.bufferedReader().use { it.readText() }
+            return conn.inputStream.use { it.readBytes() }
         } catch (e: java.net.ConnectException) {
             throw TransmissionApi.RpcException(TransmissionApi.RpcException.NOT_RUNNING, "qBittorrent is not running")
         } finally {
@@ -210,6 +229,7 @@ internal class QBit(private val ctx: Context) {
             .put("metadataPercentComplete", if (state.contains("meta", true)) 0 else 1)
             .put("labels", JSONArray(t.optString("tags").split(", ").filter { it.isNotBlank() }))
             .put("eta", t.optInt("eta").let { if (it >= 8640000) -1 else it })
+            .put("stateNote", stateNote(state, t))
         for ((key, src) in mapOf("name" to "name", "percentDone" to "progress", "rateDownload" to "dlspeed",
             "rateUpload" to "upspeed", "totalSize" to "total_size", "sizeWhenDone" to "size", "leftUntilDone" to "amount_left",
             "uploadRatio" to "ratio", "addedDate" to "added_on", "doneDate" to "completion_on", "downloadDir" to "save_path",
@@ -279,7 +299,7 @@ internal class QBit(private val ctx: Context) {
                 if (a.has(alt)) prefs.put("alt_$key", a.optLong(alt) * 1024)
             }
         }
-        if (a == null) return o.put("version", get("app/version")).put("rpc-version", 2)
+        if (a == null) return o.put("version", get("app/version").trim().removePrefix("v")).put("rpc-version", 2)
             .put("encryption", when (prefs.optInt("encryption")) { 1 -> "required"; 2 -> "tolerated"; else -> "preferred" })
             .put("start-added-torrents", !prefs.optBoolean("add_stopped_enabled"))
             .put("seed-queue-enabled", prefs.optBoolean("queueing_enabled"))
@@ -307,6 +327,7 @@ internal class QBit(private val ctx: Context) {
         }
         field("stopped", a.optBoolean("paused").toString())
         if (a.has("download-dir")) field("savepath", a.getString("download-dir"))
+        if (a.optString("category").isNotEmpty()) field("category", a.getString("category"))
         if (a.has("filename")) field("urls", a.getString("filename"))
         else {
             line("--$boundary")
@@ -336,6 +357,12 @@ internal class QBit(private val ctx: Context) {
             }
             "free-space" -> return out.put("size-bytes", File(a.getString("path")).usableSpace)
             "torrent-add" -> { add(a); return out.put("torrent-added", JSONObject()) }
+            // qBittorrent's own settings screen: its preferences as they are, plus the live connection status.
+            "qbit-prefs" -> return out.put("prefs", JSONObject(get("app/preferences")))
+                .put("transfer", JSONObject(get("transfer/info")))
+                .put("version", get("app/version").trim().removePrefix("v"))
+            "qbit-prefs-set" -> { post("app/setPreferences", "json" to a); return out }
+            "qbit-log" -> return out.put("log", JSONArray(get("log/main?last_known_id=${a.optInt("after", -1)}")))
             "port-test" -> return out.put("port-is-open", JSONObject(get("transfer/info")).optString("connection_status") == "connected")
         }
         val requested = a.optJSONArray("ids")?.let { array -> (0 until array.length()).map { array.getInt(it) }.toSet() }

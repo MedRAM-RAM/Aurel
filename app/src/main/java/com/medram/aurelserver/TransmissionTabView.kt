@@ -784,7 +784,41 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     private var settingsForm: SettingsForm? = null
     private var settingsInfo: JSONObject? = null
 
+    private var qbitForm: com.medram.aurelserver.ui.downloads.QBitSettings? = null
+    private var qbitFree = -1L
+
+    /** qBittorrent has its own settings (its preferences, not Transmission's), drawn by [QBitSettings]. */
+    private fun loadQbitSettings() {
+        val g = gen
+        show(listOf(Block.Loading("Loading settings…")), key = "settings-loading")
+        async({ api ->
+            val info = api.rpc("qbit-prefs", null)
+            val path = info.optJSONObject("prefs")?.optString("save_path").orEmpty()
+            Pair(info, runCatching { java.io.File(path).usableSpace }.getOrDefault(-1L))
+        }, { e -> if (g == gen) showFailure(e, "Could not load settings") }) { (info, free) ->
+            if (g == gen && section == S_SETTINGS && detailId == 0) {
+                qbitForm = com.medram.aurelserver.ui.downloads.QBitSettings(info)
+                qbitFree = free
+                renderQbitSettings()
+            }
+        }
+    }
+
+    private fun renderQbitSettings() {
+        val f = qbitForm ?: return
+        show(listOf(f.statusPanel(qbitFree)) + f.blocks() + listOf(
+            Block.Buttons(listOf(Act("Save Settings", PillStyle.PRIMARY, key = "tr-save") {
+                val changes = try { f.changes() } catch (e: IllegalArgumentException) { toast(e.message); return@Act }
+                if (changes.length() == 0) { toast("Nothing changed."); return@Act }
+                action("tr-save", "Settings saved.", after = { loadQbitSettings() }) { api -> api.rpc("qbit-prefs-set", changes) }
+            })),
+            Block.Body("Aurel Server keeps the download folders of Radarr and Sonarr in place when qBittorrent restarts.",
+                small = true, translate = true),
+        ), key = "settings")
+    }
+
     private fun loadSettings() {
+        if (qbit) return loadQbitSettings()
         val g = gen
         show(listOf(Block.Loading("Loading settings…")), key = "settings-loading")
         async({ api ->
@@ -993,6 +1027,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
         private fun statusLabel(t: JSONObject): String {
             if (hasError(t)) return "Error"
+            t.optString("stateNote").takeIf { it.isNotEmpty() }?.let { return it }
             return when (t.optInt("status")) {
                 ST_STOPPED -> if (isDone(t)) "Completed" else "Paused"
                 ST_CHECK_WAIT -> "Queued to verify"
