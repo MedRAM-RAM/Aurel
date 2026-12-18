@@ -69,12 +69,9 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         // 3. Configure Media Management (atomic move / hardlinks)
         ArrApi.configureMediaManagement(port, apiKey, false) // plain copy: hard links do not work on phone storage
 
-        // 4. Link Transmission if running
-        var clientOk = true
-        if (up(9091)) {
-            clientOk = ArrApi.useTransmission(ctx, port, apiKey, id, log)
-            ArrApi.repairIndexerDownloadClients(port, apiKey, log)
-        }
+        // 4. Both download client records must survive a switch or an offline daemon.
+        val clientOk = ArrApi.useTransmission(ctx, port, apiKey, id, log)
+        ArrApi.repairIndexerDownloadClients(port, apiKey, log)
 
         // 5. Link into Prowlarr if running
         linkIntoProwlarr(name, "http://127.0.0.1:$port", apiKey, contract, log)
@@ -151,12 +148,13 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
     }
 
     fun transmission(log: StringBuilder): Boolean {
-        if (!up(9091)) {
-            log.append("[SKIP] Transmission is not running (Port 9091 offline)\n")
+        if (!up(QBit.port(ctx))) {
+            log.append("[SKIP] ${QBit.name(ctx)} is not running\n")
             return false
         }
+        if (QBit.enabled(ctx)) QBit(ctx).syncFolders()
         storage().setTransmissionSessionLimits(true, 0.0)
-        log.append("[OK] Transmission session configured\n")
+        log.append("[OK] ${QBit.name(ctx)} session configured\n")
 
         for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
             if (!up(port)) continue

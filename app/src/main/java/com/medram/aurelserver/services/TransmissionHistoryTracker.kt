@@ -105,7 +105,7 @@ object TransmissionHistoryTracker {
         saveSnapshot(app, now)
     }
 
-    private fun snapFile(app: Context) = File(app.filesDir, SNAPSHOT_FILE)
+    private fun snapFile(app: Context) = File(app.filesDir, if (QBit.enabled(app)) "qbit_snapshot.json" else SNAPSHOT_FILE)
 
     private fun loadSnapshot(app: Context): Map<String, Snap>? {
         val f = snapFile(app)

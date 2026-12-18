@@ -326,7 +326,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
             }
         }
 
-        val labels = arrayOf("Jellyfin", "Sonarr", "Radarr", "Prowlarr", "Transmission")
+        val labels = arrayOf("Jellyfin", "Sonarr", "Radarr", "Prowlarr", com.medram.aurelserver.services.QBit.name(act))
         Column(Modifier.fillMaxWidth().clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
             for (i in 0 until minOf(labels.size, UnifiedAccount.SERVICES.size)) {
                 val id = UnifiedAccount.SERVICES[i]

@@ -46,6 +46,7 @@ class TransmissionApi private constructor() {
     @Throws(Exception::class)
     @JvmOverloads
     fun rpc(method: String, args: JSONObject?, timeoutMs: Int = 25000): JSONObject {
+        appCtx?.takeIf { QBit.enabled(it) }?.let { return QBit(it).rpc(method, args ?: JSONObject()) }
         val req = JSONObject()
         req.put("method", method)
         if (args != null) req.put("arguments", args)

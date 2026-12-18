@@ -20,14 +20,17 @@ object ServiceLooks {
         "radarr" -> R.drawable.logo_radarr
         "sonarr" -> R.drawable.logo_sonarr
         "prowlarr" -> R.drawable.logo_prowlarr
-        "transmission" -> R.drawable.logo_transmission
+        "transmission" -> if (com.medram.aurelserver.services.QBit.activeSlot()) R.drawable.logo_qbittorrent else R.drawable.logo_transmission
+        "qbittorrent" -> R.drawable.logo_qbittorrent
+        "transmission-daemon" -> R.drawable.logo_transmission
         else -> R.drawable.logo_jellyfin
     }
 
     /** True for the full-colour original service logos; they are never tinted. */
     @JvmStatic
     fun isColorLogo(res: Int): Boolean = res == R.drawable.logo_jellyfin || res == R.drawable.logo_radarr ||
-        res == R.drawable.logo_sonarr || res == R.drawable.logo_prowlarr || res == R.drawable.logo_transmission
+        res == R.drawable.logo_sonarr || res == R.drawable.logo_prowlarr || res == R.drawable.logo_transmission ||
+        res == R.drawable.logo_qbittorrent
 
     /** Colour logo: full colour when active, desaturated and faded when off. */
     @JvmStatic

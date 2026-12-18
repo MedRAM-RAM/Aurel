@@ -37,6 +37,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.medram.aurelserver.install.InstallDialogs
 import com.medram.aurelserver.model.ManagedService
+import com.medram.aurelserver.install.ServiceInstaller
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.NativeFlareSolver
 import com.medram.aurelserver.settings.SettingsKit
@@ -700,7 +701,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         TAB_DISCOVER -> "Discover"
         TAB_DOWNLOADS -> "Downloads"
         TAB_NOTIFICATIONS -> "Notifications"
-        TAB_TRANSMISSION -> "Transmission"
+        TAB_TRANSMISSION -> com.medram.aurelserver.services.QBit.name(this)
         5 -> "Library"
         6 -> "Sonarr"
         TAB_RADARR -> "Radarr"
@@ -992,8 +993,36 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     fun isMediaStackEnabled(): Boolean = getAppPrefs().getBoolean("media_stack_enabled", true)
 
+    /** What turning the Media Stack off removed and is not back yet: radarr, sonarr, prowlarr, client-... ids. */
+    private fun removedStackIds(): MutableSet<String> =
+        HashSet(getAppPrefs().getStringSet("media_stack_removed", null) ?: emptySet())
+
+    private fun saveRemovedStackIds(ids: Set<String>) {
+        getAppPrefs().edit().putStringSet("media_stack_removed", HashSet(ids)).apply()
+    }
+
     fun setMediaStackEnabled(enabled: Boolean) {
+        val mgr = MediaServiceManager.getInstance(this)
+        if (!enabled) {
+            // Remember what is installed now, so turning the stack back on puts exactly that back.
+            val removed = removedStackIds()
+            for (id in listOf("radarr", "sonarr", "prowlarr")) if (mgr.getService(id)?.isInstalled == true) removed.add(id)
+            if (com.medram.aurelserver.services.QBit.transmissionInstalled()) removed.add(ServiceInstaller.CLIENT_TRANSMISSION)
+            if (com.medram.aurelserver.services.QBit.installed()) removed.add(ServiceInstaller.CLIENT_QBITTORRENT)
+            saveRemovedStackIds(removed)
+        }
         getAppPrefs().edit().putBoolean("media_stack_enabled", enabled).apply()
+        if (enabled) {
+            // The services that were removed come back, in the background (the card can be hidden).
+            val order = listOf("prowlarr", "radarr", "sonarr", ServiceInstaller.CLIENT_TRANSMISSION, ServiceInstaller.CLIENT_QBITTORRENT)
+            val pending = removedStackIds()
+            val todo = order.filter { it in pending }
+            if (todo.isNotEmpty()) {
+                ServiceInstaller.restoreWithDialog(this, todo, pending,
+                    { saveRemovedStackIds(pending) },
+                    { runOnUiThread { if (isUiAlive()) { servicesTab?.invalidate(); refreshHomeServicesBadge(); refreshServicesTabUI() } } })
+            }
+        }
         if (!enabled) {
             // Stopping services and deleting their folders (hundreds of MB) must not block the UI thread.
             val app = applicationContext

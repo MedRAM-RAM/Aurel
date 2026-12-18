@@ -53,6 +53,8 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
     // ================================================================== contract
 
+    private val qbit get() = com.medram.aurelserver.services.QBit.enabled(act)
+
     override fun api(): TransmissionApi = TransmissionApi.get(act)
 
     override val tickMs: Long = 3000L
@@ -110,8 +112,8 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     }
 
     override fun errorText(t: Throwable): String = when {
-        TransmissionApi.isNotRunning(t) -> F.tr("Transmission is not running")
-        TransmissionApi.isAuthError(t) -> F.tr(TransmissionApi.AUTH_FAILED)
+        TransmissionApi.isNotRunning(t) -> F.tr(if (qbit) "qBittorrent is not running" else "Transmission is not running")
+        TransmissionApi.isAuthError(t) -> if (qbit) F.tr("qBittorrent login failed — check the account in Settings > Security & Identity") else F.tr(TransmissionApi.AUTH_FAILED)
         else -> F.firstLine(t)
     }
 
@@ -144,14 +146,14 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
     private fun showFailure(t: Throwable, what: String) {
         show(listOf(when {
-            TransmissionApi.isNotRunning(t) -> offlineBlock("transmission", "Transmission", {
+            TransmissionApi.isNotRunning(t) -> offlineBlock("transmission", com.medram.aurelserver.services.QBit.name(act), {
                 try {
                     api().sessionGet(); true
                 } catch (e: Throwable) {
                     TransmissionApi.isAuthError(e)
                 }
             })
-            TransmissionApi.isAuthError(t) -> errorBlock("Transmission login failed", "Check the account in Settings > Security & Identity, then retry.")
+            TransmissionApi.isAuthError(t) -> errorBlock(if (qbit) "qBittorrent login failed" else "Transmission login failed", "Check the account in Settings > Security & Identity, then retry.")
             else -> errorBlock(what, F.firstLine(t))
         }), key = "failure")
         failureShown = true
@@ -404,7 +406,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         )))
         out.add(Block.Panel("Details", rows))
         val bp = t.optInt("bandwidthPriority").coerceIn(-1, 1)
-        out.add(Block.Panel("Bandwidth priority", listOf(Block.Segments(PRIORITIES, bp + 1) { sel ->
+        if (!qbit) out.add(Block.Panel("Bandwidth priority", listOf(Block.Segments(PRIORITIES, bp + 1) { sel ->
             if (sel - 1 != bp) run(null, "Priority updated.") { api -> api.setBandwidthPriority(intArrayOf(id), sel - 1) }
         })))
     }
@@ -416,9 +418,9 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         val dir = mutableStateOf(currentDir)
         val move = mutableStateOf(true)
         val s = Sheet("Move torrent")
-        s.blocks = listOf(
+        s.blocks = listOfNotNull(
             Block.Field("New location", dir, mono = true),
-            Block.Toggle("Move existing data", "Off: only point Transmission at data that is already there.", move),
+            if (qbit) null else Block.Toggle("Move existing data", "Off: only point Transmission at data that is already there.", move),
         )
         s.confirmButtons("Move", key = "tr-move") {
             val loc = dir.value.trim()
@@ -782,7 +784,41 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     private var settingsForm: SettingsForm? = null
     private var settingsInfo: JSONObject? = null
 
+    private var qbitForm: com.medram.aurelserver.ui.downloads.QBitSettings? = null
+    private var qbitFree = -1L
+
+    /** qBittorrent has its own settings (its preferences, not Transmission's), drawn by [QBitSettings]. */
+    private fun loadQbitSettings() {
+        val g = gen
+        show(listOf(Block.Loading("Loading settings…")), key = "settings-loading")
+        async({ api ->
+            val info = api.rpc("qbit-prefs", null)
+            val path = info.optJSONObject("prefs")?.optString("save_path").orEmpty()
+            Pair(info, runCatching { java.io.File(path).usableSpace }.getOrDefault(-1L))
+        }, { e -> if (g == gen) showFailure(e, "Could not load settings") }) { (info, free) ->
+            if (g == gen && section == S_SETTINGS && detailId == 0) {
+                qbitForm = com.medram.aurelserver.ui.downloads.QBitSettings(info)
+                qbitFree = free
+                renderQbitSettings()
+            }
+        }
+    }
+
+    private fun renderQbitSettings() {
+        val f = qbitForm ?: return
+        show(listOf(f.statusPanel(qbitFree)) + f.blocks() + listOf(
+            Block.Buttons(listOf(Act("Save Settings", PillStyle.PRIMARY, key = "tr-save") {
+                val changes = try { f.changes() } catch (e: IllegalArgumentException) { toast(e.message); return@Act }
+                if (changes.length() == 0) { toast("Nothing changed."); return@Act }
+                action("tr-save", "Settings saved.", after = { loadQbitSettings() }) { api -> api.rpc("qbit-prefs-set", changes) }
+            })),
+            Block.Body("Aurel Server keeps the download folders of Radarr and Sonarr in place when qBittorrent restarts.",
+                small = true, translate = true),
+        ), key = "settings")
+    }
+
     private fun loadSettings() {
+        if (qbit) return loadQbitSettings()
         val g = gen
         show(listOf(Block.Loading("Loading settings…")), key = "settings-loading")
         async({ api ->
@@ -808,7 +844,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         val info = arrayListOf<Block>(Block.KV("Version", ltr(s.optString("version", ""))), Block.KV("RPC version", num(s.optInt("rpc-version"))))
         val free = s.optLong("_free", -1)
         if (free >= 0) info.add(Block.KV("Free space", ltr(F.size(free))))
-        show(listOf(
+        show(listOfNotNull(
             Block.Panel("Daemon", info),
             Block.Panel("Folders", listOf(
                 Block.Field("Download folder", f.dir, mono = true),
@@ -822,12 +858,12 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                 Block.Toggle("Stop seeding when inactive", null, f.idleOn),
                 Block.Field("Inactive for (minutes)", f.idle, number = true),
             )),
-            Block.Panel("Peers and queues", listOf(
+            Block.Panel("Peers and queues", listOfNotNull(
                 Block.Field("Global peer limit", f.peersGlobal, number = true),
                 Block.Field("Peer limit per torrent", f.peersTorrent, number = true),
                 Block.Toggle("Limit active downloads", null, f.dqOn),
                 Block.Field("Max active downloads", f.dq, number = true),
-                Block.Toggle("Limit active seeds", null, f.sqOn),
+                if (qbit) null else Block.Toggle("Limit active seeds", null, f.sqOn),
                 Block.Field("Max active seeds", f.sq, number = true),
             )),
             Block.Panel("Network", listOf(
@@ -836,7 +872,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                 Block.Toggle("LPD", "Local peer discovery.", f.lpd),
                 Block.Choice("Encryption", ENC_LABELS, f.enc),
             )),
-            Block.Panel("Blocklist", listOf(
+            if (qbit) null else Block.Panel("Blocklist", listOf(
                 Block.Toggle("Enable blocklist", null, f.blOn),
                 Block.Field("Blocklist URL", f.blUrl, mono = true),
                 Block.Body(F.tf("Rules loaded: {0}", num(f.blSize)), small = true),
@@ -991,6 +1027,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
         private fun statusLabel(t: JSONObject): String {
             if (hasError(t)) return "Error"
+            t.optString("stateNote").takeIf { it.isNotEmpty() }?.let { return it }
             return when (t.optInt("status")) {
                 ST_STOPPED -> if (isDone(t)) "Completed" else "Paused"
                 ST_CHECK_WAIT -> "Queued to verify"

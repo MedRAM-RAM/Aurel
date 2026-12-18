@@ -60,6 +60,9 @@ class MediaStorageManager private constructor(private val appContext: Context) {
      */
     val transmissionDownloadsDir: File
         get() {
+            if (com.medram.aurelserver.services.QBit.enabled(appContext)) {
+                return appContext.getSharedPreferences("fishbowl", 0).getString("qbit_dir", null)?.let { File(it) } ?: torrents
+            }
             val def = torrents
             val cur = readTransmissionSetting("download-dir")
             if (cur.isEmpty()) return def

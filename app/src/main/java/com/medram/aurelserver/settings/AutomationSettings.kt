@@ -58,7 +58,12 @@ class AutomationSettings(private val kit: SettingsKit) {
             first = false
             val state = if (svc.isRunning) "Running" else if (svc.isStarting) "Starting" else "Stopped"
             card.addView(kit.switchRow(
-                if (isJellyfin) "Jellyfin" else svc.manifest.displayName, state, AutomationPrefs.isWifiOnly(act, svc.id),
+                // The download slot's rule covers both clients, so it says so instead of naming only the current one.
+                when {
+                    isJellyfin -> "Jellyfin"
+                    svc.id == "transmission" -> "Downloads (qBittorrent and Transmission)"
+                    else -> svc.manifest.displayName
+                }, state, AutomationPrefs.isWifiOnly(act, svc.id),
             ) { _, on ->
                 AutomationPrefs.setWifiOnly(act, svc.id, on)
                 NetworkPolicyEnforcer.reevaluate()
