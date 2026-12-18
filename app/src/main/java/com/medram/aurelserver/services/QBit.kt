@@ -19,8 +19,8 @@ import javax.crypto.spec.PBEKeySpec
 internal class QBit(private val ctx: Context) {
     companion object {
         const val VERSION = "5.3.1"
-        const val URL_BINARY = "https://github.com/userdocs/qbittorrent-nox-static/releases/download/release-5.3.1_v2.1.3/aarch64-qbittorrent-nox"
-        const val SHA256 = "49e6c3b60b5a6235c1d149d9a56ce0a0c2e34f9a6603cfa60b5ac71eb2cc3ad2"
+        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android/qbittorrent-nox-android-arm64.tar.gz"
+        const val SHA256 = "PENDING_CI_BUILD"
         private const val BASE = "http://127.0.0.1:9092"
         fun enabled(ctx: Context) = ctx.getSharedPreferences("fishbowl", 0).getBoolean("qbit", false)
         fun port(ctx: Context) = if (enabled(ctx)) 9092 else 9091
@@ -42,9 +42,11 @@ internal class QBit(private val ctx: Context) {
             return runCatching { QBit(ctx).get("app/version").startsWith("v") }.getOrDefault(false)
         }
 
-        /** qBittorrent's own binary and Transmission's daemon: either, both or neither can be installed. */
+        /** qBittorrent's own binary (built for Android with the NDK: bionic, so DNS works) and Transmission's daemon: either, both or neither can be installed. */
         fun binary(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "bin/qbittorrent-nox")
-        fun installed(): Boolean = binary().isFile
+        /** The shared C++ runtime that ships with the binary; an older musl install lacks it and is installed again. */
+        fun runtimeLib(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "lib/qbittorrent/libc++_shared.so")
+        fun installed(): Boolean = binary().isFile && runtimeLib().isFile
         fun transmissionInstalled(): Boolean =
             File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "bin/transmission-daemon").exists()
 
