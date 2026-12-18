@@ -80,6 +80,6 @@ echo "===== stdout"; "$ADB" shell cat $D/out.log
 if [ -n "$UNSTRIPPED" ] && "$ADB" logcat -d | grep -q "pc .*qbittorrent-nox"; then
   SYM=$(ls "${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-symbolizer)
   "$ADB" logcat -d | grep -o "pc [0-9a-f]* *[^ ]*qbittorrent-nox" | awk '{print "0x"$2}' | head -40 \
-    | "$SYM" --obj="$UNSTRIPPED" --demangle --inlines=false | grep -v "^$" | paste - - | cut -c1-220
+    | "$SYM" --obj="$UNSTRIPPED" --demangle --no-inlines | grep -v "^$" | paste - - | cut -c1-220
 fi
 [ $ok = 1 ] && echo "RESULT: downloads work" || { echo "RESULT: downloads did not start"; exit 1; }
