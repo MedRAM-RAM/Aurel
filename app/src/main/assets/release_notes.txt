@@ -1,4 +1,4 @@
-What's new in 5.2.0
+What's new in 5.1.01
 
 • Watch links: a new way to watch on your home network. In Settings > Watch links, copy a user's link and paste it into the Jellyfin app as the server address. The app then opens Aurel's own watch page, already signed in as that user, with no password needed.
 • The watch page has Home (continue watching, next up, newest in each library, favorites), full libraries with sorting, filters and genres, movie and series pages with seasons and episodes, cast, similar titles, search, and favorite / watched buttons.

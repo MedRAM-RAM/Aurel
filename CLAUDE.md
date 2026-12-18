@@ -10,6 +10,8 @@ The owner wants every app build published as a GitHub **release**, not left as a
   (https://github.com/MedRAM-RAM/Aurel/releases) and the APK size. Do this in every conversation.
 - Never describe the Actions artifact as the way to get the app. If the run fails, read its logs and fix it.
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
+- **Beta numbering:** pre-release builds after a stable `X.Y.0` are `X.Y.01`, `X.Y.02`, ... (patch with a leading zero;
+  `validateVersionName` allows it). Updates compare `versionCode`, which must still go up by one each build.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build, in `app/build.gradle` **and**
   in the `JELLYARR_VERSION_CODE` / `JELLYARR_VERSION_NAME` env of `.github/workflows/apk.yml` (CI builds with those).
   Check the newest `build-*` release first: another branch may already have used the next number. The app does not treat
@@ -135,7 +137,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
   dashboard (`stats-worker`, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
   send, edit, pause, delete), served at https://aurel-stats.medram.win/announcements.json from the D1 table `messages`.
   The app also reads the site's static `public/announcements.json` (4.73.0 read only that one). Keep `AnnouncementsTest` green.
-- Watch links (`gateway/`, 5.2.0): `AurelGateway` listens on port 8097 (started with `JellyfinServerService`). A link
+- Watch links (`gateway/`, 5.1.01): `AurelGateway` listens on port 8097 (started with `JellyfinServerService`). A link
   `http://<phone>:8097/k/<key>` pasted as the server address of a Jellyfin app shows Aurel's own page
   (`assets/aurel-web/`, plain JS; the bundle must stay named `main.*.bundle.js`, the Jellyfin Android app waits for it and
   then adds its NativeShell). Every other path is proxied to Jellyfin with `/k/<key>` removed and the link user's token
