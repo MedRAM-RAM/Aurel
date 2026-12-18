@@ -55,11 +55,14 @@ start_qbt() {
     --confirm-legal-notice --webui-port=9092 < /dev/null >> $D/out.log 2>&1 &" || true
 }
 CJ=$PWD/cookies.txt
-api() { curl -fs -b "$CJ" "$@"; }
+api() { curl -fs -b "$CJ" -H "Referer: http://127.0.0.1:9092/" "$@"; }
 login() {
   rm -f "$CJ"
   for i in $(seq 1 30); do
-    [ "$(curl -s -c "$CJ" --data-urlencode username=aurel --data-urlencode "password=$PW" $Q/auth/login)" = "Ok." ] && return 0
+    r=$(curl -s -c "$CJ" -H "Referer: http://127.0.0.1:9092/" -w ' HTTP %{http_code}' \
+      --data-urlencode username=aurel --data-urlencode "password=$PW" $Q/auth/login)
+    echo "login: $r"
+    [ "${r% HTTP *}" = "Ok." ] && return 0
     sleep 2
   done
   echo "RESULT: login failed"; "$ADB" shell cat $D/out.log; "$ADB" shell cat $D/home/.config/qBittorrent/qBittorrent.conf | grep -v Password
