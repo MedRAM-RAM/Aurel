@@ -40,7 +40,7 @@ fi
 mkdir -p "$PFX/include" && [ -d "$PFX/include/boost" ] || cp -r src-boost/boost "$PFX/include/"
 
 CM_ANDROID=(-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a
-  -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release
+  -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release
   -DCMAKE_PREFIX_PATH="$PFX" -DCMAKE_FIND_ROOT_PATH="$PFX")
 
 # 4. Qt for Android: Core, Network, Sql (sqlite), Xml. Static, no GUI.
@@ -71,7 +71,11 @@ cmake -S src-qbt -B build-qbt -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX
   -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections"
 cmake --build build-qbt -j"$JOBS"
 BIN=$(find build-qbt -name qbittorrent-nox -type f | head -1)
-"$TC/bin/llvm-strip" "$BIN" -o "$OUT/qbittorrent-nox"
-file "$OUT/qbittorrent-nox" || true
-( cd "$OUT" && sha256sum qbittorrent-nox | tee qbittorrent-nox.sha256 && ls -l qbittorrent-nox )
-# trigger
+# Qt on Android needs the shared C++ runtime: ship libc++_shared.so beside the binary (RPATH finds it).
+PK=$W/pack; rm -rf "$PK"; mkdir -p "$PK/bin" "$PK/lib/qbittorrent"
+"$TC/bin/llvm-strip" "$BIN" -o "$PK/bin/qbittorrent-nox"
+cp "$TC/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$PK/lib/qbittorrent/"
+patchelf --set-rpath '$ORIGIN/../lib/qbittorrent' "$PK/bin/qbittorrent-nox"
+readelf -d "$PK/bin/qbittorrent-nox" | grep -E "NEEDED|RPATH|RUNPATH"
+tar czf "$OUT/qbittorrent-nox-android-arm64.tar.gz" -C "$PK" bin lib
+( cd "$OUT" && sha256sum qbittorrent-nox-android-arm64.tar.gz | tee qbittorrent-nox-android-arm64.tar.gz.sha256 && ls -l )
