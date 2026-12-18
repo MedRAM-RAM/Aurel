@@ -73,6 +73,14 @@ if(NOT TARGET Qt::lupdate)
   set_target_properties(Qt::lupdate PROPERTIES IMPORTED_LOCATION /bin/true)
 endif()
 function(qt_add_translation)
+  # Empty .qm files where the build expects them, so the resource files still link (the UI stays in English).
+  foreach(ts IN LISTS ARGN)
+    if(ts MATCHES "\\.ts$")
+      file(RELATIVE_PATH rel "${qBittorrent_SOURCE_DIR}" "${ts}")
+      string(REGEX REPLACE "\\.ts$" ".qm" rel "${rel}")
+      file(WRITE "${qBittorrent_BINARY_DIR}/${rel}" "")
+    endif()
+  endforeach()
 endfunction()
 CM
 printf '<RCC>\n  <qresource prefix="/lang">\n  </qresource>\n</RCC>\n' > src-qbt/src/lang/lang.qrc
