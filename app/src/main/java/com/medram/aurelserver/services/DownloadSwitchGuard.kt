@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /** A stalled torrent or a metadata fetch can have zero speed while still downloading. */
 internal object DownloadSwitchGuard {
-    enum class Result { READY, ACTIVE, UNAVAILABLE }
+    enum class Result { READY, ACTIVE, UNAVAILABLE, WIFI_ONLY }
 
     fun inspect(ctx: Context): Result = try {
         if (QBit.enabled(ctx)) {

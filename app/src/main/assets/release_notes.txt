@@ -1,5 +1,5 @@
-What's new in 5.0.39
+What's new in 5.0.40
 
-• qBittorrent now downloads. The previous build could add torrents but never started them; it is rebuilt to run as a plain Android program and was tested downloading real torrents.
-• Adding a torrent from an https link works, and qBittorrent can fetch its peer-country database.
-• An installed qBittorrent is updated to the new build automatically the next time it starts. Your torrents and settings are kept.
+• qBittorrent no longer loses its login when it restarts. Its downloads, settings and controls stop failing with "login failed" after a restart or a network change.
+• With qBittorrent selected, its name is shown everywhere: login errors, its log lines in Console and its stop messages no longer say Transmission.
+• The Wi-Fi only switch in Settings > Automation now names both download clients. It always applied to both: on mobile data the selected client stays stopped, and switching between them waits for Wi-Fi instead of starting the old client to move its downloads.

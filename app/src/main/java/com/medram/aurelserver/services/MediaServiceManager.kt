@@ -452,7 +452,12 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     if (service.state.isTransitioning || service.id in pendingStops) {
                         finish(DownloadSwitchGuard.Result.UNAVAILABLE)
                     } else if (service.isRunning || service.isInstalled || isPortOccupied(service.manifest.defaultPort)) {
-                        // The old client must answer so its torrents can move: start it for a moment if it is stopped.
+                        // The old client must answer so its torrents can move: start it for a moment if it is stopped,
+                        // unless the slot's Wi-Fi only rule forbids that on mobile data (it covers both clients).
+                        if (!service.isRunning && !wifiStartAllowedSafe(service.id)) {
+                            finish(DownloadSwitchGuard.Result.WIFI_ONLY)
+                            return@execute
+                        }
                         if (!service.isRunning && !waitUntilServiceReady(service.id, 90_000)) {
                             finish(DownloadSwitchGuard.Result.UNAVAILABLE)
                             return@execute

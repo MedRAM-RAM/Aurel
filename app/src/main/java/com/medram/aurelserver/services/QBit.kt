@@ -59,8 +59,8 @@ internal class QBit(private val ctx: Context) {
             MediaServiceManager.getInstance()?.getService("transmission")?.manifest?.displayName == "qBittorrent"
 
         /**
-         * Writes the Web UI login into qBittorrent.conf. qBittorrent reads it from the [Preferences] group as
-         * `WebUI\Username` etc. (a [WebUI] group is ignored, which is why 5.0.34 could not sign in).
+         * Writes the Web UI login into qBittorrent.conf, in the [WebUI] group that qBittorrent 5 reads
+         * (`Username`, `Password_PBKDF2`, ...).
          */
         fun configure(ctx: Context, dir: File) {
             cookie = null
@@ -79,17 +79,18 @@ internal class QBit(private val ctx: Context) {
 
         /** The config text with the login, port and address set; every other line is kept. */
         internal fun conf(old: String, user: String, hash: String): String {
+            // qBittorrent 5 reads the Web UI login from the [WebUI] group. Old Preferences\WebUI\* keys are dropped:
+            // qBittorrent only migrates them on a first run, so later they were ignored and the login failed.
             val web = linkedMapOf(
-                "WebUI\\Enabled" to "true", "WebUI\\Address" to "*", "WebUI\\Port" to "9092",
-                "WebUI\\LocalHostAuth" to "true",
-                "WebUI\\Username" to "\"" + user.replace("\\", "\\\\").replace("\"", "\\\"") + "\"", "WebUI\\Password_PBKDF2" to "\"$hash\"",
+                "Enabled" to "true", "Address" to "*", "Port" to "9092", "LocalHostAuth" to "true",
+                "Username" to "\"" + user.replace("\\", "\\\\").replace("\"", "\\\"") + "\"", "Password_PBKDF2" to "\"$hash\"",
             )
-            val legal = mapOf("Accepted" to "true")
+            val managed = mapOf("[WebUI]" to web, "[LegalNotice]" to mapOf("Accepted" to "true"))
             val out = mutableListOf<String>()
             var group = ""
             val seen = HashSet<String>()
             fun flush() {
-                val want = when (group) { "[Preferences]" -> web; "[LegalNotice]" -> legal; else -> return }
+                val want = managed[group] ?: return
                 if (seen.add(group)) want.forEach { (k, v) -> out.add("$k=$v") }
             }
             for (line in old.lines()) {
@@ -97,19 +98,16 @@ internal class QBit(private val ctx: Context) {
                 if (t.startsWith("[")) {
                     flush()
                     group = t
-                    // The ignored [WebUI] group written by 5.0.34 is dropped.
-                    if (t == "[WebUI]") continue
                     out.add(line)
                     continue
                 }
-                if (group == "[WebUI]") continue
                 val k = t.substringBefore('=')
-                if (group == "[Preferences]" && k in web) continue
-                if (group == "[LegalNotice]" && k in legal) continue
+                if (group == "[Preferences]" && k.startsWith("WebUI\\")) continue
+                if (managed[group]?.containsKey(k) == true) continue
                 out.add(line)
             }
             flush()
-            for (g in listOf("[LegalNotice]", "[Preferences]")) if (g !in seen) {
+            for (g in managed.keys) if (g !in seen) {
                 if (out.isNotEmpty() && out.last().isNotBlank()) out.add("")
                 out.add(g)
                 group = g
