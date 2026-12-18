@@ -1,7 +1,3 @@
-What's new in 5.1.01
+What's new in 5.1.02
 
-• Watch links: a new way to watch on your home network. In Settings > Watch links, copy a user's link and paste it into the Jellyfin app as the server address. The app then opens Aurel's own watch page, already signed in as that user, with no password needed.
-• The watch page has Home (continue watching, next up, newest in each library, favorites), full libraries with sorting, filters and genres, movie and series pages with seasons and episodes, cast, similar titles, search, and favorite / watched buttons.
-• Videos play in the Jellyfin app's own player when "Integrated player" is chosen in its settings, with your audio and subtitle choice. Otherwise they play in the page.
-• Request movies and series from the page (popular, top rated, new releases or search). Requests go to Radarr / Sonarr, and a Downloads page shows their progress.
-• The page comes in Arabic and English. Each link works for one user only, and NEW LINK replaces it at once.
+• Fixed watch links: pasted into the Jellyfin app, the link now opens the watch page instead of staying frozen on the Aurel logo.
