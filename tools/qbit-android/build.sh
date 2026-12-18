@@ -29,7 +29,7 @@ if [ ! -d "$HOSTQT/lib" ]; then
   cmake -S src-qt -B build-qt-host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOSTQT" \
     -DBUILD_SHARED_LIBS=OFF -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_dbus=OFF -DFEATURE_testlib=OFF \
     -DFEATURE_printsupport=OFF -DFEATURE_opengl=OFF -DFEATURE_sql=OFF -DFEATURE_network=OFF -DFEATURE_xml=ON \
-    -DFEATURE_icu=OFF -DFEATURE_openssl=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DBUILD_WITH_PCH=OFF
+    -DFEATURE_icu=OFF -DFEATURE_openssl=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DBUILD_WITH_PCH=OFF -DFEATURE_precompile_header=OFF
   cmake --build build-qt-host -j"$JOBS"; cmake --install build-qt-host
 fi
 
@@ -116,7 +116,7 @@ if ! ls "$PFX"/lib/libQt6Core*.a >/dev/null 2>&1 || [ src-qt/.cacerts -nt "$PFX/
     -DFEATURE_system_doubleconversion=OFF -DFEATURE_system_libb2=OFF -DFEATURE_backtrace=OFF -DFEATURE_slog2=OFF \
     -DFEATURE_sharedmemory=OFF -DFEATURE_systemsemaphore=OFF -DFEATURE_sysv_sem=OFF -DFEATURE_sysv_shm=OFF \
     -DFEATURE_ipc_posix=OFF -DFEATURE_forkfd_pidfd=OFF -DFEATURE_renameat2=OFF -DFEATURE_getentropy=OFF -DFEATURE_linkat=OFF \
-    -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DBUILD_WITH_PCH=OFF
+    -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DBUILD_WITH_PCH=OFF -DFEATURE_precompile_header=OFF
   cmake --build build-qt$SFX -j"$JOBS"; cmake --install build-qt$SFX; touch "$PFX/.qt-built"
 fi
 
