@@ -235,7 +235,7 @@ object ServiceInstaller {
         if (qbit) {
             val target = com.medram.aurelserver.services.QBit.binary()
             target.parentFile?.mkdirs()
-            val temp = File.createTempFile("qbit-", ".part", target.parentFile)
+            val temp = File.createTempFile("qbit-", ".tar.gz.part", target.parentFile)
             try {
                 val step = I18n.tr("Downloading qBittorrent...")
                 progress?.setMessage(step)
@@ -247,8 +247,9 @@ object ServiceInstaller {
                 })
                 checkCancel(progress)
                 ServiceChecksums.verify(temp, com.medram.aurelserver.services.QBit.SHA256)
-                executable(temp)
-                Os.rename(temp.absolutePath, target.absolutePath)
+                // bin/qbittorrent-nox and lib/qbittorrent/libc++_shared.so (found through the binary's RPATH).
+                Archives.extractTarGz(temp, prefix)
+                executable(target)
             } finally {
                 temp.delete()
             }
