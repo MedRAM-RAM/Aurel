@@ -10,12 +10,14 @@ IMG="system-images;android-34;default;x86_64"
 
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "$IMG" > /dev/null
+yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "platform-tools" "$IMG" | tail -3
+ls "$SDK/system-images/android-34/default/x86_64" | head; ls -l /dev/kvm
+"$SDK/emulator/emulator" -accel-check || true
 echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n qbt -k "$IMG" -d pixel --force
 "$SDK/emulator/emulator" -avd qbt -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot \
   -memory 4096 > emulator.log 2>&1 &
-"$ADB" wait-for-device
-for i in $(seq 1 90); do [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
+if ! timeout 300 "$ADB" wait-for-device; then echo "emulator did not start"; tail -60 emulator.log; exit 1; fi
+for i in $(seq 1 90); do [ "$(timeout 10 "$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
 sleep 20
 "$ADB" shell getprop ro.build.version.sdk
 
