@@ -13,7 +13,9 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "platform-tools" "$IMG" | tail -3
 ls "$SDK/system-images/android-34/default/x86_64" | head; ls -l /dev/kvm
 "$SDK/emulator/emulator" -accel-check || true
-echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n qbt -k "$IMG" -d pixel --force
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
+echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n qbt -k "$IMG" -d pixel --force -p "$ANDROID_AVD_HOME/qbt.avd"
+ls -la "$ANDROID_AVD_HOME"
 "$SDK/emulator/emulator" -avd qbt -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot \
   -memory 4096 > emulator.log 2>&1 &
 if ! timeout 300 "$ADB" wait-for-device; then echo "emulator did not start"; tail -60 emulator.log; exit 1; fi
