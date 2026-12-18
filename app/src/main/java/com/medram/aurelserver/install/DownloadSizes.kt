@@ -16,12 +16,12 @@ object DownloadSizes {
     /** The size in bytes if already learned, else null. */
     @JvmStatic
     fun cached(id: String): Long? {
-        // qBittorrent is one static binary of a known size (pinned by its SHA-256).
+        // qBittorrent is one binary plus its C++ runtime, a known size (pinned by its SHA-256).
         if (id == "qbittorrent" || (id == "transmission" && com.medram.aurelserver.services.QBit.activeSlot())) return QBIT_BYTES
         return known[id.lowercase()]
     }
 
-    private const val QBIT_BYTES = 70952072L
+    private const val QBIT_BYTES = 11903736L
 
     /** Looks the size up (network, call off the main thread). Null when no server answered. */
     @JvmStatic

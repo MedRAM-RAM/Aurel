@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.0.36 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · A clear Transmission / qBittorrent choice, a confirmation before the Media Stack is turned off, and service installs that keep running in the background.
+**Latest release: [5.0.37](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent is rebuilt for Android to fix downloads that never started and is a much smaller download.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
