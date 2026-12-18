@@ -431,14 +431,19 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     private val switchingDownloader = AtomicBoolean(false)
 
-    internal fun chooseDownloader(qbit: Boolean, done: (DownloadSwitchGuard.Result) -> Unit) {
+    /**
+     * Switches the download slot. It refuses while the current client still holds any torrent: a running one would
+     * lose its task, a finished one may not be imported by Radarr / Sonarr yet. [done] gets the result and, for
+     * HAS_DOWNLOADS, (unfinished, total) torrents of the current client.
+     */
+    internal fun chooseDownloader(qbit: Boolean, done: (DownloadSwitchGuard.Result, Pair<Int, Int>?) -> Unit) {
         if (!switchingDownloader.compareAndSet(false, true)) {
-            done(DownloadSwitchGuard.Result.UNAVAILABLE)
+            done(DownloadSwitchGuard.Result.UNAVAILABLE, null)
             return
         }
-        fun finish(result: DownloadSwitchGuard.Result) {
+        fun finish(result: DownloadSwitchGuard.Result, counts: Pair<Int, Int>? = null) {
             switchingDownloader.set(false)
-            mainHandler.post { done(result) }
+            mainHandler.post { done(result, counts) }
         }
         val service = services.getValue("transmission")
         fun commit(restart: Boolean) {
@@ -452,23 +457,25 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     if (service.state.isTransitioning || service.id in pendingStops) {
                         finish(DownloadSwitchGuard.Result.UNAVAILABLE)
                     } else if (service.isRunning || service.isInstalled || isPortOccupied(service.manifest.defaultPort)) {
-                        // The old client must answer so its torrents can move: start it for a moment if it is stopped,
-                        // unless the slot's Wi-Fi only rule forbids that on mobile data (it covers both clients).
-                        if (!service.isRunning && !wifiStartAllowedSafe(service.id)) {
+                        // The current client must answer so its torrents can be counted: start it for a moment if it
+                        // is stopped, unless the slot's Wi-Fi only rule forbids that on mobile data (it covers both clients).
+                        val wasRunning = service.isRunning
+                        if (!wasRunning && !wifiStartAllowedSafe(service.id)) {
                             finish(DownloadSwitchGuard.Result.WIFI_ONLY)
                             return@execute
                         }
-                        if (!service.isRunning && !waitUntilServiceReady(service.id, 90_000)) {
+                        if (!wasRunning && !waitUntilServiceReady(service.id, 90_000)) {
                             finish(DownloadSwitchGuard.Result.UNAVAILABLE)
                             return@execute
                         }
-                        val moved = runCatching { DownloadMigration.export(appContext) }
-                        if (moved.isFailure) {
-                            Log.w(TAG, "Could not move the downloads", moved.exceptionOrNull())
-                            finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                        val counts = DownloadMigration.count(appContext)
+                        if (counts == null || counts.second > 0) {
+                            // Refused: leave the client as it was (stopped again if only the check started it).
+                            val result = if (counts == null) DownloadSwitchGuard.Result.UNAVAILABLE else DownloadSwitchGuard.Result.HAS_DOWNLOADS
+                            if (wasRunning) finish(result, counts)
+                            else stopService(service.id) { finish(result, counts) }
                             return@execute
                         }
-                        if (moved.getOrDefault(0) > 0) service.appendLog("Moving ${moved.getOrDefault(0)} downloads to the other client.")
                         stopService(service.id) { stopped ->
                             if (stopped is ServiceLifecycleResult.Success) commit(true)
                             else finish(DownloadSwitchGuard.Result.UNAVAILABLE)
@@ -481,6 +488,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         } catch (_: RejectedExecutionException) {
             finish(DownloadSwitchGuard.Result.UNAVAILABLE)
         }
+    }
     }
 
     /**

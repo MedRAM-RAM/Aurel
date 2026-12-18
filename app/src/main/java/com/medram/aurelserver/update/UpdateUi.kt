@@ -232,11 +232,11 @@ class UpdateUi(private val act: Activity, private val host: Host) {
         "No release notes available."
     }
 
-    /** [thenContact]: the once-only invitation to send suggestions or report problems follows this dialog. */
+    /** [thenContact]: the once-only qBittorrent message, then the once-only invitation to send suggestions or report problems, follow this dialog. */
     fun showWhatsNew(thenContact: Boolean = false) {
         val d = Widgets.dialog(act, "What's new", "Aurel Server v" + mgr.getCurrentVersionName(act),
             notesView(bundledNotes()), "OK", AppTheme.accent(), null, null, null)
-        if (thenContact) d.setOnDismissListener { ContactPrompt.showOnce(act, 300) }
+        if (thenContact) d.setOnDismissListener { QbitIntro.showOnce(act) { ContactPrompt.showOnce(act, 300) } }
     }
 
     /** Once after each update: show the summary of the new version. */
