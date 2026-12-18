@@ -46,9 +46,10 @@ CONF
 "$ADB" push conf/qBittorrent.conf "$D/home/.config/qBittorrent/"
 "$ADB" push /etc/ssl/certs/ca-certificates.crt "$D/cert.pem"
 "$ADB" shell "chmod 755 $D/bin/qbittorrent-nox; ls -lR $D | head -20"
-"$ADB" shell "cd $D && HOME=$D/home XDG_CONFIG_HOME=$D/home/.config XDG_DATA_HOME=$D/home/.local/share \
-  XDG_CACHE_HOME=$D/home/.cache TMPDIR=$D SSL_CERT_FILE=$D/cert.pem nohup ./bin/qbittorrent-nox \
-  --confirm-legal-notice --webui-port=9092 > $D/out.log 2>&1 &"
+# setsid + </dev/null: adb shell must not wait for the daemon's terminal.
+timeout 30 "$ADB" shell "cd $D && HOME=$D/home XDG_CONFIG_HOME=$D/home/.config XDG_DATA_HOME=$D/home/.local/share \
+  XDG_CACHE_HOME=$D/home/.cache TMPDIR=$D SSL_CERT_FILE=$D/cert.pem setsid nohup ./bin/qbittorrent-nox \
+  --confirm-legal-notice --webui-port=9092 < /dev/null > $D/out.log 2>&1 &" || true
 "$ADB" forward tcp:9092 tcp:9092
 Q=http://127.0.0.1:9092/api/v2
 for i in $(seq 1 30); do curl -fs $Q/app/version && break; sleep 2; done; echo
