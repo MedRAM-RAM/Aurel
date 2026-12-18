@@ -845,6 +845,14 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         makeExecutable(target)
                         pb = ProcessBuilder(pythonBin.absolutePath, "-u", target.absolutePath, "--port=$port", "--host=127.0.0.1")
                     } else if (id == "transmission" && QBit.enabled(appContext)) {
+                        if (QBit.outdated()) {
+                            ms.appendLog("Updating qBittorrent to the current build...")
+                            try {
+                                com.medram.aurelserver.install.ServiceInstaller.installQbitBinary(null)
+                            } catch (e: Exception) {
+                                ms.appendLog("qBittorrent update failed: ${e.message}")
+                            }
+                        }
                         QBit.configure(appContext, configDir)
                         makeExecutable(target)
                         pb = ProcessBuilder(target.absolutePath, "--confirm-legal-notice", "--webui-port=9092")
