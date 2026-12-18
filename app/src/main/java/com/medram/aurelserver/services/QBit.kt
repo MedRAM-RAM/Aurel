@@ -19,8 +19,8 @@ import javax.crypto.spec.PBEKeySpec
 internal class QBit(private val ctx: Context) {
     companion object {
         const val VERSION = "5.3.1"
-        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android/qbittorrent-nox-android-arm64.tar.gz"
-        const val SHA256 = "e959a4bf9d57516d443ccbd3a836ae00f0781cf3e8380d00d737d1dd4c17656c"
+        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-18/qbittorrent-nox-android-arm64.tar.gz"
+        const val SHA256 = "4afa1b691d593e7ca961919e69c0088958112132d6fd5506dac3e55718d90260"
         private const val BASE = "http://127.0.0.1:9092"
         fun enabled(ctx: Context) = ctx.getSharedPreferences("fishbowl", 0).getBoolean("qbit", false)
         fun port(ctx: Context) = if (enabled(ctx)) 9092 else 9091

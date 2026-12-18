@@ -21,7 +21,7 @@ object DownloadSizes {
         return known[id.lowercase()]
     }
 
-    private const val QBIT_BYTES = 11903736L
+    private const val QBIT_BYTES = 12442516L
 
     /** Looks the size up (network, call off the main thread). Null when no server answered. */
     @JvmStatic
