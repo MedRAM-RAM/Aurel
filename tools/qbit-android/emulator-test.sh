@@ -62,7 +62,8 @@ login() {
     r=$(curl -s -c "$CJ" -H "Referer: http://127.0.0.1:9092/" -w ' HTTP %{http_code}' \
       --data-urlencode username=aurel --data-urlencode "password=$PW" $Q/auth/login)
     echo "login: $r"
-    [ "${r% HTTP *}" = "Ok." ] && return 0
+    # qBittorrent 5.3 answers a good login with 204 and a SID cookie (older versions: 200 "Ok.").
+    grep -q SID "$CJ" 2>/dev/null && return 0
     sleep 2
   done
   echo "RESULT: login failed"; "$ADB" shell cat $D/out.log; "$ADB" shell cat $D/home/.config/qBittorrent/qBittorrent.conf | grep -v Password
