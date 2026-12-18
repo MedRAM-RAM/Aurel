@@ -30,53 +30,75 @@ UBT=$(curl -fsSL $UB | grep -o 'ubuntu-[0-9.]*-live-server-amd64\.iso\.torrent' 
 curl -fsSL -o ubuntu.torrent "$UB$UBT"
 BBB='magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c&dn=Big+Buck+Bunny&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce&tr=udp%3A%2F%2Fexplodie.org%3A6969&tr=wss%3A%2F%2Ftracker.webtorrent.dev'
 
-mkdir -p conf && cat > conf/qBittorrent.conf <<'CONF'
-[LegalNotice]
-Accepted=true
-
-[Preferences]
-WebUI\Address=*
-WebUI\Port=9092
-WebUI\LocalHostAuth=false
-WebUI\HostHeaderValidation=false
-WebUI\CSRFProtection=false
-CONF
+# The login the app writes (QBit.conf): [WebUI] group, PBKDF2 password, LocalHostAuth on. The test signs in,
+# restarts qBittorrent (its settings migration has run by then) and signs in again, as the app does on every start.
+PW=aurel-test-$RANDOM
+mkdir -p conf && python3 - "$PW" > conf/qBittorrent.conf <<'PY'
+import base64, hashlib, os, sys
+salt = os.urandom(16)
+key = hashlib.pbkdf2_hmac("sha512", sys.argv[1].encode(), salt, 100000, 64)
+b = lambda x: base64.b64encode(x).decode()
+print("[LegalNotice]\nAccepted=true\n\n[WebUI]\nEnabled=true\nAddress=*\nPort=9092\nLocalHostAuth=true")
+print("HostHeaderValidation=false\nCSRFProtection=false\nUsername=\"aurel\"")
+print('Password_PBKDF2="@ByteArray(%s:%s)"' % (b(salt), b(key)))
+PY
+cat conf/qBittorrent.conf | grep -v Password
 "$ADB" shell "rm -rf $D; mkdir -p $D/home/.config/qBittorrent $D/data /sdcard/Download/qbt"
 "$ADB" push "$PACK/bin" "$PACK/lib" "$D/"
 "$ADB" push conf/qBittorrent.conf "$D/home/.config/qBittorrent/"
 "$ADB" push /etc/ssl/certs/ca-certificates.crt "$D/cert.pem"
 "$ADB" shell "chmod 755 $D/bin/qbittorrent-nox; ls -lR $D | head -20"
-# setsid + </dev/null: adb shell must not wait for the daemon's terminal.
-timeout 30 "$ADB" shell "cd $D && HOME=$D/home XDG_CONFIG_HOME=$D/home/.config XDG_DATA_HOME=$D/home/.local/share \
-  XDG_CACHE_HOME=$D/home/.cache TMPDIR=$D SSL_CERT_FILE=$D/cert.pem setsid nohup ./bin/qbittorrent-nox \
-  --confirm-legal-notice --webui-port=9092 < /dev/null > $D/out.log 2>&1 &" || true
-"$ADB" forward tcp:9092 tcp:9092
+start_qbt() {
+  # setsid + </dev/null: adb shell must not wait for the daemon's terminal.
+  timeout 30 "$ADB" shell "cd $D && HOME=$D/home XDG_CONFIG_HOME=$D/home/.config XDG_DATA_HOME=$D/home/.local/share \
+    XDG_CACHE_HOME=$D/home/.cache TMPDIR=$D SSL_CERT_FILE=$D/cert.pem setsid nohup ./bin/qbittorrent-nox \
+    --confirm-legal-notice --webui-port=9092 < /dev/null >> $D/out.log 2>&1 &" || true
+}
+CJ=$PWD/cookies.txt
+api() { curl -fs -b "$CJ" "$@"; }
+login() {
+  rm -f "$CJ"
+  for i in $(seq 1 30); do
+    [ "$(curl -s -c "$CJ" --data-urlencode username=aurel --data-urlencode "password=$PW" $Q/auth/login)" = "Ok." ] && return 0
+    sleep 2
+  done
+  echo "RESULT: login failed"; "$ADB" shell cat $D/out.log; "$ADB" shell cat $D/home/.config/qBittorrent/qBittorrent.conf | grep -v Password
+  exit 1
+}
 Q=http://127.0.0.1:9092/api/v2
-for i in $(seq 1 30); do curl -fs $Q/app/version && break; sleep 2; done; echo
-curl -fs $Q/app/preferences | python3 -c 'import json,sys; p=json.load(sys.stdin); print({k:p.get(k) for k in ["save_path","listen_port","dht","disk_io_type","current_network_interface","current_interface_address"]})'
-curl -fs -F "torrents=@ubuntu.torrent" -F "savepath=/sdcard/Download/qbt" $Q/torrents/add; echo
-curl -fs --data-urlencode "urls=$BBB" --data-urlencode "savepath=$D/data" $Q/torrents/add; echo
+start_qbt
+"$ADB" forward tcp:9092 tcp:9092
+login
+api $Q/app/version; echo
+echo "===== restart (second start, like every later app start)"
+api -X POST $Q/app/shutdown || true
+for i in $(seq 1 30); do "$ADB" shell pidof qbittorrent-nox >/dev/null 2>&1 || break; sleep 1; done
+start_qbt
+login
+api $Q/app/preferences | python3 -c 'import json,sys; p=json.load(sys.stdin); print({k:p.get(k) for k in ["save_path","listen_port","dht","disk_io_type","current_network_interface","current_interface_address"]})'
+api -F "torrents=@ubuntu.torrent" -F "savepath=/sdcard/Download/qbt" $Q/torrents/add; echo
+api --data-urlencode "urls=$BBB" --data-urlencode "savepath=$D/data" $Q/torrents/add; echo
 # A third torrent by https link (Qt downloads it: checks Qt's TLS with Android's CA store).
 DB=https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/
 DBT=$(curl -fsSL $DB | grep -o 'debian-[0-9.]*-amd64-netinst\.iso\.torrent' | head -1)
-curl -fs --data-urlencode "urls=$DB$DBT" --data-urlencode "savepath=$D/data" --data-urlencode "category=url" $Q/torrents/add; echo
+api --data-urlencode "urls=$DB$DBT" --data-urlencode "savepath=$D/data" --data-urlencode "category=url" $Q/torrents/add; echo
 
 ok=0
 for i in $(seq 1 24); do
   sleep 10
-  curl -fs "$Q/torrents/info" | python3 -c '
+  api "$Q/torrents/info" | python3 -c '
 import json,sys
 for t in json.load(sys.stdin):
     print(t["name"][:40], t["state"], "done=%d" % t["downloaded"], "dl=%d" % t["dlspeed"], "seeds=%d/%d" % (t["num_seeds"], t["num_complete"]), "peers=%d" % t["num_leechs"], t["save_path"])'
-  curl -fs "$Q/transfer/info"; echo
-  [ "$(curl -fs "$Q/torrents/info" | python3 -c 'import json,sys; ts=json.load(sys.stdin); print(sum(1 for t in ts if t["downloaded"]>4<<20) if any(t["category"]=="url" for t in ts) else 0)')" -ge 2 ] && { ok=1; break; }
+  api "$Q/transfer/info"; echo
+  [ "$(api "$Q/torrents/info" | python3 -c 'import json,sys; ts=json.load(sys.stdin); print(sum(1 for t in ts if t["downloaded"]>4<<20) if any(t["category"]=="url" for t in ts) else 0)')" -ge 2 ] && { ok=1; break; }
 done
 echo "===== trackers"
-for h in $(curl -fs "$Q/torrents/info" | python3 -c 'import json,sys; print(" ".join(t["hash"] for t in json.load(sys.stdin)))'); do
-  curl -fs "$Q/torrents/trackers?hash=$h" | python3 -c 'import json,sys; [print(t["url"][:60], t["status"], t["msg"]) for t in json.load(sys.stdin)]'
+for h in $(api "$Q/torrents/info" | python3 -c 'import json,sys; print(" ".join(t["hash"] for t in json.load(sys.stdin)))'); do
+  api "$Q/torrents/trackers?hash=$h" | python3 -c 'import json,sys; [print(t["url"][:60], t["status"], t["msg"]) for t in json.load(sys.stdin)]'
 done
 echo "===== qBittorrent log"
-curl -fs "$Q/log/main" | python3 -c 'import json,sys; [print(e["type"], e["message"]) for e in json.load(sys.stdin)]'
+api "$Q/log/main" | python3 -c 'import json,sys; [print(e["type"], e["message"]) for e in json.load(sys.stdin)]'
 echo "===== stdout"; "$ADB" shell cat $D/out.log
 "$ADB" shell "ls -la /sdcard/Download/qbt $D/data; find $D/home -maxdepth 4 | head -30"
 "$ADB" logcat -d | grep -i -E "qbittorrent|avc: denied" | tail -40
