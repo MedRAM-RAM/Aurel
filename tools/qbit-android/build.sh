@@ -9,6 +9,7 @@ QT=6.8.3; QBT=5.3.1; LT=2.0.11; SSL=3.0.15; BOOST=1.86.0
 API=26
 W=${WORK:-$PWD/work}; OUT=${OUT:-$PWD/out}; JOBS=$(nproc)
 NDK=${ANDROID_NDK_HOME:?}; TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
+export PATH=$TC/bin:$PATH ANDROID_NDK_ROOT=$NDK
 mkdir -p "$W" "$OUT"; cd "$W"
 PFX=$W/prefix; HOSTQT=$W/hostqt; mkdir -p "$PFX"
 
