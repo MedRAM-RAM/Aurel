@@ -489,7 +489,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             finish(DownloadSwitchGuard.Result.UNAVAILABLE)
         }
     }
-    }
 
     /**
      * Keeps the download slot on an installed client: when the selected one is missing and the other one is
