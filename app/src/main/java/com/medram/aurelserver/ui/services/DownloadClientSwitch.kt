@@ -5,9 +5,11 @@ import android.os.Build
 import android.widget.Toast
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.ThemeSwitch
+import com.medram.aurelserver.services.DownloadMigration
 import com.medram.aurelserver.services.DownloadSwitchGuard
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.QBit
+import com.medram.aurelserver.ui.ThemedAlert
 
 /**
  * Switches the download slot between Transmission and qBittorrent. On success the activity is rebuilt, so every
@@ -26,6 +28,32 @@ object DownloadClientSwitch {
             done(true)
             return
         }
+        val from = if (qbit) "Transmission" else "qBittorrent"
+        val to = if (qbit) "qBittorrent" else "Transmission"
+        val oldInstalled = if (qbit) QBit.transmissionInstalled() else QBit.installed()
+        if (!oldInstalled) return commit(act, qbit, done)
+        // Count the old client's torrents off the main thread, then say what moves before switching.
+        Thread {
+            val count = DownloadMigration.count(act)
+            act.runOnUiThread {
+                if (act.isFinishing) return@runOnUiThread
+                val msg = when {
+                    count == null -> I18n.tr("Your downloads in {0} move to {1}. Their files stay where they are; {1} checks them and continues.")
+                    count.second == 0 -> null
+                    else -> I18n.tr("{2} downloads ({3} unfinished) move from {0} to {1}. Nothing is deleted: the files stay where they are, {1} checks them and continues.")
+                        .replace("{2}", count.second.toString()).replace("{3}", count.first.toString())
+                }?.replace("{0}", from)?.replace("{1}", to)
+                if (msg == null) return@runOnUiThread commit(act, qbit, done)
+                ThemedAlert(act).setTitle(I18n.tr("Switch to {0}?").replace("{0}", to)).setMessage(msg)
+                    .setPositiveButton(I18n.tr("Move and switch")) { _, _ -> commit(act, qbit, done) }
+                    .setNegativeButton(I18n.tr("Cancel")) { _, _ -> done(false) }
+                    .setOnCancelListener { done(false) }
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun commit(act: Activity, qbit: Boolean, done: (Boolean) -> Unit) {
         MediaServiceManager.getInstance(act).chooseDownloader(qbit) { result ->
             if (result == DownloadSwitchGuard.Result.READY) {
                 val name = if (qbit) "qBittorrent" else "Transmission"
@@ -36,9 +64,7 @@ object DownloadClientSwitch {
                 done(true)
                 if (!act.isFinishing) ThemeSwitch.restart(act)
             } else {
-                toast(act, I18n.tr(if (result == DownloadSwitchGuard.Result.ACTIVE)
-                    "Pause active and queued downloads before switching clients."
-                else "Could not verify the download client. Try again when it is ready."))
+                toast(act, I18n.tr("Could not reach the download client to move its downloads. Nothing was changed; try again when it is ready."))
                 done(false)
             }
         }

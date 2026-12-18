@@ -264,6 +264,28 @@ class MediaServiceManager private constructor(private val appContext: Context) :
      * stay, so installing the services again (Media Stack turned back on) brings everything back as it was.
      */
     @Synchronized
+    /**
+     * Copies qBittorrent's own log (listen ports, trackers, file errors) into the service log every 10 s while this
+     * process runs, so Console shows why a torrent does not move.
+     */
+    private fun watchQbitLog(ms: ManagedService, alive: () -> Boolean) {
+        Thread({
+            var last = -1
+            while (alive()) {
+                runCatching {
+                    val log = QBit(appContext).rpc("qbit-log", org.json.JSONObject().put("after", last)).getJSONArray("log")
+                    for (i in 0 until log.length()) {
+                        val e = log.getJSONObject(i)
+                        last = maxOf(last, e.optInt("id"))
+                        val level = when (e.optInt("type")) { 8 -> "[ERROR] "; 4 -> "[WARN] "; else -> "" }
+                        ms.appendLog("qBittorrent: $level" + e.optString("message"))
+                    }
+                }
+                try { Thread.sleep(10_000) } catch (_: InterruptedException) { return@Thread }
+            }
+        }, "qbit-log").apply { isDaemon = true }.start()
+    }
+
     fun uninstallAllCompanionServices() {
         stopAllServices()
         try {
@@ -429,11 +451,20 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 try {
                     if (service.state.isTransitioning || service.id in pendingStops) {
                         finish(DownloadSwitchGuard.Result.UNAVAILABLE)
-                    } else if (service.isRunning || isPortOccupied(service.manifest.defaultPort)) {
-                        val result = DownloadSwitchGuard.inspect(appContext)
-                        if (result != DownloadSwitchGuard.Result.READY) finish(result)
-                        else if (!service.isRunning) finish(DownloadSwitchGuard.Result.UNAVAILABLE)
-                        else stopService(service.id) { stopped ->
+                    } else if (service.isRunning || service.isInstalled || isPortOccupied(service.manifest.defaultPort)) {
+                        // The old client must answer so its torrents can move: start it for a moment if it is stopped.
+                        if (!service.isRunning && !waitUntilServiceReady(service.id, 90_000)) {
+                            finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                            return@execute
+                        }
+                        val moved = runCatching { DownloadMigration.export(appContext) }
+                        if (moved.isFailure) {
+                            Log.w(TAG, "Could not move the downloads", moved.exceptionOrNull())
+                            finish(DownloadSwitchGuard.Result.UNAVAILABLE)
+                            return@execute
+                        }
+                        if (moved.getOrDefault(0) > 0) service.appendLog("Moving ${moved.getOrDefault(0)} downloads to the other client.")
+                        stopService(service.id) { stopped ->
                             if (stopped is ServiceLifecycleResult.Success) commit(true)
                             else finish(DownloadSwitchGuard.Result.UNAVAILABLE)
                         }
@@ -1008,6 +1039,14 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         notifyListeners(id, ServiceState.RUNNING)
                         Log.i(TAG, "[ServiceManager] ${ms.displayName} RUNNING")
                         ms.appendLog("Service is running and fully operational.")
+                        if ("transmission".equals(id, ignoreCase = true) && QBit.enabled(appContext)) watchQbitLog(ms) { current() }
+                        if ("transmission".equals(id, ignoreCase = true) && DownloadMigration.hasPending(appContext)) {
+                            Thread({
+                                val n = runCatching { DownloadMigration.importPending(appContext) }.getOrDefault(0)
+                                if (n > 0) ms.appendLog("Moved $n downloads here. Their files stay in place and are checked first.")
+                                if (DownloadMigration.hasPending(appContext)) ms.appendLog("[WARN] Some downloads could not be moved yet; retrying at the next start.")
+                            }, "download-move").start()
+                        }
                         callback?.onResult(ServiceLifecycleResult.Success(id, ms.displayName + " running and operational"))
 
                         // The Arr APIs validate the selected client on enable. Retry a pending

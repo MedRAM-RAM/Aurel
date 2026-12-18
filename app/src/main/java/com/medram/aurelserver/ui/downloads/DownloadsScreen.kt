@@ -224,7 +224,7 @@ private fun stateColor(s: DState): Color = when (s) {
 
 private fun stateLabel(i: DownloadItem): String = tr(
     when (i.state) {
-        DState.ACTIVE -> if (i.status == DownloadItem.ST_CHECKING) "Verifying" else "Downloading"
+        DState.ACTIVE -> if (i.status == DownloadItem.ST_CHECKING) "Verifying" else i.note.ifEmpty { "Downloading" }
         DState.QUEUED -> "Queued"
         DState.PAUSED -> "Paused"
         DState.COMPLETED -> "Completed"
