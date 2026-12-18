@@ -32,7 +32,7 @@ fi
 # 2. OpenSSL (static).
 if [ ! -f "$PFX/lib/libssl.a" ]; then
   ( cd src-ssl && PATH=$TC/bin:$PATH ANDROID_NDK_ROOT=$NDK ./Configure android-arm64 -D__ANDROID_API__=$API \
-      no-shared no-tests no-docs --prefix="$PFX" --openssldir="$PFX/ssl" && make -j"$JOBS" build_libs && make install_dev )
+      no-shared no-tests --prefix="$PFX" --openssldir="$PFX/ssl" && make -j"$JOBS" build_libs && make install_dev )
 fi
 
 # 3. Boost (headers only are enough for libtorrent 2.x).
