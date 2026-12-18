@@ -97,7 +97,7 @@ object GatewayHttp {
     }
 
     /** Files of the web interface, served from assets/aurel-web. */
-    val ASSETS = setOf("index.html", "main.aurel.bundle.js", "app.css", "logo.svg", "manifest.json")
+    val ASSETS = setOf("index.html", "main.aurel.bundle.js", "app.css", "logo.svg", "manifest.json", "hls.min.js")
 
     private val KEY = Regex("[A-Za-z0-9]{16,64}")
 
