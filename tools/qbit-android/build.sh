@@ -73,3 +73,4 @@ BIN=$(find build-qbt -name qbittorrent-nox -type f | head -1)
 "$TC/bin/llvm-strip" "$BIN" -o "$OUT/qbittorrent-nox"
 file "$OUT/qbittorrent-nox" || true
 ( cd "$OUT" && sha256sum qbittorrent-nox | tee qbittorrent-nox.sha256 && ls -l qbittorrent-nox )
+# trigger
