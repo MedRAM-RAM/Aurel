@@ -78,14 +78,34 @@ if [ ! -f src-qt/.linux-bionic ]; then
   done
   sed -i '0,/^#if defined(Q_OS_ANDROID)$/s//#if defined(__ANDROID__)/' src-qt/src/corelib/io/qstorageinfo_linux.cpp
   sed -i 's/^#if defined(Q_OS_LINUX) && QT_CONFIG(linkat)$/& \&\& !defined(__ANDROID__)/' src-qt/src/corelib/io/qtemporaryfile_p.h
-  sed -i 's|        ba("/etc/ssl/certs/"), // (K)ubuntu|        ba("/system/etc/security/cacerts/"), // Android\n&|' src-qt/src/network/ssl/qsslsocket.cpp
   grep -q 'linkat) && !defined(__ANDROID__)' src-qt/src/corelib/io/qtemporaryfile_p.h
-  grep -q '/system/etc/security/cacerts/' src-qt/src/network/ssl/qsslsocket.cpp
   touch src-qt/.linux-bionic
 fi
 
+# TLS roots: Android names its CA files with OpenSSL's old hash, so OpenSSL 3 cannot look them up in the folder on
+# demand. Read every file of the Android store (and $SSL_CERT_FILE) into Qt's CA list at start instead.
+if [ ! -f src-qt/.cacerts ]; then
+  sed -i '/ba("\/system\/etc\/security\/cacerts\/"), \/\/ Android/d' src-qt/src/network/ssl/qsslsocket.cpp
+  python3 - src-qt/src/plugins/tls/openssl/qtlsbackend_openssl.cpp <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+old = """        for (const QString& file : std::as_const(certFiles))
+            systemCerts.append(QSslCertificate::fromPath(file, QSsl::Pem));"""
+new = """        for (const auto &store : {u"/apex/com.android.conscrypt/cacerts"_s, u"/system/etc/security/cacerts"_s}) {
+            for (const auto &dirEntry : QDirListing(store, QDirListing::IteratorFlag::FilesOnly))
+                certFiles.insert(dirEntry.filePath());
+        }
+        if (const QByteArray bundle = qgetenv("SSL_CERT_FILE"); !bundle.isEmpty())
+            certFiles.insert(QString::fromLocal8Bit(bundle));
+""" + old
+assert s.count(old) == 1
+open(p, "w").write(s.replace(old, new))
+PY
+  touch src-qt/.cacerts
+fi
+
 # 4. Qt (Linux on bionic): Core, Network, Sql (sqlite), Xml. Static, no GUI.
-if ! ls "$PFX"/lib/libQt6Core*.a >/dev/null 2>&1; then
+if ! ls "$PFX"/lib/libQt6Core*.a >/dev/null 2>&1 || [ src-qt/.cacerts -nt "$PFX/.qt-built" ]; then
   cmake -S src-qt -B build-qt$SFX -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX" -DQT_HOST_PATH="$HOSTQT" \
     -DQT_HOST_PATH_CMAKE_DIR="$HOSTQT/lib/cmake" \
     -DBUILD_SHARED_LIBS=OFF -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_dbus=OFF -DFEATURE_testlib=OFF \
@@ -97,7 +117,7 @@ if ! ls "$PFX"/lib/libQt6Core*.a >/dev/null 2>&1; then
     -DFEATURE_sharedmemory=OFF -DFEATURE_systemsemaphore=OFF -DFEATURE_sysv_sem=OFF -DFEATURE_sysv_shm=OFF \
     -DFEATURE_ipc_posix=OFF -DFEATURE_forkfd_pidfd=OFF -DFEATURE_renameat2=OFF -DFEATURE_getentropy=OFF -DFEATURE_linkat=OFF \
     -DOPENSSL_ROOT_DIR="$PFX" -DOPENSSL_USE_STATIC_LIBS=ON -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF
-  cmake --build build-qt$SFX -j"$JOBS" && cmake --install build-qt$SFX
+  cmake --build build-qt$SFX -j"$JOBS" && cmake --install build-qt$SFX && touch "$PFX/.qt-built"
 fi
 
 # 5. libtorrent-rasterbar (static).

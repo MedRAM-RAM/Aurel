@@ -56,7 +56,10 @@ for i in $(seq 1 30); do curl -fs $Q/app/version && break; sleep 2; done; echo
 curl -fs $Q/app/preferences | python3 -c 'import json,sys; p=json.load(sys.stdin); print({k:p.get(k) for k in ["save_path","listen_port","dht","disk_io_type","current_network_interface","current_interface_address"]})'
 curl -fs -F "torrents=@ubuntu.torrent" -F "savepath=/sdcard/Download/qbt" $Q/torrents/add; echo
 curl -fs --data-urlencode "urls=$BBB" --data-urlencode "savepath=$D/data" $Q/torrents/add; echo
-curl -fs --data-urlencode "urls=$UB$UBT" --data-urlencode "savepath=$D/data" --data-urlencode "category=url" $Q/torrents/add; echo
+# A third torrent by https link (Qt downloads it: checks Qt's TLS with Android's CA store).
+DB=https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/
+DBT=$(curl -fsSL $DB | grep -o 'debian-[0-9.]*-amd64-netinst\.iso\.torrent' | head -1)
+curl -fs --data-urlencode "urls=$DB$DBT" --data-urlencode "savepath=$D/data" --data-urlencode "category=url" $Q/torrents/add; echo
 
 ok=0
 for i in $(seq 1 24); do
@@ -66,7 +69,7 @@ import json,sys
 for t in json.load(sys.stdin):
     print(t["name"][:40], t["state"], "done=%d" % t["downloaded"], "dl=%d" % t["dlspeed"], "seeds=%d/%d" % (t["num_seeds"], t["num_complete"]), "peers=%d" % t["num_leechs"], t["save_path"])'
   curl -fs "$Q/transfer/info"; echo
-  [ "$(curl -fs "$Q/torrents/info" | python3 -c 'import json,sys; print(sum(1 for t in json.load(sys.stdin) if t["downloaded"]>4<<20))')" -ge 2 ] && { ok=1; break; }
+  [ "$(curl -fs "$Q/torrents/info" | python3 -c 'import json,sys; ts=json.load(sys.stdin); print(sum(1 for t in ts if t["downloaded"]>4<<20) if any(t["category"]=="url" for t in ts) else 0)')" -ge 2 ] && { ok=1; break; }
 done
 echo "===== trackers"
 for h in $(curl -fs "$Q/torrents/info" | python3 -c 'import json,sys; print(" ".join(t["hash"] for t in json.load(sys.stdin)))'); do
