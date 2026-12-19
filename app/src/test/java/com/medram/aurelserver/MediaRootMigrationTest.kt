@@ -22,8 +22,8 @@ class MediaRootMigrationTest {
     private val to = "/storage/emulated/0/AurelServerMedia"
 
     @Test fun bencodeLengthsAreRecomputed() {
-        val old = "d9:save_path${"$from/Downloads/sonarr".length}:$from/Downloads/sonarr4:name3:abc5:filesl1:a2:bcei7ee"
-        val want = "d9:save_path${"$to/Downloads/sonarr".length}:$to/Downloads/sonarr4:name3:abc5:filesl1:a2:bcei7ee"
+        val old = "d9:save_path${"$from/Downloads/sonarr".length}:$from/Downloads/sonarr4:name3:abc5:filesl1:a2:bci7eee"
+        val want = "d9:save_path${"$to/Downloads/sonarr".length}:$to/Downloads/sonarr4:name3:abc5:filesl1:a2:bci7eee"
         val out = MediaRootMigration.rewriteBencode(old.toByteArray(), from, to)
         assertArrayEquals(want.toByteArray(), out)
     }
