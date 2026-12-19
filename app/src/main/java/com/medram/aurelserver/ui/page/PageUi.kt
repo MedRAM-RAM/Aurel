@@ -206,7 +206,7 @@ private fun Modifier.mirrored(on: Boolean): Modifier = if (on) graphicsLayer(sca
 
 @Composable
 private fun BlockList(blocks: List<Block>, state: LazyListState) {
-    LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp),
+    LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()),
         modifier = Modifier.fillMaxSize()) {
         blocks.forEachIndexed { i, b ->
             when (b) {

@@ -103,6 +103,9 @@ class BottomNav(private val act: Activity, private val host: Host) {
         view.layoutParams = lp
     }
 
+    /** Floating and Island float over the content (it scrolls under them); the Line style has its own strip. */
+    val overlaysContent: Boolean get() = !isLine
+
     /** Height the bar takes from the bottom of the content area. */
     fun takenHeight(): Int {
         val h = if (view.height > 0) view.height else if (isLine) dp(58) + systemInset else dp(66)

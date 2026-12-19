@@ -149,7 +149,7 @@ private fun NotificationsScreen(
             }
         } else {
             val now = System.currentTimeMillis()
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = com.medram.aurelserver.ui.shell.NavReserve.dp())) {
                 items(notices, key = { it.id }) { n -> NoticeCard(n, now, onOpen, onRemove) }
             }
         }
