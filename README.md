@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.4](https://github.com/MedRAM-RAM/Aurel/releases)** · the download history names the client you use and no longer calls an imported download "cancelled"; the last Jellyarr leftovers are now Aurel.
+**Latest release: [5.1.5](https://github.com/MedRAM-RAM/Aurel/releases)** · the old JellyarrMedia folder is renamed to AurelServerMedia automatically, with every service path updated.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

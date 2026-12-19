@@ -1,5 +1,3 @@
-What's new in 5.1.4
+What's new in 5.1.5
 
-• Download history now names the client you really use (qBittorrent or Transmission) instead of always saying "Transmission".
-• A download that finished and was imported and removed by Radarr / Sonarr between two checks is now logged as finished and removed, no longer as "cancelled before it completed".
-• The last leftovers of the old Jellyarr name are now Aurel: the Jellyfin subtitle source, translated texts and the password reset file.
+• The old JellyarrMedia folder is now renamed to AurelServerMedia on the first start after this update. Radarr, Sonarr, Jellyfin, the download client and its running torrents are pointed at the new folder automatically, so nothing needs to be set up again. If a service is still running at that moment, the move waits for the next start.
