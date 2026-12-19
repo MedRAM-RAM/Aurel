@@ -117,6 +117,9 @@ The owner wants every app build published as a GitHub **release**, not left as a
   stays broken (3 bad rounds). The same check runs every 10 min while online (20 min restart cooldown). Jellyfin is never
   restarted for lack of internet; it is restarted only if it answers on 127.0.0.1 but not on the phone's LAN address.
   Icon buttons (`UiKit.icon*`) draw their icon as an image span inside the button text.
+- `MediaRootMigration` (5.1.5): once, at process start before any service, renames `JellyarrMedia` to `AurelServerMedia` when saved
+  settings still point at it, then rewrites the paths in prefs, service configs / databases and torrent resume files (bencode). Waits while
+  a stack port answers; marker `files/media_root_migration`. Keep `MediaRootMigrationTest` green.
 - Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool). Only keys inside
   its `exact` and `templates` objects are loaded; a top-level key is ignored.
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens

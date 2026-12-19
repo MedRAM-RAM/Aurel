@@ -139,7 +139,7 @@ object BackupRestoreManager {
         return if (rewriteResized(f, from, to)) 1 else 0
     }
 
-    private fun rewriteResized(f: File, from: String, to: String): Boolean {
+    internal fun rewriteResized(f: File, from: String, to: String): Boolean {
         val name = f.name.lowercase(Locale.ROOT)
         if (name.endsWith("-wal") || name.endsWith("-shm") || name.endsWith("-journal") ||
             name.endsWith(".resume") || name.endsWith(".torrent")) return false
