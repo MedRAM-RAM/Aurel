@@ -1,8 +1,5 @@
-What's new in 5.1.0
+What's new in 5.1.4
 
-• qBittorrent is now a download client beside Transmission. Install it in Settings > Companion services, then choose it there (Use) or in Settings > General & Startup. Only the chosen client runs; Radarr and Sonarr follow it by themselves, with separate movie and TV categories.
-• qBittorrent is rebuilt for Android (about 12 MB): it starts reliably, downloads, signs in by itself, keeps its login across restarts and opens https torrent links.
-• qBittorrent has its own settings (save folders, port, UPnP, connections, DHT / PeX / LSD, encryption, queue, seeding limits, disk), real states such as "Stalled: no peers yet", and its own log in Console.
-• Switching the download client is refused while the current one still holds downloads, running or finished but not yet imported by Radarr / Sonarr, so nothing is lost. The Wi-Fi only rule covers both clients.
-• Turning the Media Stack off lists the services it removes and asks you to confirm. Service installs run in the background with their progress next to the update bar, and an app update waits for them.
-• After this update a short message explains the new qBittorrent and how to switch to it.
+• Download history now names the client you really use (qBittorrent or Transmission) instead of always saying "Transmission".
+• A download that finished and was imported and removed by Radarr / Sonarr between two checks is now logged as finished and removed, no longer as "cancelled before it completed".
+• The last leftovers of the old Jellyarr name are now Aurel: the Jellyfin subtitle source, translated texts and the password reset file.

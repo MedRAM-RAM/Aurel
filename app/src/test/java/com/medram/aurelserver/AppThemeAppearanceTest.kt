@@ -24,7 +24,7 @@ class AppThemeAppearanceTest {
     }
 
     @Test
-    fun freshInstallGetsJellyarrStyleSoftCornersAndBrandAccent() {
+    fun freshInstallGetsAurelStyleSoftCornersAndBrandAccent() {
         assertEquals(AppTheme.STYLE_AUREL, AppTheme.getStyle())
         assertEquals(AppTheme.CORNERS_SOFT, AppTheme.getCorners())
         assertEquals(AppTheme.ACCENT_BRAND, AppTheme.getAccentIndex())
@@ -97,7 +97,7 @@ class AppThemeAppearanceTest {
     }
 
     @Test
-    fun resetReturnsToTheJellyarrLook() {
+    fun resetReturnsToTheAurelLook() {
         AppTheme.setStyle(ctx, AppTheme.STYLE_TONAL)
         AppTheme.setAccent(ctx, AppTheme.ACCENT_SIGNAL)
         AppTheme.resetAll(ctx)

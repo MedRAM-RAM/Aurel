@@ -9,7 +9,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Polls Transmission and turns state changes into [TransmissionHistory] entries.
+ * Polls the download client (Transmission or qBittorrent) and turns state changes into [TransmissionHistory] entries.
  * The last known state is persisted, so events that happen while the app is closed are still
  * detected (and attributed) on the next run.
  */
@@ -92,12 +92,21 @@ object TransmissionHistoryTracker {
             }
         }
 
+        val client = QBit.name(app)
         for ((k, gone) in old) {
             if (now.containsKey(k)) continue
             val note = removalNotes.remove(gone.id)
-            val event = if (gone.complete) TransmissionHistory.REMOVED else TransmissionHistory.CANCELLED
-            val detail = (if (gone.complete) "Finished download removed" else String.format(Locale.US, "Removed at %.1f%%", gone.pct * 100)) +
-                (if (note != null) " ($note)" else " (removed from Transmission)")
+            // Radarr / Sonarr import a finished download and remove it themselves. The poll can miss the last few percent
+            // (the torrent finishes, is imported and removed between two polls), so a removal nobody in the app asked for,
+            // seen at 90 % or more, is that import and not a cancel.
+            val byArr = note == null && !gone.complete && gone.pct >= 0.9
+            val done = gone.complete || byArr
+            val event = if (done) TransmissionHistory.REMOVED else TransmissionHistory.CANCELLED
+            val detail = when {
+                gone.complete -> "Finished download removed"
+                byArr -> String.format(Locale.US, "Finished and removed by Radarr / Sonarr (last seen at %.1f%%)", gone.pct * 100)
+                else -> String.format(Locale.US, "Removed at %.1f%%", gone.pct * 100)
+            } + (if (note != null) " ($note)" else if (!byArr) " (removed from $client)" else "")
             TransmissionHistory.append(app, event, gone.name, detail)
         }
         removalNotes.clear()

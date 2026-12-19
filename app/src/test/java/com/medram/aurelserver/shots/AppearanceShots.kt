@@ -38,7 +38,7 @@ class AppearanceShots {
         }
     }
 
-    @Test fun appearanceAmberJellyarr() {
+    @Test fun appearanceAmberAurel() {
         val a = themed(AppTheme.MODE_DARK, 3, AppTheme.STYLE_AUREL)
         Shots.view(a, "appearance_amber", settings(a), 3400)
     }

@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.0](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent joins Transmission as a download client that really downloads; switching clients is refused while downloads would be lost.
+**Latest release: [5.1.4](https://github.com/MedRAM-RAM/Aurel/releases)** · the download history names the client you use and no longer calls an imported download "cancelled"; the last Jellyarr leftovers are now Aurel.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
@@ -120,7 +120,7 @@ All services listen on the phone and on your local network only.
   languages (chosen from full language names, applied to the server, the libraries and every user), downloads up to 5
   subtitles per language for each new title as soon as it reaches the library (best timing first, saved beside the
   video), and installs Intro Skipper for a Skip intro button. You never need Jellyfin's web settings for this.
-- **Subtitles inside Jellyfin.** A small Jellyfin plugin, *Jellyarr Subtitles* (`jellyfin-plugin/`, built in CI; its
+- **Subtitles inside Jellyfin.** A small Jellyfin plugin, *Aurel Subtitles* (`jellyfin-plugin/`, built in CI; its
   structure follows [subbuzz](https://github.com/josdion/subbuzz) by josdion, GPLv3), adds an Aurel Server source to Jellyfin's own
   *Search for subtitles*. It asks the app on the same phone, so Jellyfin gets the same sources, ranking and sync as the
   Stremio addon. The app installs and updates it by itself and manages it from Settings › Addons & Subtitles.

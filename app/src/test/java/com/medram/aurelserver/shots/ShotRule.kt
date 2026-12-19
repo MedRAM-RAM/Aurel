@@ -19,14 +19,14 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Renders a screen to a PNG so a change can be looked at without a phone. Runs only when the JELLYARR_SHOTS
+ * Renders a screen to a PNG so a change can be looked at without a phone. Runs only when the AUREL_SHOTS
  * environment variable names an output folder (it is skipped in the normal test run).
  */
 object Shots {
-    val out: File? = System.getenv("JELLYARR_SHOTS")?.let { File(it).apply { mkdirs() } }
+    val out: File? = System.getenv("AUREL_SHOTS")?.let { File(it).apply { mkdirs() } }
 
     fun activity(arabic: Boolean = true): AppCompatActivity {
-        Assume.assumeTrue("set JELLYARR_SHOTS to render screens", out != null)
+        Assume.assumeTrue("set AUREL_SHOTS to render screens", out != null)
         val ctrl = Robolectric.buildActivity(AppCompatActivity::class.java)
         val act = ctrl.get()
         act.setTheme(androidx.appcompat.R.style.Theme_AppCompat_NoActionBar)

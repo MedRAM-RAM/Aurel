@@ -38,7 +38,7 @@ class BackupRestoreSecurityTest {
 
     @Before
     fun setUp() {
-        testRoot = File(System.getProperty("java.io.tmpdir"), "jellyarr_backup_test_${System.nanoTime()}").also { it.mkdirs() }
+        testRoot = File(System.getProperty("java.io.tmpdir"), "aurel_backup_test_${System.nanoTime()}").also { it.mkdirs() }
         stagingDir = dir(testRoot, "staging")
         liveDir = dir(testRoot, "live_data")
         snapshotDir = File(testRoot, "pre_restore_snapshot")

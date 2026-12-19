@@ -1,4 +1,4 @@
-name: Jellyfin plugin (Jellyarr Subtitles)
+name: Jellyfin plugin (Aurel Subtitles)
 
 on:
   push:
@@ -20,6 +20,6 @@ jobs:
       - name: Upload plugin
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: jellyarr-subtitles-plugin
+          name: aurel-subtitles-plugin
           path: app/src/main/assets/jellyfin-plugin/*
           retention-days: 14

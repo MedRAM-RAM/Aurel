@@ -25,7 +25,7 @@ class MediaStackSecurityTest {
 
     @Before
     fun setUp() {
-        testRoot = File(System.getProperty("java.io.tmpdir"), "jellyarr_stack_sec_test_${System.nanoTime()}")
+        testRoot = File(System.getProperty("java.io.tmpdir"), "aurel_stack_sec_test_${System.nanoTime()}")
         val homeDir = File(testRoot, "home")
         servicesDir = File(homeDir, "services").also { it.mkdirs() }
         configDir = File(homeDir, ".config").also { it.mkdirs() }

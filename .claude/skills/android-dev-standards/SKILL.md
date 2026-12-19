@@ -1,9 +1,9 @@
 ---
 name: android-dev-standards
-description: Baseline for every Android, Kotlin, Java, Jetpack Compose, Gradle, APK, test, UI or service change in Jellyarr. Load it first on any code task in this repository; it says which installed skill to load next, which rules win when skills disagree, and what to run before calling the work done.
+description: Baseline for every Android, Kotlin, Java, Jetpack Compose, Gradle, APK, test, UI or service change in Aurel. Load it first on any code task in this repository; it says which installed skill to load next, which rules win when skills disagree, and what to run before calling the work done.
 ---
 
-# Jellyarr: Android standards
+# Aurel: Android standards
 
 Load this before any change to `app/`, `jellyfin-plugin/`, `terminal-*`, `termux-shared`, Gradle files or
 `.github/workflows/apk.yml`. `CLAUDE.md` and `design-system/` outrank everything here; this file outranks the
