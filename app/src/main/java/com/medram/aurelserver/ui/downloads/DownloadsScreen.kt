@@ -337,7 +337,7 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
             } else {
                 EmptyCard(tr("Nothing matches"), tr("Change the filter or the search words."), icon = R.drawable.ic_search)
             }
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = com.medram.aurelserver.ui.shell.NavReserve.dp())) {
                 items(shown, key = { it.id }) { i ->
                     DownloadCard(
                         i, selecting = selecting, checked = i.id in selected,

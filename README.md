@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.5](https://github.com/MedRAM-RAM/Aurel/releases)** · the old JellyarrMedia folder is renamed to AurelServerMedia automatically, with every service path updated.
+**Latest release: [5.1.6](https://github.com/MedRAM-RAM/Aurel/releases)** · The Floating and Island bottom bars are now see-through: content scrolls under and around them.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

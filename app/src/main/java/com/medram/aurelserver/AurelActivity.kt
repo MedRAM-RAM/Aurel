@@ -504,7 +504,8 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         bars.isAppearanceLightNavigationBars = !AppTheme.isDark()
 
         window.statusBarColor = AppTheme.bg()
-        window.navigationBarColor = AppTheme.bg()
+        // Floating / Island: the strip under the bar is clear so the content shows through; Line keeps its own strip.
+        window.navigationBarColor = if (AppTheme.getNavStyle(this) == AppTheme.NAV_LINE) AppTheme.bg() else android.graphics.Color.TRANSPARENT
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout!!) { _, insets ->
             val statusBarInset = insets.getInsets(WindowInsetsCompat.Type.statusBars())
@@ -537,14 +538,27 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         return bottomNav().takenHeight()
     }
 
+    private var reserveWatcher: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
+
     private fun updateContentInsetsForTab() {
         val content = contentContainer ?: return
         val bottom = floatingNavInset()
+        // Floating / Island bars overlay the content: it scrolls under them and the lists get the space themselves.
+        val overlay = bottom > 0 && bottomNav().overlaysContent
+        val pad = if (overlay) 0 else bottom
+        com.medram.aurelserver.ui.shell.NavReserve.px = if (overlay) bottom else 0
         if (headerBar?.visibility == View.VISIBLE || isUpdateBannerShown()) {
-            content.setPadding(0, 0, 0, bottom)
+            content.setPadding(0, 0, 0, pad)
         } else {
-            content.setPadding(0, if (statusBarInsetTop > 0) statusBarInsetTop else dp(24), 0, bottom)
+            content.setPadding(0, if (statusBarInsetTop > 0) statusBarInsetTop else dp(24), 0, pad)
         }
+        if (reserveWatcher == null) {
+            reserveWatcher = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                com.medram.aurelserver.ui.shell.NavReserve.applyToViews(content, com.medram.aurelserver.ui.shell.NavReserve.px)
+            }
+            content.viewTreeObserver.addOnGlobalLayoutListener(reserveWatcher)
+        }
+        com.medram.aurelserver.ui.shell.NavReserve.applyToViews(content, com.medram.aurelserver.ui.shell.NavReserve.px)
     }
 
     // -- Theme -------------------------------------------------------------------

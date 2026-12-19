@@ -423,7 +423,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(posterW - 4.dp),
-                        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+                        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxSize(),
@@ -455,7 +455,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                     val hero = remember(first, second) {
                         listOfNotNull(first, second).flatMap { it.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(5)
                     }
-                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()), modifier = Modifier.fillMaxSize()) {
                         if ("whatsnew-5.0.20" !in dismissed) item(key = "msg-new", contentType = "msg") {
                             InfoBanner(
                                 tr("What's new in Discover"),
@@ -971,7 +971,7 @@ private fun PersonWorks(p: TraktDiscover.Person, library: Library, posterW: andr
         if (list == null) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else if (list.isEmpty()) Text(tr("Nothing found."), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
         else LazyVerticalGrid(
-            columns = GridCells.Adaptive(posterW - 4.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+            columns = GridCells.Adaptive(posterW - 4.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f),
         ) {
             items(list, key = { it.type + it.imdb }) { t -> PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { onOpen(t) } }
@@ -1049,7 +1049,7 @@ private fun ViewAll(sh: Shelf, repo: DiscoverRepository, library: Library, poste
         Text(sh.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         LazyVerticalGrid(
             state = grid, columns = GridCells.Adaptive(posterW - 4.dp),
-            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.weight(1f),
         ) {
