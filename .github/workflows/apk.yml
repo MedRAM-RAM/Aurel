@@ -27,8 +27,8 @@ jobs:
     timeout-minutes: 45
     env:
       REQUIRE_RELEASE_SIGNING: 'true'
-      JELLYARR_VERSION_CODE: '120051'
-      JELLYARR_VERSION_NAME: '5.1.0'
+      AUREL_VERSION_CODE: '120060'
+      AUREL_VERSION_NAME: '5.1.4'
 
     steps:
       - name: Checkout
@@ -167,7 +167,7 @@ jobs:
             "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Verifies|SHA-256'
             BADGING=$("$BT/aapt2" dump badging "$APK")
             echo "$BADGING" | grep -E '^package|native-code'
-            echo "$BADGING" | grep '^package:' | grep -F "versionCode='$JELLYARR_VERSION_CODE'" | grep -F "versionName='$JELLYARR_VERSION_NAME'"
+            echo "$BADGING" | grep '^package:' | grep -F "versionCode='$AUREL_VERSION_CODE'" | grep -F "versionName='$AUREL_VERSION_NAME'"
             unzip -l "$APK" | grep libMonoPosixHelper
             sha256sum "$APK"
             echo "- \`$(basename "$APK")\` $(stat -c %s "$APK") bytes, sha256 \`$(sha256sum "$APK" | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
@@ -184,7 +184,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-${GITHUB_RUN_NUMBER}-${JELLYARR_VERSION_NAME}"
+          TAG="build-${GITHUB_RUN_NUMBER}-${AUREL_VERSION_NAME}"
           FILES=()
           for APK in app/build/outputs/apk/release/*.apk; do
             SHA=$(sha256sum "$APK" | cut -d' ' -f1)
@@ -195,7 +195,7 @@ jobs:
           {
             cat app/src/main/assets/release_notes.txt
             echo
-            echo "versionCode: ${JELLYARR_VERSION_CODE}"
+            echo "versionCode: ${AUREL_VERSION_CODE}"
             echo "Media server requires ARM64. Use arm64-v8a for most phones. The universal APK also contains the ARM64 app. The other builds run the interface only."
             echo "universal sha256: $(sha256sum "$UNI" | cut -d' ' -f1)"
           } > /tmp/release_body.md
@@ -204,5 +204,5 @@ jobs:
           gh release create "$TAG" "${FILES[@]}" \
             --target "$GITHUB_SHA" \
             $FLAGS \
-            --title "Aurel Server ${JELLYARR_VERSION_NAME} (build ${GITHUB_RUN_NUMBER})" \
+            --title "Aurel Server ${AUREL_VERSION_NAME} (build ${GITHUB_RUN_NUMBER})" \
             --notes-file /tmp/release_body.md

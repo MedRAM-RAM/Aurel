@@ -6,7 +6,7 @@
 
 ---
 
-**Project:** Jellyarr
+**Project:** Aurel
 **Generated:** 2026-12-02 10:17:56
 **Category:** Social Media App
 

@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      JELLYARR_VERSION_CODE: ${{ vars.JELLYARR_VERSION_CODE || '105001' }}
-      JELLYARR_VERSION_NAME: ${{ vars.JELLYARR_VERSION_NAME || '4.10.1' }}
+      AUREL_VERSION_CODE: ${{ vars.AUREL_VERSION_CODE || '105001' }}
+      AUREL_VERSION_NAME: ${{ vars.AUREL_VERSION_NAME || '4.10.1' }}
 
     steps:
       - name: Checkout
@@ -86,6 +86,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: jellyarr-debug-apk
+          name: aurel-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14

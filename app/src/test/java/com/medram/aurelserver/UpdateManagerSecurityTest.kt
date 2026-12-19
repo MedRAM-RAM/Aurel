@@ -17,7 +17,7 @@ class UpdateManagerSecurityTest {
 
     @Before
     fun setUp() {
-        testRoot = File(System.getProperty("java.io.tmpdir"), "jellyarr_update_test_${System.nanoTime()}").also { it.mkdirs() }
+        testRoot = File(System.getProperty("java.io.tmpdir"), "aurel_update_test_${System.nanoTime()}").also { it.mkdirs() }
         mockApk = File(testRoot, "Fishbowl-v1.4.8-beta.2.apk")
         mockApk.writeText("PK\u0003\u0004MockValidApkBinaryPayloadForFishbowlUpdateVerification")
     }
@@ -44,9 +44,9 @@ class UpdateManagerSecurityTest {
     fun httpsUrlEnforcementBlocksInsecureEndpoints() {
         fun isSecure(url: String) = url.lowercase().startsWith("https://")
 
-        assertFalse("Insecure HTTP URL must be rejected", isSecure("http://github.com/jellyarr/app/releases/download/v1.4.8-beta.2/Fishbowl.apk"))
+        assertFalse("Insecure HTTP URL must be rejected", isSecure("http://github.com/MedRAM-RAM/Aurel/releases/download/v1.4.8-beta.2/Fishbowl.apk"))
         assertFalse("Insecure FTP URL must be rejected", isSecure("ftp://github.com/Fishbowl.apk"))
-        assertTrue("Secure HTTPS URL is permitted", isSecure("https://github.com/jellyarr/app/releases/download/v1.4.8-beta.2/Fishbowl.apk"))
+        assertTrue("Secure HTTPS URL is permitted", isSecure("https://github.com/MedRAM-RAM/Aurel/releases/download/v1.4.8-beta.2/Fishbowl.apk"))
     }
 
     @Test

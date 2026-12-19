@@ -56,20 +56,20 @@ android {
         applicationId "com.medram.aurelserver"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 120051
-        versionName "5.1.0"
+        versionCode 120060
+        versionName "5.1.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()
-        } else if (System.getenv("JELLYARR_VERSION_CODE")) {
-            versionCode System.getenv("JELLYARR_VERSION_CODE").toInteger()
+        } else if (System.getenv("AUREL_VERSION_CODE")) {
+            versionCode System.getenv("AUREL_VERSION_CODE").toInteger()
         }
 
         if (project.hasProperty("appVersionName")) {
             versionName project.property("appVersionName")
-        } else if (System.getenv("JELLYARR_VERSION_NAME")) {
-            versionName System.getenv("JELLYARR_VERSION_NAME")
+        } else if (System.getenv("AUREL_VERSION_NAME")) {
+            versionName System.getenv("AUREL_VERSION_NAME")
         } else if (appVersionName) {
             versionName appVersionName
         }

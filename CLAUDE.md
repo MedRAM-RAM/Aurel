@@ -11,7 +11,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Never describe the Actions artifact as the way to get the app. If the run fails, read its logs and fix it.
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build, in `app/build.gradle` **and**
-  in the `JELLYARR_VERSION_CODE` / `JELLYARR_VERSION_NAME` env of `.github/workflows/apk.yml` (CI builds with those).
+  in the `AUREL_VERSION_CODE` / `AUREL_VERSION_NAME` env of `.github/workflows/apk.yml` (CI builds with those).
   Check the newest `build-*` release first: another branch may already have used the next number. The app does not treat
   a build with the same version as new, so the update bar and the cancel-download feature misbehave otherwise.
 - **Release notes = only this release's changes.** Before publishing, replace `app/src/main/assets/release_notes.txt`
