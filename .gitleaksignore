@@ -1,0 +1,3 @@
+# Fake link keys in two unit tests (watch links, 5.1.01): not secrets.
+8f61939fb08a598911a241e8ee9df7549fabfba3:app/src/test/java/com/medram/aurelserver/gateway/AurelGatewayTest.kt:generic-api-key:25
+8f61939fb08a598911a241e8ee9df7549fabfba3:app/src/test/java/com/medram/aurelserver/gateway/GatewayHttpTest.kt:generic-api-key:11
