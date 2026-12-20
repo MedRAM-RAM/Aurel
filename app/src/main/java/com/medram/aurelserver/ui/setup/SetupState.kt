@@ -6,8 +6,12 @@ import com.medram.aurelserver.UnifiedAccount
 import java.io.File
 import java.util.Properties
 
-/** The first-run steps, in order. [DONE] is the summary shown at the end. */
-enum class SetupStep { PERMISSIONS, RUNTIME, SERVICES, BACKUP, ACCOUNT, SYNC, DONE }
+/**
+ * Where the first-run setup is. [PERMISSIONS] is the welcome screen (what gets installed, the login, permissions),
+ * [BACKUP] the restore screen opened from it, [AUTO] the automatic setup running behind the app, [DONE] finished.
+ * RUNTIME is the Jellyfin repair screen; SERVICES, ACCOUNT and SYNC are steps of the old setup, read as the welcome.
+ */
+enum class SetupStep { PERMISSIONS, RUNTIME, SERVICES, BACKUP, ACCOUNT, SYNC, AUTO, DONE }
 
 /**
  * Where the first-run setup stands. Everything lives in the no-backup folder, so restoring a backup (which brings back
@@ -76,8 +80,8 @@ object SetupState {
     }
 
     /**
-     * A backup was restored. During the setup it continues with the account step after the restart (skipped there
-     * when the backup brought an account); a phone that is already set up stays set up.
+     * A backup was restored. During the setup it comes back to the welcome screen after the restart (which then shows
+     * the restored account); a phone that is already set up stays set up.
      */
     @JvmStatic
     fun onRestored(c: Context) {
@@ -85,7 +89,7 @@ object SetupState {
         markStarted(c)
         edit(c) {
             setProperty(K_RESTORED, "true")
-            setProperty(K_STEP, SetupStep.ACCOUNT.name)
+            setProperty(K_STEP, SetupStep.PERMISSIONS.name)
             remove("skipped_" + SetupStep.BACKUP.name)
         }
     }

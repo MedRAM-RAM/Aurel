@@ -40,7 +40,7 @@ class SetupShots {
         o.permissions = { AppPermissionManager.PermissionStatus(storageGranted = false, notificationGranted = true, batteryExempted = false, allEssentialGranted = false) }
         val v = o.build()
         o.preview(step, percent, message)
-        Shots.view(a, name, v, 1900)
+        Shots.view(a, name, v, 3400)
     }
 
     /**
@@ -48,15 +48,12 @@ class SetupShots {
      * test's application and looper, so a second test in the same sandbox would wait on it forever.
      */
     @Test fun steps() {
-        shot("setup_1_permissions", SetupStep.PERMISSIONS)
-        shot("setup_2_runtime", SetupStep.RUNTIME, percent = 52, message = "Extracting Jellyfin runtime...")
-        shot("setup_3_services", SetupStep.SERVICES)
-        shot("setup_4_backup", SetupStep.BACKUP, backups = sampleBackups())
-        shot("setup_4_backup_none", SetupStep.BACKUP, backups = emptyList())
-        shot("setup_5_account", SetupStep.ACCOUNT)
-        shot("setup_6_sync", SetupStep.SYNC)
-        shot("setup_7_done", SetupStep.DONE)
-        shot("setup_1_permissions_en", SetupStep.PERMISSIONS, arabic = false)
+        shot("setup_1_welcome", SetupStep.PERMISSIONS)
+        shot("setup_2_runtime_repair", SetupStep.RUNTIME, percent = 52, message = "Extracting Jellyfin runtime...")
+        shot("setup_3_backup", SetupStep.BACKUP, backups = sampleBackups())
+        shot("setup_3_backup_none", SetupStep.BACKUP, backups = emptyList())
+        shot("setup_4_progress", SetupStep.AUTO)
+        shot("setup_1_welcome_en", SetupStep.PERMISSIONS, arabic = false)
     }
 
     private fun sampleBackups(): List<File> {

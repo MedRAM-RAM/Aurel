@@ -1,6 +1,8 @@
-What's new in 5.1.67
+What's new in 5.1.68
 
-• A release you pick by hand in manual search is always downloaded. Quality settings now only steer automatic downloads; the reasons an automatic download would skip a release are still shown, but no longer block you.
-• Picking a release before Radarr / Sonarr finish their own search no longer fails: if they do not take it at once, it is sent as soon as their search ends.
-• Send in Prowlarr search works again: the release goes straight to your download client, in the Radarr or Sonarr folder, ready for Media > Import.
-• Watch links are back (Settings > Watch links). A new AUREL PLAYER button copies a user's link and opens Aurel Player, or its download page if it is not installed.
+- New first-run setup on one screen: it shows what will be installed, you choose your login and tap Start, and Aurel Server installs Jellyfin and the download services, signs them in and links them by itself. No visit to Settings needed.
+- While the setup runs you can use the app: a bar at the top shows the progress, with a Details button for every step and a way to hide it again.
+- New installs get all recommended search sites switched on.
+- New installs download the smallest 1080p files (720p when a title has none, or 720p on screens below 1080p) and never 4K, to save space on the phone.
+- New installs start the server and all its services by themselves when the app opens.
+- Media > Download quality: new switch "Take 720p when there is no 1080p".

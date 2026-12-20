@@ -83,10 +83,10 @@ import com.termux.R
 import java.io.File
 
 /**
- * The first-run setup, one step at a time: permissions, the Jellyfin runtime, the download services, a backup to
- * restore (this app's or the old Jellyarr's), the unified account, the full sync, then a summary. A step is only offered once the one before it is finished (or skipped on
- * purpose, where that is allowed), and the summary says where to find what was skipped. Nothing else (account or
- * service pop-ups, update notes, crash dialogs) is shown while it is up. Also opened from Settings to review the setup.
+ * The first-run setup. One welcome screen says what will be installed and asks for the login and the permissions;
+ * START hands everything else to [SetupTasks.runAuto], which installs, signs in and links the services while the app
+ * is used. A strip on top of the app ([buildStrip]) shows the progress and opens the same screen with every detail
+ * ([showDetails]), which can be hidden again. Also opened from Settings to review the setup, and to repair Jellyfin.
  */
 class SetupOverlay(private val act: Activity, private val host: Host) {
 
@@ -115,10 +115,12 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     private var insetBottom by mutableIntStateOf(0)
     private var bootMessage by mutableStateOf("")
     private var bootPercent by mutableIntStateOf(0)
+    /** Mirrors the screen's visibility for the strip, which hides while the screen is up. */
+    private var overlayVisible by mutableStateOf(false)
     /** Backups found on the phone (null while looking); set directly by the screenshot tests. */
     internal var backups by mutableStateOf<List<File>?>(null)
 
-    /** Opened from Settings (or to show a runtime repair): it can be closed at any time. */
+    /** Opened from Settings, from the strip's Details or to repair Jellyfin: it can be closed at any time. */
     var manuallyOpened = false
         private set
 
@@ -131,37 +133,53 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     /** Reads the permissions (replaced in screenshot tests, where Robolectric cannot answer for storage). */
     internal var permissions: () -> AppPermissionManager.PermissionStatus = { AppPermissionManager.getStatus(app) }
 
+    /** Starts the automatic setup (replaced in tests, which must not install anything). */
+    internal var starter: () -> Unit = { SetupTasks.runAuto(app) }
+
     private fun ctl() = host.controller()
-    private fun mgr() = MediaServiceManager.getInstance(app)
+
+    /** The welcome and restore screens stay up until START; the automatic setup runs behind the app. */
+    private fun forced() = !SetupState.isDone(app) && step != SetupStep.AUTO
 
     fun build(): View {
-        val needed = !SetupState.isDone(app)
+        val done = SetupState.isDone(app)
         step = SetupState.step(app)
-        // Back from a restore that brought the account: nothing to ask, the sync signs the services in with it.
-        if (needed && step == SetupStep.ACCOUNT && SetupState.wasRestored(app) && UnifiedAccount.isConfigured(app)) {
-            step = SetupStep.SYNC
-            SetupState.setStep(app, step)
-            SetupState.setSkipped(app, SetupStep.ACCOUNT, false)
+        // Steps of the old setup (an update in the middle of it) come back to the welcome screen.
+        if (step == SetupStep.RUNTIME || step == SetupStep.SERVICES || step == SetupStep.ACCOUNT || step == SetupStep.SYNC) {
+            step = SetupStep.PERMISSIONS
         }
-        if (needed) SetupState.markStarted(app)
+        if (!done) SetupState.markStarted(app)
+        SetupTasks.onFinished = {
+            if (!act.isFinishing && !act.isDestroyed) {
+                host.renderActiveTab()
+                host.onSetupFinished()
+            }
+        }
+        // The app was closed while the automatic setup ran: go on where it stopped.
+        if (!done && step == SetupStep.AUTO && !SetupTasks.autoRunning) starter()
         val v = ComposeView(act).apply {
             setBackgroundColor(AppTheme.bg())
             isClickable = true // the tabs underneath must not take touches
             isFocusable = true
-            visibility = if (needed) View.VISIBLE else View.GONE
+            visibility = if (forced()) View.VISIBLE else View.GONE
             setContent { JxTheme { Screen() } }
         }
+        overlayVisible = v.visibility == View.VISIBLE
         root = v
         applyInsets()
         return v
     }
 
-    /** Screenshot tests: show one step without starting anything. */
+    /** The strip on top of the app while the automatic setup runs (empty, so zero height, the rest of the time). */
+    fun buildStrip(): View = ComposeView(act).apply { setContent { JxTheme { Strip() } } }
+
+    /** Screenshot tests: show one screen without starting anything. */
     internal fun preview(s: SetupStep, percent: Int = 0, message: String = "") {
         step = s
         bootPercent = percent
         bootMessage = message
         root?.visibility = View.VISIBLE
+        overlayVisible = true
         tick++
     }
 
@@ -173,15 +191,28 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
 
     // ------------------------------------------------------------------ visibility
 
-    fun show(allowDismiss: Boolean) {
+    private fun reveal() {
         val r = root ?: return
-        manuallyOpened = allowDismiss || manuallyOpened && isShowing
-        if (allowDismiss && SetupState.isDone(app)) step = SetupStep.DONE
         r.visibility = View.VISIBLE
+        overlayVisible = true
         r.bringToFront()
         host.setChromeForSetup(true)
-        if (step == SetupStep.RUNTIME) ensureBootstrapStarted()
         tick++
+    }
+
+    fun show(allowDismiss: Boolean) {
+        // The activity asks at every start; while the setup runs behind the app only the strip shows.
+        if (!allowDismiss && !forced()) return
+        manuallyOpened = allowDismiss || manuallyOpened && isShowing
+        if (allowDismiss && SetupState.isDone(app)) step = SetupStep.DONE
+        reveal()
+    }
+
+    /** The strip's Details: the setup screen with every step, closed again with Hide. */
+    fun showDetails() {
+        manuallyOpened = true
+        if (step != SetupStep.DONE) step = if (SetupState.isDone(app)) SetupStep.DONE else SetupStep.AUTO
+        reveal()
     }
 
     /** The runtime has to be (re)installed on a phone that already finished the setup: show just that step. */
@@ -189,58 +220,48 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         if (isShowing) return
         manuallyOpened = true
         step = SetupStep.RUNTIME
-        show(true)
-        step = SetupStep.RUNTIME
+        reveal()
+        ensureBootstrapStarted()
     }
 
     /** Hides the screen and gives the chrome back. */
     fun dismiss() {
         manuallyOpened = false
         root?.visibility = View.GONE
-        act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        overlayVisible = false
+        if (step == SetupStep.RUNTIME) step = if (SetupState.isDone(app)) SetupStep.DONE else SetupState.step(app)
         host.setChromeForSetup(false)
     }
 
-    /** Back press: close a review, go one step back, or leave the app in the background while a job runs. */
+    /** Back press: close a review or the details, go back from the restore screen, or leave the app in the background. */
     fun closeIfAllowed(): Boolean {
         if (!isShowing) return false
-        if (manuallyOpened) {
-            dismiss()
-            host.renderActiveTab()
-            return true
+        when {
+            manuallyOpened || !forced() -> {
+                dismiss()
+                host.renderActiveTab()
+            }
+            step == SetupStep.BACKUP -> goTo(SetupStep.PERMISSIONS)
+            else -> act.moveTaskToBack(true)
         }
-        val prev = previous(step)
-        if (prev != null && !busy()) goTo(prev) else act.moveTaskToBack(true)
         return true
     }
-
-    private fun previous(s: SetupStep): SetupStep? = when (s) {
-        SetupStep.PERMISSIONS -> null
-        SetupStep.RUNTIME -> SetupStep.PERMISSIONS
-        SetupStep.SERVICES -> SetupStep.RUNTIME
-        SetupStep.BACKUP -> SetupStep.SERVICES
-        SetupStep.ACCOUNT -> SetupStep.BACKUP
-        SetupStep.SYNC -> SetupStep.ACCOUNT
-        SetupStep.DONE -> SetupStep.SYNC
-    }
-
-    private fun busy(): Boolean = SetupTasks.installRunning || SetupTasks.syncRunning ||
-        SetupTasks.accountPhase == SetupTasks.Phase.STARTING || SetupTasks.accountPhase == SetupTasks.Phase.APPLYING
 
     /** Server state changed (called often): keep the screen in step with it. */
     fun render() {
         val r = root ?: return
-        val needed = !SetupState.isDone(app) || manuallyOpened
-        if (!needed) {
+        if (!forced() && !manuallyOpened) {
             if (isShowing) dismiss()
             return
         }
-        if (!isShowing) r.visibility = View.VISIBLE
+        if (!isShowing) {
+            r.visibility = View.VISIBLE
+            overlayVisible = true
+        }
         // Screens built later (service pages) are added above it: stay on top.
         val parent = r.parent as? android.view.ViewGroup
         if (parent != null && parent.indexOfChild(r) != parent.childCount - 1) r.bringToFront()
         host.setChromeForSetup(true)
-        if (step == SetupStep.RUNTIME) ensureBootstrapStarted()
         tick++
     }
 
@@ -262,11 +283,10 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         tick++
     }
 
-    /** Starts the runtime download once the permissions step is behind (or when repairing the runtime). */
+    /** Repairing Jellyfin on a set-up phone: start the runtime download (the first setup does it in [SetupTasks]). */
     fun ensureBootstrapStarted() {
         val c = ctl() ?: return
-        if (JellyfinBootstrapper.isInitialized(app)) return
-        if (step == SetupStep.PERMISSIONS && !manuallyOpened) return
+        if (JellyfinBootstrapper.isInitialized(app) || step != SetupStep.RUNTIME || !manuallyOpened) return
         val state = c.state
         val busy = state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING
         val failed = state == JellyfinController.State.FAILED || state == JellyfinController.State.CRASHED ||
@@ -279,30 +299,15 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
     private fun goTo(s: SetupStep) {
         step = s
         if (!manuallyOpened) SetupState.setStep(app, s)
-        if (s == SetupStep.RUNTIME) ensureBootstrapStarted()
-        if (s == SetupStep.ACCOUNT) SetupTasks.resetAccountPhase()
         tick++
     }
 
-    private fun finish() {
-        val wasSetup = !SetupState.isDone(app)
-        SetupState.markDone(app)
-        SetupState.setStep(app, SetupStep.DONE)
+    /** START: the welcome screen is done, everything else runs behind the app. */
+    private fun startSetup() {
+        goTo(SetupStep.AUTO)
+        starter()
         dismiss()
         host.renderActiveTab()
-        if (wasSetup) host.onSetupFinished()
-    }
-
-    private fun finishAndOpen(section: String) {
-        finish()
-        host.openSettings(section)
-    }
-
-    /** Starts Jellyfin and every installed companion service. */
-    private fun startAll() {
-        host.triggerServerAction(JellyfinServerService.ACTION_START_JELLYFIN)
-        ctl()?.start(app)
-        try { mgr().startCompanionServices() } catch (_: Throwable) {}
     }
 
     // ------------------------------------------------------------------ screen
@@ -315,21 +320,17 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         val density = LocalDensity.current
         val top = with(density) { insetTop.toDp() }
         val bottom = with(density) { insetBottom.toDp() }
-        KeepScreenOn(step == SetupStep.RUNTIME && !JellyfinBootstrapper.isInitialized(app) || SetupTasks.installRunning)
+        KeepScreenOn(step == SetupStep.RUNTIME && !JellyfinBootstrapper.isInitialized(app))
         Column(
             Modifier.fillMaxSize().background(Jx.bg).verticalScroll(scroll)
                 .padding(start = 20.dp, end = 20.dp, top = top + 16.dp, bottom = bottom + 24.dp),
         ) {
             Header()
-            if (step != SetupStep.DONE) Stepper()
             when (step) {
-                SetupStep.PERMISSIONS -> PermissionsStep(tick)
                 SetupStep.RUNTIME -> RuntimeStep(tick)
-                SetupStep.SERVICES -> ServicesStep(tick)
                 SetupStep.BACKUP -> BackupStep(tick)
-                SetupStep.ACCOUNT -> AccountStep(tick)
-                SetupStep.SYNC -> SyncStep(tick)
-                SetupStep.DONE -> DoneStep(tick)
+                SetupStep.AUTO, SetupStep.DONE -> ProgressScreen(tick)
+                else -> WelcomeScreen(tick)
             }
         }
     }
@@ -355,7 +356,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 Text("Aurel Server", color = Jx.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(tr(if (manuallyOpened) "Setup" else "First-time setup"), color = Jx.muted, fontSize = 13.sp)
             }
-            if (manuallyOpened && !busy()) {
+            if (manuallyOpened || !forced()) {
                 RoundIconButton(R.drawable.ic_close, tr("Close"), {
                     dismiss()
                     host.renderActiveTab()
@@ -364,29 +365,18 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         }
     }
 
-    private val stepTitles = listOf("Permissions", "Jellyfin", "Services", "Backup", "Account", "Sync")
-
-    @Composable
-    @NonSkippableComposable
-    private fun Stepper() {
-        val index = step.ordinal
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (i in stepTitles.indices) {
-                Box(Modifier.weight(1f).height(4.dp).clip(jxShape(2)).background(if (i <= index) Jx.accent else Jx.line))
-            }
-        }
-        Text(
-            tr("Step") + " " + (index + 1) + " / " + stepTitles.size + "  ·  " + tr(stepTitles[index]),
-            color = Jx.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
-        )
-    }
-
     @Composable
     @NonSkippableComposable
     private fun StepTitle(title: String, text: String) {
         Text(tr(title), color = Jx.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
         Text(tr(text), color = Jx.text2, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
+    }
+
+    @Composable
+    @NonSkippableComposable
+    private fun SectionLabel(text: String) {
+        Text(tr(text), color = Jx.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 4.dp))
     }
 
     @Composable
@@ -407,7 +397,6 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         PillButton(tr(label), onClick, Modifier.fillMaxWidth(), style = PillStyle.OUTLINE)
     }
 
-    /** ✓ done, ● in progress, ○ waiting. */
     @Composable
     @NonSkippableComposable
     private fun Spinner(modifier: Modifier, stroke: androidx.compose.ui.unit.Dp) {
@@ -415,50 +404,225 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         else CircularProgressIndicator(modifier, strokeWidth = stroke, color = Jx.accent)
     }
 
+    /** ✓ done, spinner in progress, ✗ failed, ○ waiting. */
+    @Composable
+    @NonSkippableComposable
+    private fun StateMark(state: SetupTasks.StageState) {
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            when (state) {
+                SetupTasks.StageState.DONE -> Text("✓", color = Jx.ok, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                SetupTasks.StageState.FAILED -> Text("✗", color = Jx.bad, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                SetupTasks.StageState.RUNNING -> Spinner(Modifier.size(14.dp), 2.dp)
+                SetupTasks.StageState.WAITING -> StatusDot(Jx.lineStrong, 7.dp)
+            }
+        }
+    }
+
     @Composable
     @NonSkippableComposable
     private fun Phase(label: String, done: Boolean, active: Boolean) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                when {
-                    done -> Text("✓", color = Jx.ok, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    active -> Spinner(Modifier.size(14.dp), 2.dp)
-                    else -> StatusDot(Jx.lineStrong, 7.dp)
-                }
-            }
+            StateMark(when {
+                done -> SetupTasks.StageState.DONE
+                active -> SetupTasks.StageState.RUNNING
+                else -> SetupTasks.StageState.WAITING
+            })
             Text(tr(label), color = if (done || active) Jx.text else Jx.muted, fontSize = 13.5.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(start = 10.dp))
         }
     }
 
-    // ------------------------------------------------------------------ 1. permissions
+    // ------------------------------------------------------------------ welcome
+
+    private fun describe(id: String): String = when (id) {
+        "jellyfin" -> "The media server: plays your movies and series on every screen at home."
+        "transmission" -> "Downloads the torrents. Light and simple."
+        "radarr" -> "Finds movies, sends them to the download client and files them in Movies."
+        "sonarr" -> "Does the same for series and new episodes."
+        "prowlarr" -> "Manages the search sites (indexers) that Radarr and Sonarr use."
+        else -> ""
+    }
+
+    private val installNames = linkedMapOf("jellyfin" to "Jellyfin", "transmission" to "Transmission", "radarr" to "Radarr",
+        "sonarr" to "Sonarr", "prowlarr" to "Prowlarr")
+
+    /** The quality line of the welcome screen, from the screen this phone has. */
+    private fun qualityLine(): String {
+        val res = runCatching { com.medram.aurelserver.services.QualityRecommendation.forDevice(app).resolution }.getOrDefault("1080p")
+        return if (res == "720p") "Download quality: the smallest 720p files, to save space. Change it in Media > Download quality."
+        else "Download quality: the smallest 1080p files (720p when a title has none), never 4K, to save space. Change it in Media > Download quality."
+    }
+
+    @Composable
+    @NonSkippableComposable
+    private fun WelcomeScreen(@Suppress("UNUSED_PARAMETER") refresh: Int) {
+        val restored = SetupState.wasRestored(app)
+        val hasAccount = UnifiedAccount.isConfigured(app)
+        var create by remember { mutableStateOf(true) }
+        var user by remember { mutableStateOf(UnifiedAccount.getUsername(app)) }
+        var pass by remember { mutableStateOf("") }
+        var confirm by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        var checking by remember { mutableStateOf(false) }
+
+        StepTitle(if (restored) "Your backup is restored" else "Set up your media server",
+            "Aurel Server installs everything below and links it for you. Choose your login and tap Start: you can use the app while it works, and a bar at the top shows how far it is.")
+
+        SectionLabel("WHAT WILL BE INSTALLED")
+        JxCard(Modifier.fillMaxWidth()) {
+            installNames.entries.forEachIndexed { i, (id, name) ->
+                if (i > 0) JxDivider(Modifier.padding(vertical = 8.dp))
+                InstallItem(id, name)
+            }
+            JxDivider(Modifier.padding(vertical = 10.dp))
+            Bullet("Recommended search sites, all switched on")
+            if (!restored) {
+                Bullet(qualityLine())
+                Bullet("Starts by itself when you open the app, with all its services")
+            }
+            Bullet("Everything is linked: one login, shared Movies and TV folders, the download client in Radarr and Sonarr")
+        }
+
+        SectionLabel("YOUR LOGIN")
+        JxCard(Modifier.fillMaxWidth()) {
+            if (hasAccount) {
+                Text(tr("Login") + ": " + UnifiedAccount.getUsername(app), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Caption(tr("Jellyfin and every service use this login."), modifier = Modifier.padding(top = 2.dp))
+            } else {
+                // Signing in needs an account that came back with a restored backup; without one only creating is possible.
+                if (UnifiedAccount.canSignIn(app)) {
+                    SegmentedTabs(listOf(tr("Create an account"), tr("Sign in")), if (create) 0 else 1, { create = it == 0; error = null },
+                        Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                }
+                Field(user, { user = it; error = null }, "Username", password = false)
+                Field(pass, { pass = it; error = null }, "Password", password = true)
+                if (create) Field(confirm, { confirm = it; error = null }, "Confirm password", password = true)
+                Text(tr(if (create) "One login for Jellyfin, Radarr, Sonarr, Prowlarr and the download client. At least 3 characters for the name (letters, digits, . _ -) and 6 for the password."
+                    else "Use an account that already exists in Jellyfin on this phone (for example after a restore)."),
+                    color = Jx.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+            error?.let { Text(tr(it), color = Jx.bad, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+        }
+
+        SectionLabel("PERMISSIONS")
+        PermissionsCard()
+
+        Footer {
+            Primary("Start", enabled = !checking, busy = checking) {
+                if (hasAccount) { afterAccount(); return@Primary }
+                val u = user.trim()
+                var problem = UnifiedAccount.validate(u, pass)
+                if (problem == null && create && pass != confirm) problem = "Passwords do not match"
+                if (problem != null) {
+                    error = problem
+                    return@Primary
+                }
+                if (create) {
+                    UnifiedAccount.save(app, u, pass)
+                    afterAccount()
+                    return@Primary
+                }
+                checking = true
+                // Sign-in reads jellyfin.db and checks a PBKDF2 hash: never on the UI thread.
+                val p = pass
+                Thread({
+                    val result = when {
+                        !UnifiedAccount.jellyfinHasUser(app, u) -> "No account with this name was found on this phone. Choose CREATE ACCOUNT."
+                        !UnifiedAccount.verifyAgainstJellyfin(app, u, p) -> "Wrong password for this account"
+                        else -> null
+                    }
+                    act.runOnUiThread {
+                        checking = false
+                        if (result != null) error = result
+                        else {
+                            UnifiedAccount.save(app, u, p)
+                            afterAccount()
+                        }
+                    }
+                }, "setup-signin").start()
+            }
+            if (!restored) Secondary("Restore a backup instead") { goTo(SetupStep.BACKUP) }
+        }
+    }
+
+    /** The login is saved: ask for the folder permission the setup cannot do without, confirm the others, start. */
+    private fun afterAccount() {
+        val s = permissions()
+        when {
+            !s.storageGranted -> {
+                android.widget.Toast.makeText(act, com.medram.aurelserver.I18n.tr("Allow All files access first: the media folders need it."),
+                    android.widget.Toast.LENGTH_LONG).show()
+                AppPermissionManager.requestStorage(act)
+            }
+            !s.allEssentialGranted -> confirmSkipPermissions { startSetup() }
+            else -> startSetup()
+        }
+        tick++
+    }
+
+    @Composable
+    @NonSkippableComposable
+    private fun InstallItem(id: String, name: String) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(jxShape(10)).background(Jx.inner), contentAlignment = Alignment.Center) {
+                Image(painterResource(ServiceLooks.iconRes(id)), contentDescription = null, modifier = Modifier.size(26.dp))
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(name, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr(describe(id)), color = Jx.muted, fontSize = 12.5.sp, lineHeight = 17.sp)
+            }
+            if (id == "jellyfin") {
+                Text(com.medram.aurelserver.ui.design.ltr("~130 MB"), color = Jx.muted, fontSize = 11.5.sp)
+            } else {
+                // The size of the download, not of the unpacked service.
+                var bytes by remember(id) { mutableStateOf(com.medram.aurelserver.install.DownloadSizes.cached(id)) }
+                LaunchedEffect(id) {
+                    if (bytes == null) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.medram.aurelserver.install.DownloadSizes.fetch(id) }
+                }
+                bytes?.let { Text(com.medram.aurelserver.ui.design.ltr(com.medram.aurelserver.util.Fmt.bytes(it)), color = Jx.muted, fontSize = 11.5.sp) }
+            }
+        }
+    }
+
+    @Composable
+    @NonSkippableComposable
+    private fun Bullet(text: String) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+            Text("✓", color = Jx.ok, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp))
+            Text(tr(text), color = Jx.text2, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+    }
+
+    @Composable
+    @NonSkippableComposable
+    private fun Field(value: String, onChange: (String) -> Unit, label: String, password: Boolean) {
+        OutlinedTextField(
+            value = value, onValueChange = onChange, singleLine = true,
+            label = { Text(tr(label)) },
+            visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Ascii, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
+    }
 
     private class Perm(val title: String, val why: String, val granted: Boolean, val ask: () -> Unit)
 
     @Composable
     @NonSkippableComposable
-    private fun PermissionsStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
+    private fun PermissionsCard() {
         val s = permissions()
         val perms = listOf(
+            Perm("All files access", "Creates the AurelServerMedia folder and reads the movies and series you add.", s.storageGranted) {
+                AppPermissionManager.requestStorage(act)
+            },
             Perm("Notifications", "Shows that the server is running, which keeps Android from closing it.", s.notificationGranted) {
                 AppPermissionManager.requestNotification(act)
             },
             Perm("Unrestricted battery", "Lets Jellyfin and the downloads keep going with the screen off.", s.batteryExempted) {
                 AppPermissionManager.requestBatteryOptimizationExemption(act)
             },
-            Perm("All files access", "Creates the AurelServerMedia folder and reads the movies and series you add.", s.storageGranted) {
-                AppPermissionManager.requestStorage(act)
-            },
         )
         val opened = SetupState.autostartOpened(app)
-        val auto = Perm("Run in the background (autostart)",
-            "Xiaomi, Vivo, Oppo, Huawei and Samsung can still close the app. Open their power settings, allow Aurel Server to run in the background, then tap \"I allowed it\".",
-            SetupState.autostartConfirmed(app)) {
-            AppPermissionManager.openOemBackgroundSettings(act)
-            SetupState.setAutostartOpened(app)
-            tick++
-        }
-        StepTitle("Allow what the server needs", "Aurel Server runs Jellyfin and the download services on this phone. Android stops apps that work in the background unless you allow these.")
         JxCard(Modifier.fillMaxWidth()) {
             perms.forEachIndexed { i, p ->
                 if (i > 0) JxDivider(Modifier.padding(vertical = 10.dp))
@@ -468,24 +632,17 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 }
             }
             JxDivider(Modifier.padding(vertical = 10.dp))
-            PermRow(auto.title, auto.why) {
-                if (auto.granted) Badge(tr("Allowed"), Jx.ok)
-                else if (opened) PillButton(tr("I allowed it"), { SetupState.setAutostartConfirmed(app); tick++ }, compact = true, style = PillStyle.TONAL)
-                else PillButton(tr("Open"), auto.ask, compact = true, style = PillStyle.TONAL)
-            }
-        }
-        val missing = perms.plus(auto).firstOrNull { !it.granted }
-        Footer {
-            if (missing == null) {
-                Primary("Continue") {
-                    SetupState.setSkipped(app, SetupStep.PERMISSIONS, false)
-                    goTo(SetupStep.RUNTIME)
+            PermRow("Run in the background (autostart)",
+                "Xiaomi, Vivo, Oppo, Huawei and Samsung can still close the app. Open their power settings, allow Aurel Server to run in the background, then tap \"I allowed it\".") {
+                when {
+                    SetupState.autostartConfirmed(app) -> Badge(tr("Allowed"), Jx.ok)
+                    opened -> PillButton(tr("I allowed it"), { SetupState.setAutostartConfirmed(app); tick++ }, compact = true, style = PillStyle.TONAL)
+                    else -> PillButton(tr("Open"), {
+                        AppPermissionManager.openOemBackgroundSettings(act)
+                        SetupState.setAutostartOpened(app)
+                        tick++
+                    }, compact = true, style = PillStyle.TONAL)
                 }
-            } else {
-                Primary(tr("Allow") + ": " + tr(missing.title)) {
-                    if (missing === auto && opened) { SetupState.setAutostartConfirmed(app); tick++ } else missing.ask()
-                }
-                Secondary("Continue without them") { confirmSkipPermissions() }
             }
         }
     }
@@ -502,17 +659,14 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         }
     }
 
-    private fun confirmSkipPermissions() {
+    private fun confirmSkipPermissions(onYes: () -> Unit) {
         val body = UiKit.body(act, com.medram.aurelserver.I18n.tr(
             "Without them Android can stop the download of Jellyfin, the server and the downloads when the screen turns off. You can allow them later in Settings > Permissions & Health."))
         Widgets.dialog(act, com.medram.aurelserver.I18n.tr("Continue without these permissions?"), null, body,
-            com.medram.aurelserver.I18n.tr("Continue"), AppTheme.accent(), {
-                SetupState.setSkipped(app, SetupStep.PERMISSIONS, true)
-                goTo(SetupStep.RUNTIME)
-            }, com.medram.aurelserver.I18n.tr("Back"), null)
+            com.medram.aurelserver.I18n.tr("Continue"), AppTheme.accent(), { onYes() }, com.medram.aurelserver.I18n.tr("Back"), null)
     }
 
-    // ------------------------------------------------------------------ 2. runtime
+    // ------------------------------------------------------------------ Jellyfin repair
 
     @Composable
     @NonSkippableComposable
@@ -584,8 +738,9 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                     dismiss()
                     host.renderActiveTab()
                 }
-                else -> Primary(if (running) "Continue" else "Installing…", enabled = running, busy = !running) {
-                    goTo(SetupStep.SERVICES)
+                else -> Primary(if (running) "Close" else "Installing…", enabled = running, busy = !running) {
+                    dismiss()
+                    host.renderActiveTab()
                 }
             }
         }
@@ -610,140 +765,14 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
             }
         }
     }
-
-    // ------------------------------------------------------------------ 3. services
-
-    private fun describe(id: String): String = when (id) {
-        "transmission" -> "Downloads the torrents. Light and simple."
-        SetupTasks.QBITTORRENT -> "Downloads the torrents, with categories and its own web page. Pick it instead of Transmission, or keep both."
-        "radarr" -> "Finds movies, sends them to the download client and files them in Movies."
-        "sonarr" -> "Does the same for series and new episodes."
-        "prowlarr" -> "Manages the search sites (indexers) that Radarr and Sonarr use."
-        else -> ""
-    }
-
-    /** One line of the services step; the download slot is shown as its two clients. */
-    private class SetupRow(val id: String, val name: String, val installed: Boolean, val blocked: Boolean = false)
-
-    private fun setupRows(): List<SetupRow> = SetupTasks.companions(app).flatMap { s ->
-        if (s.id == "transmission") listOf(
-            SetupRow("transmission", "Transmission", com.medram.aurelserver.services.QBit.transmissionInstalled(), s.isBlocked),
-            SetupRow(SetupTasks.QBITTORRENT, "qBittorrent", com.medram.aurelserver.services.QBit.installed(),
-                s.isBlocked || android.os.Build.VERSION.SDK_INT < 26),
-        ) else listOf(SetupRow(s.id, s.displayName, s.isInstalled, s.isBlocked))
-    }
-
-    @Composable
-    @NonSkippableComposable
-    private fun ServicesStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
-        // Re-read after every install result so a finished client shows as installed.
-        @Suppress("UNUSED_VARIABLE") val results = SetupTasks.installResults.size
-        val rows = setupRows()
-        val installedIds = rows.filter { it.installed }.map { it.id }.toSet()
-        var selected by remember { mutableStateOf(rows.filter { !it.installed && !it.blocked && it.id != SetupTasks.QBITTORRENT }.map { it.id }.toSet()) }
-        var note by remember { mutableStateOf<String?>(null) }
-        val running = SetupTasks.installRunning
-        StepTitle("Add the download services", "They find, download and organize movies and series for Jellyfin. Recommended, but you can skip them now and add them later in Settings > Companion services.")
-        JxCard(Modifier.fillMaxWidth()) {
-            rows.forEachIndexed { i, r ->
-                if (i > 0) JxDivider(Modifier.padding(vertical = 10.dp))
-                ServiceRow(r, r.id in selected, running) { on ->
-                    val p = SetupTasks.pick(selected, r.id, on, installedIds)
-                    selected = p.selected
-                    note = p.reason
-                }
-            }
-        }
-        note?.let { Caption(tr(it), Jx.accent, modifier = Modifier.padding(top = 8.dp)) }
-        val clients = listOf("transmission", SetupTasks.QBITTORRENT).count { it in selected || it in installedIds }
-        if (clients == 2) Caption(tr("Both download clients will be ready. Transmission is used first; switch any time in Settings > General & Startup."),
-            modifier = Modifier.padding(top = 8.dp))
-        else if (SetupTasks.QBITTORRENT in selected && "transmission" !in installedIds)
-            Caption(tr("Transmission is installed too, as a backup: it takes over if qBittorrent cannot start."),
-                modifier = Modifier.padding(top = 8.dp))
-        if (running) {
-            val cur = SetupTasks.installCurrent?.let { id -> rows.firstOrNull { it.id == id }?.name }
-            JxCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Installing") + " " + (cur ?: ""), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f))
-                    Text("${SetupTasks.installPercent}%", color = Jx.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                ProgressLine(SetupTasks.installPercent / 100f, Modifier.fillMaxWidth().padding(vertical = 8.dp), height = 6.dp)
-                Caption(tr(SetupTasks.installMessage))
-            }
-        }
-        val todo = rows.filter { !it.installed && !it.blocked && it.id in selected }
-        val anyInstalled = rows.any { it.installed }
-        Footer {
-            when {
-                running -> Secondary("Cancel") { SetupTasks.cancelInstall() }
-                todo.isNotEmpty() -> {
-                    Primary(tr("Install") + " (" + todo.size + ")") { SetupTasks.install(app, todo.map { it.id }) }
-                    Secondary(if (anyInstalled) "Continue without the others" else "Skip for now") {
-                        SetupState.setSkipped(app, SetupStep.SERVICES, !anyInstalled)
-                        goTo(SetupStep.BACKUP)
-                    }
-                }
-                else -> {
-                    Primary("Continue") {
-                        SetupState.setSkipped(app, SetupStep.SERVICES, !anyInstalled)
-                        goTo(SetupStep.BACKUP)
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    @NonSkippableComposable
-    private fun ServiceRow(s: SetupRow, checked: Boolean, locked: Boolean, onCheck: (Boolean) -> Unit) {
-        val id = s.id
-        val installing = SetupTasks.installCurrent == id
-        val error = if (SetupTasks.installResults.containsKey(id)) SetupTasks.installResults[id] else null
-        val canPick = !s.installed && !locked && !s.blocked
-        Row(
-            Modifier.fillMaxWidth().clip(jxShape(12))
-                .clickable(enabled = canPick, role = Role.Checkbox) { onCheck(!checked) }
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(40.dp).clip(jxShape(10)).background(Jx.inner), contentAlignment = Alignment.Center) {
-                Image(painterResource(ServiceLooks.iconRes(id)), contentDescription = null, modifier = Modifier.size(26.dp))
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(s.name, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr(describe(id)), color = Jx.muted, fontSize = 12.5.sp, lineHeight = 17.sp)
-                if (!s.installed) {
-                    // The size of the download, not of the unpacked service.
-                    var bytes by remember(id) { mutableStateOf(com.medram.aurelserver.install.DownloadSizes.cached(id)) }
-                    androidx.compose.runtime.LaunchedEffect(id) {
-                        if (bytes == null) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.medram.aurelserver.install.DownloadSizes.fetch(id) }
-                    }
-                    bytes?.let { Text(tr("Download") + ": " + com.medram.aurelserver.ui.design.ltr(com.medram.aurelserver.util.Fmt.bytes(it)), color = Jx.muted, fontSize = 11.5.sp) }
-                }
-                if (error != null && !s.installed) {
-                    Text(tr("Failed") + ": " + error, color = Jx.bad, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
-                }
-            }
-            when {
-                s.installed -> Badge(tr("Installed"), Jx.ok)
-                s.blocked -> Badge(tr("Incompatible"), Jx.muted)
-                installing -> Spinner(Modifier.size(22.dp), 2.5.dp)
-                else -> Checkbox(checked, { onCheck(it) }, enabled = canPick,
-                    colors = CheckboxDefaults.colors(checkedColor = Jx.accent, checkmarkColor = Jx.onAccent, uncheckedColor = Jx.lineStrong))
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ 4. backup
+    // ------------------------------------------------------------------ backup (from the welcome screen)
 
     @Composable
     @NonSkippableComposable
     private fun BackupStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
         val found = backups
         LaunchedEffect(found == null) { if (found == null) lookForBackups() }
-        StepTitle("Do you have a backup?", "Restoring one brings back your settings, account, library and services, also from a backup of the old Jellyarr app. Without one, you create a new account next.")
+        StepTitle("Do you have a backup?", "Restoring one brings back your settings, account, library and services, also from a backup of the old Jellyarr app.")
         JxCard(Modifier.fillMaxWidth()) {
             when {
                 found == null -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -761,15 +790,12 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 }
             }
         }
-        Caption(tr("Restoring stops the services, puts the backup in place and restarts the app. The setup then goes on from here."),
+        Caption(tr("Restoring stops the services, puts the backup in place and restarts the app. The setup then goes on by itself."),
             modifier = Modifier.padding(top = 10.dp))
         Footer {
             if (found != null && found.isEmpty()) Primary("Choose a backup file") { host.pickBackupFile() }
             else Secondary("Choose another file") { host.pickBackupFile() }
-            Secondary("I don't have a backup") {
-                SetupState.setSkipped(app, SetupStep.BACKUP, false)
-                goTo(SetupStep.ACCOUNT)
-            }
+            Secondary("Back") { goTo(SetupStep.PERMISSIONS) }
         }
     }
 
@@ -810,301 +836,192 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         if (step == SetupStep.BACKUP) backups = null
     }
 
-    // ------------------------------------------------------------------ 5. account
+    // ------------------------------------------------------------------ progress and details
 
-    @Composable
-    @NonSkippableComposable
-    private fun AccountStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
-        val phase = SetupTasks.accountPhase
-        SetupTasks.accountTick // read: a service reported
-        var editing by remember { mutableStateOf(!UnifiedAccount.isConfigured(app)) }
+    private fun stageLabel(stage: SetupTasks.Stage): String = when (stage) {
+        SetupTasks.Stage.JELLYFIN -> "Install Jellyfin"
+        SetupTasks.Stage.SERVICES -> "Install the download services"
+        SetupTasks.Stage.ACCOUNT -> "Start the services and sign them in"
+        SetupTasks.Stage.QUALITY -> "Set the download quality"
+        SetupTasks.Stage.LINK -> "Link the services together"
+        SetupTasks.Stage.SITES -> "Switch on the search sites"
+    }
 
-        StepTitle("One account for every service", "Choose a username and password. Jellyfin, Sonarr, Radarr, Prowlarr, Transmission and qBittorrent all use them, so you sign in everywhere with the same login.")
-
-        if (SetupState.wasRestored(app) && phase == SetupTasks.Phase.IDLE && editing) {
-            JxCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                Text(tr("Your backup has no account"), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Caption(tr("Create one now: it is added to the restored services and Jellyfin keeps your library. If Jellyfin already had a user, choose Sign in."),
-                    modifier = Modifier.padding(top = 4.dp))
-            }
+    /** A stage's state; on a phone set up earlier (nothing ran in this process) it is read from what is installed. */
+    private fun stateOf(stage: SetupTasks.Stage): SetupTasks.StageState {
+        SetupTasks.stageState[stage]?.let { return it }
+        if (!SetupState.isDone(app)) return SetupTasks.StageState.WAITING
+        return when (stage) {
+            SetupTasks.Stage.JELLYFIN -> if (JellyfinBootstrapper.isInitialized(app)) SetupTasks.StageState.DONE else SetupTasks.StageState.FAILED
+            SetupTasks.Stage.SERVICES -> if (companionInstalled().all { it.second }) SetupTasks.StageState.DONE else SetupTasks.StageState.FAILED
+            else -> SetupTasks.StageState.DONE
         }
+    }
 
-        if (phase == SetupTasks.Phase.IDLE && editing) {
-            AccountForm(onSaved = {
-                editing = false
-                SetupState.setSkipped(app, SetupStep.ACCOUNT, false)
-                SetupTasks.startAndApplyAccount(app) { startAll() }
-            }, onSkip = {
-                SetupState.setSkipped(app, SetupStep.ACCOUNT, true)
-                goTo(SetupStep.SYNC)
-            })
-            return
-        }
+    private fun companionInstalled(): List<Pair<String, Boolean>> = SetupTasks.COMPANIONS.map { (id, _) ->
+        id to (if (id == "transmission") com.medram.aurelserver.services.QBit.transmissionInstalled()
+            else MediaServiceManager.getInstance(app).getService(id)?.isInstalled == true)
+    }
 
-        AccountStatus(phase)
-        val failed = UnifiedAccount.SERVICES.any { "failed" == UnifiedAccount.getStatus(app, it) }
-        Footer {
-            when (phase) {
-                SetupTasks.Phase.STARTING -> Primary("Starting the services…", enabled = false, busy = true) {}
-                SetupTasks.Phase.APPLYING -> Primary("Signing in…", enabled = false, busy = true) {}
-                else -> {
-                    Primary("Continue") { goTo(SetupStep.SYNC) }
-                    if (failed || phase == SetupTasks.Phase.IDLE) {
-                        Secondary("Try again") { SetupTasks.startAndApplyAccount(app) { startAll() } }
-                    }
-                    Secondary("Change the account") { editing = true }
-                }
-            }
+    /** One line for the strip: what runs now. */
+    private fun currentLine(): String {
+        val stage = SetupTasks.Stage.values().firstOrNull { SetupTasks.stageState[it] == SetupTasks.StageState.RUNNING }
+            ?: return tr("Getting ready…")
+        return when (stage) {
+            SetupTasks.Stage.JELLYFIN -> tr("Installing") + " Jellyfin · " + com.medram.aurelserver.ui.design.ltr("${SetupTasks.jellyfinPercent}%")
+            SetupTasks.Stage.SERVICES -> SetupTasks.installCurrent?.let { id ->
+                tr("Installing") + " " + (installNames[id] ?: id) + " · " + com.medram.aurelserver.ui.design.ltr("${SetupTasks.installPercent}%")
+            } ?: tr(stageLabel(stage))
+            else -> tr(stageLabel(stage))
         }
     }
 
     @Composable
     @NonSkippableComposable
-    private fun AccountForm(onSaved: () -> Unit, onSkip: () -> Unit) {
-        var create by remember { mutableStateOf(true) }
-        var user by remember { mutableStateOf(UnifiedAccount.getUsername(app)) }
-        var pass by remember { mutableStateOf("") }
-        var confirm by remember { mutableStateOf("") }
-        var error by remember { mutableStateOf<String?>(null) }
-        var checking by remember { mutableStateOf(false) }
-
-        JxCard(Modifier.fillMaxWidth()) {
-            // Signing in needs an account that came back with a restored backup; without one only creating is possible.
-            if (UnifiedAccount.canSignIn(app)) {
-                SegmentedTabs(listOf(tr("Create an account"), tr("Sign in")), if (create) 0 else 1, { create = it == 0; error = null },
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp))
-            }
-            Field(user, { user = it; error = null }, "Username", password = false)
-            Field(pass, { pass = it; error = null }, "Password", password = true)
-            if (create) Field(confirm, { confirm = it; error = null }, "Confirm password", password = true)
-            Caption(tr(if (create) "At least 3 characters for the name (letters, digits, . _ -) and 6 for the password."
-                else "Use an account that already exists in Jellyfin on this phone (for example after a restore)."),
-                modifier = Modifier.padding(top = 8.dp))
-            error?.let { Text(tr(it), color = Jx.bad, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
-        }
-        Footer {
-            Primary(if (create) "Create the account" else "Sign in", enabled = !checking, busy = checking) {
-                val u = user.trim()
-                var problem = UnifiedAccount.validate(u, pass)
-                if (problem == null && create && pass != confirm) problem = "Passwords do not match"
-                if (problem != null) {
-                    error = problem
-                    return@Primary
-                }
-                if (create) {
-                    UnifiedAccount.save(app, u, pass)
-                    onSaved()
-                    return@Primary
-                }
-                checking = true
-                // Sign-in reads jellyfin.db and checks a PBKDF2 hash: never on the UI thread.
-                val p = pass
-                Thread({
-                    val result = when {
-                        !UnifiedAccount.jellyfinHasUser(app, u) -> "No account with this name was found on this phone. Choose CREATE ACCOUNT."
-                        !UnifiedAccount.verifyAgainstJellyfin(app, u, p) -> "Wrong password for this account"
-                        else -> null
-                    }
-                    act.runOnUiThread {
-                        checking = false
-                        if (result != null) error = result
-                        else {
-                            UnifiedAccount.save(app, u, p)
-                            onSaved()
-                        }
-                    }
-                }, "setup-signin").start()
-            }
-            Secondary("Skip for now", onSkip)
-        }
-    }
-
-    @Composable
-    @NonSkippableComposable
-    private fun Field(value: String, onChange: (String) -> Unit, label: String, password: Boolean) {
-        OutlinedTextField(
-            value = value, onValueChange = onChange, singleLine = true,
-            label = { Text(tr(label)) },
-            visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Ascii, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-    }
-
-    private val names = mapOf("jellyfin" to "Jellyfin", "transmission" to "Transmission", "radarr" to "Radarr",
-        "sonarr" to "Sonarr", "prowlarr" to "Prowlarr")
-
-    @Composable
-    @NonSkippableComposable
-    private fun AccountStatus(phase: SetupTasks.Phase) {
-        JxCard(Modifier.fillMaxWidth()) {
-            Text(tr("Account") + ": " + UnifiedAccount.getUsername(app), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Caption(tr(when (phase) {
-                SetupTasks.Phase.STARTING -> "Starting the services. The first start of each one takes up to a minute."
-                SetupTasks.Phase.APPLYING -> "Signing every service in with this account…"
-                else -> "Each service now uses this account."
-            }), modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
-            val targets = SetupTasks.startTargets(app)
-            targets.forEachIndexed { i, (id, _) ->
-                if (i > 0) JxDivider(Modifier.padding(vertical = 8.dp))
-                val st = UnifiedAccount.getStatus(app, id)
-                val up = SetupTasks.serviceUp[id] == true
-                val (label, color) = when {
-                    phase == SetupTasks.Phase.STARTING -> if (up) "Running" to Jx.ok else "Starting…" to Jx.accent
-                    "ok" == st -> "Signed in" to Jx.ok
-                    "failed" == st -> "Failed" to Jx.bad
-                    phase == SetupTasks.Phase.APPLYING -> "Signing in…" to Jx.accent
-                    up -> "Pending" to Jx.warn
-                    else -> "Not running" to Jx.warn
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (id == "transmission") com.medram.aurelserver.services.QBit.name(app) else names[id] ?: id, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Badge(tr(label), color)
-                }
-                val msg = UnifiedAccount.getMessage(app, id)
-                if ("failed" == st && msg.isNotEmpty()) Caption(tr(msg), Jx.bad, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ 6. sync
-
-    @Composable
-    @NonSkippableComposable
-    private fun SyncStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
-        val anyCompanion = SetupTasks.companions(app).any { it.isInstalled }
-        StepTitle("Link the services together", "The full sync connects everything: your download client (Transmission or qBittorrent) is signed in and linked to Radarr and Sonarr, Prowlarr gives them its search sites, and the Movies / TV folders are shared with Jellyfin.")
-        if (!anyCompanion) {
-            JxCard(Modifier.fillMaxWidth()) {
-                Text(tr("Nothing to link"), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Caption(tr("No download services are installed. Jellyfin works on its own; add the services later in Settings > Companion services."),
-                    modifier = Modifier.padding(top = 4.dp))
-            }
-            Footer { Primary("Continue") { goTo(SetupStep.DONE) } }
-            return
-        }
-        LaunchedEffect(Unit) {
-            if (!SetupTasks.syncRunning && SetupTasks.syncResult == null) SetupTasks.runSync(app) { startAll() }
-        }
-        val running = SetupTasks.syncRunning
-        val result = SetupTasks.syncResult
-        JxCard(Modifier.fillMaxWidth()) {
-            if (SetupTasks.syncWaiting) {
-                Phase("Start the services", false, true)
-                for ((id, _) in SetupTasks.startTargets(app)) {
-                    val up = SetupTasks.serviceUp[id] == true
-                    Row(Modifier.fillMaxWidth().padding(start = 30.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StatusDot(if (up) Jx.ok else Jx.lineStrong, 7.dp)
-                        Text(if (id == "transmission") com.medram.aurelserver.services.QBit.name(app) else names[id] ?: id, color = Jx.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
-                        Text(tr(if (up) "Running" else "Starting…"), color = if (up) Jx.ok else Jx.muted, fontSize = 12.sp)
-                    }
-                }
-            } else {
-                Phase("Start the services", true, false)
-                Phase("Link the services", result != null, running)
-            }
-            if (SetupTasks.syncLines.isNotEmpty()) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
-                        for (l in SetupTasks.syncLines) {
-                            val color: Color = when {
-                                l.startsWith("✓") -> Jx.ok
-                                l.startsWith("✗") -> Jx.bad
-                                else -> Jx.muted
-                            }
-                            Text(l, color = color, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 16.sp)
-                        }
-                    }
-                }
-            }
-            result?.let { (ok, msg) ->
-                Text((if (ok) "✓ " else "✗ ") + tr(msg), color = if (ok) Jx.ok else Jx.bad, fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-            }
-        }
-        Footer {
+    private fun ProgressScreen(@Suppress("UNUSED_PARAMETER") refresh: Int) {
+        val running = SetupTasks.autoRunning
+        val done = SetupState.isDone(app)
+        val problems = SetupTasks.Stage.values().any { stateOf(it) == SetupTasks.StageState.FAILED }
+        val stopped = !running && !done
+        val pct = if (done) 100 else SetupTasks.autoPercent()
+        StepTitle(
             when {
-                running -> Primary("Syncing…", enabled = false, busy = true) {}
-                result != null && !result.first -> {
-                    Primary("Continue") { goTo(SetupStep.DONE) }
-                    Secondary("Run the sync again") { SetupTasks.runSync(app) { startAll() } }
-                }
-                else -> Primary("Continue", enabled = result != null) { goTo(SetupStep.DONE) }
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ summary
-
-    @Composable
-    @NonSkippableComposable
-    private fun DoneStep(@Suppress("UNUSED_PARAMETER") refresh: Int) {
-        val installed = SetupTasks.companions(app).filter { it.isInstalled }
-        val running = ctl()?.isRunning == true
-        val account = UnifiedAccount.isConfigured(app)
-        val sync = SetupTasks.syncResult
-        val permsOk = permissions().allEssentialGranted && SetupState.autostartConfirmed(app)
-
-        StepTitle(if (manuallyOpened) "Setup summary" else "Aurel Server is ready",
-            "What was set up on this phone. Anything you skipped can be done later; each line says where.")
+                running -> "Setting up Aurel Server"
+                stopped -> "The setup stopped"
+                problems -> "Setup finished with problems"
+                else -> "Aurel Server is ready"
+            },
+            when {
+                running -> "You can use the app meanwhile. Keep the phone on Wi-Fi and, if you can, on the charger."
+                stopped -> "Look at the step marked ✗, then tap Try again. Everything already done is kept."
+                problems -> "The steps marked ✗ need attention. Try again, or fix them later in Settings."
+                else -> "Everything is installed, signed in and linked."
+            },
+        )
         JxCard(Modifier.fillMaxWidth()) {
-            SummaryRow(permsOk, "Permissions",
-                if (permsOk) "All allowed" else "Some are missing: Settings > Permissions & Health",
-                if (permsOk) null else "Permissions & Health")
-            JxDivider(Modifier.padding(vertical = 10.dp))
-            SummaryRow(running || JellyfinBootstrapper.isInitialized(app), "Jellyfin media server",
-                if (running) "Installed and running" else "Installed", null)
-            JxDivider(Modifier.padding(vertical = 10.dp))
-            SummaryRow(installed.isNotEmpty(), "Download services",
-                if (installed.isNotEmpty()) installed.joinToString(", ") { it.displayName }
-                else "Skipped: install them in Settings > Companion services",
-                if (installed.size < SetupTasks.COMPANIONS.size) "Companion services" else null)
-            JxDivider(Modifier.padding(vertical = 10.dp))
-            if (SetupState.wasRestored(app)) {
-                SummaryRow(true, "Backup", "Restored", null)
-                JxDivider(Modifier.padding(vertical = 10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (running) currentLine() else tr(if (done) "Finished" else "Stopped"), color = Jx.text, fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(com.medram.aurelserver.ui.design.ltr("$pct%"), color = Jx.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
-            SummaryRow(account, "Account",
-                if (account) tr("Signed in as") + " " + UnifiedAccount.getUsername(app) else "Skipped: create it in Settings > Sync",
-                if (account) null else "Sync")
-            if (installed.isNotEmpty()) {
-                JxDivider(Modifier.padding(vertical = 10.dp))
-                val ok = sync?.first == true
-                SummaryRow(ok, "Full sync",
-                    if (ok) "The services are linked" else "Not finished: run it in Settings > Sync",
-                    if (ok) null else "Sync")
+            ProgressLine(pct / 100f, Modifier.fillMaxWidth().padding(top = 10.dp), height = 6.dp)
+        }
+        JxCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            SetupTasks.Stage.values().forEachIndexed { i, stage ->
+                if (i > 0) JxDivider(Modifier.padding(vertical = 8.dp))
+                StageRow(stage)
             }
         }
+        if (SetupTasks.autoLog.isNotEmpty()) LogBox(SetupTasks.autoLog)
         Footer {
-            if (manuallyOpened) {
-                Primary("Close") {
-                    dismiss()
-                    host.renderActiveTab()
+            if (!running && (problems || stopped)) Primary("Try again") { starter(); tick++ }
+            val label = if (done && !problems && !manuallyOpened) "Start using Aurel Server" else "Hide"
+            if (!running && (problems || stopped)) Secondary(label) { dismiss(); host.renderActiveTab() }
+            else Primary(label) { dismiss(); host.renderActiveTab() }
+            if (done && !running && !problems && manuallyOpened) Secondary("Run the setup again") { starter(); tick++ }
+        }
+    }
+
+    @Composable
+    @NonSkippableComposable
+    private fun StageRow(stage: SetupTasks.Stage) {
+        val state = stateOf(stage)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            StateMark(state)
+            Text(tr(stageLabel(stage)), color = if (state == SetupTasks.StageState.WAITING) Jx.muted else Jx.text, fontSize = 14.sp,
+                fontWeight = if (state == SetupTasks.StageState.RUNNING) FontWeight.SemiBold else FontWeight.Medium,
+                modifier = Modifier.padding(start = 10.dp).weight(1f))
+            if (stage == SetupTasks.Stage.JELLYFIN && state == SetupTasks.StageState.RUNNING) {
+                Text(com.medram.aurelserver.ui.design.ltr("${SetupTasks.jellyfinPercent}%"), color = Jx.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        val note = SetupTasks.stageNote[stage]
+        if (note != null && stage != SetupTasks.Stage.SERVICES) {
+            Caption(tr(note), if (state == SetupTasks.StageState.FAILED) Jx.bad else Jx.muted, modifier = Modifier.padding(start = 30.dp, top = 2.dp))
+        }
+        if (stage == SetupTasks.Stage.SERVICES) {
+            for ((id, installed) in companionInstalled()) {
+                val error = if (SetupTasks.installResults.containsKey(id)) SetupTasks.installResults[id] else null
+                val (label, color) = when {
+                    SetupTasks.installCurrent == id -> (tr("Installing…") + " " + com.medram.aurelserver.ui.design.ltr("${SetupTasks.installPercent}%")) to Jx.accent
+                    installed -> tr("Installed") to Jx.ok
+                    error != null -> (tr("Failed") + ": " + tr(error)) to Jx.bad
+                    else -> tr("Waiting") to Jx.muted
                 }
-                Secondary("Run the setup again") { step = SetupStep.PERMISSIONS }
-            } else {
-                Primary("Start using Aurel Server") { finish() }
+                Row(Modifier.fillMaxWidth().padding(start = 30.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(ServiceLooks.iconRes(id)), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(installNames[id] ?: id, color = Jx.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    Text(label, color = color, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+            if (SetupTasks.installCurrent != null && SetupTasks.installMessage.isNotEmpty()) {
+                Caption(tr(SetupTasks.installMessage), modifier = Modifier.padding(start = 30.dp, top = 4.dp))
             }
         }
     }
 
     @Composable
     @NonSkippableComposable
-    private fun SummaryRow(ok: Boolean, title: String, detail: String, settings: String?) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(24.dp).clip(jxShape(12)).background((if (ok) Jx.ok else Jx.warn).copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center) {
-                Text(if (ok) "✓" else "!", color = if (ok) Jx.ok else Jx.warn, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(tr(title), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr(detail), color = Jx.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
-                if (settings != null) {
-                    PillButton(tr("Open in Settings"), { if (manuallyOpened) { dismiss(); host.openSettings(settings) } else finishAndOpen(settings) },
-                        Modifier.padding(top = 8.dp), compact = true, style = PillStyle.TONAL)
+    private fun LogBox(lines: List<String>) {
+        var open by remember { mutableStateOf(false) }
+        Text(
+            tr(if (open) "Hide details" else "Show details"), color = Jx.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 12.dp).clip(jxShape(8)).clickable(role = Role.Button) { open = !open }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+        )
+        if (open) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Column(Modifier.fillMaxWidth().clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
+                    for (l in lines.takeLast(60)) {
+                        val color: Color = when {
+                            l.startsWith("✓") || l.contains("✔") || l.startsWith("[OK]") -> Jx.ok
+                            l.startsWith("✗") || l.contains("✖") || l.startsWith("[FAIL]") -> Jx.bad
+                            else -> Jx.muted
+                        }
+                        Text(l, color = color, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 16.sp)
+                    }
                 }
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ strip on top of the app
+
+    @Composable
+    private fun Strip() {
+        val running = SetupTasks.autoRunning
+        val finished = SetupTasks.autoFinished
+        val stopped = !running && !finished && !SetupState.isDone(app) && SetupTasks.stageState.isNotEmpty()
+        KeepScreenOn(running)
+        if (overlayVisible || !(running || stopped || (finished && !SetupTasks.stripHidden))) return
+        val problems = SetupTasks.autoHasProblems
+        val pct = SetupTasks.autoPercent()
+        Column(Modifier.fillMaxWidth().background(Jx.card).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    running -> Spinner(Modifier.size(18.dp), 2.dp)
+                    problems || stopped -> Text("!", color = Jx.warn, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    else -> Text("✓", color = Jx.ok, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(tr(when {
+                        running -> "Setting up Aurel Server"
+                        stopped -> "The setup stopped"
+                        problems -> "Setup finished with problems"
+                        else -> "Aurel Server is ready"
+                    }), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(when {
+                        running -> currentLine()
+                        problems || stopped -> tr("Tap Details to see what needs attention.")
+                        else -> tr("Everything is installed, signed in and linked.")
+                    }, color = Jx.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                if (running) Text(com.medram.aurelserver.ui.design.ltr("$pct%"), color = Jx.accent, fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
+                PillButton(tr("Details"), { showDetails() }, compact = true, style = PillStyle.TONAL)
+                if (!running) RoundIconButton(R.drawable.ic_close, tr("Close"), { SetupTasks.stripHidden = true })
+            }
+            if (running) ProgressLine(pct / 100f, Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), height = 4.dp)
         }
     }
 }
-

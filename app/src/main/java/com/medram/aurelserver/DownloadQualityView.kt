@@ -374,6 +374,8 @@ class DownloadQualityView(private val activity: Activity) {
         val options = UiKit.overline(activity, "OPTIONS")
         options.setPadding(0, dp(18), 0, dp(2))
         advanced.addView(options)
+        advanced.addView(switchRow("Take 720p when there is no 1080p",
+            "With 1080p chosen, a title that has no 1080p release is downloaded in 720p instead of waiting.", sel.fallback720) { sel.fallback720 = it })
         advanced.addView(switchRow("Allow quality upgrades",
             "Download a better version later, up to the profile cutoff. This uses extra data and storage.", sel.upgrades) { sel.upgrades = it })
         advanced.addView(switchRow("Set download size limits",

@@ -116,6 +116,11 @@ The owner wants every app build published as a GitHub **release**, not left as a
   result is pushed; if refused it is matched in the service's list when its search ends, else added straight to the
   download client in the service's folder. Prowlarr has no download client of its own: its Send uses `ManualGrab.toClient`.
   Never merge a feature branch without checking `git log origin/main..<branch>`: watch links (5.2.0) were lost that way.
+- First-run setup (5.1.68, `ui/setup/`): one welcome screen (what will be installed, login, permissions, Start) hands off
+  to `SetupTasks.runAuto` (Jellyfin, companions, sign-in, quality, linking, every recommended indexer with
+  `Selection.forceIndexers`). The overlay closes at once; a strip under the header (`SetupOverlay.buildStrip`) shows the
+  progress with Details / hide. New installs only (`applyStartDefaults`, never after a restore): auto start on, quality
+  `DownloadQuality.freshSelection` (smallest 1080p with `fallback720`, 720p on smaller screens, never 4K).
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
   `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,

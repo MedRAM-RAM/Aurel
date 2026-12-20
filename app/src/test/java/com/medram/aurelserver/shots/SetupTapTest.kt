@@ -55,13 +55,15 @@ class SetupTapTest {
         o.staticSpinners = true
         val v = o.build()
         o.preview(SetupStep.PERMISSIONS)
-        Shots.view(a, "tap_before", v, 1900)
+        Shots.view(a, "tap_before", v, 4000)
         val root = v.parent as ViewGroup
+        root.measure(View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(4000, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, root.width, 4000)
         ticker = { o.render() }
         var reacted = false
         var y = 100f
-        while (y < 1800f && !reacted) {
-            tap(root, 540f, y)
+        while (y < 3950f && !reacted) {
+            tap(root, 125f, y) // the ALLOW buttons sit at the start edge (left in Arabic)
             reacted = Shadows.shadowOf(a).peekNextStartedActivity() != null ||
                 org.robolectric.shadows.ShadowDialog.getLatestDialog() != null
             y += 30f
@@ -69,9 +71,11 @@ class SetupTapTest {
         assertTrue("no tap reached a button", reacted)
     }
 
-    /** After the user allows everything and comes back, the screen must show Continue and move on when tapped. */
-    @Test fun screenFollowsChangedPermissions() {
+    /** With the login saved and every permission allowed, START hands the setup to the automatic part. */
+    @Test fun startHandsOverToTheAutomaticSetup() {
         val a: AppCompatActivity = Shots.activity(true)
+        val ctx = a.applicationContext
+        com.medram.aurelserver.UnifiedAccount.save(ctx, "aurel", "secret123")
         val o = SetupOverlay(a, object : SetupOverlay.Host {
             override fun controller(): JellyfinController? = null
             override fun statusBarInsetTop() = 0
@@ -85,23 +89,23 @@ class SetupTapTest {
             override fun openSettings(section: String) {}
             override fun onSetupFinished() {}
         })
-        o.permissions = { AppPermissionManager.PermissionStatus(false, false, false, false) }
+        o.permissions = { AppPermissionManager.PermissionStatus(true, true, true, true) }
         o.staticSpinners = true
+        var started = false
+        o.starter = { started = true }
         val v = o.build()
         o.preview(SetupStep.PERMISSIONS)
-        Shots.view(a, "tap2_before", v, 1900)
-        o.permissions = { AppPermissionManager.PermissionStatus(true, true, true, true) }
-        o.refreshPermissions()
-        repeat(5) { Shadows.shadowOf(Looper.getMainLooper()).idle() }
+        Shots.view(a, "tap2_before", v, 4000)
         val root = v.parent as ViewGroup
-        root.measure(View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1900, View.MeasureSpec.EXACTLY))
-        root.layout(0, 0, root.width, 1900)
-        val ctx = a.applicationContext
+        root.measure(View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(4000, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, root.width, 4000)
         var y = 100f
-        while (y < 1800f && com.medram.aurelserver.ui.setup.SetupState.step(ctx) != SetupStep.RUNTIME) {
-            tap(v.parent as ViewGroup, 540f, y)
+        while (y < 3950f && !started) {
+            tap(root, 540f, y)
             y += 30f
         }
-        org.junit.Assert.assertEquals(SetupStep.RUNTIME, com.medram.aurelserver.ui.setup.SetupState.step(ctx))
+        org.junit.Assert.assertTrue("START did not start the setup", started)
+        org.junit.Assert.assertEquals(SetupStep.AUTO, com.medram.aurelserver.ui.setup.SetupState.step(ctx))
+        org.junit.Assert.assertFalse(o.isShowing)
     }
 }
