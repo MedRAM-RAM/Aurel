@@ -1,3 +1,4 @@
-What's new in 5.1.63
+What's new in 5.1.69
 
-• First-time setup: choosing qBittorrent also installs Transmission as a backup. If qBittorrent cannot start, Transmission takes over and setup carries on instead of staying stuck.
+- Jellyfin player full screen now covers the whole display: header and system bars hide (swipe from an edge to show them), the screen stays on, display cutouts are handled, and back or exit restores everything.
+- The in-app web view header shows the service name and address, with ripple buttons and a page load progress line.

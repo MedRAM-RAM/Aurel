@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.63](https://github.com/MedRAM-RAM/Aurel/releases)** · First-time setup installs Transmission as a backup and switches to it if qBittorrent cannot start.
+**Latest release: [5.1.69](https://github.com/MedRAM-RAM/Aurel/releases)** · Jellyfin player full screen covers the whole display again.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
