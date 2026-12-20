@@ -157,6 +157,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
             Runnable { if (debounce()) host.controller()?.resetCrashLoop(act) },
             Runnable { host.showReinstall() })
         controls = c
+        c.view.tag = com.medram.aurelserver.ui.shell.NavReserve.DOCK_TAG
         return c.view
     }
 
