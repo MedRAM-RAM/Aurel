@@ -32,6 +32,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * High-performance, zero-storage native in-app Cloudflare solver for Aurel Server.
@@ -52,7 +53,9 @@ class NativeFlareSolver private constructor() {
     @Volatile
     private var activeWebView: WebView? = null
     private var containerLayout: FrameLayout? = null
-    private val solverLock = Any()
+    /** One WebView solves one page at a time; waiting requests queue fairly and give up when their time is over. */
+    private val solverLock = ReentrantLock(true)
+    private val backoff = SolverBackoff()
 
     /**
      * Initializes the native solver with the hosting activity.
@@ -102,6 +105,9 @@ class NativeFlareSolver private constructor() {
             userAgentString = DEFAULT_UA
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             cacheMode = WebSettings.LOAD_DEFAULT
+            // Challenges and result pages need no pictures: skipping them makes every page load faster.
+            blockNetworkImage = true
+            loadsImagesAutomatically = false
             // Only web pages are solved: no file:// or content:// pages, which could read the app's own files.
             allowFileAccess = false
             allowContentAccess = false
@@ -254,9 +260,37 @@ class NativeFlareSolver private constructor() {
             targetUrl = resolveDynamicSubdomains(targetUrl)
             Log.i(TAG, "[NativeFlareSolver] Solving ($cmd): $targetUrl")
 
-            synchronized(solverLock) {
-                val result = solveWithWebView(targetUrl, postData, maxTimeout)
+            val host = try { java.net.URI(targetUrl).host.orEmpty() } catch (_: Exception) { "" }
+            fun fail(message: String) {
+                val resp = JSONObject()
+                resp.put("status", "error")
+                resp.put("message", message)
+                resp.put("startTimestamp", startTime)
+                resp.put("endTimestamp", System.currentTimeMillis())
+                resp.put("version", VERSION)
+                sendJsonResponse(out, 500, resp.toString())
+            }
+            // A site that just failed is refused at once: Prowlarr reports it and the search goes on with the others.
+            val paused = backoff.remaining(host)
+            if (paused > 0) {
+                fail("$host could not be opened recently; retrying in ${paused / 1000}s")
+                return
+            }
+            // The caller stops waiting after maxTimeout: queue and solve inside that, never for a caller that left.
+            val deadline = startTime + maxTimeout - 3000
+            if (!solverLock.tryLock((deadline - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)) {
+                fail("The solver is busy with other searches; try again")
+                return
+            }
+            try {
+                val budget = minOf(deadline - System.currentTimeMillis(), SOLVE_CAP_MS)
+                if (budget < 3000) {
+                    fail("The solver is busy with other searches; try again")
+                    return
+                }
+                val result = solveWithWebView(targetUrl, postData, budget)
                 if (result.success) {
+                    backoff.solved(host)
                     val sol = JSONObject()
                     sol.put("url", result.url)
                     sol.put("status", result.statusCode)
@@ -266,14 +300,11 @@ class NativeFlareSolver private constructor() {
                     sol.put("userAgent", DEFAULT_UA)
                     sendJsonResponse(out, 200, okResponse(startTime, "Challenge solved!").put("solution", sol).toString())
                 } else {
-                    val resp = JSONObject()
-                    resp.put("status", "error")
-                    resp.put("message", result.errorMessage ?: "Challenge timeout or unresolvable")
-                    resp.put("startTimestamp", startTime)
-                    resp.put("endTimestamp", System.currentTimeMillis())
-                    resp.put("version", VERSION)
-                    sendJsonResponse(out, 500, resp.toString())
+                    if (host.isNotEmpty()) backoff.failed(host)
+                    fail(result.errorMessage ?: "Challenge timeout or unresolvable")
                 }
+            } finally {
+                solverLock.unlock()
             }
             return
         }
@@ -393,8 +424,10 @@ class NativeFlareSolver private constructor() {
         }
 
         try {
-            if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+            if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS) && completed.compareAndSet(false, true)) {
+                // Ends this solve's checker so it never acts on the next request's page.
                 res.errorMessage = "Timed out waiting for challenge resolution (${timeoutMs / 1000}s)"
+                mainHandler.post { activeWebView?.stopLoading() }
             }
         } catch (e: InterruptedException) {
             res.errorMessage = "Interrupted during solve"
@@ -509,6 +542,8 @@ class NativeFlareSolver private constructor() {
         private const val VERSION = "v3.3.21"
         private const val MAX_BODY_CHARS = 1 shl 20
         private const val MAX_TIMEOUT_MS = 180_000L
+        /** A challenge that is not passed in this time is not passed by waiting longer (the auto-click failed). */
+        private const val SOLVE_CAP_MS = 30_000L
         private const val DEFAULT_UA =
             "Mozilla/5.0 (Linux; Android 14; Mobile; rv:130.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
 

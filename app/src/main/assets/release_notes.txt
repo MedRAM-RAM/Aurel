@@ -1,3 +1,4 @@
-What's new in 5.1.63
+What's new in 5.1.64
 
-• First-time setup: choosing qBittorrent also installs Transmission as a backup. If qBittorrent cannot start, Transmission takes over and setup carries on instead of staying stuck.
+• Sonarr and Radarr searches (automatic and manual) no longer pile up behind sites protected by Cloudflare. A blocked site is skipped for 5 minutes, so results from the other search sites arrive quickly and the search no longer stalls.
+• Pages behind Cloudflare load faster during a search.
