@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.64](https://github.com/MedRAM-RAM/Aurel/releases)** · Sonarr and Radarr searches no longer stall behind Cloudflare-protected search sites.
+**Latest release: [5.1.65](https://github.com/MedRAM-RAM/Aurel/releases)** · Manual search shows results as each site answers, and Nyaa.si is added for anime.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

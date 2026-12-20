@@ -36,6 +36,12 @@ abstract class ArrPage<A : Any>(
         const val PAGE_SIZE = 40
         const val LIST_CHUNK = 90
 
+        /** Per-site preview searches of the interactive search: several at once, apart from the screen pools. */
+        val PREVIEW: java.util.concurrent.ThreadPoolExecutor = java.util.concurrent.ThreadPoolExecutor(8, 8, 20,
+            java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { r ->
+            Thread(r, "release-preview").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }
+
         fun str(o: JSONObject?, k: String): String = if (o == null || o.isNull(k)) "" else o.optString(k, "")
 
         fun qualityName(withQuality: JSONObject?): String =
@@ -106,6 +112,8 @@ abstract class ArrPage<A : Any>(
     protected abstract fun historyItemId(r: JSONObject): Int
 
     protected abstract fun grab(api: A, release: JSONObject)
+    /** Hands a Prowlarr result to the service (POST /release/push); throws the reason when it is refused. */
+    protected abstract fun push(api: A, release: JSONObject)
     protected abstract fun addRootFolder(api: A, path: String)
     protected abstract fun deleteRootFolder(api: A, id: Int)
     protected abstract fun testAll(api: A, kind: String): JSONArray
@@ -290,15 +298,39 @@ abstract class ArrPage<A : Any>(
 
     // ================================================================== interactive release search
 
-    /** Opens a sheet, runs [search] (slow) and lists the releases, accepted first, with Grab buttons. */
-    protected fun showReleases(subtitle: String, search: (A) -> JSONArray) {
+    /** What to ask each Prowlarr site for while the service's own search runs: the text and the categories. */
+    protected class Preview(val query: String, val categories: IntArray)
+
+    /**
+     * Opens a sheet, runs [search] (slow) and lists the releases, accepted first, with Grab buttons. With [preview],
+     * every Prowlarr site is also asked on its own and its results show as soon as they arrive (Grab pushes them to
+     * the service); the service's full list replaces them when it is done.
+     */
+    protected fun showReleases(subtitle: String, preview: Preview? = null, search: (A) -> JSONArray) {
         val s = Sheet("Interactive search", subtitle)
         s.blocks = listOf(Block.Loading("Searching your indexers… this can take a minute."))
         s.buttons = listOf(Act("Close", PillStyle.OUTLINE) { s.dismiss() })
         s.show()
+        val early = ArrayList<JSONObject>()
+        var waiting = 0
+        var done = false
+        fun renderEarly(error: String? = null) {
+            if (!s.isShowing || (done && error == null) || early.isEmpty()) return
+            val head = if (error != null) Block.Body(error, AppTheme.danger())
+                else Block.Label(F.tf("{0} results so far · searching {1} more sites", early.size, waiting))
+            s.blocks = listOf(head) + early.sortedByDescending { it.optInt("seeders") }.take(80).mapIndexed { i, r -> earlyItem(r, i) }
+        }
+        if (preview != null) previewSearch(preview, { n -> waiting = n }) { found ->
+            waiting--
+            early.addAll(found)
+            renderEarly()
+        }
         async(search, { t ->
-            if (s.isShowing) s.blocks = listOf(Block.Body(errorText(t), AppTheme.danger()))
+            done = true
+            if (!s.isShowing) return@async
+            if (early.isNotEmpty()) renderEarly(errorText(t)) else s.blocks = listOf(Block.Body(errorText(t), AppTheme.danger()))
         }, slow = true) { arr ->
+            done = true
             if (!s.isShowing) return@async
             val rel = objects(arr).sortedWith(Comparator { a, b ->
                 val ra = isRejected(a)
@@ -310,13 +342,42 @@ abstract class ArrPage<A : Any>(
                 b.optInt("seeders").compareTo(a.optInt("seeders"))
             })
             if (rel.isEmpty()) {
-                s.blocks = listOf(Block.Empty("No releases found", "Check that Prowlarr has working indexers.", com.termux.R.drawable.ic_search))
+                if (early.isNotEmpty()) renderEarly(F.tf("{0} accepted none of these releases.", serviceName))
+                else s.blocks = listOf(Block.Empty("No releases found", "Check that Prowlarr has working indexers.", com.termux.R.drawable.ic_search))
                 return@async
             }
             val accepted = rel.count { !isRejected(it) }
             s.blocks = listOf(Block.Label(F.tf("{0} releases · {1} accepted", rel.size, accepted))) +
                 rel.take(80).mapIndexed { i, r -> releaseItem(r, i) }
         }
+    }
+
+    /** Asks every enabled Prowlarr site on its own; [count] gets how many, then [found] runs once per site (UI thread). */
+    private fun previewSearch(p: Preview, count: (Int) -> Unit, found: (List<JSONObject>) -> Unit) {
+        val app = act.applicationContext
+        try {
+            PREVIEW.execute {
+                val prowlarr = try { com.medram.aurelserver.services.ProwlarrApi.get(app) } catch (_: Throwable) { return@execute }
+                val ids = try { objects(prowlarr.indexers()).filter { it.optBoolean("enable") }.map { it.optInt("id") } } catch (_: Throwable) { return@execute }
+                main.post { count(ids.size) }
+                for (id in ids) PREVIEW.execute {
+                    val res = try { objects(prowlarr.search(p.query, "search", intArrayOf(id), p.categories)) } catch (_: Throwable) { emptyList() }
+                    main.post { if (!dead()) found(res) }
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {}
+    }
+
+    private fun earlyItem(r: JSONObject, i: Int): Block.Item {
+        val key = "push-$serviceId-$i-${r.optString("guid").hashCode()}"
+        return Block.Item(
+            r.optString("title", "?"), titleLines = 3,
+            subtitle = dot(num(F.size(r.optLong("size"))), str(r, "indexer"), F.ageMinutes(r.optDouble("ageMinutes", r.optInt("age") * 1440.0))),
+            meta = F.tf("{0} seeders · {1} peers", r.optInt("seeders"), r.optInt("leechers")),
+            acts = listOf(Act("Grab", PillStyle.PRIMARY, key = key) {
+                action(key, "Sent to the download client", slow = true) { api -> push(api, r) }
+            }),
+        )
     }
 
     private fun releaseItem(r: JSONObject, i: Int): Block.Item {

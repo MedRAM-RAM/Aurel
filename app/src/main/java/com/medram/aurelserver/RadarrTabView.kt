@@ -335,7 +335,7 @@ class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
                 Act("Automatic search", PillStyle.PRIMARY, R.drawable.ic_search, key = "msearch-$id") {
                     action("msearch-$id", "Search started. Radarr grabs the best release it finds.") { api -> api.searchMovie(id) }
                 },
-                Act("Manual search", PillStyle.OUTLINE) { if (!debounce()) showReleases(title) { api -> api.releasesForMovie(id) } },
+                Act("Manual search", PillStyle.OUTLINE) { if (!debounce()) showReleases(title, preview(movie)) { api -> api.releasesForMovie(id) } },
                 Act("Refresh", PillStyle.OUTLINE, key = "mref-$id") {
                     action("mref-$id", "Refreshing metadata…", { movies = null }) { api -> api.refreshMovie(id) }
                 },
@@ -495,6 +495,15 @@ class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
     override fun historyItemId(r: JSONObject) = r.optJSONObject("movie")?.optInt("id") ?: r.optInt("movieId")
 
     override fun grab(api: RadarrApi, release: JSONObject) = api.grabRelease(release)
+    override fun push(api: RadarrApi, release: JSONObject) = api.pushRelease(release)
+
+    /** The text each Prowlarr site is asked for while Radarr searches: title and year. */
+    private fun preview(m: JSONObject): ArrPage.Preview? {
+        val t = m.optString("title", "")
+        if (t.isEmpty()) return null
+        val y = m.optInt("year")
+        return ArrPage.Preview(if (y > 0) "$t $y" else t, intArrayOf(2000))
+    }
 
     // ================================================================== wanted
 
@@ -556,7 +565,7 @@ class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
         return Block.Item(mtitle, subtitle = dot(if (cutoff) qualityName(m.optJSONObject("movieFile")) else "", whenS),
             poster = poster(m), posterW = 36,
             acts = listOf(
-                Act("Manual", PillStyle.OUTLINE) { if (!debounce()) showReleases(mtitle) { api -> api.releasesForMovie(mid) } },
+                Act("Manual", PillStyle.OUTLINE) { if (!debounce()) showReleases(mtitle, preview(m)) { api -> api.releasesForMovie(mid) } },
                 Act("Automatic", key = "wauto-$mid") { action("wauto-$mid", "Search started") { api -> api.searchMovie(mid) } },
             ),
             onClick = if (mid > 0) ({ openItem(mid) }) else null)
