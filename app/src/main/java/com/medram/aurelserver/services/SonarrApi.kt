@@ -298,6 +298,12 @@ class SonarrApi private constructor(private val key: String) {
         call("POST", "/release", b.toString(), 60000)
     }
 
+    /** POST /release/push: a Prowlarr result; Sonarr grabs it when it accepts it, otherwise the reason is thrown. */
+    @Throws(Exception::class)
+    fun pushRelease(release: JSONObject) {
+        ReleasePush.refusal(call("POST", "/release/push", ReleasePush.body(release), 60000))?.let { throw Exception(it) }
+    }
+
     // ------------------------------------------------------------------ queue / history / calendar / wanted
 
     /** Paging resource: {page, pageSize, totalRecords, records[]}. */

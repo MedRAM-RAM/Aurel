@@ -1,4 +1,4 @@
-What's new in 5.1.64
+What's new in 5.1.65
 
-• Sonarr and Radarr searches (automatic and manual) no longer pile up behind sites protected by Cloudflare. A blocked site is skipped for 5 minutes, so results from the other search sites arrive quickly and the search no longer stalls.
-• Pages behind Cloudflare load faster during a search.
+• Manual search in Sonarr and Radarr shows results as each search site answers, instead of waiting for all of them. Grab works on these early results too; the full list replaces them when the search is done.
+• Anime: Nyaa.si is added to the search sites, and anime episodes are looked up by their episode number, the way anime releases are named.
