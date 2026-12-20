@@ -75,6 +75,8 @@ object AppStats {
 
     @Throws(Exception::class)
     private fun send(c: Context) {
+        // Unit tests (Robolectric) must not count as installs.
+        if (Build.FINGERPRINT == "robolectric" || Build.MODEL == "robolectric") return
         val o = JSONObject()
         o.put("id", installId(c))
         try {

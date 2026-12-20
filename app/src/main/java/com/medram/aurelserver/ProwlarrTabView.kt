@@ -675,7 +675,12 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
         F.dateTime(s(r, "publishDate")).takeIf { it.isNotEmpty() }?.let { rows.add(Block.KV("Published", ltr(it))) }
         sheet.blocks = rows
         sheet.confirmButtons("Send", key = "px-grab") {
-            action("px-grab", "Sent to the download client", { sheet.dismiss() }, slow = true) { api -> api.grab(r) }
+            // Prowlarr has no download client of its own here: the release goes straight to ours, in the Radarr or
+            // Sonarr folder its category points to, where Media > Import finds it.
+            val app = act.applicationContext
+            action("px-grab", "Sent to the download client. When it is done, import it from Media > Import.", { sheet.dismiss() }, slow = true) { _ ->
+                com.medram.aurelserver.services.ManualGrab.toClient(app, r, com.medram.aurelserver.services.ManualGrab.serviceForCategories(r))
+            }
         }
         sheet.show()
     }

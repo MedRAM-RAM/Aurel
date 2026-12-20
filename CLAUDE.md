@@ -111,6 +111,11 @@ The owner wants every app build published as a GitHub **release**, not left as a
   Settings > Indexers (`IndexersView`, `IndexersSettings`) holds the Prowlarr sites. Do not add a second place that
   writes quality profiles or quality definitions; the old `ArrQuality` and the Setup presets page were removed in
   5.0.15. New titles only: a change never reassigns titles already in the library.
+- Manual picks always download (`services/ManualGrab.kt`, 5.1.67): quality settings steer automatic downloads only.
+  Interactive search grabs the service's own result with POST /release (no profile check, no confirm). An early Prowlarr
+  result is pushed; if refused it is matched in the service's list when its search ends, else added straight to the
+  download client in the service's folder. Prowlarr has no download client of its own: its Send uses `ManualGrab.toClient`.
+  Never merge a feature branch without checking `git log origin/main..<branch>`: watch links (5.2.0) were lost that way.
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
   `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,

@@ -1,7 +1,6 @@
-What's new in 5.1.66
+What's new in 5.1.67
 
-• Manual search results: a bar at the top filters by quality (2160p, 1080p, 720p, SD) and by language, and it stays in place while you scroll.
-• Each release shows its audio languages (dubs) and subtitles, read from its title and from its page on the search site.
-• A Details button on each release shows its size, seeders, quality, audio and subtitles, and can open its page.
-• Windows no longer close when you swipe or scroll; close them with Back or their Close button.
-• Less stutter while a window is open, and searches on sites protected by Cloudflare run several pages at once, so automatic search finishes sooner.
+• A release you pick by hand in manual search is always downloaded. Quality settings now only steer automatic downloads; the reasons an automatic download would skip a release are still shown, but no longer block you.
+• Picking a release before Radarr / Sonarr finish their own search no longer fails: if they do not take it at once, it is sent as soon as their search ends.
+• Send in Prowlarr search works again: the release goes straight to your download client, in the Radarr or Sonarr folder, ready for Media > Import.
+• Watch links are back (Settings > Watch links). A new AUREL PLAYER button copies a user's link and opens Aurel Player, or its download page if it is not installed.
