@@ -54,6 +54,12 @@ class StackPresets private constructor() {
         @JvmField var sizeLimits: Boolean = true
         @JvmField var upgrades: Boolean = true
 
+        /** Add and switch on every chosen search site even when its first test fails (the first-run setup). */
+        @JvmField var forceIndexers: Boolean = false
+
+        /** The own profile at 1080p also takes 720p when a title has no 1080p release (ranked below 1080p). */
+        @JvmField var fallback720: Boolean = false
+
         /** True when the app's own "Download quality" profile is created or refreshed by this apply. */
         @JvmField var ownProfile: Boolean = false
 
@@ -73,6 +79,7 @@ class StackPresets private constructor() {
             put("filters", JSONArray(filterKeys.toList()))
             put("own", ownProfile); put("resolution", resolution); put("level", level)
             put("radarr", radarr); put("sonarr", sonarr); put("sizes", sizeLimits); put("upgrades", upgrades)
+            put("fallback720", fallback720)
             put("custom", JSONObject().apply { customSizes.forEach { (k, v) -> put(k, JSONArray(v.toList())) } })
         }.toString()
 
@@ -95,6 +102,7 @@ class StackPresets private constructor() {
             ownProfile = o.optBoolean("own", false)
             radarr = o.getBoolean("radarr"); sonarr = o.getBoolean("sonarr")
             sizeLimits = o.getBoolean("sizes"); upgrades = o.optBoolean("upgrades", true)
+            fallback720 = o.optBoolean("fallback720", false)
             customSizes.clear()
             val custom = o.optJSONObject("custom") ?: JSONObject()
             for (k in custom.keys()) {
@@ -187,12 +195,12 @@ class StackPresets private constructor() {
                 val nm = d.optString("name", "").lowercase(Locale.ROOT)
                 if (nm.isNotEmpty() && !schema.containsKey(nm)) schema[nm] = d
             }
-            val have = HashSet<String>()
+            val have = HashMap<String, JSONObject>()
             val cur = api.indexers()
             for (i in 0 until cur.length()) {
                 val o = cur.optJSONObject(i) ?: continue
-                have.add(o.optString("definitionName", "").lowercase(Locale.ROOT))
-                have.add(o.optString("name", "").lowercase(Locale.ROOT))
+                have[o.optString("definitionName", "").lowercase(Locale.ROOT)] = o
+                have[o.optString("name", "").lowercase(Locale.ROOT)] = o
             }
             var appProfileId = 1
             try {
@@ -213,9 +221,19 @@ class StackPresets private constructor() {
                 keys.add(ix.id.lowercase(Locale.ROOT))
                 keys.add(ix.label.lowercase(Locale.ROOT))
                 keys.addAll(ix.aliases)
-                val exists = keys.any { have.contains(it) }
+                val existing = keys.firstNotNullOfOrNull { have[it] }
                 val def = keys.firstNotNullOfOrNull { schema[it] }
-                if (exists) { log.line("  • ${ix.label}: already added"); continue }
+                if (existing != null) {
+                    if (sel.forceIndexers && !existing.optBoolean("enable", true)) {
+                        try {
+                            api.updateIndexer(JSONObject(existing.toString()).put("enable", true), true)
+                            log.line("  ✔ ${ix.label}: switched on")
+                        } catch (t: Throwable) {
+                            log.line("  • ${ix.label}: could not switch it on: ${t.message}")
+                        }
+                    } else log.line("  • ${ix.label}: already added")
+                    continue
+                }
                 if (def == null) { log.line("  • ${ix.label}: not available in this Prowlarr version, skipped"); continue }
                 try {
                     val body = JSONObject(def.toString())
@@ -231,9 +249,9 @@ class StackPresets private constructor() {
                     body.put("tags", tags)
                     body.remove("id")
                     // Without forceSave Prowlarr tests the indexer first and refuses it when the test fails.
-                    api.addIndexer(body, false)
+                    api.addIndexer(body, sel.forceIndexers)
                     added++
-                    log.line("  ✔ ${ix.label}: added and tested" + (if (ix.cloudflare && cfTag > 0) " (Cloudflare solver on)" else ""))
+                    log.line("  ✔ ${ix.label}: added" + (if (sel.forceIndexers) "" else " and tested") + (if (ix.cloudflare && cfTag > 0) " (Cloudflare solver on)" else ""))
                 } catch (t: Throwable) {
                     ok = false
                     var msg = t.message.toString()
@@ -323,12 +341,15 @@ class StackPresets private constructor() {
     /**
      * The one profile the app manages itself: every web, HDTV and Blu-ray quality of the chosen resolution, with
      * Blu-ray as the cutoff. Remux and raw disc releases stay out of it; they are far larger than the size limits.
+     * With [fallback720] a 1080p profile also allows the 720p qualities: the services rank them below 1080p, so 720p is
+     * taken only when a title has no 1080p release.
      */
-    fun ownProfile(resolution: String): Profile {
+    fun ownProfile(resolution: String, fallback720: Boolean = false): Profile {
         require(resolution in RESOLUTIONS) { "Unknown resolution $resolution" }
         return Profile().apply {
             id = OWN_PROFILE
             name = OWN_PROFILE_NAME
+            if (fallback720 && resolution == "1080p") qualities.addAll(listOf("WEBDL-720p", "WEBRip-720p", "HDTV-720p", "Bluray-720p"))
             qualities.addAll(listOf("WEBDL-$resolution", "WEBRip-$resolution", "HDTV-$resolution", "Bluray-$resolution"))
             cutoff = "Bluray-$resolution"
         }
@@ -345,7 +366,7 @@ class StackPresets private constructor() {
         }
 
         val chosen = profiles.filter { sel.profileIds.contains(it.id) }.toMutableList()
-        if (sel.ownProfile) chosen.add(ownProfile(sel.resolution))
+        if (sel.ownProfile) chosen.add(ownProfile(sel.resolution, sel.fallback720))
 
         // 1. custom formats: the smart filters the user picked
         val formatIds = HashMap<String, Int>()

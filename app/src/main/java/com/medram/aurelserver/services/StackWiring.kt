@@ -205,7 +205,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
             val schemas = JSONArray(schemaResp)
             var added = 0
 
-            for (target in listOf("1337x", "uindex", "EZTV", "TorrentGalaxy", "YTS", "LimeTorrents")) {
+            for (target in listOf("1337x", "uindex", "EZTV", "TorrentGalaxy", "YTS", "LimeTorrents", "Nyaa.si")) {
                 val t = target.lowercase(Locale.ROOT)
                 if (existingLower.contains("\"name\":\"$t\"") ||
                     existingLower.contains("\"definitionname\":\"$t\"") ||

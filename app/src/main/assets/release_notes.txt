@@ -1,4 +1,5 @@
 What's new in 5.1.69
 
-- Jellyfin player full screen now covers the whole display: header and system bars hide (swipe from an edge to show them), the screen stays on, display cutouts are handled, and back or exit restores everything.
-- The in-app web view header shows the service name and address, with ripple buttons and a page load progress line.
+- Watch links no longer expire: if Jellyfin drops the user's sign-in, Aurel signs in again by itself and Aurel Player or a Jellyfin app keeps working without pasting the link again.
+- Jellyfin player full screen covers the whole display: header and system bars hide (swipe from an edge to show them), the screen stays on, and back restores everything.
+- The in-app web view header shows the service name and address, with a page load progress line.

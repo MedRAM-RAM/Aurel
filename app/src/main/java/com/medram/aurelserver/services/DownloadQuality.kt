@@ -102,10 +102,19 @@ object DownloadQuality {
         for (i in 0 until profiles.length()) {
             if (profiles.getJSONObject(i).optString("name").lowercase(Locale.ROOT) !in knownDefaults) return false
         }
-        val device = QualityRecommendation.forDevice(context)
-        val selection = selectionFor(presets, device.resolution, 0, service == "radarr", service == "sonarr")
+        val selection = freshSelection(presets, QualityRecommendation.forDevice(context).resolution, service)
         return apply(context, presets, selection, StackPresets.Log { })
     }
+
+    /**
+     * A new install's quality: the smallest size, 1080p when the screen shows 1080p (720p when no 1080p release
+     * exists), else 720p. Never 4K: the phone's storage is limited. No upgrades, so nothing is downloaded twice.
+     */
+    fun freshSelection(presets: StackPresets, deviceResolution: String, service: String): StackPresets.Selection =
+        selectionFor(presets, if (deviceResolution == "720p") "720p" else "1080p", 0, service == "radarr", service == "sonarr").apply {
+            fallback720 = resolution == "1080p"
+            upgrades = false
+        }
 
     /** The nearest resolution the presets know; standard definition follows 720p. */
     fun resolutionName(pixels: Int): String = when {
