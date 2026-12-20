@@ -352,6 +352,45 @@ abstract class ArrPage<A : Any>(
         var lang: String? = null
         val pages = HashMap<String, com.medram.aurelserver.services.ReleaseLanguages>()
         val asked = HashSet<String>()
+        // Early picks the service did not take on push: sent from its own list once that arrives.
+        val waitingPicks = ArrayList<Pair<JSONObject, String>>()
+
+        fun fromList(r: JSONObject, list: List<JSONObject>, key: String) {
+            val same = com.medram.aurelserver.services.ManualGrab.match(r, list)
+            if (same != null) action(key, "Sent to the download client", slow = true) { api -> grab(api, same) }
+            else action(key, "Sent to the download client. When it is done, import it from Media > Import.", slow = true) {
+                com.medram.aurelserver.services.ManualGrab.toClient(act.applicationContext, r, serviceId)
+            }
+        }
+
+        // A manual pick is always downloaded: the quality settings only steer automatic downloads.
+        fun pick(r: JSONObject, fromService: Boolean, key: String) {
+            if (fromService) { action(key, "Sent to the download client", slow = true) { api -> grab(api, r) }; return }
+            if (isBusy(key)) return
+            setBusy(key, true)
+            async({ api -> push(api, r) }, { _ ->
+                setBusy(key, false)
+                val list = full
+                when {
+                    list != null -> fromList(r, list, key)
+                    error != null -> fromList(r, emptyList(), key)
+                    else -> {
+                        setBusy(key, true)
+                        waitingPicks.add(r to key)
+                        toast(F.tf("{0} is still searching. This release is sent as soon as it finishes.", serviceName))
+                    }
+                }
+            }, slow = true) {
+                setBusy(key, false)
+                toast("Sent to the download client")
+            }
+        }
+
+        fun flushPicks(list: List<JSONObject>) {
+            val picks = ArrayList(waitingPicks)
+            waitingPicks.clear()
+            for ((r, key) in picks) { setBusy(key, false); fromList(r, list, key) }
+        }
 
         fun langs(r: JSONObject) = com.medram.aurelserver.services.ReleaseLanguages.fromTitle(str(r, "title")) +
             (pages[pageUrl(r)] ?: com.medram.aurelserver.services.ReleaseLanguages())
@@ -387,7 +426,7 @@ abstract class ArrPage<A : Any>(
             }
             val fromService = full != null
             s.blocks = listOf(head) + shown.take(80).mapIndexed { i, r ->
-                releaseItem(r, i, langs(r), fromService) { showReleaseDetails(r, fromService, pages, render) }
+                releaseItem(r, i, langs(r), fromService, { key -> pick(r, fromService, key) }) { showReleaseDetails(r, fromService, pages, render) }
             }
             // Read the pages of the first releases shown, a few at a time, for the languages their titles do not give.
             shown.take(15).mapNotNull { pageUrl(it) }.filter { asked.add(it) }.forEach { url ->
@@ -402,6 +441,7 @@ abstract class ArrPage<A : Any>(
         }
         async(search, { t ->
             error = errorText(t)
+            flushPicks(emptyList())
             render()
         }, slow = true) { arr ->
             val rel = objects(arr).sortedWith(Comparator { a, b ->
@@ -413,6 +453,7 @@ abstract class ArrPage<A : Any>(
                 if (wa != wb) return@Comparator wa.compareTo(wb)
                 b.optInt("seeders").compareTo(a.optInt("seeders"))
             })
+            flushPicks(rel)
             if (rel.isEmpty()) {
                 if (early.isNotEmpty()) {
                     error = F.tf("{0} accepted none of these releases.", serviceName)
@@ -465,14 +506,11 @@ abstract class ArrPage<A : Any>(
     }
 
     private fun releaseItem(r: JSONObject, i: Int, l: com.medram.aurelserver.services.ReleaseLanguages, fromService: Boolean,
-                            details: () -> Unit): Block.Item {
+                            go: (String) -> Unit, details: () -> Unit): Block.Item {
         val torrent = str(r, "protocol").equals("torrent", true) || !fromService
         val rejected = fromService && isRejected(r)
         val reasons = if (fromService) rejections(r).take(2).map { "• $it" } else emptyList()
         val key = (if (fromService) "grab" else "push") + "-$serviceId-$i-${r.optString("guid").hashCode()}"
-        val go = {
-            action(key, "Sent to the download client", slow = true) { api -> if (fromService) grab(api, r) else push(api, r) }
-        }
         return Block.Item(
             r.optString("title", "?"), titleLines = 3,
             subtitle = dot(qualityName(r).ifEmpty { resolution(r).takeIf { it != OTHER } ?: "" }, num(F.size(r.optLong("size"))), str(r, "indexer"),
@@ -480,12 +518,7 @@ abstract class ArrPage<A : Any>(
             meta = if (torrent) F.tf("{0} seeders · {1} peers", r.optInt("seeders"), r.optInt("leechers")) else null,
             note = (listOfNotNull(languageLine(l)) + reasons).joinToString("\n").ifEmpty { null },
             acts = listOf(
-                Act(if (rejected) "Grab anyway" else "Grab", if (rejected) PillStyle.OUTLINE else PillStyle.PRIMARY, key = key) {
-                    if (rejected) {
-                        confirm("Grab a rejected release?",
-                            F.tf("{0} rejected this release for the reasons shown. Download it anyway?", serviceName), "Grab anyway") { go() }
-                    } else go()
-                },
+                Act("Grab", if (rejected) PillStyle.OUTLINE else PillStyle.PRIMARY, key = key) { go(key) },
                 Act("Details", PillStyle.OUTLINE) { details() },
             ),
             key = key,
@@ -516,7 +549,7 @@ abstract class ArrPage<A : Any>(
                 else -> F.tr("Not stated")
             }))
             rows.add(Block.Panel(null, kv))
-            if (fromService) rejections(r).takeIf { it.isNotEmpty() }?.let { rows.add(Block.Panel("Rejected because", it.map { x -> Block.Body(x, small = true) })) }
+            if (fromService) rejections(r).takeIf { it.isNotEmpty() }?.let { rows.add(Block.Panel("Automatic downloads skip it because", it.map { x -> Block.Body(x, small = true) })) }
             if (reading) rows.add(Block.Loading("Reading the release's page…"))
             else if (url == null) rows.add(Block.Body("This site gives no page for the release; the title is all there is.", small = true, translate = true))
             d.blocks = rows

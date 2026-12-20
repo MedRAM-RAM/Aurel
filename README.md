@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.66](https://github.com/MedRAM-RAM/Aurel/releases)** · Manual search filters by quality and language, shows each release's dubs and subtitles, and has a Details button.
+**Latest release: [5.1.67](https://github.com/MedRAM-RAM/Aurel/releases)** · Releases picked by hand in manual search always download (quality settings only steer automatic downloads), and watch links for Aurel Player are back.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
