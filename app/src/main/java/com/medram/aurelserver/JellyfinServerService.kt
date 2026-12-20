@@ -86,6 +86,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
         serviceManager?.addListener(this)
         acquireLocks()
         PasswordResetManager.getInstance(applicationContext).startMonitoring()
+        com.medram.aurelserver.gateway.AurelGateway.start(applicationContext)
         promoteToForeground(buildNotification("Jellyfin Server", "Starting...", false))
     }
 
@@ -231,6 +232,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
         controller.removeListener(this)
         serviceManager?.removeListener(this)
         PasswordResetManager.getInstance(applicationContext).stopMonitoring()
+        com.medram.aurelserver.gateway.AurelGateway.stop()
         releaseLocks()
         dismissNotification()
         super.onDestroy()

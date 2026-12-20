@@ -414,7 +414,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
                 action("season-$id-$seasonNo", "Season search started.") { api -> api.searchSeason(id, seasonNo) }
             },
             Act("Manual", PillStyle.OUTLINE) {
-                if (!debounce()) showReleases(s.optString("title", "") + " · " + label) { api -> api.releasesForSeason(id, seasonNo) }
+                if (!debounce()) showReleases(s.optString("title", "") + " · " + label, preview(s, seasonNo, null)) { api -> api.releasesForSeason(id, seasonNo) }
             },
             Act(if (open) "Hide" else "Episodes", PillStyle.TONAL, if (open) R.drawable.ic_arrow_up else R.drawable.ic_chevron_down) {
                 if (!expandedSeasons.remove(seasonNo)) expandedSeasons.add(seasonNo)
@@ -466,7 +466,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
             },
             Act("Manual search", PillStyle.OUTLINE) {
                 sheet.dismiss()
-                showReleases(s.optString("title", "") + " · " + code) { api -> api.releasesForEpisode(epId) }
+                showReleases(s.optString("title", "") + " · " + code, preview(s, 0, e)) { api -> api.releasesForEpisode(epId) }
             },
         )
         val file = e.optJSONObject("episodeFile")
@@ -611,6 +611,22 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
     override fun historyMeta(r: JSONObject) = r.optJSONObject("episode")?.let { episodeCode(it) } ?: ""
     override fun historyItemId(r: JSONObject) = r.optJSONObject("series")?.optInt("id") ?: r.optInt("seriesId")
     override fun grab(api: SonarrApi, release: JSONObject) = api.grabRelease(release)
+    override fun push(api: SonarrApi, release: JSONObject) = api.pushRelease(release)
+
+    /** The text each Prowlarr site is asked for: anime by title and absolute number (how anime releases are named). */
+    private fun preview(s: JSONObject?, season: Int, e: JSONObject?): ArrPage.Preview? {
+        val title = s?.optString("title", "").orEmpty()
+        if (title.isEmpty()) return null
+        val anime = str(s, "seriesType") == "anime"
+        val abs = e?.optInt("absoluteEpisodeNumber") ?: 0
+        val q = when {
+            e != null && anime && abs > 0 -> String.format(Locale.US, "%s %02d", title, abs)
+            e != null -> title + " " + episodeCode(e)
+            anime -> title
+            else -> String.format(Locale.US, "%s S%02d", title, season)
+        }
+        return ArrPage.Preview(q, intArrayOf(5000, 5070))
+    }
 
     // ================================================================== wanted
 
@@ -647,7 +663,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
         return Block.Item(s?.optString("title", "?") ?: "?",
             subtitle = dot(episodeCode(e), str(e, "title").ifEmpty { F.tr("TBA") }, if (air > 0) F.tf("Aired {0}", F.date(air)) else ""),
             acts = listOf(
-                Act("Manual", PillStyle.OUTLINE) { if (!debounce()) showReleases(title) { api -> api.releasesForEpisode(epId) } },
+                Act("Manual", PillStyle.OUTLINE) { if (!debounce()) showReleases(title, preview(s, 0, e)) { api -> api.releasesForEpisode(epId) } },
                 Act("Automatic", key = "wep-$epId") { action("wep-$epId", "Episode search started.") { api -> api.searchEpisode(epId) } },
             ),
             onClick = if (sid > 0) ({ openItem(sid) }) else null)

@@ -10,6 +10,8 @@ The owner wants every app build published as a GitHub **release**, not left as a
   (https://github.com/MedRAM-RAM/Aurel/releases) and the APK size. Do this in every conversation.
 - Never describe the Actions artifact as the way to get the app. If the run fails, read its logs and fix it.
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
+- **Beta numbering:** pre-release builds after a stable `X.Y.0` are `X.Y.01`, `X.Y.02`, ... (patch with a leading zero;
+  `validateVersionName` allows it). Updates compare `versionCode`, which must still go up by one each build.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build, in `app/build.gradle` **and**
   in the `AUREL_VERSION_CODE` / `AUREL_VERSION_NAME` env of `.github/workflows/apk.yml` (CI builds with those).
   Check the newest `build-*` release first: another branch may already have used the next number. The app does not treat
@@ -109,6 +111,16 @@ The owner wants every app build published as a GitHub **release**, not left as a
   Settings > Indexers (`IndexersView`, `IndexersSettings`) holds the Prowlarr sites. Do not add a second place that
   writes quality profiles or quality definitions; the old `ArrQuality` and the Setup presets page were removed in
   5.0.15. New titles only: a change never reassigns titles already in the library.
+- Manual picks always download (`services/ManualGrab.kt`, 5.1.67): quality settings steer automatic downloads only.
+  Interactive search grabs the service's own result with POST /release (no profile check, no confirm). An early Prowlarr
+  result is pushed; if refused it is matched in the service's list when its search ends, else added straight to the
+  download client in the service's folder. Prowlarr has no download client of its own: its Send uses `ManualGrab.toClient`.
+  Never merge a feature branch without checking `git log origin/main..<branch>`: watch links (5.2.0) were lost that way.
+- First-run setup (5.1.68, `ui/setup/`): one welcome screen (what will be installed, login, permissions, Start) hands off
+  to `SetupTasks.runAuto` (Jellyfin, companions, sign-in, quality, linking, every recommended indexer with
+  `Selection.forceIndexers`). The overlay closes at once; a strip under the header (`SetupOverlay.buildStrip`) shows the
+  progress with Details / hide. New installs only (`applyStartDefaults`, never after a restore): auto start on, quality
+  `DownloadQuality.freshSelection` (smallest 1080p with `fallback720`, 720p on smaller screens, never 4K).
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
   `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,
@@ -138,6 +150,15 @@ The owner wants every app build published as a GitHub **release**, not left as a
   dashboard (`stats-worker`, section "رسالة جديدة": Arabic / English text, version range, last day, https link, preview,
   send, edit, pause, delete), served at https://aurel-stats.medram.win/announcements.json from the D1 table `messages`.
   The app also reads the site's static `public/announcements.json` (4.73.0 read only that one). Keep `AnnouncementsTest` green.
+- Watch links (`gateway/`, 5.1.01): `AurelGateway` listens on port 8097 (started with `JellyfinServerService`). A link
+  `http://<phone>:8097/k/<key>` pasted as the server address of a Jellyfin app shows Aurel's own page
+  (`assets/aurel-web/`, plain JS; the bundle must stay named `main.*.bundle.js`, the Jellyfin Android app waits for it and
+  then adds its NativeShell). Every other path is proxied to Jellyfin with `/k/<key>` removed and the link user's token
+  added as a header (`GatewayHttp.upstreamRequest`); the page and its URLs only carry the placeholder token `aurel-link`.
+  Tokens come from a known password or a Quick Connect code the admin key approves (`GatewayLinks.signIn`); logout and
+  server administration are refused (`GatewayHttp.guard`). `/aurel/api/` serves info, Cinemeta lists + requests
+  (`DiscoverRepository`) and the Radarr / Sonarr queue. Links are made per user in Settings > Watch links
+  (`settings/WatchLinksSettings.kt`). Keep `GatewayHttpTest` and `AurelGatewayTest` green.
 
 ## Android skills (permanent)
 - On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It fixes the stack

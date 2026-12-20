@@ -364,6 +364,8 @@ abstract class PageScreen<A : Any>(
     inner class Sheet(val title: String?, val subtitle: String? = null) {
         var blocks by mutableStateOf<List<Block>>(emptyList())
         var buttons by mutableStateOf<List<Act>>(emptyList())
+        /** Blocks above the list that stay in place while it scrolls (filters). */
+        var header by mutableStateOf<List<Block>>(emptyList())
         private var dismissed: (() -> Unit)? = null
 
         val isShowing: Boolean get() = sheets.contains(this)

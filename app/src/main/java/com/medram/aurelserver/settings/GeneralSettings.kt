@@ -96,7 +96,7 @@ class GeneralSettings(private val kit: SettingsKit, private val host: Host) {
                 JxDivider(Modifier.padding(vertical = 10.dp))
                 SwitchLine(
                     tr("Auto-Start Companion Services"),
-                    tr("Automatically launch companion services (Radarr, Sonarr, etc.) when Aurel Server starts. Disabled by default to prevent port conflicts."),
+                    tr("Automatically launch companion services (Radarr, Sonarr, etc.) when Aurel Server starts."),
                     companion,
                 ) { checked ->
                     companion = checked

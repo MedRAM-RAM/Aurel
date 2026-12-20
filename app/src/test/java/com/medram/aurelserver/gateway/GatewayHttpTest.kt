@@ -1,0 +1,111 @@
+package com.medram.aurelserver.gateway
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+
+class GatewayHttpTest {
+    private val key = "abcdef0123456789abcd"
+
+    @Test
+    fun routesByLink() {
+        assertEquals(GatewayHttp.Route.Bare, GatewayHttp.route("/"))
+        assertEquals(GatewayHttp.Route.Bare, GatewayHttp.route("/System/Info/Public"))
+        assertEquals(GatewayHttp.Route.Bare, GatewayHttp.route("/k/short/"))
+        assertEquals(GatewayHttp.Route.AddSlash(key), GatewayHttp.route("/k/$key"))
+        assertEquals(GatewayHttp.Route.Asset(key, "index.html"), GatewayHttp.route("/k/$key/"))
+        assertEquals(GatewayHttp.Route.Asset(key, "index.html"), GatewayHttp.route("/k/$key/web/"))
+        assertEquals(GatewayHttp.Route.Asset(key, "index.html"), GatewayHttp.route("/k/$key/web/index.html"))
+        // the Jellyfin app asks for the bundle again with "?deferred=true"
+        assertEquals(GatewayHttp.Route.Asset(key, "main.aurel.bundle.js"), GatewayHttp.route("/k/$key/main.aurel.bundle.js?deferred=true&ts=1"))
+        assertEquals(GatewayHttp.Route.Asset(key, "hls.min.js"), GatewayHttp.route("/k/$key/hls.min.js"))
+        assertEquals(GatewayHttp.Route.Api(key, "discover", "type=movie"), GatewayHttp.route("/k/$key/aurel/api/discover?type=movie"))
+        assertEquals(GatewayHttp.Route.Proxy(key, "/Items?userId=1"), GatewayHttp.route("/k/$key/Items?userId=1"))
+        assertEquals(GatewayHttp.Route.Proxy(key, "/System/Info/Public"), GatewayHttp.route("/k/$key/System/Info/Public"))
+        // no path tricks into other assets
+        assertEquals(GatewayHttp.Route.Proxy(key, "/../secret"), GatewayHttp.route("/k/$key/../secret"))
+    }
+
+    @Test
+    fun dropsTokensFromQuery() {
+        assertEquals("/Videos/1/stream?static=true", GatewayHttp.stripTokenParams("/Videos/1/stream?static=true&api_key=SECRET"))
+        assertEquals("/Videos/1/master.m3u8?a=1&b=2", GatewayHttp.stripTokenParams("/Videos/1/master.m3u8?ApiKey=x&a=1&b=2"))
+        assertEquals("/socket", GatewayHttp.stripTokenParams("/socket?api_key=x"))
+        assertEquals("/Items", GatewayHttp.stripTokenParams("/Items"))
+    }
+
+    @Test
+    fun signsAsTheLinkUser() {
+        val client = HttpHead.parse(
+            "GET /Items?api_key=placeholder HTTP/1.1\r\nHost: 192.168.1.5:8097\r\n" +
+                "Authorization: MediaBrowser Client=\"Jellyfin Android\", Token=\"aurel-link\"\r\n" +
+                "X-Emby-Token: aurel-link\r\nConnection: keep-alive\r\nAccept: application/json",
+        )!!
+        val auth = GatewayHttp.authHeader("aurel-web-1", "Aurel Web (Ali)", "5.1.1", "REAL")
+        val up = GatewayHttp.upstreamRequest(client, "/Items?api_key=placeholder", auth, "127.0.0.1:8096")
+        assertEquals("GET /Items HTTP/1.1", up.startLine)
+        assertEquals("127.0.0.1:8096", up.header("Host"))
+        assertEquals(auth, up.header("Authorization"))
+        assertTrue(auth.endsWith("Token=\"REAL\""))
+        assertNull(up.header("X-Emby-Token"))
+        assertEquals("close", up.header("Connection"))
+        assertEquals("application/json", up.header("Accept"))
+    }
+
+    @Test
+    fun keepsWebSocketUpgrade() {
+        val client = HttpHead.parse("GET /socket?deviceId=x HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: abc")!!
+        val up = GatewayHttp.upstreamRequest(client, "/socket?deviceId=x", "MediaBrowser Token=\"t\"", "127.0.0.1:8096")
+        assertEquals("Upgrade", up.header("Connection"))
+        assertEquals("websocket", up.header("Upgrade"))
+        assertEquals("abc", up.header("Sec-WebSocket-Key"))
+    }
+
+    @Test
+    fun redirectsStayUnderTheLink() {
+        val res = HttpHead.parse("HTTP/1.1 302 Found\r\nLocation: /web/index.html\r\nKeep-Alive: timeout=5")!!
+        val out = GatewayHttp.downstreamResponse(res, key)
+        assertEquals("/k/$key/web/index.html", out.header("Location"))
+        assertEquals("close", out.header("Connection"))
+        assertNull(out.header("Keep-Alive"))
+        val ws = GatewayHttp.downstreamResponse(HttpHead.parse("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade")!!, key)
+        assertEquals("Upgrade", ws.header("Connection"))
+    }
+
+    @Test
+    fun guardsAdministration() {
+        assertEquals(GatewayHttp.Guard.FAKE_OK, GatewayHttp.guard("POST", "/Sessions/Logout"))
+        assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("POST", "/System/Restart"))
+        assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("POST", "/Users/abc/Password"))
+        assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("POST", "/Users/AuthenticateByName"))
+        assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("DELETE", "/Items/abc"))
+        assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("POST", "/Auth/Keys?app=x"))
+        assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("POST", "/System/Configuration"))
+        assertEquals(GatewayHttp.Guard.PASS, GatewayHttp.guard("GET", "/System/Configuration"))
+        assertEquals(GatewayHttp.Guard.PASS, GatewayHttp.guard("POST", "/Sessions/Playing/Progress"))
+        assertEquals(GatewayHttp.Guard.PASS, GatewayHttp.guard("POST", "/UserPlayedItems/abc?userId=1"))
+        assertEquals(GatewayHttp.Guard.PASS, GatewayHttp.guard("POST", "/Items/abc/PlaybackInfo"))
+        assertEquals(GatewayHttp.Guard.PASS, GatewayHttp.guard("GET", "/Users/Me"))
+    }
+
+    @Test
+    fun readsHeadAndKeepsBodyStart() {
+        val raw = "POST /x HTTP/1.1\r\nContent-Length: 4\r\n\r\nbody".toByteArray()
+        val (head, rest) = HttpHead.read(ByteArrayInputStream(raw))!!
+        assertEquals("POST", head.method)
+        assertEquals("/x", head.target)
+        assertEquals("body", String(rest))
+        assertNull(HttpHead.read(ByteArrayInputStream("GET / HTTP/1.1\r\n".toByteArray())))
+        assertFalse(head.isUpgrade)
+    }
+
+    @Test
+    fun cleansHeaderValues() {
+        val a = GatewayHttp.authHeader("id\"\r\nX: y", "name", "1", null)
+        assertFalse(a.contains("\r") || a.contains("\n"))
+        assertFalse(a.contains("Token="))
+    }
+}
