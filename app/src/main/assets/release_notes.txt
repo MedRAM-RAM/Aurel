@@ -1,3 +1,4 @@
-What's new in 5.1.61
+What's new in 5.1.62
 
-• Home: the start / stop / restart buttons are no longer hidden behind the Floating and Island bottom bars; they sit just above the bar.
+• qBittorrent starts again. It loaded the wrong C++ library and closed right away, so it showed "Not running" and first-time setup waited about 4 minutes on it.
+• First-time setup no longer keeps waiting for a service that has already failed to start.

@@ -914,7 +914,11 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     val prefixLib = File(prefix, "lib").absolutePath
                     val jfLib = File(prefix, "opt/jellyfin/lib").absolutePath
                     val jfBin = File(prefix, "opt/jellyfin/bin").absolutePath
-                    env["LD_LIBRARY_PATH"] = "$jfLib:$prefixLib:$nativeLibDir:${ms.manifest.installDir}"
+                    env["LD_LIBRARY_PATH"] = if (id == "transmission" && QBit.enabled(appContext)) {
+                        // LD_LIBRARY_PATH beats the binary's RUNPATH: with $PREFIX/lib first it loaded Termux's
+                        // libc++_shared.so (another NDK build) instead of its own and exited at once.
+                        QBit.runtimeLib().parentFile!!.absolutePath
+                    } else "$jfLib:$prefixLib:$nativeLibDir:${ms.manifest.installDir}"
 
                     val existingPath = env.getOrDefault("PATH", "")
                     env["PATH"] = File(prefix, "lib/dotnet").absolutePath + ":" + jfBin + ":" + File(prefix, "bin").absolutePath +
