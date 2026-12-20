@@ -260,7 +260,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             }
         }
 
-        // First run: the setup screen leads through permissions, runtime, services, account and sync.
+        // First run: the welcome screen, then the automatic setup behind the app (ui/setup).
         // Otherwise auto-start the server on app launch if enabled in preferences.
         if (!SetupState.isDone(this)) {
             Log.i(TAG, "First-run setup not finished: showing the setup")
@@ -606,6 +606,9 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         headerStatusBanner = banner
         root.addView(banner)
         serverStatus().bindHeader(progress, banner)
+
+        // First-run setup progress (runs behind the app after the welcome screen); empty the rest of the time
+        root.addView(setupOverlay().buildStrip(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // Content area
         val content = FrameLayout(this)

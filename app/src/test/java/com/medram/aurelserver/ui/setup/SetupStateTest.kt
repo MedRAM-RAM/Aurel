@@ -38,13 +38,13 @@ class SetupStateTest {
         assertFalse(c.getSharedPreferences("fishbowl", Context.MODE_PRIVATE).getBoolean("services_choice_pending", true))
     }
 
-    @Test fun restoreDuringTheSetupContinuesWithTheAccount() {
+    @Test fun restoreDuringTheSetupComesBackToTheWelcome() {
         SetupState.markStarted(c)
         SetupState.setStep(c, SetupStep.BACKUP)
         SetupState.onRestored(c)
         assertFalse(SetupState.isDone(c))
         assertTrue(SetupState.wasRestored(c))
-        assertEquals(SetupStep.ACCOUNT, SetupState.step(c))
+        assertEquals(SetupStep.PERMISSIONS, SetupState.step(c))
     }
 
     @Test fun restoreOnASetUpPhoneKeepsItSetUp() {

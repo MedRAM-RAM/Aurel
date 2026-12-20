@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.67](https://github.com/MedRAM-RAM/Aurel/releases)** · Releases picked by hand in manual search always download (quality settings only steer automatic downloads), and watch links for Aurel Player are back.
+**Latest release: [5.1.68](https://github.com/MedRAM-RAM/Aurel/releases)** · A new one-screen first setup installs, signs in and links everything by itself, with all recommended search sites on and the smallest 1080p (or 720p) downloads by default.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

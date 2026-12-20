@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/apk.yml": {
-    "mtime": 1797778771.818069,
-    "seen": 1797778832.2200942,
-    "ast_hash": "b426bcb6763120c5d4985ac693d928ac",
+    "mtime": 1797781758.4106088,
+    "seen": 1797781776.886143,
+    "ast_hash": "635be60aa69b9fc4752f51c3226d357b",
     "semantic_hash": ""
   },
   ".github/workflows/build.yml": {
@@ -426,75 +426,75 @@
     "semantic_hash": ""
   },
   "app/build.gradle": {
-    "mtime": 1797778771.815746,
-    "seen": 1797778832.220346,
-    "ast_hash": "a5201b12db2b05f76677ab28518c8546",
+    "mtime": 1797781758.4085867,
+    "seen": 1797781776.8863647,
+    "ast_hash": "32c869cc8628840c45ca84b052b184e1",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_ar.json": {
-    "mtime": 1797778679.294974,
-    "seen": 1797778832.2203834,
-    "ast_hash": "6319f77a7be10b811c880ce5e313e011",
+    "mtime": 1797781666.269983,
+    "seen": 1797781776.8864818,
+    "ast_hash": "1c219abc8807203522a89671951fcfb9",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_bn.json": {
-    "mtime": 1797778679.302974,
-    "seen": 1797778832.2203853,
-    "ast_hash": "f0a6bf3de630e445e6402f8e33cd21b3",
+    "mtime": 1797781666.279026,
+    "seen": 1797781776.8864832,
+    "ast_hash": "20520149b44dd03d346e4f79d94cb126",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_de.json": {
-    "mtime": 1797778679.306974,
-    "seen": 1797778832.220386,
-    "ast_hash": "807b4e39f2191f50887207e0399a5f43",
+    "mtime": 1797781666.4580517,
+    "seen": 1797781776.8864844,
+    "ast_hash": "10eb0b8c0ba060bf7be3451dc42dc90d",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_es.json": {
-    "mtime": 1797778679.3109741,
-    "seen": 1797778832.220387,
-    "ast_hash": "bb069e90dbec8e03392c20137689c140",
+    "mtime": 1797781666.45997,
+    "seen": 1797781776.8864863,
+    "ast_hash": "c4bc84f2f5ff097b961fe66d0a2f0a58",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_fr.json": {
-    "mtime": 1797778679.318502,
-    "seen": 1797778832.220388,
-    "ast_hash": "7902cde57809e8de730f3e7282542e3d",
+    "mtime": 1797781666.4705808,
+    "seen": 1797781776.8864877,
+    "ast_hash": "264448551ee4d2dcda7076c5d66cd0d2",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_hi.json": {
-    "mtime": 1797778679.3233836,
-    "seen": 1797778832.220389,
-    "ast_hash": "c344b203e9aa6ab4766fc73fb356eec6",
+    "mtime": 1797781666.47197,
+    "seen": 1797781776.8864896,
+    "ast_hash": "ffc64b0616f9dfcfcb46ef06a5da6950",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_id.json": {
-    "mtime": 1797778679.327599,
-    "seen": 1797778832.2203898,
-    "ast_hash": "07e15ca3b950b42f379da744a8c13349",
+    "mtime": 1797781666.51997,
+    "seen": 1797781776.8864915,
+    "ast_hash": "c7aca9a57f920e4422a7fe486302ba32",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_ja.json": {
-    "mtime": 1797778679.3316617,
-    "seen": 1797778832.2203908,
-    "ast_hash": "d4193d0b1a06807628913a8c56ba875c",
+    "mtime": 1797781666.5293758,
+    "seen": 1797781776.8864934,
+    "ast_hash": "c8e1c7af8350188c617ed21caf194143",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_pt.json": {
-    "mtime": 1797778679.33595,
-    "seen": 1797778832.220392,
-    "ast_hash": "d916172c281b312f16bddd4d84d035a1",
+    "mtime": 1797781666.5347452,
+    "seen": 1797781776.886495,
+    "ast_hash": "de54f33caee5502a7935e607ec2c1301",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_ru.json": {
-    "mtime": 1797778679.338974,
-    "seen": 1797778832.2203932,
-    "ast_hash": "808cb7b36d3ce2d6a5361883ebf073f7",
+    "mtime": 1797781666.53597,
+    "seen": 1797781776.886497,
+    "ast_hash": "edf3a3a65f3f14423a1a0516e4fbf764",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_zh.json": {
-    "mtime": 1797778679.342974,
-    "seen": 1797778832.2203941,
-    "ast_hash": "be87a13ba7feb043db2f3effae7d1221",
+    "mtime": 1797781666.766699,
+    "seen": 1797781776.8864985,
+    "ast_hash": "b189316cd070720d7b2294d268108161",
     "semantic_hash": ""
   },
   "app/src/main/assets/stack_presets.json": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/AurelActivity.kt": {
-    "mtime": 1797777972.2829487,
-    "seen": 1797778832.2205153,
-    "ast_hash": "941fa51346b31577196cdb1ae0ea42c7",
+    "mtime": 1797781345.4832013,
+    "seen": 1797781776.8866374,
+    "ast_hash": "f23e0b6b30fa5f1453088aebf1264575",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/AurelApplication.kt": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/DownloadQualityView.kt": {
-    "mtime": 1797712204.9690676,
-    "seen": 1797764801.7508068,
-    "ast_hash": "7e092bcc3a8612b65933a337a60364ba",
+    "mtime": 1797781027.0364826,
+    "seen": 1797781776.88675,
+    "ast_hash": "b9b3c6ffe106b8354bda436c4e580d46",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/I18n.kt": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/DownloadQuality.kt": {
-    "mtime": 1797712204.9782684,
-    "seen": 1797764801.7509701,
-    "ast_hash": "586d97c2a33385b648de4c32cf2a699d",
+    "mtime": 1797781027.0361974,
+    "seen": 1797781776.8886118,
+    "ast_hash": "15afc677f60965ba21b16eda6057053b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/ExitDiagnostics.kt": {
@@ -1176,9 +1176,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/StackPresets.kt": {
-    "mtime": 1797712204.9809506,
-    "seen": 1797764801.7510376,
-    "ast_hash": "3435b3debf9601860ebba96ce8a18592",
+    "mtime": 1797781160.919493,
+    "seen": 1797781776.8898554,
+    "ast_hash": "d20a873f57d1ca585f8110c74ba6d01b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/StackWiring.kt": {
@@ -1296,9 +1296,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/settings/GeneralSettings.kt": {
-    "mtime": 1797712204.9854522,
-    "seen": 1797764801.7510793,
-    "ast_hash": "93bc7c92237808a72fa50fd53bd7a077",
+    "mtime": 1797781561.116434,
+    "seen": 1797781776.8903656,
+    "ast_hash": "49e8e2b413018ce8c642afcce7ee717b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/settings/IndexersSettings.kt": {
@@ -1578,21 +1578,21 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/setup/SetupOverlay.kt": {
-    "mtime": 1797777972.2829487,
-    "seen": 1797778832.224552,
-    "ast_hash": "f45e0f85cda8b5fb34683ebf9f101660",
+    "mtime": 1797781568.423007,
+    "seen": 1797781776.8916802,
+    "ast_hash": "145c1025782c129dd9774d1bfb569e41",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/setup/SetupState.kt": {
-    "mtime": 1797712204.9913282,
-    "seen": 1797764801.7511806,
-    "ast_hash": "6b5a686c85a75b192586b85269454ef5",
+    "mtime": 1797781172.159784,
+    "seen": 1797781776.8916824,
+    "ast_hash": "41fc269c7d3c4989ab67ba988c024767",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/setup/SetupTasks.kt": {
-    "mtime": 1797777972.2829487,
-    "seen": 1797778832.2245796,
-    "ast_hash": "f6ace97e329e408e2ab94b510bbb5d3d",
+    "mtime": 1797781150.6708844,
+    "seen": 1797781776.8916838,
+    "ast_hash": "678527e13091aa116b2e865bd5cd146b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/shell/BottomNav.kt": {
@@ -1968,15 +1968,15 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/shots/SetupShots.kt": {
-    "mtime": 1797712204.9989922,
-    "seen": 1797764801.7513442,
-    "ast_hash": "5b40f1ab10bc56e7607e82fe15f9c76f",
+    "mtime": 1797781418.5408747,
+    "seen": 1797781776.8936148,
+    "ast_hash": "0c71f1d20abc80c1c44f5f00b0bd94ea",
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/shots/SetupTapTest.kt": {
-    "mtime": 1797712204.9989922,
-    "seen": 1797764801.7513459,
-    "ast_hash": "79565fc482bafbd42025ec0b4adea0ae",
+    "mtime": 1797781700.9818747,
+    "seen": 1797781776.8936164,
+    "ast_hash": "63986afc1cb168d2c3a78b7ca3e350e1",
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/shots/ShotRule.kt": {
@@ -2040,9 +2040,9 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/ui/setup/SetupStateTest.kt": {
-    "mtime": 1797712204.9998772,
-    "seen": 1797764801.7513697,
-    "ast_hash": "937c5aa8febb0a41e5b7fd08f699e587",
+    "mtime": 1797781172.1600873,
+    "seen": 1797781776.8938982,
+    "ast_hash": "da9c033c50613f3527228e9fe885b223",
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/ui/shell/RadialMenuTest.kt": {
@@ -3870,9 +3870,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797778776.9390986,
-    "seen": 1797778832.233914,
-    "ast_hash": "42cf6ab1d890ca0466fd1c7e58b7760b",
+    "mtime": 1797781763.7654817,
+    "seen": 1797781776.900926,
+    "ast_hash": "27e77c1934db512d7e06cfd7b007b65e",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -3882,9 +3882,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797778771.836722,
-    "seen": 1797778832.2339313,
-    "ast_hash": "24ee27ecb62299bc3e14625a23aebeea",
+    "mtime": 1797781763.765216,
+    "seen": 1797781776.9009428,
+    "ast_hash": "66e6a53d7878148dea1d919893faa7ff",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -3900,9 +3900,9 @@
     "semantic_hash": ""
   },
   "app/src/main/assets/release_notes.txt": {
-    "mtime": 1797778771.8189774,
-    "seen": 1797778832.2339764,
-    "ast_hash": "9af57a0b76f26773d07dd386a0d5f0fc",
+    "mtime": 1797781758.4125638,
+    "seen": 1797781776.9010139,
+    "ast_hash": "60737c023a62319d12663147658e7003",
     "semantic_hash": ""
   },
   "docs/CLAUDE_SKILLS.md": {
