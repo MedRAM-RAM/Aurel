@@ -14,6 +14,8 @@ import com.medram.aurelserver.ui.page.Poster
 import com.medram.aurelserver.ui.page.Tag
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 /**
@@ -35,6 +37,35 @@ abstract class ArrPage<A : Any>(
     protected companion object {
         const val PAGE_SIZE = 40
         const val LIST_CHUNK = 90
+
+        const val OTHER = "Other"
+        /** Quality chips, best first; [resolution] puts every release in one of them. */
+        val QUALITIES = listOf("2160p", "1080p", "720p", "SD", OTHER)
+
+        fun resolution(r: JSONObject): String {
+            val t = (qualityName(r) + " " + str(r, "title")).lowercase(Locale.ROOT)
+            return when {
+                "2160p" in t || Regex("\\b(4k|uhd)\\b").containsMatchIn(t) -> "2160p"
+                "1080p" in t || "1080i" in t -> "1080p"
+                "720p" in t -> "720p"
+                Regex("\\b(480p|576p|360p|sdtv|dvdrip|dvd|xvid|hdtv)\\b").containsMatchIn(t) -> "SD"
+                else -> OTHER
+            }
+        }
+
+        /** The page of a release on its site, when it has one. */
+        fun pageUrl(r: JSONObject): String? =
+            listOf(str(r, "infoUrl"), str(r, "commentUrl"), str(r, "guid")).firstOrNull { it.startsWith("http") && !it.contains("127.0.0.1") }
+
+        fun languageName(code: String): String =
+            Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag(com.medram.aurelserver.I18n.currentLanguage()))
+                .replaceFirstChar { it.titlecase() }.ifEmpty { code }
+
+        /** Release pages read for languages: a few at a time, apart from the screen pools. */
+        val PAGES: java.util.concurrent.ThreadPoolExecutor = java.util.concurrent.ThreadPoolExecutor(3, 3, 20,
+            java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { r ->
+            Thread(r, "release-page").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }
 
         /** Per-site preview searches of the interactive search: several at once, apart from the screen pools. */
         val PREVIEW: java.util.concurrent.ThreadPoolExecutor = java.util.concurrent.ThreadPoolExecutor(8, 8, 20,
@@ -302,9 +333,11 @@ abstract class ArrPage<A : Any>(
     protected class Preview(val query: String, val categories: IntArray)
 
     /**
-     * Opens a sheet, runs [search] (slow) and lists the releases, accepted first, with Grab buttons. With [preview],
-     * every Prowlarr site is also asked on its own and its results show as soon as they arrive (Grab pushes them to
-     * the service); the service's full list replaces them when it is done.
+     * Opens a sheet, runs [search] (slow) and lists the releases, accepted first, with Grab and Details buttons. With
+     * [preview], every Prowlarr site is also asked on its own and its results show as soon as they arrive (Grab pushes
+     * them to the service); the service's full list replaces them when it is done. Chips on top (they stay while the
+     * list scrolls) filter by quality and by language; each release shows its dubs and subtitles, read from its title
+     * and from its page on the site.
      */
     protected fun showReleases(subtitle: String, preview: Preview? = null, search: (A) -> JSONArray) {
         val s = Sheet("Interactive search", subtitle)
@@ -312,26 +345,65 @@ abstract class ArrPage<A : Any>(
         s.buttons = listOf(Act("Close", PillStyle.OUTLINE) { s.dismiss() })
         s.show()
         val early = ArrayList<JSONObject>()
+        var full: List<JSONObject>? = null
         var waiting = 0
-        var done = false
-        fun renderEarly(error: String? = null) {
-            if (!s.isShowing || (done && error == null) || early.isEmpty()) return
-            val head = if (error != null) Block.Body(error, AppTheme.danger())
-                else Block.Label(F.tf("{0} results so far · searching {1} more sites", early.size, waiting))
-            s.blocks = listOf(head) + early.sortedByDescending { it.optInt("seeders") }.take(80).mapIndexed { i, r -> earlyItem(r, i) }
+        var error: String? = null
+        var quality: String? = null
+        var lang: String? = null
+        val pages = HashMap<String, com.medram.aurelserver.services.ReleaseLanguages>()
+        val asked = HashSet<String>()
+
+        fun langs(r: JSONObject) = com.medram.aurelserver.services.ReleaseLanguages.fromTitle(str(r, "title")) +
+            (pages[pageUrl(r)] ?: com.medram.aurelserver.services.ReleaseLanguages())
+
+        lateinit var render: () -> Unit
+        render = render@{
+            if (!s.isShowing) return@render
+            val list = full ?: early.sortedByDescending { it.optInt("seeders") }
+            if (list.isEmpty()) {
+                if (error != null) s.blocks = listOf(Block.Body(error!!, AppTheme.danger()))
+                return@render
+            }
+            val qualities = QUALITIES.filter { q -> list.any { resolution(it) == q } }
+            val allLangs = list.flatMap { langs(it).all }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+            val q = quality?.takeIf { it in qualities }
+            val lg = lang?.takeIf { it in allLangs }
+            quality = q
+            lang = lg
+            val shown = list.filter { r -> (q == null || resolution(r) == q) && (lg == null || lg in langs(r).all) }
+            val qLabels = listOf(F.tf("All ({0})", list.size)) + qualities.map { q -> F.tr(q) + " (" + list.count { resolution(it) == q } + ")" }
+            val lLabels = listOf(F.tr("All languages")) + allLangs.map { languageName(it) }
+            s.header = listOf(Block.Custom {
+                ChipRow(qLabels, if (q == null) 0 else qualities.indexOf(q) + 1) { quality = if (it == 0) null else qualities[it - 1]; render() }
+                if (allLangs.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(4.dp))
+                    ChipRow(lLabels, if (lg == null) 0 else allLangs.indexOf(lg) + 1) { lang = if (it == 0) null else allLangs[it - 1]; render() }
+                }
+            })
+            val head = when {
+                error != null -> Block.Body(error!!, AppTheme.danger())
+                full == null -> Block.Label(F.tf("{0} results so far · searching {1} more sites", early.size, waiting))
+                else -> Block.Label(F.tf("{0} releases · {1} accepted", list.size, list.count { !isRejected(it) }))
+            }
+            val fromService = full != null
+            s.blocks = listOf(head) + shown.take(80).mapIndexed { i, r ->
+                releaseItem(r, i, langs(r), fromService) { showReleaseDetails(r, fromService, pages, render) }
+            }
+            // Read the pages of the first releases shown, a few at a time, for the languages their titles do not give.
+            shown.take(15).mapNotNull { pageUrl(it) }.filter { asked.add(it) }.forEach { url ->
+                readPage(url, false) { found -> if (found != null) { pages[url] = found; render() } }
+            }
         }
+
         if (preview != null) previewSearch(preview, { n -> waiting = n }) { found ->
             waiting--
             early.addAll(found)
-            renderEarly()
+            if (full == null) render()
         }
         async(search, { t ->
-            done = true
-            if (!s.isShowing) return@async
-            if (early.isNotEmpty()) renderEarly(errorText(t)) else s.blocks = listOf(Block.Body(errorText(t), AppTheme.danger()))
+            error = errorText(t)
+            render()
         }, slow = true) { arr ->
-            done = true
-            if (!s.isShowing) return@async
             val rel = objects(arr).sortedWith(Comparator { a, b ->
                 val ra = isRejected(a)
                 val rb = isRejected(b)
@@ -342,13 +414,16 @@ abstract class ArrPage<A : Any>(
                 b.optInt("seeders").compareTo(a.optInt("seeders"))
             })
             if (rel.isEmpty()) {
-                if (early.isNotEmpty()) renderEarly(F.tf("{0} accepted none of these releases.", serviceName))
-                else s.blocks = listOf(Block.Empty("No releases found", "Check that Prowlarr has working indexers.", com.termux.R.drawable.ic_search))
+                if (early.isNotEmpty()) {
+                    error = F.tf("{0} accepted none of these releases.", serviceName)
+                    render()
+                } else if (s.isShowing) {
+                    s.blocks = listOf(Block.Empty("No releases found", "Check that Prowlarr has working indexers.", com.termux.R.drawable.ic_search))
+                }
                 return@async
             }
-            val accepted = rel.count { !isRejected(it) }
-            s.blocks = listOf(Block.Label(F.tf("{0} releases · {1} accepted", rel.size, accepted))) +
-                rel.take(80).mapIndexed { i, r -> releaseItem(r, i) }
+            full = rel
+            render()
         }
     }
 
@@ -368,44 +443,115 @@ abstract class ArrPage<A : Any>(
         } catch (_: java.util.concurrent.RejectedExecutionException) {}
     }
 
-    private fun earlyItem(r: JSONObject, i: Int): Block.Item {
-        val key = "push-$serviceId-$i-${r.optString("guid").hashCode()}"
+    /** Reads a release's page off the UI thread; [done] gets the languages found there, or null. */
+    private fun readPage(url: String, solver: Boolean, done: (com.medram.aurelserver.services.ReleaseLanguages?) -> Unit) {
+        try {
+            PAGES.execute {
+                val text = com.medram.aurelserver.services.ReleasePage.text(url, solver)
+                val found = text?.let { com.medram.aurelserver.services.ReleaseLanguages.fromPage(it) }
+                main.post { if (!dead()) done(found) }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {}
+    }
+
+    private fun languageLine(l: com.medram.aurelserver.services.ReleaseLanguages): String? {
+        val parts = ArrayList<String>()
+        if (l.audio.isNotEmpty()) parts.add(F.tf("Audio: {0}", l.audio.joinToString(", ") { languageName(it) }))
+        else if (l.multiAudio) parts.add(F.tr("Several audio tracks"))
+        if (l.subs.isNotEmpty()) parts.add(F.tf("Subtitles: {0}", l.subs.joinToString(", ") { languageName(it) }))
+        else if (l.multiSubs) parts.add(F.tr("Several subtitles"))
+        if (l.hardSubs) parts.add(F.tr("Burned-in subtitles"))
+        return parts.joinToString(" · ").ifEmpty { null }
+    }
+
+    private fun releaseItem(r: JSONObject, i: Int, l: com.medram.aurelserver.services.ReleaseLanguages, fromService: Boolean,
+                            details: () -> Unit): Block.Item {
+        val torrent = str(r, "protocol").equals("torrent", true) || !fromService
+        val rejected = fromService && isRejected(r)
+        val reasons = if (fromService) rejections(r).take(2).map { "• $it" } else emptyList()
+        val key = (if (fromService) "grab" else "push") + "-$serviceId-$i-${r.optString("guid").hashCode()}"
+        val go = {
+            action(key, "Sent to the download client", slow = true) { api -> if (fromService) grab(api, r) else push(api, r) }
+        }
         return Block.Item(
             r.optString("title", "?"), titleLines = 3,
-            subtitle = dot(num(F.size(r.optLong("size"))), str(r, "indexer"), F.ageMinutes(r.optDouble("ageMinutes", r.optInt("age") * 1440.0))),
-            meta = F.tf("{0} seeders · {1} peers", r.optInt("seeders"), r.optInt("leechers")),
-            acts = listOf(Act("Grab", PillStyle.PRIMARY, key = key) {
-                action(key, "Sent to the download client", slow = true) { api -> push(api, r) }
-            }),
+            subtitle = dot(qualityName(r).ifEmpty { resolution(r).takeIf { it != OTHER } ?: "" }, num(F.size(r.optLong("size"))), str(r, "indexer"),
+                F.ageMinutes(r.optDouble("ageMinutes", r.optInt("age") * 1440.0))),
+            meta = if (torrent) F.tf("{0} seeders · {1} peers", r.optInt("seeders"), r.optInt("leechers")) else null,
+            note = (listOfNotNull(languageLine(l)) + reasons).joinToString("\n").ifEmpty { null },
+            acts = listOf(
+                Act(if (rejected) "Grab anyway" else "Grab", if (rejected) PillStyle.OUTLINE else PillStyle.PRIMARY, key = key) {
+                    if (rejected) {
+                        confirm("Grab a rejected release?",
+                            F.tf("{0} rejected this release for the reasons shown. Download it anyway?", serviceName), "Grab anyway") { go() }
+                    } else go()
+                },
+                Act("Details", PillStyle.OUTLINE) { details() },
+            ),
+            key = key,
         )
     }
 
-    private fun releaseItem(r: JSONObject, i: Int): Block.Item {
-        val torrent = str(r, "protocol").equals("torrent", true)
-        val rejected = isRejected(r)
-        val rej = r.optJSONArray("rejections")
-        val reasons = (0 until minOf(2, rej?.length() ?: 0)).mapNotNull { k ->
-            val o = rej!!.opt(k)
-            val reason = if (o is JSONObject) o.optString("reason", "") else o.toString()
-            reason.takeIf { it.isNotEmpty() && it != "null" }?.let { "• $it" }
+    /** Everything known about one release; its page is read (through the Cloudflare solver when needed) for languages. */
+    private fun showReleaseDetails(r: JSONObject, fromService: Boolean, pages: HashMap<String, com.medram.aurelserver.services.ReleaseLanguages>,
+                                   changed: () -> Unit) {
+        val d = Sheet("Release details", str(r, "indexer"))
+        val url = pageUrl(r)
+        fun fill(l: com.medram.aurelserver.services.ReleaseLanguages, reading: Boolean) {
+            val rows = arrayListOf<Block>(Block.Body(r.optString("title", "?")))
+            val kv = arrayListOf<Block>()
+            qualityName(r).ifEmpty { resolution(r).takeIf { it != OTHER } ?: "" }.takeIf { it.isNotEmpty() }?.let { kv.add(Block.KV("Quality", it)) }
+            kv.add(Block.KV("Size", num(F.size(r.optLong("size")))))
+            kv.add(Block.KV("Seeders", F.tf("{0} seeders · {1} peers", r.optInt("seeders"), r.optInt("leechers"))))
+            F.ageMinutes(r.optDouble("ageMinutes", r.optInt("age") * 1440.0)).takeIf { it.isNotEmpty() }?.let { kv.add(Block.KV("Age", it)) }
+            kv.add(Block.KV("Audio", when {
+                l.audio.isNotEmpty() -> l.audio.joinToString(", ") { languageName(it) }
+                l.multiAudio -> F.tr("Several audio tracks")
+                else -> F.tr("Not stated")
+            }))
+            kv.add(Block.KV("Subtitles", when {
+                l.subs.isNotEmpty() -> l.subs.joinToString(", ") { languageName(it) } + if (l.hardSubs) " · " + F.tr("Burned-in subtitles") else ""
+                l.multiSubs -> F.tr("Several subtitles")
+                l.hardSubs -> F.tr("Burned-in subtitles")
+                else -> F.tr("Not stated")
+            }))
+            rows.add(Block.Panel(null, kv))
+            if (fromService) rejections(r).takeIf { it.isNotEmpty() }?.let { rows.add(Block.Panel("Rejected because", it.map { x -> Block.Body(x, small = true) })) }
+            if (reading) rows.add(Block.Loading("Reading the release's page…"))
+            else if (url == null) rows.add(Block.Body("This site gives no page for the release; the title is all there is.", small = true, translate = true))
+            d.blocks = rows
         }
-        val key = "grab-$serviceId-$i-${r.optString("guid").hashCode()}"
-        val go = {
-            action(key, "Sent to the download client", slow = true) { api -> grab(api, r) }
-        }
-        return Block.Item(
-            r.optString("title", "?"), titleLines = 3,
-            subtitle = dot(qualityName(r), num(F.size(r.optLong("size"))), str(r, "indexer"),
-                F.ageMinutes(r.optDouble("ageMinutes", r.optInt("age") * 1440.0))),
-            meta = if (torrent) F.tf("{0} seeders · {1} peers", r.optInt("seeders"), r.optInt("leechers")) else null,
-            note = reasons.joinToString("\n").ifEmpty { null },
-            acts = listOf(Act(if (rejected) "Grab anyway" else "Grab", if (rejected) PillStyle.OUTLINE else PillStyle.PRIMARY, key = key) {
-                if (rejected) {
-                    confirm("Grab a rejected release?",
-                        F.tf("{0} rejected this release for the reasons shown. Download it anyway?", serviceName), "Grab anyway") { go() }
-                } else go()
-            }),
+        val base = com.medram.aurelserver.services.ReleaseLanguages.fromTitle(str(r, "title"))
+        fill(base + (pages[url] ?: com.medram.aurelserver.services.ReleaseLanguages()), url != null)
+        d.buttons = listOfNotNull(
+            url?.let { u -> Act("Open page", PillStyle.OUTLINE) { openLink(u) } },
+            Act("Close", PillStyle.PRIMARY) { d.dismiss() },
         )
+        d.show()
+        if (url != null) readPage(url, true) { found ->
+            if (found != null) {
+                pages[url] = (pages[url] ?: com.medram.aurelserver.services.ReleaseLanguages()) + found
+                changed()
+            }
+            if (d.isShowing) fill(base + (pages[url] ?: com.medram.aurelserver.services.ReleaseLanguages()), false)
+        }
+    }
+
+    private fun openLink(url: String) {
+        try {
+            act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        } catch (_: Exception) {
+            toast("No app can open this link")
+        }
+    }
+
+    private fun rejections(r: JSONObject): List<String> {
+        val rej = r.optJSONArray("rejections") ?: return emptyList()
+        return (0 until rej.length()).mapNotNull { k ->
+            val o = rej.opt(k)
+            val reason = if (o is JSONObject) o.optString("reason", "") else o.toString()
+            reason.takeIf { it.isNotEmpty() && it != "null" }
+        }
     }
 
     // ================================================================== system section

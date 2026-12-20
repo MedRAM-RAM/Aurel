@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -31,14 +33,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,7 +95,17 @@ internal fun PageHost(s: PageScreen<*>) {
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(
             textDirection = androidx.compose.ui.text.style.TextDirection.Content),
-    ) { PageBody(s) }
+    ) {
+        PageBody(s)
+        // Apart from the page: a page refresh (the live queue) no longer redraws an open sheet.
+        PageOverlays(s)
+    }
+}
+
+@Composable
+private fun PageOverlays(s: PageScreen<*>) {
+    s.sheets.toList().forEach { SheetView(s, it) }
+    s.dialog?.let { DialogView(s, it) }
 }
 
 @Composable
@@ -181,8 +190,6 @@ private fun PageBody(s: PageScreen<*>) {
         Spacer(Modifier.height(12.dp))
         BlockList(page.blocks, listState)
     }
-    s.sheets.toList().forEach { SheetView(s, it) }
-    s.dialog?.let { DialogView(s, it) }
 }
 
 @Composable
@@ -567,32 +574,52 @@ private fun HeroView(b: Block.Hero) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * A sheet that stays put: dragging or scrolling never closes it, nor does a tap beside it; only Back or its own
+ * buttons do. Its header stays on top while the blocks scroll.
+ */
 @Composable
-private fun SheetView(s: PageScreen<*>, sheet: PageScreen<*>.Sheet) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = { sheet.dismiss() }, sheetState = state, containerColor = Jx.card) {
-        SheetBody(sheet)
+private fun SheetView(@Suppress("UNUSED_PARAMETER") s: PageScreen<*>, sheet: PageScreen<*>.Sheet) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { sheet.dismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ) {
+        Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+            androidx.compose.material3.Surface(
+                Modifier.fillMaxWidth().padding(top = 48.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = Jx.card,
+            ) { SheetBody(sheet) }
+        }
     }
 }
 
-/** What a sheet shows; the window around it is the modal bottom sheet. */
+/** What a sheet shows: title and header fixed, the blocks in a lazy list, the buttons at the bottom. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SheetBody(sheet: PageScreen<*>.Sheet) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-        if (sheet.title != null) SheetTitle(tr(sheet.title), sheet.subtitle)
-        Spacer(Modifier.height(4.dp))
-        val blocks = sheet.blocks
-        blocks.forEachIndexed { i, b ->
-            if (i > 0) {
-                if (b is Block.Item && blocks[i - 1] is Block.Item) JxDivider() else if (b !is Block.Option) Spacer(Modifier.height(10.dp))
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 16.dp, bottom = 16.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            if (sheet.title != null) SheetTitle(tr(sheet.title), sheet.subtitle)
+            sheet.header.forEach {
+                Spacer(Modifier.height(8.dp))
+                BlockView(it)
             }
-            BlockView(b)
+            Spacer(Modifier.height(4.dp))
+        }
+        val blocks = sheet.blocks
+        LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(horizontal = 20.dp)) {
+            items(blocks.size, key = { i -> (blocks[i] as? Block.Item)?.key ?: "s$i" }) { i ->
+                val b = blocks[i]
+                if (i > 0) {
+                    if (b is Block.Item && blocks[i - 1] is Block.Item) JxDivider() else if (b !is Block.Option) Spacer(Modifier.height(10.dp))
+                }
+                BlockView(b)
+            }
         }
         if (sheet.buttons.isNotEmpty()) {
-            Spacer(Modifier.height(18.dp))
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            Spacer(Modifier.height(12.dp))
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) { sheet.buttons.forEach { ActButton(it, compact = false) } }
         }
     }
