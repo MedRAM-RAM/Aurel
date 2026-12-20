@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.62](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent starts again, and first-time setup no longer waits minutes on a service that failed.
+**Latest release: [5.1.63](https://github.com/MedRAM-RAM/Aurel/releases)** · First-time setup installs Transmission as a backup and switches to it if qBittorrent cannot start.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
