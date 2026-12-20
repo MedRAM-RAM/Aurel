@@ -56,8 +56,8 @@ android {
         applicationId "com.medram.aurelserver"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 120071
-        versionName "5.1.6"
+        versionCode 120081
+        versionName "5.1.61"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         if (project.hasProperty("appVersionCode")) {

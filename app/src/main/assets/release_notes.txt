@@ -1,3 +1,3 @@
-What's new in 5.1.6
+What's new in 5.1.61
 
-• The Floating and Island bottom bars no longer sit on a solid strip. The screen now scrolls under and around them, so you see the content at the sides and below the bar.
+• Home: the start / stop / restart buttons are no longer hidden behind the Floating and Island bottom bars; they sit just above the bar.

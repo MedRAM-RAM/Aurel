@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.6](https://github.com/MedRAM-RAM/Aurel/releases)** · The Floating and Island bottom bars are now see-through: content scrolls under and around them.
+**Latest release: [5.1.61](https://github.com/MedRAM-RAM/Aurel/releases)** · Home start / stop buttons sit above the Floating and Island bottom bars again.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

@@ -23,10 +23,17 @@ object NavReserve {
     @Composable
     fun dp(): Dp = with(LocalDensity.current) { px.toDp() }
 
+    /** Tag of a view pinned to the bottom of its screen (Home's start / stop dock): it is lifted above the bar. */
+    const val DOCK_TAG = "nav_dock"
+
     private val applied = WeakHashMap<View, IntArray>() // [original bottom padding, applied bottom padding]
 
     /** Adds [reserve] px of bottom padding to every vertical scroller under [root] and stops them clipping to it. */
     fun applyToViews(root: View, reserve: Int) {
+        if (root.tag == DOCK_TAG) {
+            val lp = root.layoutParams as? android.widget.FrameLayout.LayoutParams
+            if (lp != null && lp.bottomMargin != reserve) { lp.bottomMargin = reserve; root.layoutParams = lp }
+        }
         if (root is ViewGroup) {
             if (isVerticalScroller(root)) pad(root, reserve)
             if (root.javaClass.name.endsWith("ComposeView")) return
