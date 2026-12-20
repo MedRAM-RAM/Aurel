@@ -100,11 +100,14 @@ object SetupTasks {
         val app = ctx.applicationContext
         installRunning = true
         installCancel = false
-        ids.forEach { installResults.remove(it) }
+        // qBittorrent alone also gets Transmission as a backup: setup switches to it if qBittorrent cannot start.
+        val backup = QBITTORRENT in ids && "transmission" !in ids && !clientInstalled("transmission")
+        val all = if (backup) ids + "transmission" else ids
+        all.forEach { installResults.remove(it) }
         Thread({
             val mgr = MediaServiceManager.getInstance(app)
             val clientsDone = HashSet<String>()
-            for (id in ids) {
+            for (id in all) {
                 if (installCancel) break
                 val client = id == "transmission" || id == QBITTORRENT
                 val svc = mgr.getService(if (client) "transmission" else id) ?: continue
@@ -148,8 +151,9 @@ object SetupTasks {
                 }
                 ui { installResults[id] = error }
             }
-            // The slot runs the client picked alone; with both picked it stays on Transmission (switch in Settings).
-            if (clientsDone.size == 1) mgr.selectDownloaderWhileStopped(QBITTORRENT in clientsDone)
+            // The slot runs the client picked alone (the backup does not count); with both picked it stays on
+            // Transmission (switch in Settings).
+            if (clientsDone.isNotEmpty()) mgr.selectDownloaderWhileStopped(QBITTORRENT in clientsDone && "transmission" !in ids)
             mgr.reconcileDownloader()
             mgr.getService("transmission")?.reconcileInstalledState()
             ui {
@@ -178,23 +182,44 @@ object SetupTasks {
     /** Blocking: waits until every target answers or [timeoutMs] passes. Updates [serviceUp] as they come up. */
     private fun waitForServices(app: Context, timeoutMs: Long): Boolean {
         val mgr = MediaServiceManager.getInstance(app)
-        val targets = startTargets(app)
         val start = System.currentTimeMillis()
         val end = start + timeoutMs
         val gaveUp = setOf(ServiceState.ERROR, ServiceState.FAILED, ServiceState.CRASH_LOOP_PROTECTION, ServiceState.NOT_INSTALLED)
+        var triedBackup = false
         while (true) {
             var all = true
             // After a short grace (queued starts), a service that ended in an error is not waited for.
             val graceOver = System.currentTimeMillis() - start > 20_000L
-            for ((id, port) in targets) {
+            for ((id, port) in startTargets(app)) { // re-read: a switch to the backup client changes the port
                 val up = mgr.isPortOccupied(port)
                 ui { serviceUp[id] = up }
-                if (!up && !(graceOver && id != "jellyfin" && mgr.getService(id)?.state in gaveUp)) all = false
+                val failed = !up && graceOver && id != "jellyfin" && mgr.getService(id)?.state in gaveUp
+                if (failed && id == "transmission" && !triedBackup && switchToBackupClient(app)) {
+                    triedBackup = true
+                    all = false
+                    continue
+                }
+                if (!up && !failed) all = false
             }
             if (all) return true
             if (System.currentTimeMillis() > end) return false
             try { Thread.sleep(2000) } catch (_: InterruptedException) { return false }
         }
+    }
+
+    /**
+     * qBittorrent did not start: run Transmission in the download slot instead, so the setup goes on with a working
+     * client. Only on a fresh setup (no torrents yet); qBittorrent stays installed and can be chosen in Settings.
+     */
+    private fun switchToBackupClient(app: Context): Boolean {
+        if (!com.medram.aurelserver.services.QBit.enabled(app) || !clientInstalled("transmission") ||
+            SetupState.isDone(app) || SetupState.wasRestored(app)) return false
+        val mgr = MediaServiceManager.getInstance(app)
+        if (!mgr.selectDownloaderWhileStopped(false)) return false
+        Log.w(TAG, "qBittorrent did not start; using Transmission")
+        mgr.getService("transmission")?.appendLog("qBittorrent did not start, so Transmission runs instead.")
+        mgr.startService("transmission")
+        return true
     }
 
     /**

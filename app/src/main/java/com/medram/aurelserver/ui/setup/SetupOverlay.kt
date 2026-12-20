@@ -658,6 +658,9 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         val clients = listOf("transmission", SetupTasks.QBITTORRENT).count { it in selected || it in installedIds }
         if (clients == 2) Caption(tr("Both download clients will be ready. Transmission is used first; switch any time in Settings > General & Startup."),
             modifier = Modifier.padding(top = 8.dp))
+        else if (SetupTasks.QBITTORRENT in selected && "transmission" !in installedIds)
+            Caption(tr("Transmission is installed too, as a backup: it takes over if qBittorrent cannot start."),
+                modifier = Modifier.padding(top = 8.dp))
         if (running) {
             val cur = SetupTasks.installCurrent?.let { id -> rows.firstOrNull { it.id == id }?.name }
             JxCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {

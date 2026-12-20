@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/apk.yml": {
-    "mtime": 1797764783.8374472,
-    "seen": 1797764801.7507093,
-    "ast_hash": "b9d7b54ef39cb0b3b10cd0c263fe07e0",
+    "mtime": 1797765186.34561,
+    "seen": 1797765196.0066068,
+    "ast_hash": "271de40bdddbb7ecc50e6e341de08251",
     "semantic_hash": ""
   },
   ".github/workflows/build.yml": {
@@ -426,15 +426,15 @@
     "semantic_hash": ""
   },
   "app/build.gradle": {
-    "mtime": 1797764783.8348439,
-    "seen": 1797764801.750745,
-    "ast_hash": "421994ed41cc0bc0c1ed21e380a0be8a",
+    "mtime": 1797765186.3428793,
+    "seen": 1797765196.0068974,
+    "ast_hash": "9d71078f9fc791b345c5dc8f9b45a50f",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_ar.json": {
-    "mtime": 1797764665.2952306,
-    "seen": 1797764801.750751,
-    "ast_hash": "c9e762878b1c54deb1c9e92360829741",
+    "mtime": 1797765170.8152606,
+    "seen": 1797765196.006937,
+    "ast_hash": "48a7db0c44ada47ea652a2dfc848986f",
     "semantic_hash": ""
   },
   "app/src/main/assets/i18n_bn.json": {
@@ -1578,9 +1578,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/setup/SetupOverlay.kt": {
-    "mtime": 1797712204.9911947,
-    "seen": 1797764801.7511787,
-    "ast_hash": "a96b2593080c6a4452ab019fa1e3e249",
+    "mtime": 1797765170.7895398,
+    "seen": 1797765196.0135112,
+    "ast_hash": "f45e0f85cda8b5fb34683ebf9f101660",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/setup/SetupState.kt": {
@@ -1590,9 +1590,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/setup/SetupTasks.kt": {
-    "mtime": 1797764779.348521,
-    "seen": 1797764801.7511823,
-    "ast_hash": "8245f282b96dc3fc5697f5f784c88efe",
+    "mtime": 1797765170.7877333,
+    "seen": 1797765196.0135477,
+    "ast_hash": "f6ace97e329e408e2ab94b510bbb5d3d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/shell/BottomNav.kt": {
@@ -3882,9 +3882,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797764786.9393945,
-    "seen": 1797764801.7520506,
-    "ast_hash": "1f5d18cbfddfc8c70e6796894ed2f466",
+    "mtime": 1797765186.3495905,
+    "seen": 1797765196.0293205,
+    "ast_hash": "a7f8340e20512f58973a2cb0fd658164",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -3900,9 +3900,9 @@
     "semantic_hash": ""
   },
   "app/src/main/assets/release_notes.txt": {
-    "mtime": 1797764786.936658,
-    "seen": 1797764801.7520602,
-    "ast_hash": "fcfdbed3710bfca9c3eb425dfd5869fc",
+    "mtime": 1797765186.3475528,
+    "seen": 1797765196.0294182,
+    "ast_hash": "bb922ffa31661d844e164429c8a0607c",
     "semantic_hash": ""
   },
   "docs/CLAUDE_SKILLS.md": {
