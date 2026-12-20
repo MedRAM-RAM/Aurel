@@ -1,4 +1,7 @@
-What's new in 5.1.65
+What's new in 5.1.66
 
-• Manual search in Sonarr and Radarr shows results as each search site answers, instead of waiting for all of them. Grab works on these early results too; the full list replaces them when the search is done.
-• Anime: Nyaa.si is added to the search sites, and anime episodes are looked up by their episode number, the way anime releases are named.
+• Manual search results: a bar at the top filters by quality (2160p, 1080p, 720p, SD) and by language, and it stays in place while you scroll.
+• Each release shows its audio languages (dubs) and subtitles, read from its title and from its page on the search site.
+• A Details button on each release shows its size, seeders, quality, audio and subtitles, and can open its page.
+• Windows no longer close when you swipe or scroll; close them with Back or their Close button.
+• Less stutter while a window is open, and searches on sites protected by Cloudflare run several pages at once, so automatic search finishes sooner.

@@ -32,7 +32,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.locks.ReentrantLock
 
 /**
  * High-performance, zero-storage native in-app Cloudflare solver for Aurel Server.
@@ -50,11 +49,12 @@ class NativeFlareSolver private constructor() {
     @Volatile
     private var isRunning = false
 
-    @Volatile
-    private var activeWebView: WebView? = null
+    /** Idle WebViews of the pool (main thread only); [created] counts the live ones, at most [POOL]. */
+    private val idle = ArrayDeque<WebView>()
+    private var created = 0
     private var containerLayout: FrameLayout? = null
-    /** One WebView solves one page at a time; waiting requests queue fairly and give up when their time is over. */
-    private val solverLock = ReentrantLock(true)
+    /** [POOL] pages are solved at once, one per WebView; waiting requests queue fairly and give up when their time is over. */
+    private val slots = java.util.concurrent.Semaphore(POOL, true)
     private val backoff = SolverBackoff()
 
     /**
@@ -67,7 +67,7 @@ class NativeFlareSolver private constructor() {
         startServer()
         mainHandler.post {
             try {
-                if (activeWebView != null && containerLayout?.parent != null) return@post
+                if (created > 0 && containerLayout?.parent != null) return@post
 
                 (containerLayout?.parent as? ViewGroup)?.let {
                     it.removeView(containerLayout)
@@ -81,8 +81,10 @@ class NativeFlareSolver private constructor() {
                 container.alpha = 0.01f // Rendered but practically invisible
                 containerLayout = container
 
+                idle.clear()
                 val wv = createConfiguredWebView(activity)
-                activeWebView = wv
+                idle.addLast(wv)
+                created = 1
                 container.addView(wv)
                 rootView.addView(container)
 
@@ -152,11 +154,12 @@ class NativeFlareSolver private constructor() {
         try { serverSocket?.close() } catch (ignored: Exception) {}
         mainHandler.post {
             try {
-                activeWebView?.let {
+                idle.forEach {
                     it.stopLoading()
                     it.destroy()
-                    activeWebView = null
                 }
+                idle.clear()
+                created = 0
                 (containerLayout?.parent as? ViewGroup)?.let {
                     it.removeView(containerLayout)
                     containerLayout = null
@@ -278,7 +281,7 @@ class NativeFlareSolver private constructor() {
             }
             // The caller stops waiting after maxTimeout: queue and solve inside that, never for a caller that left.
             val deadline = startTime + maxTimeout - 3000
-            if (!solverLock.tryLock((deadline - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)) {
+            if (!slots.tryAcquire((deadline - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)) {
                 fail("The solver is busy with other searches; try again")
                 return
             }
@@ -304,7 +307,7 @@ class NativeFlareSolver private constructor() {
                     fail(result.errorMessage ?: "Challenge timeout or unresolvable")
                 }
             } finally {
-                solverLock.unlock()
+                slots.release()
             }
             return
         }
@@ -343,26 +346,25 @@ class NativeFlareSolver private constructor() {
         val latch = CountDownLatch(1)
         val completed = AtomicBoolean(false)
         val currentTitle = AtomicReference("")
+        val taken = AtomicReference<WebView?>(null)
+        val gone = AtomicBoolean(false)
 
         mainHandler.post {
             try {
                 val container = containerLayout
-                if (activeWebView == null && container != null) {
-                    try {
-                        val fresh = createConfiguredWebView(container.context)
-                        activeWebView = fresh
-                        container.addView(fresh)
-                        Log.i(TAG, "[NativeFlareSolver] Recreated WebView runtime after render process recovery")
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "[NativeFlareSolver] Failed to recreate WebView: " + t.message)
-                    }
-                }
-                val web = activeWebView
+                // The caller holds a slot, so a WebView is idle or one more may be made.
+                val web = idle.removeFirstOrNull() ?: if (container != null && created < POOL) try {
+                    createConfiguredWebView(container.context).also { container.addView(it); created++ }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "[NativeFlareSolver] Failed to create WebView: " + t.message)
+                    null
+                } else null
                 if (web == null) {
                     res.errorMessage = "WebView runtime is not initialized"
                     latch.countDown()
                     return@post
                 }
+                taken.set(web)
 
                 // Stop any leftover previous loading
                 web.stopLoading()
@@ -374,7 +376,7 @@ class NativeFlareSolver private constructor() {
                             (view.parent as? ViewGroup)?.removeView(view)
                             try { view.destroy() } catch (ignored: Throwable) {}
                         }
-                        activeWebView = null
+                        if (gone.compareAndSet(false, true)) created--
                         res.success = false
                         res.errorMessage = "WebView render process killed by OS in background"
                         if (completed.compareAndSet(false, true)) latch.countDown()
@@ -391,7 +393,7 @@ class NativeFlareSolver private constructor() {
 
                     override fun onReceivedError(view: WebView, request: WebResourceRequest?, error: WebResourceError) {
                         super.onReceivedError(view, request, error)
-                        if (request != null && request.isForMainFrame) {
+                        if (request != null && request.isForMainFrame && request.url?.toString() != "about:blank") {
                             val errCode = error.errorCode
                             val desc = error.description.toString()
                             Log.w(TAG, "[NativeFlareSolver] Main frame error: $desc ($errCode)")
@@ -409,10 +411,9 @@ class NativeFlareSolver private constructor() {
                 val checker = object : Runnable {
                     var checks = 0
                     override fun run() {
-                        val current = activeWebView
-                        if (completed.get() || current == null) return
+                        if (completed.get() || gone.get()) return
                         checks++
-                        checkChallengeSolved(current, targetUrl, res, completed, latch, false)
+                        checkChallengeSolved(web, targetUrl, res, completed, latch, false)
                         if (!completed.get() && checks < (timeoutMs / 500)) mainHandler.postDelayed(this, 500)
                     }
                 }
@@ -427,10 +428,21 @@ class NativeFlareSolver private constructor() {
             if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS) && completed.compareAndSet(false, true)) {
                 // Ends this solve's checker so it never acts on the next request's page.
                 res.errorMessage = "Timed out waiting for challenge resolution (${timeoutMs / 1000}s)"
-                mainHandler.post { activeWebView?.stopLoading() }
             }
         } catch (e: InterruptedException) {
             res.errorMessage = "Interrupted during solve"
+        }
+        // Back to the pool on a blank page: a solved site's scripts and ads must not keep running in the app's window.
+        // Posted before the slot is released, so the next request finds this WebView idle.
+        mainHandler.post {
+            val web = taken.get() ?: return@post
+            if (gone.get()) return@post
+            try {
+                web.stopLoading()
+                web.webViewClient = WebViewClient()
+                web.loadUrl("about:blank")
+                idle.addLast(web)
+            } catch (_: Throwable) {}
         }
         return res
     }
@@ -542,6 +554,8 @@ class NativeFlareSolver private constructor() {
         private const val VERSION = "v3.3.21"
         private const val MAX_BODY_CHARS = 1 shl 20
         private const val MAX_TIMEOUT_MS = 180_000L
+        /** WebViews solving at the same time (one search asks a protected site several times). */
+        private const val POOL = 3
         /** A challenge that is not passed in this time is not passed by waiting longer (the auto-click failed). */
         private const val SOLVE_CAP_MS = 30_000L
         private const val DEFAULT_UA =

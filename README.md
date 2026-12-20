@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.65](https://github.com/MedRAM-RAM/Aurel/releases)** · Manual search shows results as each site answers, and Nyaa.si is added for anime.
+**Latest release: [5.1.66](https://github.com/MedRAM-RAM/Aurel/releases)** · Manual search filters by quality and language, shows each release's dubs and subtitles, and has a Details button.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
