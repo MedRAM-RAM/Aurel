@@ -15,6 +15,7 @@ import com.medram.aurelserver.install.InstallProgress
 import com.medram.aurelserver.install.ServiceInstaller
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.DownloadQuality
+import com.medram.aurelserver.model.ServiceState
 
 /**
  * The long jobs of the first-run setup: installing the companion services, starting everything and signing it in
@@ -178,13 +179,17 @@ object SetupTasks {
     private fun waitForServices(app: Context, timeoutMs: Long): Boolean {
         val mgr = MediaServiceManager.getInstance(app)
         val targets = startTargets(app)
-        val end = System.currentTimeMillis() + timeoutMs
+        val start = System.currentTimeMillis()
+        val end = start + timeoutMs
+        val gaveUp = setOf(ServiceState.ERROR, ServiceState.FAILED, ServiceState.CRASH_LOOP_PROTECTION, ServiceState.NOT_INSTALLED)
         while (true) {
             var all = true
+            // After a short grace (queued starts), a service that ended in an error is not waited for.
+            val graceOver = System.currentTimeMillis() - start > 20_000L
             for ((id, port) in targets) {
                 val up = mgr.isPortOccupied(port)
                 ui { serviceUp[id] = up }
-                if (!up) all = false
+                if (!up && !(graceOver && id != "jellyfin" && mgr.getService(id)?.state in gaveUp)) all = false
             }
             if (all) return true
             if (System.currentTimeMillis() > end) return false

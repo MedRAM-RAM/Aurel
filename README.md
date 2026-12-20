@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.61](https://github.com/MedRAM-RAM/Aurel/releases)** · Home start / stop buttons sit above the Floating and Island bottom bars again.
+**Latest release: [5.1.62](https://github.com/MedRAM-RAM/Aurel/releases)** · qBittorrent starts again, and first-time setup no longer waits minutes on a service that failed.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
