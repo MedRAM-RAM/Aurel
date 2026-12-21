@@ -1,3 +1,5 @@
-What's new in 5.1.71
+What's new in 5.1.72
 
-- Same-phone sign-in now checks that the watch-link server and Jellyfin are ready before handing a link to Aurel Player.
+- Choose and confirm the account when connecting a player on this phone.
+- Scan the Quick Connect QR with a compatible camera and open Aurel Server to approve the code.
+- Manage Aurel Player account sessions under Watch links > Paired players. Shared watch links remain separate.

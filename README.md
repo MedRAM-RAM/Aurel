@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.71](https://github.com/MedRAM-RAM/Aurel/releases)** · Same-phone sign-in checks that the watch-link server and Jellyfin are ready before connecting Aurel Player.
+**Latest release: [5.1.72](https://github.com/MedRAM-RAM/Aurel/releases)** · Choose an account, approve a Quick Connect QR and sign out individual paired players.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
