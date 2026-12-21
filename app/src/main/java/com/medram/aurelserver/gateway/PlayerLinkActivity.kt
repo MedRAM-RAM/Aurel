@@ -6,8 +6,19 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import java.security.MessageDigest
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import coil.load
+import com.medram.aurelserver.AppTheme
+import com.medram.aurelserver.I18n
+import com.medram.aurelserver.JellyfinAccountManager
+import com.medram.aurelserver.UiKit
 
-/** Both QR approval and local link delivery require an explicit account choice. */
+/** Only the signed companion can request a local link. */
 class PlayerLinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,69 +62,122 @@ class PlayerLinkActivity : Activity() {
     }
 }
 
+/** External intents are never treated as an in-app camera scan. Require a deliberate account tap. */
 class PairCodeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val code = intent.dataString?.let { Regex("aurel://pair/([0-9]{6})").matchEntire(it)?.groupValues?.get(1) }
-        if (code == null) { finish(); return }
+        val code = PairingCode.parse(intent.dataString)
+        if (code == null || intent.action != Intent.ACTION_VIEW) { finish(); return }
         chooseAccount(this, code) { result ->
             val message = if (result.hasExtra("approved")) "Approved. The other app signs in now."
                 else "Jellyfin refused this code. Check it, or get a new code in the other app."
-            android.widget.Toast.makeText(this, com.medram.aurelserver.I18n.tr(message), android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, I18n.tr(message), android.widget.Toast.LENGTH_LONG).show()
             finish()
         }
     }
 }
 
-private fun chooseAccount(activity: Activity, code: String?, complete: (Intent) -> Unit) {
+private fun chooseAccount(activity: Activity, code: PairingCode?, complete: (Intent) -> Unit) {
     val app = activity.applicationContext
-    fun tr(text: String) = com.medram.aurelserver.I18n.tr(text)
-    fun background(task: () -> Intent) {
+    AppTheme.init(activity)
+    I18n.init(activity)
+    activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    var connecting = false
+    fun select(user: JellyfinAccountManager.JellyfinUser) {
+        if (connecting) return
+        connecting = true
         kotlin.concurrent.thread(name = "player-link") {
-            val result = try { task() } catch (_: Exception) { Intent().putExtra("error", "failed") }
+            val result = try {
+                if (code != null) {
+                    if (code.matches(GatewayInfo.publicInfo()?.optString("Id").orEmpty()) &&
+                        GatewayLinks.approveQuickConnect(app, code.digits, user.id))
+                        Intent().putExtra("approved", true) else Intent().putExtra("error", "failed")
+                } else localLink(app, user)
+            } catch (_: Exception) { Intent().putExtra("error", "failed") }
             activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) complete(result) }
         }
     }
-    activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+
     kotlin.concurrent.thread(name = "pair-users") {
         val users = runCatching {
-            com.medram.aurelserver.JellyfinAccountManager.getRegisteredUsers(app).filter { it.id.isNotBlank() }
+            JellyfinAccountManager.getRegisteredUsers(app).filter { it.id.isNotBlank() }
         }.getOrDefault(emptyList())
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
             if (users.isEmpty()) { complete(Intent().putExtra("error", "no_user")); return@runOnUiThread }
-            val title = if (code == null) tr("Sign in to Aurel Player on this phone") else "Quick Connect · $code"
-            android.app.AlertDialog.Builder(activity).setTitle(title)
-                .setItems(users.map { it.username }.toTypedArray()) { _, index ->
-                    val user = users[index]
-                    val prompt = if (code == null) tr("Allow this app to access your library?")
-                        else tr("Only approve if this code matches your player.") + "\n" + code
-                    android.app.AlertDialog.Builder(activity).setTitle(user.username).setMessage(prompt)
-                        .setPositiveButton(tr("APPROVE")) { _, _ ->
-                            background {
-                                when {
-                                    code != null -> if (GatewayLinks.approveQuickConnect(app, code, user.id))
-                                        Intent().putExtra("approved", true) else Intent().putExtra("error", "failed")
-                                    !GatewayLinks.enabled(app) -> Intent().putExtra("error", "off")
-                                    else -> {
-                                        AurelGateway.start(app)
-                                        val id = GatewayInfo.publicInfo(refresh = true)?.optString("Id")
-                                        when {
-                                            !AurelGateway.isRunning || !GatewayLinks.enabled(app) -> Intent().putExtra("error", "gateway")
-                                            id.isNullOrBlank() -> Intent().putExtra("error", "down")
-                                            else -> {
-                                                val link = GatewayLinks.ensure(app, user.id, user.username)
-                                                Intent().putExtra("key", link.key).putExtra("user", link.userName)
-                                                    .putExtra("port", AurelGateway.PORT).putExtra("serverId", id)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }.setNegativeButton(android.R.string.cancel) { _, _ -> activity.finish() }
-                        .setOnCancelListener { activity.finish() }.show()
-                }.setNegativeButton(android.R.string.cancel) { _, _ -> activity.finish() }
-                .setOnCancelListener { activity.finish() }.show()
+            if (code == null && users.size == 1) {
+                select(users.single())
+                return@runOnUiThread
+            }
+            activity.showProfiles(users, code, ::select)
         }
     }
+}
+
+private fun localLink(app: android.content.Context, user: JellyfinAccountManager.JellyfinUser): Intent {
+    if (!GatewayLinks.enabled(app)) return Intent().putExtra("error", "off")
+    AurelGateway.start(app)
+    val id = GatewayInfo.publicInfo(refresh = true)?.optString("Id")
+    if (!AurelGateway.isRunning || !GatewayLinks.enabled(app)) return Intent().putExtra("error", "gateway")
+    if (id.isNullOrBlank()) return Intent().putExtra("error", "down")
+    val link = GatewayLinks.ensure(app, user.id, user.username)
+    return Intent().putExtra("key", link.key).putExtra("user", link.userName)
+        .putExtra("port", AurelGateway.PORT).putExtra("serverId", id)
+}
+
+private fun Activity.showProfiles(
+    users: List<JellyfinAccountManager.JellyfinUser>,
+    code: PairingCode?,
+    select: (JellyfinAccountManager.JellyfinUser) -> Unit,
+) {
+    val ctx = this
+    fun dp(n: Int) = UiKit.dp(ctx, n.toFloat())
+    val body = UiKit.column(ctx).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(22), dp(44), dp(22), dp(24))
+        layoutDirection = if (I18n.isArabic()) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+    }
+    body.addView(UiKit.overline(ctx, "AUREL PLAYER").apply { setTextColor(AppTheme.accent()) })
+    body.addView(UiKit.space(ctx, 10))
+    body.addView(UiKit.display(ctx, if (code == null) I18n.tr("Choose a profile") else "Quick Connect · " + code.digits))
+    if (code != null) body.addView(UiKit.body(ctx, I18n.tr("Only approve if this code matches your player.")))
+    body.addView(UiKit.space(ctx, 20))
+    val columns = if (resources.configuration.screenWidthDp >= 520) 3 else 2
+    for (group in users.chunked(columns)) {
+        val row = UiKit.row(ctx).apply { gravity = Gravity.CENTER }
+        for (user in group) {
+            val cell = UiKit.column(ctx).apply {
+                gravity = Gravity.CENTER
+                background = UiKit.pressable(ctx, AppTheme.card(), AppTheme.outline(), UiKit.R_CARD)
+                setPadding(dp(6), dp(18), dp(6), dp(16))
+                isFocusable = true
+                filterTouchesWhenObscured = true
+                setOnClickListener { select(user) }
+            }
+            val avatar = FrameLayout(ctx).apply {
+                background = UiKit.shape(ctx, AppTheme.accentContainer(), 0, 200)
+                clipToOutline = true
+                addView(UiKit.display(ctx, user.username.take(1).uppercase()).apply {
+                    gravity = Gravity.CENTER
+                    setTextColor(AppTheme.onAccentContainer())
+                }, -1, -1)
+                addView(ImageView(ctx).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    load("http://127.0.0.1:8096/Users/${user.id}/Images/Primary?maxWidth=180")
+                }, -1, -1)
+            }
+            cell.addView(avatar, dp(76), dp(76))
+            cell.addView(UiKit.space(ctx, 10))
+            cell.addView(UiKit.title(ctx, user.username).apply { gravity = Gravity.CENTER })
+            row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
+        }
+        body.addView(row, minOf(dp(460), resources.displayMetrics.widthPixels - dp(44)), -2)
+    }
+    body.addView(UiKit.space(ctx, 14))
+    body.addView(UiKit.outline(ctx, I18n.tr("Cancel")) { finish() }, -2, dp(48))
+    setContentView(ScrollView(ctx).apply {
+        setBackgroundColor(AppTheme.bg())
+        isFillViewport = true
+        addView(body, -1, -2)
+    })
 }
