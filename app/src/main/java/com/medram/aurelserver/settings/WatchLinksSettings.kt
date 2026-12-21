@@ -24,13 +24,7 @@ class WatchLinksSettings(private val kit: SettingsKit) {
         section.addView(kit.sectionHeader("HOW WATCH LINKS WORK"))
         val about = kit.sectionCard()
         section.addView(about)
-        about.addView(kit.caption(I18n.tr(
-            "Watch your library in Aurel Player, or in a Jellyfin app:\n" +
-                "1. Aurel Player on this phone signs in by itself, with no link to paste. It keeps working without Wi-Fi or internet.\n" +
-                "2. On another phone, Aurel Player finds this server on the Wi-Fi; paste the Wi-Fi link once and it follows the server when its address changes.\n" +
-                "3. In another Jellyfin app, paste the link as the server address (Host): the This phone link on this phone, the Wi-Fi link on other devices. Any user name and password, or Quick Connect, then signs in as that user.\n" +
-                "A link signs in without a password, so give it only to that person. NEW LINK makes the old one stop working.",
-        ), 0, 0))
+        about.addView(kit.caption(I18n.tr("Scan the QR on your player to sign it in, or enter its code. Share a watch link only with the account owner."), 0, 0))
         about.addView(kit.switchRow("Watch-link server", "Port ${AurelGateway.PORT}. Off: no link works.", GatewayLinks.enabled(act)) { _, on ->
             GatewayLinks.setEnabled(act, on)
             if (on) AurelGateway.start(act) else AurelGateway.stop()
@@ -43,10 +37,10 @@ class WatchLinksSettings(private val kit: SettingsKit) {
                     when {
                         devices == null -> kit.toast(I18n.tr("Could not load devices."))
                         devices.isEmpty() -> kit.toast(I18n.tr("No paired players."))
-                        else -> android.app.AlertDialog.Builder(act).setTitle(I18n.tr("Paired players"))
+                        else -> com.medram.aurelserver.ui.ThemedAlert(act).setTitle(I18n.tr("Paired players"))
                             .setItems(devices.map { it.label }.toTypedArray()) { _, index ->
                                 val device = devices[index]
-                                android.app.AlertDialog.Builder(act).setTitle(device.label)
+                                com.medram.aurelserver.ui.ThemedAlert(act).setTitle(device.label)
                                     .setMessage(I18n.tr("Sign out this device?"))
                                     .setPositiveButton(android.R.string.ok) { _, _ ->
                                         kit.runBg {
@@ -99,29 +93,17 @@ class WatchLinksSettings(private val kit: SettingsKit) {
         }
     }
 
-    /** Approves the Quick Connect code another app shows (Aurel Player, any Jellyfin app) for this user. */
-    private fun approveCode(userId: String, name: String) {
-        val input = UiKit.input(act, I18n.tr("Code shown by the other app")).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            textDirection = View.TEXT_DIRECTION_LTR
-        }
-        val box = UiKit.column(act).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input, LinearLayout.LayoutParams(-1, -2)) }
-        com.medram.aurelserver.ui.ThemedAlert(act)
-            .setTitle(I18n.tr("Quick Connect") + " · " + name)
-            .setView(box)
-            .setPositiveButton(SettingsKit.buttonLabel("APPROVE")) { _, _ ->
-                val code = input.text.toString().trim()
-                if (code.isEmpty()) return@setPositiveButton
-                kit.runBg {
-                    val ok = GatewayLinks.approveQuickConnect(act, code, userId)
-                    kit.ui { kit.toast(I18n.tr(if (ok) "Approved. The other app signs in now." else "Jellyfin refused this code. Check it, or get a new code in the other app.")) }
-                }
-            }
-            .setNegativeButton(I18n.tr("Cancel"), null).show()
+    private fun pair(userId: String, name: String, scan: Boolean) {
+        act.startActivity(Intent(act, com.medram.aurelserver.gateway.ScanPlayerActivity::class.java)
+            .putExtra("userId", userId).putExtra("name", name).putExtra("scan", scan))
     }
 
     private fun userBlock(card: LinearLayout, userId: String, name: String, redraw: () -> Unit) {
         card.addView(kit.subtitle(name).apply { setPadding(0, dp(8), 0, dp(2)) })
+        card.addView(UiKit.primary(act, I18n.tr("Scan QR")) { pair(userId, name, true) },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        card.addView(UiKit.tonal(act, "Quick Connect  ·  " + I18n.tr("APPROVE")) { pair(userId, name, false) },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8); bottomMargin = dp(8) })
         val link = GatewayLinks.forUser(act, userId)
         val buttons = UiKit.row(act)
         fun lp() = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) }
@@ -157,9 +139,7 @@ class WatchLinksSettings(private val kit: SettingsKit) {
             }, LinearLayout.LayoutParams(0, dp(40), 1f))
         }
         card.addView(buttons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(4) })
-        // Quick Connect: approve the code Aurel Player or any Jellyfin app shows, for this user
-        card.addView(UiKit.outline(act, SettingsKit.buttonLabel("QUICK CONNECT")) { approveCode(userId, name) },
-            LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(8) })
+
     }
 
     companion object {

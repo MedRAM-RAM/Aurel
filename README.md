@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.72](https://github.com/MedRAM-RAM/Aurel/releases)** · Choose an account, approve a Quick Connect QR and sign out individual paired players.
+**Latest release: [5.1.73](https://github.com/MedRAM-RAM/Aurel/releases)** · Sign in locally with one tap or scan the QR shown on another player from Watch links.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
