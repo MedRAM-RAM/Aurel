@@ -3,4 +3,6 @@ What's new in 5.1.73
 - On the same phone, one account signs in automatically. With several accounts, tap a profile to start watching.
 - In Watch links, choose Scan QR under the right account to sign in a nearby player directly. Camera access is requested only when scanning.
 - Prefer typing? Choose Quick Connect under the account and enter the six digits shown on the player.
+- Sign-in on this phone now checks that the watch-link server and Jellyfin are ready before handing over.
+- Manage Aurel Player account sessions under Watch links > Paired players. Shared watch links remain separate.
 - Profile selection and paired device controls now follow the app theme.
