@@ -166,6 +166,23 @@ object GatewayLinks {
         }
     }
 
+    data class PlayerDevice(val id: String, val label: String)
+
+    fun playerDevices(ctx: Context): List<PlayerDevice>? = runCatching {
+        val items = JSONObject(get("/Devices", adminAuth(ctx)) ?: return null).getJSONArray("Items")
+        (0 until items.length()).mapNotNull { index ->
+            val device = items.getJSONObject(index)
+            val id = device.optString("Id")
+            if (id.isBlank() || device.optString("AppName") != "Aurel Player") null
+            else PlayerDevice(id, device.optString("Name") + " · " + device.optString("LastUserName") + " · " + id.takeLast(6))
+        }
+    }.getOrNull()
+
+    fun removePlayer(ctx: Context, device: PlayerDevice): Boolean = runCatching {
+        playerDevices(ctx)?.contains(device) == true &&
+            call("DELETE", "/Devices?id=" + enc(device.id), null, adminAuth(ctx)) != null
+    }.getOrDefault(false)
+
     private fun forget(ctx: Context, link: Link, logout: Boolean) {
         val t = synchronized(tokens) { tokens.remove(link.key) } ?: sp(ctx).getString("tok_" + link.key, null)
         sp(ctx).edit().remove("tok_" + link.key).apply()

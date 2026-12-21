@@ -5,14 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
 import java.security.MessageDigest
 
-/**
- * Aurel Player on this phone signs itself in with no input: it starts this activity for a result and gets the watch
- * link key of the server's main user, then talks to 127.0.0.1:8097, which keeps working with no Wi-Fi, no internet
- * and whatever the phone's address becomes. Only Aurel Player (its package and signing certificate) gets an answer.
- */
+/** Both QR approval and local link delivery require an explicit account choice. */
 class PlayerLinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -20,29 +15,7 @@ class PlayerLinkActivity : Activity() {
             complete(Intent().putExtra("error", "caller"))
             return
         }
-        val app = applicationContext
-        kotlin.concurrent.thread(name = "player-link") {
-            val result = try {
-                if (!GatewayLinks.enabled(app)) Intent().putExtra("error", "off")
-                else {
-                    AurelGateway.start(app)
-                    val id = if (AurelGateway.isRunning) GatewayInfo.publicInfo(refresh = true)?.optString("Id") else null
-                    when {
-                        !AurelGateway.isRunning -> Intent().putExtra("error", "gateway")
-                        id.isNullOrBlank() -> Intent().putExtra("error", "down")
-                        !GatewayLinks.enabled(app) -> Intent().putExtra("error", "off")
-                        else -> GatewayLinks.primary(app)?.let { link ->
-                            Intent().putExtra("key", link.key).putExtra("user", link.userName)
-                                .putExtra("port", AurelGateway.PORT).putExtra("serverId", id)
-                        } ?: Intent().putExtra("error", "no_user")
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "link for the player: " + e.javaClass.simpleName)
-                Intent().putExtra("error", "failed")
-            }
-            runOnUiThread { if (!isFinishing && !isDestroyed) complete(result) }
-        }
+        chooseAccount(this, null, ::complete)
     }
 
     private fun complete(result: Intent) {
@@ -75,5 +48,72 @@ class PlayerLinkActivity : Activity() {
 
         /** SHA-256 of Aurel Player's signing certificate (app/aurel-debug.keystore in MedRAM-RAM/AurelPlayer). */
         const val PLAYER_CERT_SHA256 = "91df9d83399b75244ef2619435a20e99681a122340ffd2aa7a14be55e8babe96"
+    }
+}
+
+class PairCodeActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val code = intent.dataString?.let { Regex("aurel://pair/([0-9]{6})").matchEntire(it)?.groupValues?.get(1) }
+        if (code == null) { finish(); return }
+        chooseAccount(this, code) { result ->
+            val message = if (result.hasExtra("approved")) "Approved. The other app signs in now."
+                else "Jellyfin refused this code. Check it, or get a new code in the other app."
+            android.widget.Toast.makeText(this, com.medram.aurelserver.I18n.tr(message), android.widget.Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+}
+
+private fun chooseAccount(activity: Activity, code: String?, complete: (Intent) -> Unit) {
+    val app = activity.applicationContext
+    fun tr(text: String) = com.medram.aurelserver.I18n.tr(text)
+    fun background(task: () -> Intent) {
+        kotlin.concurrent.thread(name = "player-link") {
+            val result = try { task() } catch (_: Exception) { Intent().putExtra("error", "failed") }
+            activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) complete(result) }
+        }
+    }
+    activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    kotlin.concurrent.thread(name = "pair-users") {
+        val users = runCatching {
+            com.medram.aurelserver.JellyfinAccountManager.getRegisteredUsers(app).filter { it.id.isNotBlank() }
+        }.getOrDefault(emptyList())
+        activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            if (users.isEmpty()) { complete(Intent().putExtra("error", "no_user")); return@runOnUiThread }
+            val title = if (code == null) tr("Sign in to Aurel Player on this phone") else "Quick Connect · $code"
+            android.app.AlertDialog.Builder(activity).setTitle(title)
+                .setItems(users.map { it.username }.toTypedArray()) { _, index ->
+                    val user = users[index]
+                    val prompt = if (code == null) tr("Allow this app to access your library?")
+                        else tr("Only approve if this code matches your player.") + "\n" + code
+                    android.app.AlertDialog.Builder(activity).setTitle(user.username).setMessage(prompt)
+                        .setPositiveButton(tr("APPROVE")) { _, _ ->
+                            background {
+                                when {
+                                    code != null -> if (GatewayLinks.approveQuickConnect(app, code, user.id))
+                                        Intent().putExtra("approved", true) else Intent().putExtra("error", "failed")
+                                    !GatewayLinks.enabled(app) -> Intent().putExtra("error", "off")
+                                    else -> {
+                                        AurelGateway.start(app)
+                                        val id = GatewayInfo.publicInfo(refresh = true)?.optString("Id")
+                                        when {
+                                            !AurelGateway.isRunning || !GatewayLinks.enabled(app) -> Intent().putExtra("error", "gateway")
+                                            id.isNullOrBlank() -> Intent().putExtra("error", "down")
+                                            else -> {
+                                                val link = GatewayLinks.ensure(app, user.id, user.username)
+                                                Intent().putExtra("key", link.key).putExtra("user", link.userName)
+                                                    .putExtra("port", AurelGateway.PORT).putExtra("serverId", id)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }.setNegativeButton(android.R.string.cancel) { _, _ -> activity.finish() }
+                        .setOnCancelListener { activity.finish() }.show()
+                }.setNegativeButton(android.R.string.cancel) { _, _ -> activity.finish() }
+                .setOnCancelListener { activity.finish() }.show()
+        }
     }
 }

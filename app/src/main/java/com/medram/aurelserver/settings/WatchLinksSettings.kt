@@ -36,6 +36,29 @@ class WatchLinksSettings(private val kit: SettingsKit) {
             if (on) AurelGateway.start(act) else AurelGateway.stop()
         })
 
+        about.addView(UiKit.outline(act, I18n.tr("Paired players")) {
+            kit.runBg {
+                val devices = GatewayLinks.playerDevices(act)
+                kit.ui {
+                    when {
+                        devices == null -> kit.toast(I18n.tr("Could not load devices."))
+                        devices.isEmpty() -> kit.toast(I18n.tr("No paired players."))
+                        else -> android.app.AlertDialog.Builder(act).setTitle(I18n.tr("Paired players"))
+                            .setItems(devices.map { it.label }.toTypedArray()) { _, index ->
+                                val device = devices[index]
+                                android.app.AlertDialog.Builder(act).setTitle(device.label)
+                                    .setMessage(I18n.tr("Sign out this device?"))
+                                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                                        kit.runBg {
+                                            val ok = GatewayLinks.removePlayer(act, device)
+                                            kit.ui { kit.toast(I18n.tr(if (ok) "Device removed." else "Could not remove device.")) }
+                                        }
+                                    }.setNegativeButton(android.R.string.cancel, null).show()
+                            }.setNegativeButton(android.R.string.cancel, null).show()
+                    }
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, dp(48)))
         section.addView(kit.sectionHeader("USERS"))
         val users = kit.sectionCard()
         section.addView(users)

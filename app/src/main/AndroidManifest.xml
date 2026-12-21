@@ -80,6 +80,14 @@
             </intent-filter>
         </activity>
         <!-- Trakt sign-in comes back here (aurel://trakt?code=...; the old jellyarr:// scheme still works for apps registered with it) -->
+        <activity android:name="com.medram.aurelserver.gateway.PairCodeActivity" android:exported="true" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aurel" android:host="pair" />
+            </intent-filter>
+        </activity>
         <!-- Aurel Player on this phone asks for its watch link here; only the real player gets an answer. -->
         <activity
             android:name="com.medram.aurelserver.gateway.PlayerLinkActivity"
