@@ -76,6 +76,24 @@ class GatewayHttpTest {
     }
 
     @Test
+    fun helloNeedsNoLink() {
+        assertEquals(GatewayHttp.Route.Hello, GatewayHttp.route("/aurel/hello"))
+        assertEquals(GatewayHttp.Route.Hello, GatewayHttp.route("/aurel/hello?x=1"))
+    }
+
+    @Test
+    fun signInThroughALinkIsAnsweredByTheGateway() {
+        assertEquals(GatewayHttp.Local.SIGN_IN, GatewayHttp.localCall("POST", "/Users/AuthenticateByName"))
+        assertEquals(GatewayHttp.Local.SIGN_IN, GatewayHttp.localCall("POST", "/Users/AuthenticateWithQuickConnect"))
+        assertEquals(GatewayHttp.Local.QC_ENABLED, GatewayHttp.localCall("GET", "/QuickConnect/Enabled"))
+        assertEquals(GatewayHttp.Local.QC_INITIATE, GatewayHttp.localCall("POST", "/QuickConnect/Initiate"))
+        assertEquals(GatewayHttp.Local.QC_STATE, GatewayHttp.localCall("GET", "/QuickConnect/Connect?secret=abc"))
+        assertEquals(GatewayHttp.Local.NONE, GatewayHttp.localCall("POST", "/QuickConnect/Authorize?code=1"))
+        assertEquals(GatewayHttp.Local.NONE, GatewayHttp.localCall("GET", "/Users/Me"))
+        assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("POST", "/QuickConnect/Authorize?code=1"))
+    }
+
+    @Test
     fun guardsAdministration() {
         assertEquals(GatewayHttp.Guard.FAKE_OK, GatewayHttp.guard("POST", "/Sessions/Logout"))
         assertEquals(GatewayHttp.Guard.FORBID, GatewayHttp.guard("POST", "/System/Restart"))

@@ -45,6 +45,18 @@ object AurelGateway {
             pool = p
             Thread({ acceptLoop(ss, p) }, "aurel-gateway-accept").apply { isDaemon = true }.start()
             Log.i(TAG, "listening on $PORT")
+            GatewayDiscovery.register(app)
+            // once Jellyfin answers: remember its name and id for /aurel/hello and keep Quick Connect on for every app
+            Thread({
+                for (i in 0 until 60) {
+                    if (server !== ss) return@Thread
+                    if (GatewayInfo.publicInfo(refresh = true) != null) {
+                        GatewayLinks.ensureQuickConnect(app)
+                        return@Thread
+                    }
+                    try { Thread.sleep(10_000) } catch (_: InterruptedException) { return@Thread }
+                }
+            }, "aurel-gateway-warmup").apply { isDaemon = true }.start()
         } catch (t: Throwable) {
             Log.w(TAG, "could not listen on $PORT: ${t.message}")
         }
@@ -52,6 +64,7 @@ object AurelGateway {
 
     @Synchronized
     fun stop() {
+        if (::app.isInitialized) GatewayDiscovery.unregister(app)
         try { server?.close() } catch (_: Throwable) {}
         server = null
         pool?.shutdownNow()
@@ -79,6 +92,7 @@ object AurelGateway {
             val (head, rest) = HttpHead.read(input) ?: return
             when (val r = GatewayHttp.route(head.target)) {
                 is GatewayHttp.Route.Bare -> plain(out, 404, BARE_PAGE, "text/html; charset=utf-8")
+                is GatewayHttp.Route.Hello -> plain(out, 200, GatewayInfo.hello(), "application/json; charset=utf-8")
                 is GatewayHttp.Route.AddSlash -> redirect(out, "/k/${r.key}/")
                 is GatewayHttp.Route.Asset -> {
                     if (GatewayLinks.byKey(app, r.key) == null) return plain(out, 404, BARE_PAGE, "text/html; charset=utf-8")
@@ -92,6 +106,12 @@ object AurelGateway {
                 }
                 is GatewayHttp.Route.Proxy -> {
                     val link = GatewayLinks.byKey(app, r.key) ?: return plain(out, 404, BARE_PAGE, "text/html; charset=utf-8")
+                    val local = GatewayHttp.localCall(head.method, r.pathAndQuery)
+                    if (local != GatewayHttp.Local.NONE) {
+                        readBody(head, rest, input)
+                        val res = GatewayInfo.answer(app, link, local, r.pathAndQuery)
+                        return plain(out, res.first, res.second, "application/json; charset=utf-8")
+                    }
                     when (GatewayHttp.guard(head.method, r.pathAndQuery)) {
                         GatewayHttp.Guard.FAKE_OK -> plain(out, 204, "", "text/plain")
                         GatewayHttp.Guard.FORBID -> plain(out, 403, "{\"error\":\"Not allowed from a watch link\"}", "application/json")
