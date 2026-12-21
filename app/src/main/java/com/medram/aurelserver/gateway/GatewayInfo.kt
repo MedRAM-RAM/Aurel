@@ -17,7 +17,7 @@ object GatewayInfo {
 
     /** Jellyfin's public info (name, id), kept a minute; null while Jellyfin is not answering. */
     fun publicInfo(refresh: Boolean = false): JSONObject? {
-        val cached = info
+        val cached = if (refresh) null else info
         if (!refresh && cached != null && System.currentTimeMillis() - infoAt < 60_000) return cached
         return try {
             val c = URL("http://127.0.0.1:8096/System/Info/Public").openConnection() as HttpURLConnection

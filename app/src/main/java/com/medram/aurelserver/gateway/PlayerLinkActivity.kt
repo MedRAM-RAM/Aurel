@@ -16,28 +16,37 @@ import java.security.MessageDigest
 class PlayerLinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val result = Intent()
-        try {
-            when {
-                !trustedCaller() -> result.putExtra("error", "caller")
-                !GatewayLinks.enabled(this) -> result.putExtra("error", "off")
-                else -> {
-                    AurelGateway.start(applicationContext)
-                    val link = GatewayLinks.primary(this)
-                    if (link == null) result.putExtra("error", "no_user")
-                    else {
-                        result.putExtra("key", link.key).putExtra("user", link.userName).putExtra("port", AurelGateway.PORT)
-                        setResult(RESULT_OK, result)
-                        finish()
-                        return
+        if (!trustedCaller()) {
+            complete(Intent().putExtra("error", "caller"))
+            return
+        }
+        val app = applicationContext
+        kotlin.concurrent.thread(name = "player-link") {
+            val result = try {
+                if (!GatewayLinks.enabled(app)) Intent().putExtra("error", "off")
+                else {
+                    AurelGateway.start(app)
+                    val id = if (AurelGateway.isRunning) GatewayInfo.publicInfo(refresh = true)?.optString("Id") else null
+                    when {
+                        !AurelGateway.isRunning -> Intent().putExtra("error", "gateway")
+                        id.isNullOrBlank() -> Intent().putExtra("error", "down")
+                        !GatewayLinks.enabled(app) -> Intent().putExtra("error", "off")
+                        else -> GatewayLinks.primary(app)?.let { link ->
+                            Intent().putExtra("key", link.key).putExtra("user", link.userName)
+                                .putExtra("port", AurelGateway.PORT).putExtra("serverId", id)
+                        } ?: Intent().putExtra("error", "no_user")
                     }
                 }
+            } catch (e: Exception) {
+                Log.w(TAG, "link for the player: " + e.javaClass.simpleName)
+                Intent().putExtra("error", "failed")
             }
-        } catch (t: Throwable) {
-            Log.w(TAG, "link for the player: " + t.javaClass.simpleName)
-            result.putExtra("error", "failed")
+            runOnUiThread { if (!isFinishing && !isDestroyed) complete(result) }
         }
-        setResult(RESULT_CANCELED, result)
+    }
+
+    private fun complete(result: Intent) {
+        setResult(if (result.hasExtra("key")) RESULT_OK else RESULT_CANCELED, result)
         finish()
     }
 

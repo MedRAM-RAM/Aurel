@@ -1,7 +1,3 @@
-What's new in 5.1.70
+What's new in 5.1.71
 
-- Aurel Player on this phone signs in by itself: no link to paste, and it keeps working with no Wi-Fi and no internet.
-- Watch links now show a "This phone" address (127.0.0.1) for other Jellyfin apps on this phone; it never changes when you switch Wi-Fi or mobile data.
-- Aurel Player on other phones finds this server on the Wi-Fi by itself and follows it when the phone's address changes.
-- Jellyfin apps that use a watch link can sign in with any user name and password, or with Quick Connect, and enter at once as that link's user.
-- Quick Connect works again: it is kept on in Jellyfin, and each user in Settings > Watch links has a QUICK CONNECT button to approve the code another app shows.
+- Same-phone sign-in now checks that the watch-link server and Jellyfin are ready before handing a link to Aurel Player.
