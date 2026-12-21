@@ -159,6 +159,13 @@ The owner wants every app build published as a GitHub **release**, not left as a
   server administration are refused (`GatewayHttp.guard`). `/aurel/api/` serves info, Cinemeta lists + requests
   (`DiscoverRepository`) and the Radarr / Sonarr queue. Links are made per user in Settings > Watch links
   (`settings/WatchLinksSettings.kt`). Keep `GatewayHttpTest` and `AurelGatewayTest` green.
+  5.1.70: each link also has a "This phone" address `http://127.0.0.1:8097/k/<key>` (never changes, works offline).
+  `/aurel/hello` (no key) tells Aurel Player the server name / id; the gateway is announced as `_aurel._tcp` (NSD,
+  `GatewayDiscovery`). Sign-in calls through a link (`/Users/AuthenticateByName`, Quick Connect) are answered by the
+  gateway as the link's user with the placeholder token (`GatewayHttp.localCall`, `GatewayInfo`), so any Jellyfin app
+  enters. Quick Connect is kept on (`GatewayLinks.ensureQuickConnect`) and codes are approved per user in Settings >
+  Watch links. `gateway/PlayerLinkActivity` (action `com.medram.aurelserver.action.LINK_PLAYER`) gives Aurel Player on
+  the same phone its main user's key, only to package `com.medram.aurelplayer` with its certificate SHA-256.
 
 ## Android skills (permanent)
 - On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It fixes the stack

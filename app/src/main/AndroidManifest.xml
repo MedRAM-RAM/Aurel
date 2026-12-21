@@ -29,6 +29,7 @@
 
     <!-- Lets "Open in Nuvio" find Nuvio (and any app that takes stremio:// links) to hand the addon address to it. -->
     <queries>
+        <package android:name="com.medram.aurelplayer" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
@@ -79,6 +80,19 @@
             </intent-filter>
         </activity>
         <!-- Trakt sign-in comes back here (aurel://trakt?code=...; the old jellyarr:// scheme still works for apps registered with it) -->
+        <!-- Aurel Player on this phone asks for its watch link here; only the real player gets an answer. -->
+        <activity
+            android:name="com.medram.aurelserver.gateway.PlayerLinkActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="com.medram.aurelserver.action.LINK_PLAYER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="com.medram.aurelserver.TraktCallbackActivity"
             android:exported="true"

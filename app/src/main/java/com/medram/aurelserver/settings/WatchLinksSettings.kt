@@ -26,9 +26,10 @@ class WatchLinksSettings(private val kit: SettingsKit) {
         section.addView(about)
         about.addView(kit.caption(I18n.tr(
             "Watch your library in Aurel Player, or in a Jellyfin app:\n" +
-                "1. Tap AUREL PLAYER next to a user: the link is copied and the player opens. Choose Aurel link and paste it.\n" +
-                "2. In a Jellyfin app, choose Add server and paste the link as the server address (Host).\n" +
-                "A link signs in without a password, so give it only to that person. It works on your home network, and NEW LINK makes the old one stop working.",
+                "1. Aurel Player on this phone signs in by itself, with no link to paste. It keeps working without Wi-Fi or internet.\n" +
+                "2. On another phone, Aurel Player finds this server on the Wi-Fi; paste the Wi-Fi link once and it follows the server when its address changes.\n" +
+                "3. In another Jellyfin app, paste the link as the server address (Host): the This phone link on this phone, the Wi-Fi link on other devices. Any user name and password, or Quick Connect, then signs in as that user.\n" +
+                "A link signs in without a password, so give it only to that person. NEW LINK makes the old one stop working.",
         ), 0, 0))
         about.addView(kit.switchRow("Watch-link server", "Port ${AurelGateway.PORT}. Off: no link works.", GatewayLinks.enabled(act)) { _, on ->
             GatewayLinks.setEnabled(act, on)
@@ -60,19 +61,40 @@ class WatchLinksSettings(private val kit: SettingsKit) {
         return section
     }
 
-    /** Copies the link and opens Aurel Player on its sign-in screen; without the player, its download page. */
+    /** Opens Aurel Player, which signs itself in on this phone (the link is copied too); without it, its download page. */
     private fun openInPlayer(url: String) {
         kit.copyToClipboard("Watch link", url)
         val launch = act.packageManager.getLaunchIntentForPackage(PLAYER_PACKAGE)
         if (launch != null) {
             act.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            kit.toast(I18n.tr("Link copied. In Aurel Player choose Aurel link and paste it."))
+            kit.toast(I18n.tr("Opening Aurel Player. It signs in by itself; the link is copied too."))
             return
         }
         kit.toast(I18n.tr("Link copied. Aurel Player is not installed: opening its download page."))
         try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAYER_DOWNLOAD))) } catch (_: Throwable) {
             kit.toast(I18n.tr("Could not open the browser."))
         }
+    }
+
+    /** Approves the Quick Connect code another app shows (Aurel Player, any Jellyfin app) for this user. */
+    private fun approveCode(userId: String, name: String) {
+        val input = UiKit.input(act, I18n.tr("Code shown by the other app")).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            textDirection = View.TEXT_DIRECTION_LTR
+        }
+        val box = UiKit.column(act).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input, LinearLayout.LayoutParams(-1, -2)) }
+        com.medram.aurelserver.ui.ThemedAlert(act)
+            .setTitle(I18n.tr("Quick Connect") + " · " + name)
+            .setView(box)
+            .setPositiveButton(SettingsKit.buttonLabel("APPROVE")) { _, _ ->
+                val code = input.text.toString().trim()
+                if (code.isEmpty()) return@setPositiveButton
+                kit.runBg {
+                    val ok = GatewayLinks.approveQuickConnect(act, code, userId)
+                    kit.ui { kit.toast(I18n.tr(if (ok) "Approved. The other app signs in now." else "Jellyfin refused this code. Check it, or get a new code in the other app.")) }
+                }
+            }
+            .setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     private fun userBlock(card: LinearLayout, userId: String, name: String, redraw: () -> Unit) {
@@ -88,9 +110,11 @@ class WatchLinksSettings(private val kit: SettingsKit) {
             }, lp())
         } else {
             val url = GatewayLinks.url(link)
-            if (url == null) card.addView(kit.caption(I18n.tr("Connect the phone to Wi-Fi to see the link.")))
-            else card.addView(kit.copyRow(null, url, true, "Watch link", url))
-            if (url != null) buttons.addView(UiKit.tonal(act, SettingsKit.buttonLabel("AUREL PLAYER")) { openInPlayer(url) }, lp())
+            val here = GatewayLinks.localUrl(link)
+            card.addView(kit.copyRow(I18n.tr("This phone"), here, true, "Watch link", here))
+            if (url == null) card.addView(kit.caption(I18n.tr("Connect the phone to Wi-Fi to see the link for other devices.")))
+            else card.addView(kit.copyRow("Wi-Fi", url, true, "Watch link", url))
+            buttons.addView(UiKit.tonal(act, SettingsKit.buttonLabel("AUREL PLAYER")) { openInPlayer(url ?: here) }, lp())
             buttons.addView(UiKit.outline(act, SettingsKit.buttonLabel("NEW LINK")) {
                 com.medram.aurelserver.ui.ThemedAlert(act)
                     .setMessage(I18n.tr("Make a new link for this user? The current link stops working at once."))
@@ -109,7 +133,10 @@ class WatchLinksSettings(private val kit: SettingsKit) {
                 }
             }, LinearLayout.LayoutParams(0, dp(40), 1f))
         }
-        card.addView(buttons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(8) })
+        card.addView(buttons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(4) })
+        // Quick Connect: approve the code Aurel Player or any Jellyfin app shows, for this user
+        card.addView(UiKit.outline(act, SettingsKit.buttonLabel("QUICK CONNECT")) { approveCode(userId, name) },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(8) })
     }
 
     companion object {

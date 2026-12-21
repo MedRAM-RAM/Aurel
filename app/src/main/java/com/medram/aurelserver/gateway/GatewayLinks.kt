@@ -84,6 +84,16 @@ object GatewayLinks {
     /** The address to paste in a Jellyfin app, for this phone's current network; null when offline. */
     fun url(link: Link): String? = NetworkUtils.getLanAddress(AurelGateway.PORT)?.let { "$it/k/${link.key}" }
 
+    /** The address for apps on this phone itself: it never changes and needs no Wi-Fi and no internet. */
+    fun localUrl(link: Link): String = "http://127.0.0.1:${AurelGateway.PORT}/k/${link.key}"
+
+    /** The link of the server's main user (the first administrator), made when it has none yet. */
+    fun primary(ctx: Context): Link? {
+        val users = JellyfinAccountManager.getRegisteredUsers(ctx).filter { it.id.isNotEmpty() }
+        val u = users.firstOrNull { it.isAdmin } ?: users.firstOrNull() ?: return all(ctx).firstOrNull()
+        return ensure(ctx, u.id, u.username)
+    }
+
     // ------------------------------------------------------------------ the user's Jellyfin token
 
     /** The link user's token: cached, else a new sign-in. Null when Jellyfin cannot sign the user in. */
@@ -97,7 +107,7 @@ object GatewayLinks {
             synchronized(tokens) { tokens[link.key]?.let { return it } }
             // a failed sign-in is not retried on every request (each page asks for dozens of images)
             val failed = failedAt[link.key] ?: 0L
-            if (System.currentTimeMillis() - failed < 20_000) return null
+            if (System.currentTimeMillis() - failed < 5_000) return null
             val t = signIn(ctx, link)
             if (t == null) {
                 failedAt[link.key] = System.currentTimeMillis()
@@ -114,6 +124,46 @@ object GatewayLinks {
     fun invalidate(ctx: Context, link: Link, used: String) {
         synchronized(tokens) { if (tokens[link.key] == used) tokens.remove(link.key) }
         if (sp(ctx).getString("tok_" + link.key, null) == used) sp(ctx).edit().remove("tok_" + link.key).apply()
+    }
+
+    /** The link user's Jellyfin account (`/Users/Me`), signing in again once when the token was dropped. */
+    fun me(ctx: Context, link: Link): String? {
+        repeat(2) {
+            val t = token(ctx, link) ?: return null
+            get("/Users/Me", auth(link, t))?.let { return it }
+            invalidate(ctx, link, t)
+        }
+        return null
+    }
+
+    private fun adminAuth(ctx: Context): String {
+        val admin = JellyfinLibraryClient.adminToken(ctx)
+        return "MediaBrowser Client=\"Aurel Server\", Device=\"Android\", DeviceId=\"aurel-gateway\", Version=\"1.0\", Token=\"$admin\""
+    }
+
+    /** Turns Jellyfin's Quick Connect on when it is off, so any app can sign in with a code. True when it is on. */
+    fun ensureQuickConnect(ctx: Context): Boolean {
+        try {
+            val a = adminAuth(ctx)
+            if (get("/QuickConnect/Enabled", a)?.trim() == "true") return true
+            val conf = JSONObject(get("/System/Configuration", a) ?: return false)
+            conf.put("QuickConnectAvailable", true)
+            return post("/System/Configuration", conf.toString(), a) != null
+        } catch (t: Throwable) {
+            Log.w(TAG, "Quick Connect on: " + t.javaClass.simpleName)
+            return false
+        }
+    }
+
+    /** Approves the Quick Connect [code] another app shows, for [userId]. True when Jellyfin accepted it. */
+    fun approveQuickConnect(ctx: Context, code: String, userId: String): Boolean {
+        return try {
+            ensureQuickConnect(ctx)
+            post("/QuickConnect/Authorize?code=" + enc(code.trim()) + "&userId=" + enc(userId), null, adminAuth(ctx))?.trim() == "true"
+        } catch (t: Throwable) {
+            Log.w(TAG, "Quick Connect approve: " + t.javaClass.simpleName)
+            false
+        }
     }
 
     private fun forget(ctx: Context, link: Link, logout: Boolean) {
@@ -150,13 +200,8 @@ object GatewayLinks {
     }
 
     private fun quickConnect(ctx: Context, link: Link): String? {
-        val admin = JellyfinLibraryClient.adminToken(ctx)
-        val adminAuth = "MediaBrowser Client=\"Aurel Server\", Device=\"Android\", DeviceId=\"aurel-gateway\", Version=\"1.0\", Token=\"$admin\""
-        if (get("/QuickConnect/Enabled", adminAuth)?.trim() != "true") {
-            val conf = JSONObject(get("/System/Configuration", adminAuth) ?: return null)
-            conf.put("QuickConnectAvailable", true)
-            post("/System/Configuration", conf.toString(), adminAuth)
-        }
+        val adminAuth = adminAuth(ctx)
+        if (!ensureQuickConnect(ctx)) return null
         val init = JSONObject(post("/QuickConnect/Initiate", null, auth(link, null)) ?: return null)
         val secret = init.optString("Secret")
         val code = init.optString("Code")
@@ -169,7 +214,7 @@ object GatewayLinks {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    private fun get(path: String, auth: String): String? = call("GET", path, null, auth)
+    internal fun get(path: String, auth: String): String? = call("GET", path, null, auth)
     private fun post(path: String, json: String?, auth: String): String? = call("POST", path, json, auth)
 
     private fun call(method: String, path: String, json: String?, auth: String): String? {

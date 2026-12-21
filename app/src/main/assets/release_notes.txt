@@ -1,5 +1,7 @@
-What's new in 5.1.69
+What's new in 5.1.70
 
-- Watch links no longer expire: if Jellyfin drops the user's sign-in, Aurel signs in again by itself and Aurel Player or a Jellyfin app keeps working without pasting the link again.
-- Jellyfin player full screen covers the whole display: header and system bars hide (swipe from an edge to show them), the screen stays on, and back restores everything.
-- The in-app web view header shows the service name and address, with a page load progress line.
+- Aurel Player on this phone signs in by itself: no link to paste, and it keeps working with no Wi-Fi and no internet.
+- Watch links now show a "This phone" address (127.0.0.1) for other Jellyfin apps on this phone; it never changes when you switch Wi-Fi or mobile data.
+- Aurel Player on other phones finds this server on the Wi-Fi by itself and follows it when the phone's address changes.
+- Jellyfin apps that use a watch link can sign in with any user name and password, or with Quick Connect, and enter at once as that link's user.
+- Quick Connect works again: it is kept on in Jellyfin, and each user in Settings > Watch links has a QUICK CONNECT button to approve the code another app shows.

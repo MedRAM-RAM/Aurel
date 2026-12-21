@@ -81,11 +81,15 @@ class HttpHead(val startLine: String, val headers: MutableList<Pair<String, Stri
  * and which Jellyfin calls a link may not make. No sockets here, so it is tested on the JVM.
  */
 object GatewayHttp {
+    /** What clients of a link get instead of a token; the gateway swaps in the real one. */
+    const val PLACEHOLDER_TOKEN = "aurel-link"
 
     /** Where a request goes. */
     sealed class Route {
         /** No link in the path: a short "open the link from the app" page. */
         object Bare : Route()
+        /** "/aurel/hello": who this is (server name and id, ports), so Aurel Player finds the server on the network. */
+        object Hello : Route()
         /** "/k/<key>" without the slash: redirect so relative URLs resolve. */
         data class AddSlash(val key: String) : Route()
         /** A file of the web interface (index.html for the root). */
@@ -104,6 +108,7 @@ object GatewayHttp {
     fun route(target: String): Route {
         val path = target.substringBefore('?')
         val query = target.substringAfter('?', "")
+        if (path == "/aurel/hello") return Route.Hello
         if (!path.startsWith("/k/")) return Route.Bare
         val afterK = path.substring(3)
         val key = afterK.substringBefore('/')
@@ -164,6 +169,25 @@ object GatewayHttp {
             out.set("Connection", "close")
         }
         return out
+    }
+
+    /** Sign-in calls the gateway answers itself: the link is the credential, so they succeed as the link's user. */
+    enum class Local { NONE, SIGN_IN, QC_ENABLED, QC_INITIATE, QC_STATE }
+
+    /**
+     * A Jellyfin app given a link still shows its own sign-in (user name and password, or Quick Connect). Whatever is
+     * typed signs in as the link's user, at once, and the app gets the placeholder token, never the real one.
+     */
+    fun localCall(method: String, pathAndQuery: String): Local {
+        val p = pathAndQuery.substringBefore('?').lowercase(Locale.ROOT).trimEnd('/')
+        val m = method.uppercase(Locale.ROOT)
+        return when {
+            m == "POST" && (p == "/users/authenticatebyname" || p == "/users/authenticatewithquickconnect") -> Local.SIGN_IN
+            p == "/quickconnect/enabled" -> Local.QC_ENABLED
+            p == "/quickconnect/initiate" -> Local.QC_INITIATE
+            p == "/quickconnect/connect" -> Local.QC_STATE
+            else -> Local.NONE
+        }
     }
 
     /** What the gateway does with a Jellyfin call before passing it on. */
