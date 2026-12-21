@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.70](https://github.com/MedRAM-RAM/Aurel/releases)** · Aurel Player on the same phone signs in by itself and watch links keep working when the Wi-Fi or the address changes, even offline.
+**Latest release: [5.1.71](https://github.com/MedRAM-RAM/Aurel/releases)** · Same-phone sign-in checks that the watch-link server and Jellyfin are ready before connecting Aurel Player.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
