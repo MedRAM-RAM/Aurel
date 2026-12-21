@@ -46,20 +46,24 @@ object AurelGateway {
             Thread({ acceptLoop(ss, p) }, "aurel-gateway-accept").apply { isDaemon = true }.start()
             Log.i(TAG, "listening on $PORT")
             GatewayDiscovery.register(app)
-            // once Jellyfin answers: remember its name and id for /aurel/hello and keep Quick Connect on for every app
-            Thread({
-                for (i in 0 until 60) {
-                    if (server !== ss) return@Thread
-                    if (GatewayInfo.publicInfo(refresh = true) != null) {
-                        GatewayLinks.ensureQuickConnect(app)
-                        return@Thread
-                    }
-                    try { Thread.sleep(10_000) } catch (_: InterruptedException) { return@Thread }
-                }
-            }, "aurel-gateway-warmup").apply { isDaemon = true }.start()
         } catch (t: Throwable) {
             Log.w(TAG, "could not listen on $PORT: ${t.message}")
         }
+    }
+
+    /** Once Jellyfin answers: remembers its name and id for `/aurel/hello` and keeps Quick Connect on for every app. */
+    fun warmUp(ctx: Context) {
+        val ss = server ?: return
+        Thread({
+            for (i in 0 until 60) {
+                if (server !== ss) return@Thread
+                if (GatewayInfo.publicInfo(refresh = true) != null) {
+                    GatewayLinks.ensureQuickConnect(ctx.applicationContext)
+                    return@Thread
+                }
+                try { Thread.sleep(10_000) } catch (_: InterruptedException) { return@Thread }
+            }
+        }, "aurel-gateway-warmup").apply { isDaemon = true }.start()
     }
 
     @Synchronized
