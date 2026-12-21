@@ -111,7 +111,7 @@ class WatchLinksSettings(private val kit: SettingsKit) {
         } else {
             val url = GatewayLinks.url(link)
             val here = GatewayLinks.localUrl(link)
-            card.addView(kit.copyRow(I18n.tr("This phone"), here, true, "Watch link", here))
+            card.addView(kit.copyRow(I18n.tr("On this phone"), here, true, "Watch link", here))
             if (url == null) card.addView(kit.caption(I18n.tr("Connect the phone to Wi-Fi to see the link for other devices.")))
             else card.addView(kit.copyRow("Wi-Fi", url, true, "Watch link", url))
             buttons.addView(UiKit.tonal(act, SettingsKit.buttonLabel("AUREL PLAYER")) { openInPlayer(url ?: here) }, lp())
