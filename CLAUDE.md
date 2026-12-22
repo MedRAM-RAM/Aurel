@@ -200,6 +200,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
   enters. Quick Connect is kept on (`GatewayLinks.ensureQuickConnect`) and codes are approved per user in the same
   place. `gateway/PlayerLinkActivity` (action `com.medram.aurelserver.action.LINK_PLAYER`) gives Aurel Player on
   the same phone its main user's key, only to package `com.medram.aurelplayer` with its certificate SHA-256.
+  5.3.02: `/aurel/api/` is level 2 (`GatewayApi.LEVEL`, `"Api": 2` in `/aurel/hello`): `title`, `item`, `request` with seasons or a
+  part, `wanted`, `search`, and for administrators `another`, `cancel`, `forget`, `status`, `start`. Aurel Player reads the level before it offers any
+  of it, so raise it when a call changes. An account of the Jellyfin server may call it with its own token (`GatewayCallers`); a link
+  asks for titles only while its switch is on (`GatewayLinks.mayAsk`). `POST /aurel/pair` (`SignInAsk`) shows a sign-in code of a
+  device in the home network, and never lets anyone in by itself. Titles open in the player with `gateway/PlayerApp`. Keep
+  `GatewayApiTest` and `SignInAskTest` green.
 
 ## Android skills (permanent)
 - On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It fixes the stack

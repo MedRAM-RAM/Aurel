@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.3.01](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Every app on a watch link is a device of its own, so the phone and the TV can play on each other in Aurel Player.
+**Latest release: [5.3.02](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Aurel Player 2.7.0 can find films and series outside the library, ask for them and follow them until they can be watched.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
