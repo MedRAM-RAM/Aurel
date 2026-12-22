@@ -347,7 +347,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
             listOf(
                 dot(if (s.optInt("year") > 0) s.optInt("year").toString() else "", F.tr(F.capitalize(str(s, "status"))), str(s, "network"),
                     if (s.optInt("runtime") > 0) F.tf("{0} min", s.optInt("runtime")) else ""),
-                if (st != null) dot(F.tf("{0}/{1} episodes", st.optInt("episodeFileCount"), st.optInt("episodeCount")),
+                if (st != null) dot(F.tf("{0} of {1} episodes", st.optInt("episodeFileCount"), st.optInt("episodeCount")),
                     if (st.optLong("sizeOnDisk") > 0) num(F.size(st.optLong("sizeOnDisk"))) else "") else "",
                 if (next > 0) F.tf("Next episode {0}", F.dateTime(next)) else "",
             ).filter { it.isNotEmpty() }.joinToString("\n"),

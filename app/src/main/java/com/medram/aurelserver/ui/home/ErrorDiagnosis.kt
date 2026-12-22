@@ -138,9 +138,9 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
                 err.contains("8096") || e.contains("port") -> Diagnosis("Another app is using the server's port (8096)",
                     "Start the server again. If it happens again, close other media server apps on this phone.")
                 state == State.CRASH_LOOP || e.contains("crash loop") -> Diagnosis("The server stopped several times in a row",
-                    "It was kept off to protect your library. Reset it with the button above. If it stops again, send us the report.")
+                    "It was kept off to protect your library. Start it again. If it stops again, send us the report.")
                 e.contains("bootstrap") || e.contains("extract") || e.contains("runtime") -> Diagnosis("The server's files are not complete",
-                    "The installation was interrupted. Make sure at least 1 GB is free, then tap Reinstall above.")
+                    "The installation was interrupted. Make sure at least 1 GB is free, then tap Reinstall on the Home screen.")
                 err.contains("139") || err.contains("137") || e.contains("sigkill") || e.contains("sigsegv") -> Diagnosis("Android closed the server",
                     "The phone was short of memory. Start it again, and allow the app to run in the background in Settings > Startup & permissions.")
                 else -> Diagnosis("The server stopped unexpectedly",

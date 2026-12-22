@@ -1,214 +1,83 @@
-# Design System Master File
+# Aurel Server: the design
 
-> **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
-> If that file exists, its rules **override** this Master file.
-> If not, strictly follow the rules below.
+The rules of every screen of the app. A file in `design-system/aurel/pages/` adds to them for one screen.
+The values live in code and nowhere else: `AppTheme.kt` (colours, looks, corners), `ui/design/Jx.kt` and `Kit.kt`
+(Compose), `UiKit.kt` (Views). Change them there, then here.
 
----
+## The idea
 
-**Project:** Aurel
-**Generated:** 2026-12-02 10:17:56
-**Category:** Social Media App
+A small cinema at home. The server is a **lit sign**: when it runs, the sign on Home glows in the accent colour with a
+row of bulbs; when it is off, the sign is dark. The same sign heads the three setup steps. Around it everything stays
+quiet: a plum ground, plain cards, and one fixed colour for each section, so movies are the same blue on Home, in
+lists and in Settings.
 
----
+## Choices of the user
 
-## Global Rules
+Settings > Appearance & language offers six ready-made looks (`AppTheme.LOOKS`) and the choices they are made of:
 
-### Color Palette
+| Choice | Values |
+|---|---|
+| Mode | System, Light, Dark, Black |
+| Accent | wallpaper colours (Android 12+) or one of the named accents; gold at first |
+| Surface | filled cards, no cards, outlined cards |
+| Ground | plum, tinted with the accent, neutral graphite |
+| Icons | a colour for each section, or one colour |
+| Corners | sharp, soft, round (`AppTheme.radius`, `jxShape`) |
+| Bottom bar | floating, line, island (icons only; long press shows the name) |
+| Contrast | normal or high |
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#E11D48` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#FB7185` | `--color-secondary` |
-| On Secondary | `#0F172A` | `--color-on-secondary` |
-| Accent/CTA | `#2563EB` | `--color-accent` |
-| On Accent/CTA | `#FFFFFF` | `--color-on-accent` |
-| Background | `#FFF1F2` | `--color-background` |
-| Foreground | `#881337` | `--color-foreground` |
-| Card | `#FFFFFF` | `--color-card` |
-| Card Foreground | `#881337` | `--color-card-foreground` |
-| Muted | `#F0ECF2` | `--color-muted` |
-| Muted Foreground | `#475569` | `--color-muted-foreground` |
-| Border | `#FECDD3` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
-| On Destructive | `#FFFFFF` | `--color-on-destructive` |
-| Ring | `#E11D48` | `--color-ring` |
+A screen must work with every one of them: never write a hex value or a fixed radius in a screen.
 
-**Color Notes:** Vibrant rose + engagement blue
+## Colour roles
 
-### Typography
+| Role | Dark plum | Light | Use |
+|---|---|---|---|
+| `bg` | `#17131F` | `#F4F3F8` | page |
+| `card` | `#231E2E` | `#FFFFFF` | the one container |
+| `inner` | `#2F283D` | `#ECEAF3` | a control or a box inside a card |
+| `text` / `text2` / `muted` | `#F5F0FA` / `#D2CADE` / `#ABA3BC` | `#1B1630` / `#433D5A` / `#625C78` | title / body / notes |
+| `accent` | the chosen one | its darker twin | links, progress, the selected item |
+| `fill` / `onFill` | gold / near black | the accent / white | the lit sign and the **one** main button of a screen |
+| `ok` / `warn` / `bad` | green / orange / red | darker twins | states only, always with a word or an icon |
+| `section(MOVIES ... APPS)` | blue, pink, orange, mint, violet, sky | darker twins | the icon and tile of that section |
 
-- **Heading Font:** Righteous
-- **Body Font:** Poppins
-- **Mood:** music, entertainment, fun, energetic, bold, performance
-- **Google Fonts:** [Righteous + Poppins](https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Righteous&display=swap)
+Text has at least 4.5:1 on its ground in every mix of these choices (`AppThemeAppearanceTest`). Selected chips and tabs use the inverse colours
+(text colour as the ground), not the accent, so the main button stays the only filled accent.
 
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Righteous&display=swap');
-```
+## Type
 
-### Spacing Variables
+One family, Readex Pro (Latin and Arabic drawn together); the system's font for languages it has no letters for
+(`AppFonts.ownFace`). Screen title 26, page title 20, section 16, row title 15, body 14, small 13, never below 12.
+No letter spacing: it tears Arabic letters apart. No capitals for emphasis.
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
+## Space and size
 
-### Shadow Depths
+Steps of 4 and 8. Page side 16, card padding 16, between cards 12, between sections 20. Rows are at least 56 high and
+anything that can be pressed at least 48. Two levels of depth: ground and card. No shadows, gradients, glow or
+decorative emoji.
 
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
-| `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
+## Pieces
 
----
+- **Compose** (new screens): `JxCard`, `SectionLabel`, `JxRow`, `PillButton` (PRIMARY once per screen, TONAL, OUTLINE,
+  DANGER, TEXT), `FilterBar`, `SegmentedTabs`, `SummaryCard`, `EmptyCard`, `ProgressLine`, `RoundIconButton`.
+- **Service screens**: build a `Page` of `Block`s (`ui/page/`), never views by hand.
+- **Settings**: the lines of `settings/SettingsLines.kt` (`Group`, `SwitchLine`, `OpenLine`, `PickLine`, `ResultLine`...).
+- **Dialogs**: `ui/ThemedAlert`, `Widgets.dialog`, `TaskProgressDialog`.
 
-## Component Specs
+## Order on a screen
 
-### Buttons
+What it is and its state, then the one main action, then the rest; details fold away (`FoldLine`). Setup steps fill
+the screen and never scroll: when a step does not fit, the sign shrinks (`SetupFrame`).
 
-```css
-/* Primary Button */
-.btn-primary {
-  background: #2563EB;
-  color: #FFFFFF;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
+## Words
 
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
+- The function is the title in the app's language, the program's name is small under it: Movies, then Radarr.
+- Say what happens and what to do, without internal terms. An error says what went wrong in plain words
+  (`SetupChecks.explain`, `ArrMessages.plain`) and offers the button that helps.
+- Every text goes through `I18n`; see the language rules in `CLAUDE.md` (isolated Latin parts, Latin digits,
+  Arabic counts).
 
-/* Secondary Button */
-.btn-secondary {
-  background: transparent;
-  color: #881337;
-  border: 2px solid #E11D48;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-```
+## Before a change is done
 
-### Cards
-
-```css
-.card {
-  background: #FFF1F2;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
-}
-```
-
-### Inputs
-
-```css
-.input {
-  padding: 12px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 200ms ease;
-}
-
-.input:focus {
-  border-color: #E11D48;
-  outline: none;
-  box-shadow: 0 0 0 3px #E11D4820;
-}
-```
-
-### Modals
-
-```css
-.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.modal {
-  background: white;
-  border-radius: 16px;
-  padding: 32px;
-  box-shadow: var(--shadow-xl);
-  max-width: 500px;
-  width: 90%;
-}
-```
-
----
-
-## Style Guidelines
-
-**Style:** Vibrant & Block-based
-
-**Keywords:** Bold, energetic, playful, block layout, geometric shapes, high color contrast, duotone, modern, energetic
-
-**Best For:** Startups, creative agencies, gaming, social media, youth-focused, entertainment, consumer
-
-**Key Effects:** Large sections (48px+ gaps), animated patterns, bold hover (color shift), scroll-snap, large type (32px+), 200-300ms
-
-### Page Pattern
-
-**Pattern Name:** Feature-Rich Showcase
-
-- **Conversion Strategy:** Clear feature hierarchy. One key message per card. Strong CTA repetition.
-- **CTA Placement:** Hero (sticky) + After features + Bottom
-- **Section Order:** Hero (value prop) > Feature grid/cards (4-6) > Use cases or benefits > Social proof or logos > CTA
-
----
-
-## Anti-Patterns (Do NOT Use)
-
-- ❌ Heavy skeuomorphism
-- ❌ Accessibility ignored
-
-### Additional Forbidden Patterns
-
-- ❌ **Emojis as icons** — Use SVG icons (Heroicons, Lucide, Simple Icons)
-- ❌ **Missing cursor:pointer** — All clickable elements must have cursor:pointer
-- ❌ **Layout-shifting hovers** — Avoid scale transforms that shift layout
-- ❌ **Low contrast text** — Maintain 4.5:1 minimum contrast ratio
-- ❌ **Instant state changes** — Always use transitions (150-300ms)
-- ❌ **Invisible focus states** — Focus states must be visible for a11y
-
----
-
-## Pre-Delivery Checklist
-
-Before delivering any UI code, verify:
-
-- [ ] No emojis used as icons (use SVG instead)
-- [ ] All icons from consistent icon set (Heroicons/Lucide)
-- [ ] `cursor-pointer` on all clickable elements
-- [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
-- [ ] Focus states visible for keyboard navigation
-- [ ] `prefers-reduced-motion` respected
-- [ ] Responsive: 375px, 768px, 1024px, 1440px
-- [ ] No content hidden behind fixed navbars
-- [ ] No horizontal scroll on mobile
+Look at it (`AUREL_SHOTS=<folder> ./gradlew :app:testDebugUnitTest --tests '*shots*'` draws the screens): dark and
+light, Arabic and English, 320 dp wide, and the empty, loading, failed and full states.

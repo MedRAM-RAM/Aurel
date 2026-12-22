@@ -11,7 +11,7 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - Never describe the Actions artifact as the way to get the app. If the run fails, read its logs and fix it.
 - Stable releases are the owner's call (`release.yml`, tags `v*`); do not create those unasked.
 - **Beta numbering:** pre-release builds after a stable `X.Y.0` are `X.Y.01`, `X.Y.02`, ... (patch with a leading zero;
-  `validateVersionName` allows it). Updates compare `versionCode`, which must still go up by one each build.
+  `validateVersionName` allows it; 5.3.0 itself came out first as a beta, on the owner's order). Updates compare `versionCode`, which must still go up by one each build.
 - **Always bump the version** (`versionCode` and `versionName`) before publishing a build, in `app/build.gradle` **and**
   in the `AUREL_VERSION_CODE` / `AUREL_VERSION_NAME` env of `.github/workflows/apk.yml` (CI builds with those).
   Check the newest `build-*` release first: another branch may already have used the next number. The app does not treat
@@ -40,13 +40,20 @@ The owner wants every app build published as a GitHub **release**, not left as a
 ## Working here
 - The app is **Aurel Server**, package `com.medram.aurelserver` (renamed from Jellyarr in 5.0.0, installs beside the old app). Classes, files and the repo are now named Aurel (5.0.5). Kept on purpose: the site domain `jellyarr.medram.win` and the `com.jellyarr.addons` API (shared with the
   addons repo) keep the old name (shared with other services or old backups). Stats: https://aurel-stats.medram.win (the old jellyarr-stats domain still works).
-- `AurelActivity` is being split into Kotlin feature files. Settings sections live in `settings/` (shared widgets in
-  `SettingsKit`: section header/card, switch row, text setting with SAVE/TEST, copy row); the companion-service installer
-  (downloads, archives, Termux .deb packages, progress dialog) lives in `install/`. Put new code there, not in the activity.
+- `AurelActivity` is being split into Kotlin feature files. Settings sections live in `settings/`; a section is a page of
+  Compose lines (`SettingsLines.kt`: `Group`, `SwitchLine`, `OpenLine`, `PickLine`, `CheckLine`, `ResultLine`, `FoldLine`,
+  `CopyLine`..., put together with `LinesPage`), and `SettingsKit` holds the older View pieces that Trakt and the Stremio page
+  still use. The companion-service installer (downloads, archives, Termux .deb packages, progress dialog) lives in
+  `install/`. Put new code there, not in the activity.
+- Settings has four tabs and 12 sections (`ui/settings/SettingsTab.kt`; names in `settings/SettingsPages.kt`, whose `find` also
+  knows the names of 5.1.73 and older): General (Appearance & language, Startup & permissions, Storage & backup),
+  Services (Start & stop services, Account & linking, Downloads & search sites), Addons (Languages & subtitles, Watch in
+  other apps, Trakt), System (Updates, Check & help, About the app). A new setting goes into the section it belongs to;
+  one switch exists in one place only. A section with several subjects has tabs (`SettingsKit.pages`).
 - Build check without a device: `./gradlew :app:compileDebugJavaWithJavac` (needs the Android SDK; set
   `sdk.dir` in `local.properties`, which is git-ignored).
 - The app targets ARM64 only; services (Jellyfin, Sonarr, Radarr, Prowlarr, Transmission) run as native processes managed by `MediaServiceManager`.
-- Settings > Addons & Subtitles (`settings/AddonsSettings.kt`, top part `settings/SubtitlesSettings.kt`): Jellyfin's
+- Settings > Languages & subtitles (`settings/SubtitlesSettings.kt`): Jellyfin's
   metadata / audio / subtitle languages (`services/MediaLanguages`, ISO 639-2/B codes, names sorted by the UI language),
   automatic subtitles and intro skipping, all kept on the server by `services/JellyfinMediaSetup` (5-minute idempotent
   pass: server + library metadata language, every user's SubtitleMode "Always" and language choices, Intro Skipper
@@ -56,10 +63,11 @@ The owner wants every app build published as a GitHub **release**, not left as a
   offsets corrected) and writes `<video>.Aurel <n>.<lang>.srt` beside the video. Keep `SubtitleTimingTest` and
   `JellyfinMediaSetupTest` green.
 - Addons: the Stremio & Nuvio addon and the Jellyfin subtitles plugin live in **MedRAM-RAM/aurel-addons** and are
-  installed, updated and removed from Settings > Addons & Subtitles. The Stremio addon is a
+  installed, updated and removed from Settings > Watch in other apps (`settings/StremioSettings.kt`). The Stremio addon is a
   code addon: a jar with classes.dex that `services/AddonManager` loads with a DexClassLoader and drives through
   `com.jellyarr.addons.api.Addon` / `Host` (the same two files as in the addons repo: change both together). It draws its
-  own settings from `Addon.describe()`, so a new setting needs no app release. `services/AddonUpdater` reads the latest
+  own settings from `Addon.describe()`, so a new setting needs no app release (its texts are translated by the app's
+  dictionaries: never delete a key only because no source of the app uses it). `services/AddonUpdater` reads the latest
   release's `addons.json` (every 12 h), checks the SHA-256, stores it under files/addons; CI bundles the newest copy as an
   asset (`assets/addons/stremio-bridge/`, offline fallback). The newest of download and bundled copy runs.
 - The addon (code in the addons repo: `StremioBridge`, port 7070, secret key in every URL) plays the Jellyfin library and
@@ -79,17 +87,25 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `GET /api/v3/manualimport` for a folder, lets the user pick the movie / series + episodes, and sends the `ManualImport`
   command (copy or move). Parsing and the command entries live in `services/ArrManualImport.kt` (keep
   `ArrManualImportTest` green). Media tab sections: Import, Libraries, Tools, Download quality.
-- Navigation: bottom bar `ui/shell/BottomNav.kt` (icons only; Floating, Line or Island, Settings > Appearance,
+- Navigation: bottom bar `ui/shell/BottomNav.kt` (icons only; Floating, Line or Island, Settings > Appearance & language,
   `AppTheme.getNavStyle`); its Menu item opens the radial menu `ui/shell/RadialMenu.kt` (icons only, service status dots,
   long-press = name) and its three bars morph into an X (`MenuMorphDrawable`). There is no side drawer and no edge swipe;
   keep bottom-bar screens out of the radial menu. Notifications are the header bell only (not in the radial menu), and the header has no Menu button (the bottom bar has it).
-- Theme (`AppTheme`): the Aurel Server and Tonal styles tint bg/card/lines with the accent's hue (Control room stays neutral);
-  AMOLED = pure black bg and cards. A theme change always rebuilds the activity behind a cross-fade (`ThemeSwitch`); do
-  not go back to recolouring views in place. Compose screens use `jxColorScheme()` (every M3 role set, or Material's
-  purple leaks in); AppCompat dialogs use `ui/ThemedAlert` instead of `AlertDialog.Builder`.
+- Look (`AppTheme`, rules in `design-system/aurel/MASTER.md`): six ready-made looks (`LOOKS`) made of independent choices:
+  mode, accent, surface (filled / none / outlined), ground (plum / accent / neutral), icon colours (by section / one),
+  corners, bottom bar. One face, Readex Pro (`AppFonts`), for Latin and Arabic together. `fill()` is the lit sign and the one
+  main button of a screen, `accent()` is for text and progress, `section(MOVIES...)` the fixed colour of a section. A theme
+  change always rebuilds the activity behind a cross-fade (`ThemeSwitch`); do not go back to recolouring views in place.
+  Compose screens use `jxColorScheme()` (every M3 role set, or Material's purple leaks in) and the kit in `ui/design/`;
+  dialogs use `ui/ThemedAlert` instead of `AlertDialog.Builder`. Keep `AppThemeAppearanceTest` green (contrast of every mix).
+- Services are named by what they do (`ui/ServiceLooks`: `title` = Movies, `program` = Radarr, small under it) everywhere, the
+  notification, tile and widgets included.
+- Look at a change without a phone: `AUREL_SHOTS=<folder> ./gradlew :app:testDebugUnitTest --tests '*shots*'` draws the
+  screens to PNG (and their texts to .txt). A new screen gets a shot in `app/src/test/java/.../shots`.
 - Service screens (`ui/page/PageScreen` + `PageUi`): the summary is one line; the search field opens from a search button
   (`Toolbar.collapsible = false` keeps it always visible, e.g. Prowlarr search). Home tiles: `ui/home/ServiceTiles`
-  (layout and order from Settings > Appearance > Home services; keep `ServiceTilesTest` green).
+  (layout and order from Settings > Appearance & language > Home; keep `ServiceTilesTest` green). A page is data
+  (`Page` of `Block`s): `Block.Body` is translated unless `raw = true` (titles, descriptions, paths).
 - No aria2: it was an experimental second torrent engine (4.59-4.70) and was removed in 4.71.0. Transmission is the only
   download client; `LegacyCleanup.removeAria2` cleans old installs (binary, config, engine pref, Arr client). Do not bring an
   engine switch back.
@@ -101,14 +117,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
   test passing; `QBit.URL_BINARY` / `SHA256` / `DownloadSizes.QBIT_BYTES` point at the published `qbit-5.3.1-android-<run>`
   release. The Web UI login lives in qBittorrent.conf's `[WebUI]` group (`QBit.conf`); `QBit.outdated()` reinstalls an
   older binary at start. `QbitIntro` is the once-only message after the update that explains the new client.
-- Installed services (start/stop/install/remove) live in Settings > Companion services (`ui/services/ServicesTab.kt`,
+- Installed services (start/stop/install/remove) live in Settings > Start & stop services (`ui/services/ServicesTab.kt`,
   shown full page by `SettingsTab`), not in the Media tab.
 - Download quality has **one** screen and one Apply: Media > Download quality (`DownloadQualityView`), which shows the
   active profile per service, the resolution and size level, and an Advanced part (filters, exact MB limits, extra
   profiles). `services/DownloadQuality` decides and activates, `services/StackPresets` writes; sizes are MB per item
   from `stack_presets.json`, scaled by the level (`sizeForLevel`), and the app's own profile is
-  `Aurel Server Download quality` (`ownProfile`). Settings > Download quality only links to that screen, and
-  Settings > Indexers (`IndexersView`, `IndexersSettings`) holds the Prowlarr sites. Do not add a second place that
+  `Aurel Server Download quality` (`ownProfile`). Settings > Downloads & search sites (`DownloadsSettings`) only links to that
+  screen, and holds the Prowlarr sites (`IndexersSettings`). Do not add a second place that
   writes quality profiles or quality definitions; the old `ArrQuality` and the Setup presets page were removed in
   5.0.15. New titles only: a change never reassigns titles already in the library.
 - Manual picks always download (`services/ManualGrab.kt`, 5.1.67): quality settings steer automatic downloads only.
@@ -116,11 +132,17 @@ The owner wants every app build published as a GitHub **release**, not left as a
   result is pushed; if refused it is matched in the service's list when its search ends, else added straight to the
   download client in the service's folder. Prowlarr has no download client of its own: its Send uses `ManualGrab.toClient`.
   Never merge a feature branch without checking `git log origin/main..<branch>`: watch links (5.2.0) were lost that way.
-- First-run setup (5.1.68, `ui/setup/`): one welcome screen (what will be installed, login, permissions, Start) hands off
-  to `SetupTasks.runAuto` (Jellyfin, companions, sign-in, quality, linking, every recommended indexer with
-  `Selection.forceIndexers`). The overlay closes at once; a strip under the header (`SetupOverlay.buildStrip`) shows the
-  progress with Details / hide. New installs only (`applyStartDefaults`, never after a restore): auto start on, quality
-  `DownloadQuality.freshSelection` (smallest 1080p with `fallback720`, 720p on smaller screens, never 4K).
+- First-run setup (`ui/setup/`): three full-screen steps with a pinned button and no scrolling (`SetupOverlay`, `SetupSteps`,
+  `SetupFrame`): what will be installed, name and password, permissions. When a step does not fit, the sign at the top
+  shrinks before anything scrolls. Then `SetupTasks.runAuto` does the rest (Jellyfin, companions, sign-in, quality, linking,
+  every recommended indexer with `Selection.forceIndexers`). The overlay closes at once; a strip under the header
+  (`SetupOverlay.buildStrip`) shows the progress with Details / hide, and `ui/home/FirstSteps` says what to do next. `SetupChecks`
+  looks at the processor, space and internet before anything starts and turns every failure into plain words
+  (`explain`, `explainService`); a failed part can be tried again alone. New installs only (`applyStartDefaults`, never after a
+  restore): auto start on, quality `DownloadQuality.freshSelection` (smallest 1080p with `fallback720`, 720p on smaller
+  screens, never 4K). Keep `SetupTapTest`, `SetupChecksTest` and the setup shots (320 dp wide included) green.
+- Errors are shown in plain words with the button that helps: `SetupChecks` for the server and installs,
+  `services/ArrMessages` for what Radarr / Sonarr / Prowlarr answer. Only the logs stay in raw English.
 - Update download: `ParallelDownloader` (several Range connections, resumable via a .seg file). Keep
   `ParallelDownloaderTest` green. Stable release: dispatch `apk.yml` with channel=stable on a `[skip ci]` commit.
 - Internet outages (`services/NetworkRecovery`): when the internet (validated network) returns after 15 s or more offline,
@@ -132,8 +154,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
 - `MediaRootMigration` (5.1.5): once, at process start before any service, renames `JellyarrMedia` to `AurelServerMedia` when saved
   settings still point at it, then rewrites the paths in prefs, service configs / databases and torrent resume files (bencode). Waits while
   a stack port answers; marker `files/media_root_migration`. Keep `MediaRootMigrationTest` green.
-- Arabic UI strings live in `app/src/main/assets/i18n_ar.json` (one line; edit it with a JSON tool). Only keys inside
-  its `exact` and `templates` objects are loaded; a top-level key is ignored.
+- Texts are written in English in the sources and translated by `I18n` from `app/src/main/assets/i18n_<language>.json` (11
+  files, one line each; edit them with a JSON tool). Only keys inside their `exact` and `templates` objects are loaded; a
+  top-level key is ignored. A new text needs all 11 languages: `ScreenTextsTranslatedTest` finds texts without an Arabic one
+  and `I18nDictionariesTest` keeps the other languages complete.
+- Arabic lines with Latin parts: put values in with `F.tf` / `ltr()` (they isolate only the Latin parts; never nest isolates,
+  Android up to 14 draws them in the wrong order). Text isolated as a whole is a name and is not translated. Digits are
+  Latin, `F` formats dates in the app's language. `ArabicCounts` gives a counted noun its right form, so write "{0} فيلم" in
+  the dictionary and not a form of your own.
 - Subtitle sync (`services/SubtitleSync.java`): aligns a candidate to a reference by comparing when speech happens
   (language independent), FFT cross-correlation, then Theil-Sen refinement; applied only with a strong, clearly
   better match, otherwise the file is returned unchanged. The reference is never guessed: only the library file,
@@ -157,14 +185,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
   added as a header (`GatewayHttp.upstreamRequest`); the page and its URLs only carry the placeholder token `aurel-link`.
   Tokens come from a known password or a Quick Connect code the admin key approves (`GatewayLinks.signIn`); logout and
   server administration are refused (`GatewayHttp.guard`). `/aurel/api/` serves info, Cinemeta lists + requests
-  (`DiscoverRepository`) and the Radarr / Sonarr queue. Links are made per user in Settings > Watch links
+  (`DiscoverRepository`) and the Radarr / Sonarr queue. Links are made per user in Settings > Watch in other apps > Links
   (`settings/WatchLinksSettings.kt`). Keep `GatewayHttpTest` and `AurelGatewayTest` green.
   5.1.70: each link also has a "This phone" address `http://127.0.0.1:8097/k/<key>` (never changes, works offline).
   `/aurel/hello` (no key) tells Aurel Player the server name / id; the gateway is announced as `_aurel._tcp` (NSD,
   `GatewayDiscovery`). Sign-in calls through a link (`/Users/AuthenticateByName`, Quick Connect) are answered by the
   gateway as the link's user with the placeholder token (`GatewayHttp.localCall`, `GatewayInfo`), so any Jellyfin app
-  enters. Quick Connect is kept on (`GatewayLinks.ensureQuickConnect`) and codes are approved per user in Settings >
-  Watch links. `gateway/PlayerLinkActivity` (action `com.medram.aurelserver.action.LINK_PLAYER`) gives Aurel Player on
+  enters. Quick Connect is kept on (`GatewayLinks.ensureQuickConnect`) and codes are approved per user in the same
+  place. `gateway/PlayerLinkActivity` (action `com.medram.aurelserver.action.LINK_PLAYER`) gives Aurel Player on
   the same phone its main user's key, only to package `com.medram.aurelplayer` with its certificate SHA-256.
 
 ## Android skills (permanent)

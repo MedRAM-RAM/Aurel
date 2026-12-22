@@ -373,15 +373,16 @@ object SetupTasks {
                 // Made here because the app starts before the storage permission is given.
                 try { com.medram.aurelserver.MediaStorageManager.getInstance(app).ensureFolders() } catch (t: Throwable) { Log.w(TAG, "media folders", t) }
                 if (runJellyfin(app)) {
-                    if (Stage.SERVICES in stages) runServices(app)
-                    if (Stage.ACCOUNT in stages) runAccount(app)
-                    else {
+                    fun run(stage: Stage, job: (Context) -> Unit) { if (stage in stages) guarded(app, stage, job) }
+                    run(Stage.SERVICES, ::runServices)
+                    if (Stage.ACCOUNT !in stages) {
                         startAll(app)
                         waitForServices(app, 180_000L)
                     }
-                    if (Stage.QUALITY in stages) runQuality(app)
-                    if (Stage.LINK in stages) runLink(app)
-                    if (Stage.SITES in stages) runSites(app)
+                    run(Stage.ACCOUNT, ::runAccount)
+                    run(Stage.QUALITY, ::runQuality)
+                    run(Stage.LINK, ::runLink)
+                    run(Stage.SITES, ::runSites)
                     SetupState.markDone(app)
                     SetupState.setStep(app, SetupStep.DONE)
                     SetupState.setPending(app, outcome.filterValues { it == StageState.FAILED }.keys.map { it.name }.toSet())
@@ -396,6 +397,15 @@ object SetupTasks {
                 if (autoFinished) onFinished?.invoke()
             }
         }, "setup-auto").start()
+    }
+
+    /** An error nobody expected fails its own [stage]; the setup goes on with the next one. */
+    private fun guarded(app: Context, stage: Stage, job: (Context) -> Unit) = try {
+        job(app)
+    } catch (t: Throwable) {
+        Log.w(TAG, "setup $stage", t)
+        log("✗ ${describe(t)}")
+        set(stage, StageState.FAILED, SetupChecks.explain(describe(t)))
     }
 
     /** "Try again": the steps that failed and what builds on them, or everything when that is not known. */

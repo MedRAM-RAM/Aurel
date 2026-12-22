@@ -9,7 +9,6 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
-import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -343,6 +342,6 @@ object AurelGateway {
     private const val BARE_PAGE = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
         "<title>Aurel Server</title><body style='font:16px system-ui;background:#07081a;color:#eceefc;padding:32px'>" +
         "<h1 style='font-size:20px'>Aurel Server</h1><p>Open your personal watch link from the Aurel Server app " +
-        "(Settings &gt; Watch links).</p><p dir=rtl>افتح رابط المشاهدة الخاص بك من تطبيق Aurel Server " +
-        "(الإعدادات &gt; روابط المشاهدة).</p></body>"
+        "(Settings &gt; Watch in other apps &gt; Links).</p><p dir=rtl>افتح رابط المشاهدة الخاص بك من تطبيق Aurel Server " +
+        "(الإعدادات &gt; المشاهدة في تطبيقات أخرى &gt; الروابط).</p></body>"
 }

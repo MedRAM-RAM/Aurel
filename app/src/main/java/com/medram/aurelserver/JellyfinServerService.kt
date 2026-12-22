@@ -117,7 +117,9 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
                 ACTION_START_JELLYFIN, ACTION_START -> {
                     Log.i(TAG, "Service received START_JELLYFIN - launching Jellyfin server only")
                     begin("Starting the library…")
-                    sm?.startService("jellyfin")
+                    // Asked for by hand (a button, the tile, a widget): after a crash loop a plain start would be refused.
+                    if (controller.state == JellyfinController.State.CRASH_LOOP) controller.resetCrashLoop(applicationContext)
+                    else sm?.startService("jellyfin")
                     updateNotificationState()
                 }
                 ACTION_STOP_JELLYFIN -> {

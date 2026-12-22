@@ -114,7 +114,7 @@ internal fun LitSign(s: SignState, address: String?, act: SignActions) {
                     if (act.repairLabel != null) PillButton(tr(act.repairLabel), act.onRepair, Modifier.fillMaxWidth(), style = PillStyle.PRIMARY)
                     else PillButton(tr(if (failed) "Try again" else "Start server"), act.onStart, Modifier.fillMaxWidth(), style = PillStyle.PRIMARY,
                         icon = if (failed) R.drawable.ic_restart else R.drawable.ic_power)
-                    if (act.showReinstall) PillButton(tr("REINSTALL RUNTIME"), act.onReinstall, Modifier.fillMaxWidth(), style = PillStyle.OUTLINE)
+                    if (act.showReinstall) PillButton(tr("Reinstall"), act.onReinstall, Modifier.fillMaxWidth(), style = PillStyle.OUTLINE)
                 }
             }
         }

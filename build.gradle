@@ -26,7 +26,8 @@ subprojects {
         if (project.plugins.hasPlugin("com.android.application") || project.plugins.hasPlugin("com.android.library")) {
             project.android {
                 lint {
-                    abortOnError false
+                    // A module with a baseline is checked: a new error breaks its build.
+                    abortOnError project.file("lint-baseline.xml").exists()
                     checkReleaseBuilds false
                 }
             }

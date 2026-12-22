@@ -284,7 +284,7 @@ class StackPresets private constructor() {
                     api.simpleCommand("ApplicationIndexerSync")
                     log.line("  ✔ Indexers are being pushed to Radarr and Sonarr")
                 } catch (t: Throwable) {
-                    log.line("  • Could not trigger the push; tap FULL SYNC to finish")
+                    log.line("  • Could not trigger the push; tap Link now in Settings > Account & linking to finish")
                 }
             }
         } catch (t: Throwable) {

@@ -153,7 +153,11 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     }, 500)
 
     private fun start(svc: ManagedService) {
-        if (isJellyfin(svc)) host.triggerServerAction(JellyfinServerService.ACTION_START) else mgr.startService(svc.id)
+        if (isJellyfin(svc)) host.triggerServerAction(JellyfinServerService.ACTION_START)
+        else {
+            if (svc.state == ServiceState.CRASH_LOOP_PROTECTION) mgr.resetCrashLoop(svc.id) // its tries start over
+            mgr.startService(svc.id)
+        }
         afterAction()
     }
 
@@ -298,10 +302,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         when {
             svc.isBlocked -> acts.add(Act("Does not work on this phone", PillStyle.OUTLINE, enabled = false) {})
             !installed -> acts.add(Act("Install", PillStyle.TONAL) { host.showInstall(svc) })
-            svc.state == ServiceState.CRASH_LOOP_PROTECTION -> acts.add(Act("Reset and start again", PillStyle.PRIMARY) {
-                mgr.resetCrashLoop(svc.id)
-                afterAction()
-            })
+            svc.state == ServiceState.CRASH_LOOP_PROTECTION -> acts.add(Act("Reset and start again", PillStyle.PRIMARY) { start(svc) })
             running -> acts.add(Act("Stop", PillStyle.OUTLINE) { stop(svc) })
             else -> acts.add(Act(if (svc.state == ServiceState.RECOVERING) "Try now" else "Start",
                 PillStyle.TONAL, enabled = !svc.isStarting) { start(svc) })
@@ -480,7 +481,6 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }
         val intent = Intent(act, JellyfinWebActivity::class.java)
             .putExtra(JellyfinWebActivity.EXTRA_URL, localUrl(svc))
-            .putExtra(JellyfinWebActivity.EXTRA_TITLE, svc.displayName)
             .putExtra(JellyfinWebActivity.EXTRA_SERVICE_ID, svc.id)
         try {
             act.startActivity(intent)

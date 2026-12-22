@@ -450,12 +450,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             return
         }
         // The setup covers every tab: Back belongs to it, not to the tab underneath.
-        if (isSetupShowing()) {
-            if (setupOverlay().closeIfAllowed()) return
-            Toast.makeText(this, I18n.tr("Setup in progress. Please keep Aurel Server open."), Toast.LENGTH_SHORT).show()
-            moveTaskToBack(true)
-            return
-        }
+        if (setupOverlay().closeIfAllowed()) return
         // A Radarr / Sonarr page opened from Discover: Back closes it and returns to Discover.
         if (returnToDiscover && (activeTab == 6 || activeTab == TAB_RADARR)) {
             returnToDiscover = false
@@ -1212,10 +1207,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     private fun confirmAndRestoreFromFile(file: File) = settingsTab().restoreFromFile(file)
     private fun confirmAndRestoreFromUri(uri: Uri) = settingsTab().restoreFromUri(uri)
 
-    /**
-     * Theme change: the colours of the views on screen are swapped in place (instant). The activity is rebuilt only
-     * when that cannot be done safely (two colours that were equal now differ).
-     */
+    /** Theme change: the activity is rebuilt behind a cross-fade. */
     private fun restartForTheme() {
         themeRestarting = true
         ThemeSwitch.restart(this)

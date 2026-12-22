@@ -19,7 +19,7 @@ object GatewayDiscovery {
     @Synchronized
     fun register(ctx: Context) {
         if (listener != null) return
-        val nsd = ctx.applicationContext.getSystemService(NsdManager::class.java) ?: return
+        val nsd = nsd(ctx) ?: return
         val info = NsdServiceInfo().apply {
             serviceName = "Aurel Server " + (Build.MODEL ?: "Android")
             serviceType = SERVICE_TYPE
@@ -47,6 +47,8 @@ object GatewayDiscovery {
     fun unregister(ctx: Context) {
         val l = listener ?: return
         listener = null
-        try { ctx.applicationContext.getSystemService(NsdManager::class.java)?.unregisterService(l) } catch (_: Throwable) {}
+        try { nsd(ctx)?.unregisterService(l) } catch (_: Throwable) {}
     }
+
+    private fun nsd(ctx: Context) = ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
 }

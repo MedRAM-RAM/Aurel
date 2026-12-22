@@ -103,7 +103,7 @@ object MediaRootMigration {
     internal fun rewriteTree(dir: File, pairs: List<Pair<String, String>>, depth: Int = 0): Int {
         if (!dir.exists() || depth > 24) return 0
         try {
-            if (java.nio.file.Files.isSymbolicLink(dir.toPath())) return 0
+            if (android.os.Build.VERSION.SDK_INT >= 26 && java.nio.file.Files.isSymbolicLink(dir.toPath())) return 0
         } catch (_: Throwable) {}
         if (dir.isDirectory) {
             if (depth > 0 && dir.name.lowercase() in SKIP_DIRS) return 0
