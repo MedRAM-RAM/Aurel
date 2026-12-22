@@ -1,0 +1,186 @@
+Account|Konto|Cuenta|Compte|Conta|Akun|Учётная запись|アカウント|账户|खाता|অ্যাকাউন্ট
+Active|Aktiv|Activo|Actif|Ativo|Aktif|Активно|進行中|进行中|चालू|চলমান
+Activity|Aktivität|Actividad|Activité|Atividade|Aktivitas|Активность|アクティビティ|动态|गतिविधि|কার্যকলাপ
+Add|Hinzufügen|Añadir|Ajouter|Adicionar|Tambahkan|Добавить|追加|添加|जोड़ें|যোগ করুন
+Add a movie or a series|Film oder Serie hinzufügen|Añadir una película o serie|Ajouter un film ou une série|Adicionar um filme ou uma série|Tambahkan film atau serial|Добавить фильм или сериал|映画やシリーズを追加|添加电影或剧集|फ़िल्म या सीरीज़ जोड़ें|সিনেমা বা সিরিজ যোগ করুন
+Add download|Download hinzufügen|Añadir descarga|Ajouter un téléchargement|Adicionar download|Tambahkan unduhan|Добавить загрузку|ダウンロードを追加|添加下载|डाउनलोड जोड़ें|ডাউনলোড যোগ করুন
+Add files you already have|Vorhandene Dateien hinzufügen|Añadir archivos que ya tiene|Ajouter des fichiers que vous avez déjà|Adicionar arquivos que você já tem|Tambahkan file yang sudah Anda punya|Добавить уже имеющиеся файлы|手元のファイルを追加|添加已有的文件|पहले से मौजूद फ़ाइलें जोड़ें|আগে থেকে থাকা ফাইল যোগ করুন
+Add folder|Ordner hinzufügen|Añadir carpeta|Ajouter un dossier|Adicionar pasta|Tambahkan folder|Добавить папку|フォルダーを追加|添加文件夹|फ़ोल्डर जोड़ें|ফোল্ডার যোগ করুন
+Add indexer|Suchseite hinzufügen|Añadir sitio de búsqueda|Ajouter un site de recherche|Adicionar site de busca|Tambahkan situs pencarian|Добавить сайт поиска|検索サイトを追加|添加搜索网站|खोज साइट जोड़ें|খোঁজার সাইট যোগ করুন
+Add root folder|Hauptordner hinzufügen|Añadir carpeta principal|Ajouter un dossier principal|Adicionar pasta principal|Tambahkan folder utama|Добавить основную папку|保存先フォルダーを追加|添加主文件夹|मुख्य फ़ोल्डर जोड़ें|মূল ফোল্ডার যোগ করুন
+Add to library|Zur Bibliothek hinzufügen|Añadir a la biblioteca|Ajouter à la bibliothèque|Adicionar à biblioteca|Tambahkan ke pustaka|Добавить в библиотеку|ライブラリに追加|添加到媒体库|लाइब्रेरी में जोड़ें|লাইব্রেরিতে যোগ করুন
+Add to {0}|Zu {0} hinzufügen|Añadir a {0}|Ajouter à {0}|Adicionar a {0}|Tambahkan ke {0}|Добавить в {0}|{0} に追加|添加到 {0}|{0} में जोड़ें|{0}-এ যোগ করুন
+Added|Hinzugefügt|Añadido|Ajouté|Adicionado|Ditambahkan|Добавлено|追加済み|已添加|जोड़ा गया|যোগ হয়েছে
+Added, downloading|Hinzugefügt, wird geladen|Añadido, descargando|Ajouté, en téléchargement|Adicionado, baixando|Ditambahkan, sedang diunduh|Добавлено, загружается|追加済み、ダウンロード中|已添加，正在下载|जोड़ा गया, डाउनलोड हो रहा है|যোগ হয়েছে, ডাউনলোড হচ্ছে
+Addons|Add-ons|Complementos|Extensions|Complementos|Pengaya|Дополнения|アドオン|扩展|ऐड-ऑन|অ্যাড-অন
+Advanced|Erweitert|Avanzado|Avancé|Avançado|Lanjutan|Дополнительно|詳細|高级|उन्नत|উন্নত
+Age|Alter|Antigüedad|Ancienneté|Idade|Umur|Возраст|経過日数|发布时长|उम्र|বয়স
+Air date unknown|Sendetermin unbekannt|Fecha de emisión desconocida|Date de diffusion inconnue|Data de exibição desconhecida|Tanggal tayang tidak diketahui|Дата выхода неизвестна|放送日不明|播出日期未知|प्रसारण की तारीख़ पता नहीं|প্রচারের তারিখ জানা নেই
+Airs {0}|Läuft am {0}|Se emite {0}|Diffusion : {0}|Exibição: {0}|Tayang {0}|Выходит {0}|放送 {0}|播出 {0}|प्रसारण {0}|প্রচার {0}
+All|Alle|Todo|Tout|Tudo|Semua|Все|すべて|全部|सभी|সব
+All episodes|Alle Folgen|Todos los episodios|Tous les épisodes|Todos os episódios|Semua episode|Все серии|すべてのエピソード|全部分集|सभी एपिसोड|সব পর্ব
+All indexers|Alle Suchseiten|Todos los sitios|Tous les sites|Todos os sites|Semua situs|Все сайты|すべてのサイト|全部网站|सभी साइटें|সব সাইট
+All languages|Alle Sprachen|Todos los idiomas|Toutes les langues|Todos os idiomas|Semua bahasa|Все языки|すべての言語|全部语言|सभी भाषाएँ|সব ভাষা
+All time|Gesamt|Desde siempre|Depuis toujours|Desde sempre|Sepanjang waktu|За всё время|全期間|全部时间|अब तक|সব সময়
+Allow|Erlauben|Permitir|Autoriser|Permitir|Izinkan|Разрешить|許可|允许|अनुमति दें|অনুমতি দিন
+Allow quality upgrades|Bessere Qualität nachladen|Permitir mejoras de calidad|Autoriser les améliorations de qualité|Permitir melhorias de qualidade|Izinkan peningkatan kualitas|Разрешить улучшение качества|画質のアップグレードを許可|允许升级质量|बेहतर गुणवत्ता लाने दें|মান উন্নয়নের অনুমতি দাও
+Allowed|Erlaubt|Permitido|Autorisé|Permitido|Diizinkan|Разрешено|許可済み|已允许|अनुमति है|অনুমতি আছে
+Also delete the files|Auch die Dateien löschen|Eliminar también los archivos|Supprimer aussi les fichiers|Excluir também os arquivos|Hapus juga filenya|Удалить и файлы|ファイルも削除する|同时删除文件|फ़ाइलें भी मिटाएँ|ফাইলগুলোও মুছুন
+Alternative speed limits|Alternative Geschwindigkeitslimits|Límites de velocidad alternativos|Limites de vitesse alternatives|Limites de velocidade alternativos|Batas kecepatan alternatif|Другие пределы скорости|別の速度制限|备用速度限制|वैकल्पिक गति सीमाएँ|বিকল্প গতিসীমা
+Announced|Angekündigt|Anunciada|Annoncé|Anunciado|Diumumkan|Анонсировано|発表済み|已公布|घोषित|ঘোষিত
+Any|Beliebig|Cualquiera|Indifférent|Qualquer|Apa saja|Любое|指定なし|不限|कोई भी|যেকোনো
+App settings|App-Einstellungen|Ajustes de la aplicación|Paramètres de l'application|Configurações do app|Pengaturan aplikasi|Настройки приложения|アプリの設定|应用设置|ऐप की सेटिंग|অ্যাপের সেটিংস
+App updates|App-Updates|Actualizaciones de la aplicación|Mises à jour de l'application|Atualizações do app|Pembaruan aplikasi|Обновления приложения|アプリの更新|应用更新|ऐप अपडेट|অ্যাপ আপডেট
+Appearance|Aussehen|Aspecto|Apparence|Aparência|Tampilan|Вид|見た目|外观|रूप|চেহারা
+Applied|Angewendet|Aplicado|Appliqué|Aplicado|Diterapkan|Применено|適用済み|已应用|लागू हुआ|প্রয়োগ হয়েছে
+Apply|Anwenden|Aplicar|Appliquer|Aplicar|Terapkan|Применить|適用|应用|लागू करें|প্রয়োগ করুন
+Applying…|Wird angewendet…|Aplicando…|Application…|Aplicando…|Menerapkan…|Применение…|適用中…|正在应用…|लागू हो रहा है…|প্রয়োগ হচ্ছে…
+APPROVE|Bestätigen|Aprobar|Approuver|Aprovar|Setujui|Подтвердить|承認|批准|मंज़ूर करें|অনুমোদন করুন
+Apps|Apps|Aplicaciones|Applications|Aplicativos|Aplikasi|Приложения|アプリ|应用|ऐप|অ্যাপ
+Automatic|Automatisch|Automático|Automatique|Automático|Otomatis|Автоматически|自動|自动|अपने आप|স্বয়ংক্রিয়
+Automatic search|Automatische Suche|Búsqueda automática|Recherche automatique|Busca automática|Pencarian otomatis|Автоматический поиск|自動検索|自动搜索|अपने आप खोज|স্বয়ংক্রিয় খোঁজা
+Automation|Automatik|Automatización|Automatisation|Automação|Otomatisasi|Автоматизация|自動化|自动化|स्वचालन|স্বয়ংক্রিয় কাজ
+Available|Verfügbar|Disponible|Disponible|Disponível|Tersedia|Доступно|利用可能|可用|उपलब्ध|পাওয়া যাচ্ছে
+Back|Zurück|Atrás|Retour|Voltar|Kembali|Назад|戻る|返回|वापस|ফিরে যান
+Backup|Backup|Copia de seguridad|Sauvegarde|Backup|Cadangan|Копия|バックアップ|备份|बैकअप|ব্যাকআপ
+Balanced|Ausgewogen|Equilibrado|Équilibré|Equilibrado|Seimbang|Сбалансированно|バランス|均衡|संतुलित|ভারসাম্যপূর্ণ
+Behaviour|Verhalten|Comportamiento|Comportement|Comportamento|Perilaku|Поведение|動作|行为|व्यवहार|আচরণ
+Blocked|Blockiert|Bloqueado|Bloqué|Bloqueado|Diblokir|Заблокировано|ブロック済み|已屏蔽|रोका गया|আটকানো
+Blocklist|Blockierliste|Lista de bloqueo|Liste de blocage|Lista de bloqueio|Daftar blokir|Чёрный список|ブロックリスト|屏蔽列表|रोक सूची|ব্লক তালিকা
+Calendar|Kalender|Calendario|Calendrier|Calendário|Kalender|Календарь|カレンダー|日历|कैलेंडर|ক্যালেন্ডার
+Can't switch yet|Wechsel noch nicht möglich|Aún no se puede cambiar|Changement pas encore possible|Ainda não dá para trocar|Belum bisa diganti|Пока сменить нельзя|まだ変更できません|暂时无法更换|अभी नहीं बदल सकते|এখনো বদলানো যাবে না
+Cancel|Abbrechen|Cancelar|Annuler|Cancelar|Batal|Отмена|キャンセル|取消|रद्द करें|বাতিল
+CANCELLED|Abgebrochen|Cancelado|Annulé|Cancelado|Dibatalkan|Отменено|取り消し|已取消|रद्द हुआ|বাতিল হয়েছে
+Cast|Besetzung|Reparto|Distribution|Elenco|Pemeran|Актёры|出演者|演员|कलाकार|অভিনয়ে
+Category|Kategorie|Categoría|Catégorie|Categoria|Kategori|Категория|カテゴリー|类别|श्रेणी|বিভাগ
+Change|Ändern|Cambiar|Modifier|Alterar|Ubah|Изменить|変更|更改|बदलें|বদলান
+Change folder|Ordner ändern|Cambiar carpeta|Changer de dossier|Alterar pasta|Ganti folder|Сменить папку|フォルダーを変更|更改文件夹|फ़ोल्डर बदलें|ফোল্ডার বদলান
+Check|Prüfen|Comprobar|Vérifier|Verificar|Periksa|Проверить|確認|检查|जाँचें|পরীক্ষা করুন
+CHECK FOR UPDATE|Nach Update suchen|Buscar actualización|Chercher une mise à jour|Procurar atualização|Cari pembaruan|Искать обновление|更新を確認|检查更新|अपडेट खोजें|আপডেট খুঁজুন
+Checking…|Wird geprüft…|Comprobando…|Vérification…|Verificando…|Memeriksa…|Проверка…|確認中…|正在检查…|जाँच हो रही है…|পরীক্ষা হচ্ছে…
+Checking...|Wird geprüft…|Comprobando…|Vérification…|Verificando…|Memeriksa…|Проверка…|確認中…|正在检查…|जाँच हो रही है…|পরীক্ষা হচ্ছে…
+Choose a profile|Profil wählen|Elegir un perfil|Choisir un profil|Escolher um perfil|Pilih profil|Выберите профиль|プロファイルを選ぶ|选择配置|प्रोफ़ाइल चुनें|প্রোফাইল বেছে নিন
+Choose episodes|Folgen wählen|Elegir episodios|Choisir les épisodes|Escolher episódios|Pilih episode|Выберите серии|エピソードを選ぶ|选择分集|एपिसोड चुनें|পর্ব বেছে নিন
+Choose movie|Film wählen|Elegir película|Choisir le film|Escolher filme|Pilih film|Выберите фильм|映画を選ぶ|选择电影|फ़िल्म चुनें|সিনেমা বেছে নিন
+Choose seasons|Staffeln wählen|Elegir temporadas|Choisir les saisons|Escolher temporadas|Pilih musim|Выберите сезоны|シーズンを選ぶ|选择季|सीज़न चुनें|সিজন বেছে নিন
+Choose series|Serie wählen|Elegir serie|Choisir la série|Escolher série|Pilih serial|Выберите сериал|シリーズを選ぶ|选择剧集|सीरीज़ चुनें|সিরিজ বেছে নিন
+CHOOSE THE LIST|Liste wählen|Elegir la lista|Choisir la liste|Escolher a lista|Pilih daftar|Выбрать список|リストを選ぶ|选择列表|सूची चुनें|তালিকা বেছে নিন
+Clear|Leeren|Limpiar|Effacer|Limpar|Bersihkan|Очистить|消去|清除|साफ़ करें|মুছুন
+Clear all|Alle entfernen|Limpiar todo|Tout effacer|Limpar tudo|Bersihkan semua|Очистить всё|すべて消去|全部清除|सब साफ़ करें|সব মুছুন
+Clear finished|Fertige entfernen|Quitar las terminadas|Retirer les terminés|Remover concluídos|Hapus yang selesai|Убрать завершённые|完了分を消去|清除已完成|पूरे हुए हटाएँ|শেষ হওয়াগুলো সরান
+Clear log|Protokoll leeren|Borrar registro|Effacer le journal|Limpar registro|Bersihkan catatan|Очистить журнал|ログを消去|清除日志|लॉग साफ़ करें|লগ মুছুন
+Close|Schließen|Cerrar|Fermer|Fechar|Tutup|Закрыть|閉じる|关闭|बंद करें|বন্ধ করুন
+Close search|Suche schließen|Cerrar búsqueda|Fermer la recherche|Fechar busca|Tutup pencarian|Закрыть поиск|検索を閉じる|关闭搜索|खोज बंद करें|খোঁজা বন্ধ করুন
+Companion services|Begleitende Dienste|Servicios complementarios|Services associés|Serviços complementares|Layanan pendamping|Дополнительные службы|連携サービス|配套服务|साथी सेवाएँ|সহযোগী সেবা
+Complete|Vollständig|Completo|Complet|Completo|Lengkap|Готово|完了|完整|पूरा|সম্পূর্ণ
+Completed|Abgeschlossen|Completado|Terminé|Concluído|Selesai|Завершено|完了|已完成|पूरा हुआ|সম্পন্ন
+Confirm password|Passwort bestätigen|Confirmar contraseña|Confirmer le mot de passe|Confirmar senha|Konfirmasi sandi|Подтвердите пароль|パスワードを確認|确认密码|पासवर्ड की पुष्टि करें|পাসওয়ার্ড নিশ্চিত করুন
+CONNECT|Verbinden|Conectar|Connecter|Conectar|Hubungkan|Подключить|接続|连接|जोड़ें|যুক্ত করুন
+Connect to Trakt|Mit Trakt verbinden|Conectar con Trakt|Connecter à Trakt|Conectar ao Trakt|Hubungkan ke Trakt|Подключить Trakt|Trakt に接続|连接 Trakt|Trakt से जोड़ें|Trakt-এর সঙ্গে যুক্ত করুন
+Connected|Verbunden|Conectado|Connecté|Conectado|Terhubung|Подключено|接続済み|已连接|जुड़ा है|যুক্ত
+Connection|Verbindung|Conexión|Connexion|Conexão|Koneksi|Соединение|接続|连接|कनेक्शन|সংযোগ
+CONTINUE|Weiter|Continuar|Continuer|Continuar|Lanjutkan|Продолжить|続ける|继续|जारी रखें|চালিয়ে যান
+Continue in the background|Im Hintergrund fortsetzen|Continuar en segundo plano|Continuer en arrière-plan|Continuar em segundo plano|Lanjutkan di latar belakang|Продолжить в фоне|バックグラウンドで続ける|在后台继续|पृष्ठभूमि में जारी रखें|পেছনে চালিয়ে যান
+Continuing|Läuft weiter|En emisión|En cours|Em exibição|Masih tayang|Продолжается|放送継続中|连载中|जारी|চলছে
+Copied|Kopiert|Copiado|Copié|Copiado|Disalin|Скопировано|コピーしました|已复制|कॉपी हुआ|কপি হয়েছে
+Copy|Kopieren|Copiar|Copier|Copiar|Salin|Копировать|コピー|复制|कॉपी करें|কপি করুন
+COPY AGAIN|Erneut kopieren|Copiar otra vez|Copier à nouveau|Copiar de novo|Salin lagi|Скопировать ещё раз|もう一度コピー|再次复制|फिर कॉपी करें|আবার কপি করুন
+COPY REPORT|Bericht kopieren|Copiar informe|Copier le rapport|Copiar relatório|Salin laporan|Скопировать отчёт|レポートをコピー|复制报告|रिपोर्ट कॉपी करें|রিপোর্ট কপি করুন
+Copy the address|Adresse kopieren|Copiar la dirección|Copier l'adresse|Copiar o endereço|Salin alamat|Скопировать адрес|アドレスをコピー|复制地址|पता कॉपी करें|ঠিকানা কপি করুন
+Copy path|Pfad kopieren|Copiar ruta|Copier le chemin|Copiar caminho|Salin lokasi|Скопировать путь|パスをコピー|复制路径|पाथ कॉपी करें|পাথ কপি করুন
+Corners|Ecken|Esquinas|Coins|Cantos|Sudut|Углы|角|边角|कोने|কোণ
+Create|Erstellen|Crear|Créer|Criar|Buat|Создать|作成|创建|बनाएँ|তৈরি করুন
+Create an account|Konto erstellen|Crear una cuenta|Créer un compte|Criar uma conta|Buat akun|Создать учётную запись|アカウントを作成|创建账户|खाता बनाएँ|অ্যাকাউন্ট তৈরি করুন
+Create library|Bibliothek erstellen|Crear biblioteca|Créer la bibliothèque|Criar biblioteca|Buat pustaka|Создать библиотеку|ライブラリを作成|创建媒体库|लाइब्रेरी बनाएँ|লাইব্রেরি তৈরি করুন
+Create the account|Konto erstellen|Crear la cuenta|Créer le compte|Criar a conta|Buat akun|Создать учётную запись|アカウントを作成|创建账户|खाता बनाएँ|অ্যাকাউন্ট তৈরি করুন
+Custom|Eigene|Personalizado|Personnalisé|Personalizado|Kustom|Своё|カスタム|自定义|अपना|নিজের মতো
+Cutoff unmet|Unter Zielqualität|Calidad por debajo del objetivo|Qualité cible non atteinte|Abaixo da qualidade alvo|Belum sesuai target kualitas|Ниже нужного качества|目標画質に未達|未达目标质量|लक्ष्य गुणवत्ता से कम|লক্ষ্যমানের নিচে
+Daily|Täglich|Diaria|Quotidienne|Diária|Harian|Ежедневный|デイリー|每日|दैनिक|দৈনিক
+Dark|Dunkel|Oscuro|Sombre|Escuro|Gelap|Тёмный|ダーク|深色|गहरा|গাঢ়
+Default|Standard|Predeterminado|Par défaut|Padrão|Bawaan|По умолчанию|標準|默认|डिफ़ॉल्ट|ডিফল্ট
+Delayed|Verzögert|Aplazado|Retardé|Adiado|Tertunda|Отложено|遅延中|已延迟|देर से|বিলম্বিত
+Delete|Löschen|Eliminar|Supprimer|Excluir|Hapus|Удалить|削除|删除|मिटाएँ|মুছুন
+Delete file|Datei löschen|Eliminar archivo|Supprimer le fichier|Excluir arquivo|Hapus file|Удалить файл|ファイルを削除|删除文件|फ़ाइल मिटाएँ|ফাইল মুছুন
+Delete files?|Dateien löschen?|¿Eliminar los archivos?|Supprimer les fichiers ?|Excluir os arquivos?|Hapus file?|Удалить файлы?|ファイルを削除しますか？|删除文件？|फ़ाइलें मिटाएँ?|ফাইলগুলো মুছবেন?
+Delete with files|Mit Dateien löschen|Eliminar con los archivos|Supprimer avec les fichiers|Excluir com os arquivos|Hapus beserta file|Удалить вместе с файлами|ファイルごと削除|连同文件删除|फ़ाइलों सहित मिटाएँ|ফাইলসহ মুছুন
+DELETE THIS LIST|Diese Liste löschen|Eliminar esta lista|Supprimer cette liste|Excluir esta lista|Hapus daftar ini|Удалить этот список|このリストを削除|删除此列表|यह सूची मिटाएँ|এই তালিকা মুছুন
+Deleted|Gelöscht|Eliminado|Supprimé|Excluído|Dihapus|Удалено|削除済み|已删除|मिटाया गया|মোছা হয়েছে
+Details|Details|Detalles|Détails|Detalhes|Rincian|Подробности|詳細|详情|विवरण|বিস্তারিত
+Digital release|Digitale Veröffentlichung|Estreno digital|Sortie numérique|Lançamento digital|Rilis digital|Цифровой релиз|デジタル配信|数字发行|डिजिटल रिलीज़|ডিজিটাল মুক্তি
+Disable|Deaktivieren|Desactivar|Désactiver|Desativar|Nonaktifkan|Отключить|無効にする|停用|बंद करें|বন্ধ করুন
+Disabled|Deaktiviert|Desactivado|Désactivé|Desativado|Nonaktif|Отключено|無効|已停用|बंद|বন্ধ
+DISCONNECT ACCOUNT|Konto trennen|Desconectar la cuenta|Déconnecter le compte|Desconectar a conta|Putuskan akun|Отключить учётную запись|アカウントの接続を解除|断开账户|खाता हटाएँ|অ্যাকাউন্ট বিচ্ছিন্ন করুন
+Discover|Entdecken|Descubrir|Découvrir|Descobrir|Jelajahi|Обзор|見つける|发现|खोजें|আবিষ্কার
+Discover settings|Einstellungen für Entdecken|Ajustes de Descubrir|Paramètres de Découvrir|Configurações de Descobrir|Pengaturan Jelajahi|Настройки обзора|「見つける」の設定|发现设置|खोज की सेटिंग|আবিষ্কারের সেটিংস
+Disk space|Speicherplatz|Espacio en disco|Espace disque|Espaço em disco|Ruang penyimpanan|Место на диске|ディスク容量|磁盘空间|डिस्क की जगह|ডিস্কের জায়গা
+DISMISS|Schließen|Cerrar|Fermer|Fechar|Tutup|Закрыть|閉じる|关闭|हटाएँ|বন্ধ করুন
+Done|Fertig|Listo|Terminé|Concluído|Selesai|Готово|完了|完成|हो गया|হয়ে গেছে
+Download|Herunterladen|Descargar|Télécharger|Baixar|Unduh|Загрузить|ダウンロード|下载|डाउनलोड करें|ডাউনলোড করুন
+Download Update|Update herunterladen|Descargar actualización|Télécharger la mise à jour|Baixar atualização|Unduh pembaruan|Загрузить обновление|更新をダウンロード|下载更新|अपडेट डाउनलोड करें|আপডেট ডাউনলোড করুন
+Download this file|Diese Datei herunterladen|Descargar este archivo|Télécharger ce fichier|Baixar este arquivo|Unduh file ini|Загружать этот файл|このファイルをダウンロード|下载此文件|यह फ़ाइल डाउनलोड करें|এই ফাইল ডাউনলোড করুন
+Download clients|Download-Programme|Programas de descarga|Programmes de téléchargement|Programas de download|Program unduhan|Программы загрузки|ダウンロードプログラム|下载程序|डाउनलोड प्रोग्राम|ডাউনলোড প্রোগ্রাম
+Download failed|Download fehlgeschlagen|Falló la descarga|Échec du téléchargement|Falha no download|Unduhan gagal|Не удалось загрузить|ダウンロードに失敗|下载失败|डाउनलोड नाकाम|ডাউনলোড ব্যর্থ
+Download finished|Download fertig|Descarga terminada|Téléchargement terminé|Download concluído|Unduhan selesai|Загрузка завершена|ダウンロード完了|下载完成|डाउनलोड पूरा|ডাউনলোড শেষ
+Download folder|Download-Ordner|Carpeta de descargas|Dossier de téléchargement|Pasta de downloads|Folder unduhan|Папка загрузок|ダウンロードフォルダー|下载文件夹|डाउनलोड फ़ोल्डर|ডাউনলোড ফোল্ডার
+Download quality|Download-Qualität|Calidad de descarga|Qualité de téléchargement|Qualidade de download|Kualitas unduhan|Качество загрузки|ダウンロード画質|下载质量|डाउनलोड गुणवत्ता|ডাউনলোডের মান
+Download services|Download-Dienste|Servicios de descarga|Services de téléchargement|Serviços de download|Layanan unduhan|Службы загрузки|ダウンロードサービス|下载服务|डाउनलोड सेवाएँ|ডাউনলোড সেবা
+Download speed|Download-Geschwindigkeit|Velocidad de descarga|Vitesse de téléchargement|Velocidade de download|Kecepatan unduh|Скорость загрузки|ダウンロード速度|下载速度|डाउनलोड की गति|ডাউনলোডের গতি
+Downloaded|Heruntergeladen|Descargado|Téléchargé|Baixado|Terunduh|Загружено|ダウンロード済み|已下载|डाउनलोड हुआ|ডাউনলোড হয়েছে
+Downloading|Wird heruntergeladen|Descargando|Téléchargement en cours|Baixando|Mengunduh|Загружается|ダウンロード中|正在下载|डाउनलोड हो रहा है|ডাউনলোড হচ্ছে
+Downloads|Downloads|Descargas|Téléchargements|Downloads|Unduhan|Загрузки|ダウンロード|下载|डाउनलोड|ডাউনলোড
+Dynamic|Dynamisch|Dinámico|Dynamique|Dinâmico|Dinamis|Динамический|ダイナミック|动态|डायनामिक|ডায়নামিক
+Edit|Bearbeiten|Editar|Modifier|Editar|Edit|Изменить|編集|编辑|बदलें|সম্পাদনা
+Enable|Aktivieren|Activar|Activer|Ativar|Aktifkan|Включить|有効にする|启用|चालू करें|চালু করুন
+Enabled|Aktiviert|Activado|Activé|Ativado|Aktif|Включено|有効|已启用|चालू|চালু
+Ended|Beendet|Finalizada|Terminée|Encerrada|Tamat|Завершён|放送終了|已完结|समाप्त|শেষ
+Episode|Folge|Episodio|Épisode|Episódio|Episode|Серия|エピソード|分集|एपिसोड|পর্ব
+Episode {0}|Folge {0}|Episodio {0}|Épisode {0}|Episódio {0}|Episode {0}|Серия {0}|エピソード {0}|第 {0} 集|एपिसोड {0}|পর্ব {0}
+Episodes|Folgen|Episodios|Épisodes|Episódios|Episode|Серии|エピソード|分集|एपिसोड|পর্ব
+Error|Fehler|Error|Erreur|Erro|Kesalahan|Ошибка|エラー|错误|गड़बड़ी|ত্রুটি
+Errors|Fehler|Errores|Erreurs|Erros|Kesalahan|Ошибки|エラー|错误|गड़बड़ियाँ|ত্রুটি
+Every day|Jeden Tag|Cada día|Chaque jour|Todo dia|Setiap hari|Каждый день|毎日|每天|हर दिन|প্রতিদিন
+Every hour|Jede Stunde|Cada hora|Toutes les heures|A cada hora|Setiap jam|Каждый час|1 時間ごと|每小时|हर घंटे|প্রতি ঘণ্টায়
+Every 30 minutes|Alle 30 Minuten|Cada 30 minutos|Toutes les 30 minutes|A cada 30 minutos|Setiap 30 menit|Каждые 30 минут|30 分ごと|每 30 分钟|हर 30 मिनट में|প্রতি 30 মিনিটে
+Every 6 hours|Alle 6 Stunden|Cada 6 horas|Toutes les 6 heures|A cada 6 horas|Setiap 6 jam|Каждые 6 часов|6 時間ごと|每 6 小时|हर 6 घंटे में|প্রতি 6 ঘণ্টায়
+Failed|Fehlgeschlagen|Falló|Échec|Falhou|Gagal|Сбой|失敗|失败|नाकाम|ব্যর্থ
+Failed: {0}|Fehlgeschlagen: {0}|Falló: {0}|Échec : {0}|Falhou: {0}|Gagal: {0}|Сбой: {0}|失敗：{0}|失败：{0}|नाकाम: {0}|ব্যর্থ: {0}
+Failing|Fehlerhaft|Con fallos|En erreur|Com falhas|Bermasalah|Сбоит|エラー中|出错|गड़बड़ है|সমস্যা হচ্ছে
+File|Datei|Archivo|Fichier|Arquivo|File|Файл|ファイル|文件|फ़ाइल|ফাইল
+Files|Dateien|Archivos|Fichiers|Arquivos|File|Файлы|ファイル|文件|फ़ाइलें|ফাইল
+Files ({0})|Dateien ({0})|Archivos ({0})|Fichiers ({0})|Arquivos ({0})|File ({0})|Файлы ({0})|ファイル（{0}）|文件（{0}）|फ़ाइलें ({0})|ফাইল ({0})
+Files missing|Dateien fehlen|Faltan archivos|Fichiers manquants|Faltam arquivos|File hilang|Нет файлов|ファイルなし|文件缺失|फ़ाइलें नहीं हैं|ফাইল নেই
+Filter and sort|Filtern und sortieren|Filtrar y ordenar|Filtrer et trier|Filtrar e ordenar|Filter dan urutkan|Фильтр и порядок|絞り込みと並べ替え|筛选和排序|फ़िल्टर और क्रम|ফিল্টার ও সাজানো
+Filters|Filter|Filtros|Filtres|Filtros|Filter|Фильтры|フィルター|筛选|फ़िल्टर|ফিল্টার
+First steps|Erste Schritte|Primeros pasos|Premiers pas|Primeiros passos|Langkah pertama|Первые шаги|はじめに|入门步骤|पहले कदम|প্রথম ধাপ
+Floating|Schwebend|Flotante|Flottante|Flutuante|Mengambang|Плавающая|フローティング|悬浮|तैरती|ভাসমান
+Folder|Ordner|Carpeta|Dossier|Pasta|Folder|Папка|フォルダー|文件夹|फ़ोल्डर|ফোল্ডার
+Folder path|Ordnerpfad|Ruta de la carpeta|Chemin du dossier|Caminho da pasta|Lokasi folder|Путь к папке|フォルダーのパス|文件夹路径|फ़ोल्डर का पाथ|ফোল্ডারের পাথ
+Folders|Ordner|Carpetas|Dossiers|Pastas|Folder|Папки|フォルダー|文件夹|फ़ोल्डर|ফোল্ডার
+Free space|Freier Speicher|Espacio libre|Espace libre|Espaço livre|Ruang kosong|Свободное место|空き容量|可用空间|खाली जगह|ফাঁকা জায়গা
+General|Allgemein|General|Général|Geral|Umum|Общие|一般|常规|सामान्य|সাধারণ
+Genre|Genre|Género|Genre|Gênero|Genre|Жанр|ジャンル|类型|शैली|ধরন
+Get Aurel Player|Aurel Player holen|Obtener Aurel Player|Obtenir Aurel Player|Obter o Aurel Player|Dapatkan Aurel Player|Получить Aurel Player|Aurel Player を入手|获取 Aurel Player|Aurel Player पाएँ|Aurel Player নিন
+Getting ready…|Wird vorbereitet…|Preparando…|Préparation…|Preparando…|Menyiapkan…|Подготовка…|準備中…|正在准备…|तैयार हो रहा है…|প্রস্তুত হচ্ছে…
+Global speed limits|Allgemeine Geschwindigkeitslimits|Límites de velocidad generales|Limites de vitesse générales|Limites gerais de velocidade|Batas kecepatan umum|Общие пределы скорости|全体の速度制限|全局速度限制|सभी के लिए गति सीमा|সবার জন্য গতিসীমা
+Grab|Herunterladen|Descargar|Télécharger|Baixar|Unduh|Загрузить|ダウンロード|下载|डाउनलोड करें|ডাউনলোড করুন
+Grabbed|Geholt|Obtenido|Récupéré|Obtido|Diambil|Получено|取得済み|已获取|लाया गया|আনা হয়েছে
+Grid|Raster|Cuadrícula|Grille|Grade|Petak|Сетка|グリッド|网格|ग्रिड|গ্রিড
+Grid view|Rasteransicht|Vista de cuadrícula|Vue en grille|Visualização em grade|Tampilan petak|Вид сеткой|グリッド表示|网格视图|ग्रिड दृश्य|গ্রিড ভিউ
+Health|Zustand|Estado|État|Estado|Kondisi|Состояние|状態|运行状况|स्थिति|অবস্থা
+Healthy|In Ordnung|Sin problemas|En bon état|Sem problemas|Baik|В порядке|正常|正常|ठीक है|ভালো
+Hide|Ausblenden|Ocultar|Masquer|Ocultar|Sembunyikan|Скрыть|隠す|隐藏|छिपाएँ|লুকান
+Hide details|Details ausblenden|Ocultar detalles|Masquer les détails|Ocultar detalhes|Sembunyikan rincian|Скрыть подробности|詳細を隠す|隐藏详情|विवरण छिपाएँ|বিস্তারিত লুকান
+Hide password|Passwort verbergen|Ocultar contraseña|Masquer le mot de passe|Ocultar senha|Sembunyikan sandi|Скрыть пароль|パスワードを隠す|隐藏密码|पासवर्ड छिपाएँ|পাসওয়ার্ড লুকান
+High|Hoch|Alta|Haute|Alta|Tinggi|Высокий|高|高|ज़्यादा|উচ্চ
+History|Verlauf|Historial|Historique|Histórico|Riwayat|История|履歴|历史|इतिहास|ইতিহাস
+Home|Start|Inicio|Accueil|Início|Beranda|Главная|ホーム|主页|होम|হোম
+How often|Wie oft|Con qué frecuencia|À quelle fréquence|Com que frequência|Seberapa sering|Как часто|頻度|频率|कितनी बार|কত ঘন ঘন
+Import|Importieren|Importar|Importer|Importar|Impor|Импорт|取り込み|导入|आयात|আমদানি
+Import files|Dateien importieren|Importar archivos|Importer des fichiers|Importar arquivos|Impor file|Импорт файлов|ファイルを取り込む|导入文件|फ़ाइलें आयात करें|ফাইল আমদানি
+Import to library|In die Bibliothek importieren|Importar a la biblioteca|Importer dans la bibliothèque|Importar para a biblioteca|Impor ke pustaka|Импорт в библиотеку|ライブラリに取り込む|导入媒体库|लाइब्रेरी में आयात करें|লাইব্রেরিতে আমদানি
+Import blocked|Import blockiert|Importación bloqueada|Importation bloquée|Importação bloqueada|Impor terhalang|Импорт не прошёл|取り込めませんでした|导入受阻|आयात रुका|আমদানি আটকে গেছে
+Import pending|Import steht an|Importación pendiente|Importation en attente|Importação pendente|Menunggu impor|Ожидает импорта|取り込み待ち|等待导入|आयात बाकी|আমদানির অপেক্ষায়
+Imported|Importiert|Importado|Importé|Importado|Diimpor|Импортировано|取り込み済み|已导入|आयात हुआ|আমদানি হয়েছে
+Importing|Wird importiert|Importando|Importation|Importando|Mengimpor|Импортируется|取り込み中|正在导入|आयात हो रहा है|আমদানি হচ্ছে
+In cinemas|Im Kino|En cines|Au cinéma|Nos cinemas|Di bioskop|В кино|劇場公開中|影院上映|सिनेमाघरों में|প্রেক্ষাগৃহে
+In your library|In Ihrer Bibliothek|En su biblioteca|Dans votre bibliothèque|Na sua biblioteca|Di pustaka Anda|В вашей библиотеке|ライブラリにあります|已在媒体库中|आपकी लाइब्रेरी में|আপনার লাইব্রেরিতে
