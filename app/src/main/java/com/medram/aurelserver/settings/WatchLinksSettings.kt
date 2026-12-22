@@ -18,6 +18,7 @@ import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinAccountManager
 import com.medram.aurelserver.gateway.AurelGateway
 import com.medram.aurelserver.gateway.GatewayLinks
+import com.medram.aurelserver.gateway.PlayerLinkActivity
 import com.medram.aurelserver.gateway.ScanPlayerActivity
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ThemedAlert
@@ -83,6 +84,11 @@ class WatchLinksSettings(private val kit: SettingsKit) {
         Group(name) {
             OpenLine("Sign in a player with its picture code", "Point this phone at the square code on the player.", R.drawable.ic_eye) { pair(id, name, true) }
             OpenLine("Sign in a player with its number", "Type the number the player shows.", R.drawable.ic_key) { pair(id, name, false) }
+            var asks by remember(id) { mutableStateOf(GatewayLinks.mayAsk(act, id)) }
+            SwitchLine("Can request movies and series", "On the watch page and in Aurel Player.", asks) {
+                asks = it
+                GatewayLinks.setMayAsk(act, id, it)
+            }
             if (link == null) {
                 Inside {
                     PillButton(tr("Make a link"), {
@@ -140,7 +146,7 @@ class WatchLinksSettings(private val kit: SettingsKit) {
     /** Opens Aurel Player, which signs itself in on this phone (the link is copied too); without it, its download page. */
     private fun openInPlayer(url: String) {
         kit.copyToClipboard("Watch link", url)
-        val launch = act.packageManager.getLaunchIntentForPackage(PLAYER_PACKAGE)
+        val launch = act.packageManager.getLaunchIntentForPackage(PlayerLinkActivity.PLAYER_PACKAGE)
         if (launch != null) {
             act.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             kit.toast(I18n.tr("Opening Aurel Player. It signs in by itself; the link is copied too."))
@@ -156,7 +162,6 @@ class WatchLinksSettings(private val kit: SettingsKit) {
         .putExtra("userId", userId).putExtra("name", name).putExtra("scan", scan))
 
     companion object {
-        const val PLAYER_PACKAGE = "com.medram.aurelplayer"
         const val PLAYER_DOWNLOAD = "https://github.com/MedRAM-RAM/AurelPlayer/releases/latest"
     }
 }

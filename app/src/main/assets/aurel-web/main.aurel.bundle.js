@@ -370,6 +370,10 @@
     ['#/downloads', 'download', 'nav.downloads'], ['#/me', 'user', 'nav.me'],
   ];
 
+  // The owner of the server may take the right to ask for titles away from a person.
+  function mayAsk() { return !S.info || S.info.request !== false; }
+  function tabsShown() { return NAV.filter(function (n) { return n[0] !== '#/discover' || mayAsk(); }); }
+
   function avatar(size) {
     var a = el('span', { class: 'avatar' }, (S.user.Name || '?').charAt(0).toUpperCase());
     if (S.user.PrimaryImageTag) {
@@ -382,14 +386,14 @@
   function shell() {
     var root = document.getElementById('app');
     root.textContent = '';
-    var nav = el('nav', { class: 'nav', 'aria-label': 'Main' }, NAV.map(function (n) { return el('a', { href: n[0], 'data-nav': n[0] }, t(n[2])); }));
+    var nav = el('nav', { class: 'nav', 'aria-label': 'Main' }, tabsShown().map(function (n) { return el('a', { href: n[0], 'data-nav': n[0] }, t(n[2])); }));
     var top = el('header', { class: 'top' },
       el('a', { class: 'brand', href: '#/' }, el('img', { src: 'logo.svg', alt: '', width: 30, height: 30 }), 'Aurel'),
       nav,
       el('div', { class: 'top-actions' },
         el('a', { class: 'icon-btn', href: '#/search', 'aria-label': t('nav.search'), html: svg('search') }),
         el('a', { href: '#/me', 'aria-label': t('nav.me') }, avatar(80))));
-    var tabs = el('nav', { class: 'tabs', 'aria-label': 'Main' }, NAV.map(function (n) {
+    var tabs = el('nav', { class: 'tabs', 'aria-label': 'Main' }, tabsShown().map(function (n) {
       var a = el('a', { class: 'tab', href: n[0], 'data-nav': n[0], html: svg(n[1]) });
       a.append(el('span', null, t(n[2])));
       return a;
@@ -435,6 +439,7 @@
     var keepY = soft ? window.scrollY : (back ? scrolls[h] || 0 : 0);
     var view = document.getElementById('view');
     view.textContent = '';
+    if (!mayAsk() && /^#\/discover/.test(h)) h = '#/';
     markNav(h);
     var my = ++renderId;
     var alive = function () { return my === renderId; };
@@ -540,8 +545,8 @@
         if (favs.length) v.append(section(t('home.favorites'), row(favs, 'poster'), '#/favorites'));
         if (!resume.length && !next.length && !latest.some(function (l) { return l.items.length; })) {
           v.append(el('div', { class: 'empty' }, el('h3', null, t('home.empty.t')), el('p', null, t('home.empty.d')),
-            el('div', { class: 'btn-row', style: 'justify-content:center;margin-top:18px' },
-              el('a', { class: 'btn btn-primary', href: '#/discover' }, t('nav.discover')))));
+            mayAsk() ? el('div', { class: 'btn-row', style: 'justify-content:center;margin-top:18px' },
+              el('a', { class: 'btn btn-primary', href: '#/discover' }, t('nav.discover'))) : null));
         }
       });
     });
@@ -917,7 +922,7 @@
       Promise.all([
         api('/Items?' + q({ userId: uid(), searchTerm: term, recursive: true, includeItemTypes: 'Movie,Series,Episode,BoxSet', limit: 60, fields: 'PrimaryImageAspectRatio,ProductionYear', imageTypeLimit: 1 })).catch(function () { return { Items: [] }; }),
         api('/Persons?' + q({ userId: uid(), searchTerm: term, limit: 20 })).catch(function () { return { Items: [] }; }),
-        Promise.all([
+        !mayAsk() ? [{ items: [] }, { items: [] }] : Promise.all([
           api('/aurel/api/discover?' + q({ type: 'movie', search: term })).catch(function () { return { items: [] }; }),
           api('/aurel/api/discover?' + q({ type: 'series', search: term })).catch(function () { return { items: [] }; }),
         ]),

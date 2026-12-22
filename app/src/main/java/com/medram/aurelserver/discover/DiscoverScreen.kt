@@ -1,5 +1,8 @@
 package com.medram.aurelserver.discover
 
+import androidx.compose.runtime.produceState
+import com.medram.aurelserver.gateway.PlayerApp
+import com.medram.aurelserver.services.JellyfinLibraryClient
 import com.medram.aurelserver.ui.design.collapseHost
 import com.medram.aurelserver.ui.design.collapsing
 import com.medram.aurelserver.ui.design.jxShape
@@ -687,6 +690,10 @@ internal fun DetailSheet(
     val ctx = LocalContext.current
     var meta by remember(t.imdb) { mutableStateOf<TitleMeta?>(null) }
     LaunchedEffect(t.imdb) { meta = withContext(Dispatchers.IO) { repo.meta(t) } }
+    val scope = rememberCoroutineScope()
+    val item by produceState<String?>(null, t.imdb, state) {
+        if (state == LibState.AVAILABLE && PlayerApp.canOpen(ctx)) value = withContext(Dispatchers.IO) { runCatching { JellyfinLibraryClient.byImdb(ctx)[t.imdb] }.getOrNull() }
+    }
     val onTrakt = remember { TraktDiscover.available(ctx) }
     var credits by remember(t.imdb) { mutableStateOf<TraktDiscover.Credits?>(null) }
     var related by remember(t.imdb) { mutableStateOf<List<Title>>(emptyList()) }
@@ -731,6 +738,7 @@ internal fun DetailSheet(
         )
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state == null) PillButton(tr(if (saved) "Remove from watch later" else "Save for later"), onSave, compact = true)
+            item?.let { id -> PillButton(tr("Open in Aurel Player"), { scope.launch(Dispatchers.IO) { PlayerApp.open(ctx, id) } }, icon = R.drawable.ic_play, compact = true) }
             meta?.trailer?.let { yt ->
                 PillButton(tr("Watch trailer"), {
                     try {

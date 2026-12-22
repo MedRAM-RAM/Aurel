@@ -48,6 +48,8 @@ object GatewayInfo {
             .put("JellyfinPort", 8096)
             // Every app on a link is a device of its own, so they can find and steer each other (5.3.01).
             .put("Devices", true)
+            // The calls under /aurel/api, and /aurel/pair (5.3.02).
+            .put("Api", GatewayApi.LEVEL)
             .toString()
     }
 

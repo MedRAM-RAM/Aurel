@@ -94,8 +94,10 @@ object GatewayHttp {
         data class AddSlash(val key: String) : Route()
         /** A file of the web interface (index.html for the root). */
         data class Asset(val key: String, val file: String) : Route()
-        /** The gateway's own JSON calls under "/aurel/api/". */
-        data class Api(val key: String, val name: String, val query: String) : Route()
+        /** The gateway's own JSON calls under "/aurel/api/". Without a [key] the caller shows a Jellyfin token instead. */
+        data class Api(val key: String?, val name: String, val query: String) : Route()
+        /** "/aurel/pair": a player on the network asks the owner of this phone to let it in. */
+        object Pair : Route()
         /** Anything else: passed to Jellyfin with "/k/<key>" taken off. */
         data class Proxy(val key: String, val pathAndQuery: String) : Route()
     }
@@ -109,6 +111,8 @@ object GatewayHttp {
         val path = target.substringBefore('?')
         val query = target.substringAfter('?', "")
         if (path == "/aurel/hello") return Route.Hello
+        if (path == "/aurel/pair") return Route.Pair
+        if (path.startsWith("/aurel/api/")) return Route.Api(null, path.removePrefix("/aurel/api/"), query)
         if (!path.startsWith("/k/")) return Route.Bare
         val afterK = path.substring(3)
         val key = afterK.substringBefore('/')
@@ -138,11 +142,19 @@ object GatewayHttp {
 
     private val AUTH_FIELD = Regex("(\\w+)=(?:\"([^\"]*)\"|([^,\"\\s]+))")
 
-    /** Who asks: every app names its device in the Authorization header. Null when it does not (the watch page). */
-    fun who(client: HttpHead): Who? {
+    private fun signIn(client: HttpHead): Map<String, String>? {
         val raw = client.header("Authorization") ?: client.header("X-Emby-Authorization") ?: return null
         val header = String(raw.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
-        val said = AUTH_FIELD.findAll(header).associate { it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues[2].ifEmpty { it.groupValues[3] } }
+        return AUTH_FIELD.findAll(header).associate { it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues[2].ifEmpty { it.groupValues[3] } }
+    }
+
+    /** The Jellyfin token an app shows in its sign-in header. The placeholder of a link is none. */
+    fun token(client: HttpHead): String? =
+        signIn(client)?.get("token")?.takeIf { it.isNotBlank() && it.length <= 200 && it != PLACEHOLDER_TOKEN }
+
+    /** Who asks: every app names its device in the Authorization header. Null when it does not (the watch page). */
+    fun who(client: HttpHead): Who? {
+        val said = signIn(client) ?: return null
         // A cut id would be the id of another device.
         val id = said["deviceid"]?.takeIf { it.isNotBlank() && it.length <= 512 } ?: return null
         fun name(field: String, other: String) = said[field]?.take(120)?.ifBlank { null } ?: other

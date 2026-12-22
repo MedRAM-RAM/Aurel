@@ -35,9 +35,9 @@ data class Title(
 
 enum class LibState { NONE, WANTED, AVAILABLE }
 
-/** A title already in Radarr / Sonarr: its state and its id there (to open its page). */
+/** A title already in Radarr / Sonarr: its state and its id there (to open its page). One not [monitored] is not looked for. */
 @Immutable
-data class LibItem(val state: LibState, val id: Int, val type: String = "")
+data class LibItem(val state: LibState, val id: Int, val type: String = "", val monitored: Boolean = true)
 
 /** Radarr / Sonarr contents by IMDb id; a stable holder so Compose can skip unchanged rows. */
 @Immutable
@@ -61,6 +61,11 @@ data class AddOptions(
 
 /** What Radarr / Sonarr offer when adding: quality profiles (id, name) and root folders. */
 data class AddChoices(val profiles: List<Pair<Int, String>>, val roots: List<String>, val defaultProfile: Int)
+
+/** Why a title could not be added, for those who word it themselves. */
+class AddFailed(val why: Why, message: String) : IllegalStateException(message) {
+    enum class Why { UNKNOWN_TITLE, NO_FOLDER }
+}
 
 /** Extra details Cinemeta has for one title: a YouTube trailer id and the running time. */
 data class TitleMeta(val trailer: String?, val runtime: String)
@@ -99,7 +104,12 @@ object DiscoverPrefs {
  * Data for the Discover screen. Lists come from Cinemeta (free, no key); "in your library" comes from Radarr and
  * Sonarr; adding a title sends it to Radarr / Sonarr with a search, so it downloads on its own.
  */
-class DiscoverRepository(private val ctx: Context) {
+class DiscoverRepository(
+    private val ctx: Context,
+    private val radarr: () -> RadarrApi = { RadarrApi.get(ctx) },
+    private val sonarr: () -> SonarrApi = { SonarrApi.get(ctx) },
+    private val cinemeta: String = CINEMETA,
+) {
 
     private val cache = ConcurrentHashMap<String, Pair<Long, List<Title>>>()
     private val diskDir = File(ctx.cacheDir, "discover")
@@ -132,7 +142,7 @@ class DiscoverRepository(private val ctx: Context) {
     /** One page of a list from [skip] on (not cached, not cut to the shelf size), for "View all". Null when it fails. */
     fun catalogPage(type: String, catalog: String, extra: String?, skip: Int): CatalogPage? {
         val ex = if (extra == null) "skip=$skip" else "$extra&skip=$skip"
-        val arr = getJson("$CINEMETA/catalog/${pathOf(type, catalog, ex)}.json")?.optJSONArray("metas") ?: return null
+        val arr = getJson("$cinemeta/catalog/${pathOf(type, catalog, ex)}.json")?.optJSONArray("metas") ?: return null
         val slim = JSONArray()
         for (i in 0 until arr.length()) {
             val m = arr.optJSONObject(i) ?: continue
@@ -150,7 +160,7 @@ class DiscoverRepository(private val ctx: Context) {
         val path = pathOf(type, catalog, extra)
         val now = System.currentTimeMillis()
         cache[path]?.let { if (now - it.first < FRESH_MS) return it.second }
-        val json = getJson("$CINEMETA/catalog/$path.json") ?: return cache[path]?.second ?: emptyList()
+        val json = getJson("$cinemeta/catalog/$path.json") ?: return cache[path]?.second ?: emptyList()
         val arr = json.optJSONArray("metas") ?: JSONArray()
         // Keep only what the screen shows: the first rows and the few fields a card and the sheet need.
         val slim = JSONArray()
@@ -198,7 +208,7 @@ class DiscoverRepository(private val ctx: Context) {
             if (y < year && slim.length() >= LATEST_COUNT) break
             for (skip in listOf(0, 100, 200)) {
                 val path = "movie/year/genre=$y" + if (skip > 0) "&skip=$skip" else ""
-                val metas = getJson("$CINEMETA/catalog/$path.json")?.optJSONArray("metas") ?: break
+                val metas = getJson("$cinemeta/catalog/$path.json")?.optJSONArray("metas") ?: break
                 fetched = true
                 if (metas.length() == 0) break
                 for (i in 0 until metas.length()) {
@@ -247,7 +257,7 @@ class DiscoverRepository(private val ctx: Context) {
 
     /** IMDb id -> digital release day (yyyy-MM-dd) from Radarr's lookup; null when Radarr cannot be reached at all. */
     private fun digitalDates(ids: List<String>): Map<String, String>? {
-        val api = try { RadarrApi.get(ctx) } catch (_: Throwable) { return null }
+        val api = try { radarr() } catch (_: Throwable) { return null }
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
         var answered = 0
         try {
@@ -297,35 +307,50 @@ class DiscoverRepository(private val ctx: Context) {
     }
 
     /** Remembers that a title was just added (shown as downloading until the library is read again). */
-    fun markWanted(imdb: String, id: Int = 0) { library = library.with(imdb, LibItem(LibState.WANTED, id)) }
+    fun markWanted(imdb: String, id: Int = 0, type: String = "") { library = library.with(imdb, LibItem(LibState.WANTED, id, type)) }
 
     fun clearCache() {
         cache.clear()
         diskDir.listFiles()?.forEach { it.delete() }
     }
 
-    fun search(type: String, query: String): List<Title> =
-        catalog(type, "top", "search=" + URLEncoder.encode(query.trim(), "UTF-8").replace("+", "%20"), persist = false)
+    /** Cinemeta knows the English names only; Radarr and Sonarr find a title by its name in any language. */
+    fun search(type: String, query: String): List<Title> {
+        val name = query.trim()
+        val foreign = name.any { it.isLetter() && it.code > 0x24F }
+        val found = if (foreign) emptyList() else catalog(type, "top", "search=" + URLEncoder.encode(name, "UTF-8").replace("+", "%20"), persist = false)
+        return found.ifEmpty { lookup(type, name) }
+    }
+
+    private val lookups = ConcurrentHashMap<String, Pair<Long, List<Title>>>()
+
+    private fun lookup(type: String, name: String): List<Title> {
+        val now = System.currentTimeMillis()
+        lookups["$type $name"]?.let { if (now - it.first < FRESH_MS) return it.second }
+        val answer = try { if (type == "movie") radarr().lookup(name) else sonarr().lookup(name) } catch (_: Throwable) { return emptyList() }
+        if (lookups.size > 60) lookups.clear()
+        return parseLookup(type, answer).take(MAX_PER_LIST).also { lookups["$type $name"] = now to it }
+    }
 
     /** Reads what is already in Radarr / Sonarr. Services that are not running are skipped. */
     fun refreshLibrary() {
         val map = HashMap<String, LibItem>()
         try {
-            val movies = RadarrApi.get(ctx).movies()
+            val movies = radarr().movies()
             for (i in 0 until movies.length()) {
                 val m = movies.optJSONObject(i) ?: continue
                 val imdb = m.optString("imdbId")
-                if (imdb.startsWith("tt")) map[imdb] = LibItem(if (m.optBoolean("hasFile")) LibState.AVAILABLE else LibState.WANTED, m.optInt("id"), "movie")
+                if (imdb.startsWith("tt")) map[imdb] = LibItem(if (m.optBoolean("hasFile")) LibState.AVAILABLE else LibState.WANTED, m.optInt("id"), "movie", m.optBoolean("monitored", true))
             }
         } catch (_: Throwable) {}
         try {
-            val series = SonarrApi.get(ctx).series()
+            val series = sonarr().series()
             for (i in 0 until series.length()) {
                 val s = series.optJSONObject(i) ?: continue
                 val imdb = s.optString("imdbId")
                 if (!imdb.startsWith("tt")) continue
                 val pct = s.optJSONObject("statistics")?.optDouble("percentOfEpisodes", 0.0) ?: 0.0
-                map[imdb] = LibItem(if (pct >= 99.9) LibState.AVAILABLE else LibState.WANTED, s.optInt("id"), "series")
+                map[imdb] = LibItem(if (pct >= 99.9) LibState.AVAILABLE else LibState.WANTED, s.optInt("id"), "series", s.optBoolean("monitored", true))
             }
         } catch (_: Throwable) {}
         library = Library(map)
@@ -337,32 +362,32 @@ class DiscoverRepository(private val ctx: Context) {
      */
     fun add(t: Title, opts: AddOptions = AddOptions()): Int {
         if (t.type == "movie") {
-            val api = RadarrApi.get(ctx)
+            val api = radarr()
             val found = api.lookup("imdb:" + t.imdb)
             val lookup = (0 until found.length()).map { found.getJSONObject(it) }
                 .firstOrNull { it.optString("imdbId") == t.imdb } ?: (if (found.length() > 0) found.getJSONObject(0) else null)
-                ?: throw IllegalStateException("Radarr could not find this movie.")
-            val root = opts.root ?: firstRoot(api.rootFolders()) ?: throw IllegalStateException("Radarr has no movies folder yet.")
+                ?: throw AddFailed(AddFailed.Why.UNKNOWN_TITLE, "Radarr could not find this movie.")
+            val root = opts.root ?: firstRoot(api.rootFolders()) ?: throw AddFailed(AddFailed.Why.NO_FOLDER, "Radarr has no movies folder yet.")
             val prof = pickProfile(api.qualityProfiles(), opts.profileId, "radarr")
             val id = api.addMovie(lookup, root, prof, true, opts.minAvailability, opts.searchNow)?.optInt("id", 0) ?: 0
-            markWanted(t.imdb, id)
+            markWanted(t.imdb, id, t.type)
             return id
         } else {
             // A series goes through lookupSeries() and addSeries(): the user may pick which episodes to get.
             val id = addSeries(lookupSeries(t), Monitor.valueOf(DiscoverPrefs.defaultMonitor(ctx)), emptyList(), opts)
-            markWanted(t.imdb, id)
+            markWanted(t.imdb, id, t.type)
             return id
         }
     }
 
     /** Sonarr's record for a series (with its seasons), by IMDb id and then by name. */
     fun lookupSeries(t: Title): JSONObject {
-        val api = SonarrApi.get(ctx)
+        val api = sonarr()
         val byId = try { api.lookup("imdb:" + t.imdb) } catch (_: Throwable) { JSONArray() }
         // Sonarr resolves "imdb:<id>" itself: the first answer is the series.
         pick(byId, t)?.let { return it }
         if (byId.length() > 0) byId.optJSONObject(0)?.let { return it }
-        return pick(api.lookup(t.name), t) ?: throw IllegalStateException("Sonarr could not find this series.")
+        return pick(api.lookup(t.name), t) ?: throw AddFailed(AddFailed.Why.UNKNOWN_TITLE, "Sonarr could not find this series.")
     }
 
     /**
@@ -371,8 +396,8 @@ class DiscoverRepository(private val ctx: Context) {
      * Returns the series' id in Sonarr (0 when unknown).
      */
     fun addSeries(lookup: JSONObject, monitor: Monitor, seasons: List<Int>, opts: AddOptions = AddOptions()): Int {
-        val api = SonarrApi.get(ctx)
-        val root = opts.root ?: firstRoot(api.rootFolders()) ?: throw IllegalStateException("Sonarr has no series folder yet.")
+        val api = sonarr()
+        val root = opts.root ?: firstRoot(api.rootFolders()) ?: throw AddFailed(AddFailed.Why.NO_FOLDER, "Sonarr has no series folder yet.")
         val prof = pickProfile(api.qualityProfiles(), opts.profileId, "sonarr")
         if (monitor != Monitor.PICKED) {
             val kind = when (monitor) {
@@ -405,8 +430,8 @@ class DiscoverRepository(private val ctx: Context) {
     /** Profiles and folders the service offers, for the Advanced options of a title. Blocking: call off the main thread. */
     fun choices(type: String): AddChoices {
         val movie = type == "movie"
-        val profiles = if (movie) RadarrApi.get(ctx).qualityProfiles() else SonarrApi.get(ctx).qualityProfiles()
-        val roots = if (movie) RadarrApi.get(ctx).rootFolders() else SonarrApi.get(ctx).rootFolders()
+        val profiles = if (movie) radarr().qualityProfiles() else sonarr().qualityProfiles()
+        val roots = if (movie) radarr().rootFolders() else sonarr().rootFolders()
         val list = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
             .filter { it.optInt("id", 0) > 0 }.map { it.optInt("id") to it.optString("name") }
         val paths = (0 until roots.length()).mapNotNull { roots.optJSONObject(it)?.optString("path")?.ifEmpty { null } }
@@ -414,17 +439,11 @@ class DiscoverRepository(private val ctx: Context) {
         return AddChoices(list, paths, def)
     }
 
+    /** All Cinemeta knows of one title (cast, trailers, every episode), or null when it has nothing or the network fails. */
+    fun about(type: String, imdb: String): JSONObject? = getJson("$cinemeta/meta/$type/$imdb.json")?.optJSONObject("meta")
+
     /** Trailer and running time from Cinemeta, or null when it has nothing (or the network fails). */
-    fun meta(t: Title): TitleMeta? {
-        val m = getJson("$CINEMETA/meta/${t.type}/${t.imdb}.json")?.optJSONObject("meta") ?: return null
-        val trailers = m.optJSONArray("trailers")
-        var yt: String? = null
-        if (trailers != null) for (i in 0 until trailers.length()) {
-            val o = trailers.optJSONObject(i) ?: continue
-            if (o.optString("type", "Trailer").equals("Trailer", true) && o.optString("source").length == 11) { yt = o.optString("source"); break }
-        }
-        return TitleMeta(yt, m.optString("runtime"))
-    }
+    fun meta(t: Title): TitleMeta? = about(t.type, t.imdb)?.let { TitleMeta(trailerOf(it), it.optString("runtime")) }
 
     private fun pick(arr: JSONArray, t: Title): JSONObject? {
         val all = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
@@ -460,5 +479,36 @@ class DiscoverRepository(private val ctx: Context) {
         private const val LATEST_COUNT = 20
         private const val LATEST_CANDIDATES = 60
         private const val CINEMA_DAYS = 300
+
+        /** The YouTube id of the trailer in Cinemeta's answer. */
+        fun trailerOf(meta: JSONObject): String? {
+            val all = meta.optJSONArray("trailers") ?: return null
+            return (0 until all.length()).mapNotNull { all.optJSONObject(it) }
+                .firstOrNull { it.optString("type", "Trailer").equals("Trailer", true) && it.optString("source").length == 11 }?.optString("source")
+        }
+
+        /** A picture on the web from Radarr's or Sonarr's list, never one of their local, keyed paths, and not in its print size. */
+        fun picture(images: JSONArray?, kind: String): String? {
+            for (i in 0 until (images?.length() ?: 0)) {
+                val im = images?.optJSONObject(i)?.takeIf { it.optString("coverType") == kind } ?: continue
+                val url = im.optString("remoteUrl")
+                if (url.startsWith("https://")) return url.replace("/t/p/original/", if (kind == "poster") "/t/p/w342/" else "/t/p/w1280/")
+            }
+            return null
+        }
+
+        /** Titles as Radarr and Sonarr describe them in a search. Those without an IMDb id cannot be told apart here. */
+        fun parseLookup(type: String, found: JSONArray): List<Title> = (0 until found.length()).mapNotNull { i ->
+            val o = found.optJSONObject(i) ?: return@mapNotNull null
+            val imdb = o.optString("imdbId").takeIf { it.startsWith("tt") } ?: return@mapNotNull null
+            val ratings = o.optJSONObject("ratings")
+            val rating = (ratings?.optJSONObject("imdb") ?: ratings?.optJSONObject("tmdb") ?: ratings)?.optDouble("value", 0.0) ?: 0.0
+            Title(
+                imdb = imdb, type = type, name = o.optString("title"), poster = picture(o.optJSONArray("images"), "poster"),
+                background = picture(o.optJSONArray("images"), "fanart"), year = o.optInt("year").takeIf { it > 0 }?.toString().orEmpty(),
+                rating = if (rating > 0) "%.1f".format(java.util.Locale.US, rating) else "",
+                genres = o.optJSONArray("genres")?.let { g -> (0 until g.length()).map { g.optString(it) } }.orEmpty(), description = o.optString("overview"),
+            )
+        }.distinctBy { it.imdb }
     }
 }
