@@ -17,11 +17,11 @@ import android.view.View
 import com.medram.aurelserver.NetworkUtils
 import com.medram.aurelserver.security.AurelSecurityManager
 import com.medram.aurelserver.ui.Widgets
-import java.util.Locale
 
 /**
- * The "Connect" card on Home: the addresses clients use to reach Jellyfin (default, LAN) and the linked account,
- * each with a copy button. The addresses are kept current by a network callback; interface scans run off the UI thread.
+ * How to reach the server: the address for other devices ([address], shown on the sign), the one for this phone and the
+ * linked account, each with a copy button. The addresses are kept current by a network callback; interface scans run
+ * off the UI thread.
  */
 class ConnectCard(private val act: Activity) {
 
@@ -30,16 +30,18 @@ class ConnectCard(private val act: Activity) {
     var rawLanIp: String? = null
         private set
 
-    @Volatile private var defaultIp: String? = null
     @Volatile private var activeLan: NetworkUtils.LanEndpoint? = null
     @Volatile private var scanning = false
     @Volatile private var accountNames: String? = null
     private var renderedSignature: String? = null
 
-    private var addressRows by mutableStateOf<List<ConnectRow>>(emptyList())
     private var accountText by mutableStateOf("Checking...")
     private var accountOk by mutableStateOf(false)
     private var built = false
+
+    /** Where other devices find the server ("192.168.1.20:8096"), or null without a network. */
+    var address by mutableStateOf<String?>(null)
+        private set
 
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var receiver: BroadcastReceiver? = null
@@ -49,34 +51,25 @@ class ConnectCard(private val act: Activity) {
     fun build(): View {
         render(rawLanIp)
         return composeView(act) {
-            val account = ConnectRow("ACCOUNT", accountText, accountOk, false) {
-                // Only the loaded user list is copied; the label may be "Checking..." or translated.
-                accountNames?.takeIf { it.isNotEmpty() }?.let { Widgets.copy(act, "Linked Account", it) }
-            }
-            ConnectView(addressRows + account)
+            ConnectView(listOf(
+                ConnectRow("On this phone", "127.0.0.1:8096", true, true) { Widgets.copy(act, "Address", "http://127.0.0.1:8096") },
+                ConnectRow("Account", accountText, accountOk, false) {
+                    // Only the loaded user list is copied; the label may be "Checking..." or translated.
+                    accountNames?.takeIf { it.isNotEmpty() }?.let { Widgets.copy(act, "Linked Account", it) }
+                },
+            ))
         }
     }
 
-    private fun signature(lan: String?): String {
-        val a = activeLan
-        return "$defaultIp|$lan|" + (if (a != null) "${a.label}/${a.ip}" else "-")
+    fun copyAddress() {
+        address?.let { Widgets.copy(act, "Address", "http://$it") }
     }
+
+    private fun signature(lan: String?): String = "$lan|" + (activeLan?.ip ?: "-")
 
     private fun render(lan: String?) {
-        // Interface enumeration happens off the UI thread in refreshLan(); use its cached results.
-        val defIp = defaultIp ?: "192.0.0.2"
         renderedSignature = signature(lan)
-        val active = activeLan
-        val (lanLabel, lanValue, operable) = when {
-            active != null -> Triple(active.label.uppercase(Locale.ROOT), active.ip + ":8096", true)
-            !lan.isNullOrEmpty() -> Triple("LAN", "$lan:8096", true)
-            else -> Triple("LAN", "Wi-Fi not connected", false)
-        }
-        addressRows = listOf(
-            ConnectRow("DEFAULT", "$defIp:8096", true, true) { Widgets.copy(act, "Default Endpoint", "http://$defIp:8096") },
-            // Decided from state, not from the displayed (possibly translated) text.
-            ConnectRow(lanLabel, lanValue, operable, operable) { if (operable) Widgets.copy(act, "$lanLabel Endpoint", "http://$lanValue") },
-        )
+        address = (activeLan?.ip ?: lan)?.takeIf { it.isNotEmpty() }?.let { "$it:8096" }
         built = true
         refreshAccounts()
     }
@@ -108,7 +101,6 @@ class ConnectCard(private val act: Activity) {
         Thread({
             try {
                 val raw = NetworkUtils.getRawLanIp()
-                defaultIp = NetworkUtils.getDefaultIp()
                 activeLan = NetworkUtils.getActiveLanEndpoint()
                 rawLanIp = raw
                 act.runOnUiThread {

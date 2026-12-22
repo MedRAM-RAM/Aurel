@@ -41,9 +41,9 @@ object QbitIntro {
         val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         for (p in listOf(
             "Aurel Server can now download with qBittorrent as well as Transmission. This build of qBittorrent is tested to start and download, and has its own settings and log.",
-            "To switch: open Settings > Companion services, install qBittorrent, then tap Use. You can also pick the client in Settings > General & Startup > Download client.",
-            "Switch only when the current client has no downloads. A running download, or a finished one Radarr / Sonarr have not imported yet, would be lost. Wait until they finish and are imported, or remove them in Downloads first.",
-            "Only the chosen client runs, and Radarr and Sonarr follow it by themselves. You can go back to Transmission the same way.",
+            "To switch: open Settings > Start & stop services, install qBittorrent, then tap Use.",
+            "Switch only when the current client has no downloads. A running download, or a finished one that is not in the library yet, would be lost. Wait until they are done, or remove them in Downloads first.",
+            "Only the chosen client runs, and Movies and Series follow it by themselves. You can go back to Transmission the same way.",
         )) {
             col.addView(TextView(act).apply {
                 text = I18n.tr(p)

@@ -64,7 +64,7 @@ class JellyfinController private constructor() {
         @JvmField val freeRamMb: Long,
     ) {
         fun toFormattedString(): String {
-            val df = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            val df = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
             return df.format(Date(timestamp)) + " | " + reason +
                 (if (exitCode != 0) " (Exit $exitCode)" else "") +
                 " | Uptime: ${uptimeSeconds}s | Free Disk: $freeStorageMb MB | Free RAM: $freeRamMb MB"
@@ -103,7 +103,7 @@ class JellyfinController private constructor() {
     private val logListeners = CopyOnWriteArraySet<LogListener>()
     private val liveLines = ArrayList<String>()
     private val preservedErrors = ArrayList<String>()
-    private val sdf = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val sdf = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     private var currentState = State.UNINITIALIZED
     private var currentStage = StartupStage.NONE
@@ -486,6 +486,18 @@ class JellyfinController private constructor() {
     }
 
     /** Reset crash-loop state and start. */
+    /** Closes the library, repairs its database and starts it again when it is in order. [onDone] runs off the main thread. */
+    fun repairDatabase(context: Context, onDone: (Boolean) -> Unit) {
+        setContext(context)
+        executor.execute {
+            stopAndWait()
+            waitForPortRelease()
+            val ok = try { BackupRestoreManager.verifyAndHealJellyfinDatabase(context) } catch (_: Throwable) { false }
+            if (ok) start(context)
+            onDone(ok)
+        }
+    }
+
     fun resetCrashLoop(context: Context?) {
         setContext(context)
         executor.execute {

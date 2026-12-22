@@ -27,7 +27,7 @@ class SetupStateTest {
         assertFalse(SetupState.isDone(c))
         SetupState.markStarted(c)
         assertFalse(SetupState.isDone(c))
-        assertEquals(SetupStep.PERMISSIONS, SetupState.step(c))
+        assertEquals(SetupStep.WELCOME, SetupState.step(c))
     }
 
     @Test fun finishingMarksTheOldFirstRunDoneToo() {
@@ -44,7 +44,7 @@ class SetupStateTest {
         SetupState.onRestored(c)
         assertFalse(SetupState.isDone(c))
         assertTrue(SetupState.wasRestored(c))
-        assertEquals(SetupStep.PERMISSIONS, SetupState.step(c))
+        assertEquals(SetupStep.WELCOME, SetupState.step(c))
     }
 
     @Test fun restoreOnASetUpPhoneKeepsItSetUp() {
@@ -56,28 +56,23 @@ class SetupStateTest {
     }
 
     @Test fun stateLivesOutsideThePreferences() {
-        SetupState.setStep(c, SetupStep.SYNC)
+        SetupState.setStep(c, SetupStep.ACCOUNT)
         // A restore replaces SharedPreferences files; the step must not move.
         c.getSharedPreferences("aurel_setup", Context.MODE_PRIVATE).edit().putString("step", "DONE").commit()
-        assertEquals(SetupStep.SYNC, SetupState.step(c))
+        assertEquals(SetupStep.ACCOUNT, SetupState.step(c))
         assertTrue(File(c.noBackupFilesDir, "setup_state.properties").exists())
     }
 
-    @Test fun stepAndSkipsAreRemembered() {
-        SetupState.setStep(c, SetupStep.ACCOUNT)
-        assertEquals(SetupStep.ACCOUNT, SetupState.step(c))
-        assertFalse(SetupState.isSkipped(c, SetupStep.SERVICES))
-        SetupState.setSkipped(c, SetupStep.SERVICES, true)
-        assertTrue(SetupState.isSkipped(c, SetupStep.SERVICES))
-        SetupState.setSkipped(c, SetupStep.SERVICES, false)
-        assertFalse(SetupState.isSkipped(c, SetupStep.SERVICES))
+    @Test fun theStepIsRemembered() {
+        SetupState.setStep(c, SetupStep.PERMISSIONS)
+        assertEquals(SetupStep.PERMISSIONS, SetupState.step(c))
     }
 
     @Test fun unknownStoredStepFallsBackToTheStart() {
-        File(c.noBackupFilesDir, "setup_state.properties").writeText("step=GONE\n")
-        assertEquals(SetupStep.PERMISSIONS, SetupState.step(c))
+        File(c.noBackupFilesDir, "setup_state.properties").writeText("step=SERVICES\n")   // a step of the setup before 5.1.74
+        assertEquals(SetupStep.WELCOME, SetupState.step(c))
         SetupState.setStep(c, SetupStep.BACKUP)
         SetupState.reset(c)
-        assertEquals(SetupStep.PERMISSIONS, SetupState.step(c))
+        assertEquals(SetupStep.WELCOME, SetupState.step(c))
     }
 }

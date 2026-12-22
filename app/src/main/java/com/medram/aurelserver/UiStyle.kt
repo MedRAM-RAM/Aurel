@@ -25,7 +25,7 @@ object UiStyle {
         intArrayOf(checked, unchecked)
     )
 
-    private fun pill(fill: Int, stroke: Int, widthPx: Int, heightPx: Int, strokePx: Int) = ThemedGradient().apply {
+    private fun pill(fill: Int, stroke: Int, widthPx: Int, heightPx: Int, strokePx: Int) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = heightPx.toFloat()
         setColor(fill)
@@ -33,7 +33,7 @@ object UiStyle {
         setSize(widthPx, heightPx)
     }
 
-    private fun circle(fill: Int, sizePx: Int) = ThemedGradient().apply {
+    private fun circle(fill: Int, sizePx: Int) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(fill)
         setSize(sizePx, sizePx)
@@ -46,10 +46,6 @@ object UiStyle {
      */
     @JvmStatic
     fun styleSwitch(c: Context, s: Switch) {
-        if (s is ToggleSwitch) {
-            s.invalidate()
-            return
-        }
         try {
             val d = c.resources.displayMetrics.density
             val trackW = (46 * d).toInt()
@@ -88,10 +84,6 @@ object UiStyle {
             // keep the platform look if anything is unsupported
         }
     }
-
-    /** A Switch that already has the themed look. */
-    @JvmStatic
-    fun newSwitch(c: Context): Switch = ToggleSwitch(c)
 
     /** Check box with the accent colour when checked. */
     @JvmStatic

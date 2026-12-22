@@ -2,14 +2,13 @@ package com.medram.aurelserver.permissions
 
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -42,26 +41,9 @@ object AppPermissionManager {
     }
 
     @JvmStatic
-    fun isStorageGranted(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
-            return true
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val hasVideo = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.READ_MEDIA_VIDEO
-            ) == PackageManager.PERMISSION_GRANTED
-            val hasAudio = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.READ_MEDIA_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-            if (hasVideo || hasAudio) return true
-        }
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        ) == PackageManager.PERMISSION_GRANTED
-    }
+    fun isStorageGranted(context: Context): Boolean =
+        // Reading videos (READ_MEDIA_*) is not enough: the services create and move files in the media folders.
+        MediaStorageManager.getInstance(context).hasStoragePermission()
 
     @JvmStatic
     fun isNotificationGranted(context: Context): Boolean {
@@ -97,23 +79,47 @@ object AppPermissionManager {
         val askedBefore = prefs.getBoolean("notification_asked", false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedBefore) {
             prefs.edit().putBoolean("notification_asked", true).apply()
-            activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+            notificationAskedAt = SystemClock.elapsedRealtime()
+            activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATION)
         } else {
-            val intent = Intent()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                intent.action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
-                intent.putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
-            } else {
-                intent.action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-                intent.data = Uri.parse("package:" + activity.packageName)
-            }
-            try {
-                activity.startActivity(intent)
-            } catch (_: Throwable) {
-                activity.startActivity(Intent(Settings.ACTION_SETTINGS))
-            }
+            openNotificationSettings(activity)
         }
     }
+
+    /** Android was asked before. It shows its dialog twice at most, so the setup does not ask again by itself. */
+    fun wasNotificationAsked(c: Context): Boolean =
+        c.getSharedPreferences("aurel_permissions", Context.MODE_PRIVATE).getBoolean("notification_asked", false)
+
+    const val REQUEST_NOTIFICATION = 101
+    private var notificationAskedAt = 0L
+
+    /** Android can answer "no" for this app without showing its dialog: then nothing happened on screen, so open the settings. */
+    fun onNotificationAnswer(activity: Activity, granted: Boolean) {
+        if (!granted && SystemClock.elapsedRealtime() - notificationAskedAt < 600) openNotificationSettings(activity)
+    }
+
+    private fun openNotificationSettings(activity: Activity) {
+        val intent = Intent()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intent.action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+        } else {
+            intent.action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+            intent.data = Uri.parse("package:" + activity.packageName)
+        }
+        try {
+            activity.startActivity(intent)
+        } catch (_: Throwable) {
+            activity.startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
+    private val CLOSES_APPS = listOf("xiaomi", "redmi", "poco", "vivo", "iqoo", "oppo", "realme", "oneplus", "huawei", "honor",
+        "samsung", "infinix", "tecno", "itel", "meizu", "asus", "lenovo")
+
+    /** Makers whose own power manager closes background apps whatever Android's battery setting says. */
+    fun needsAutostart(manufacturer: String = Build.MANUFACTURER.orEmpty(), brand: String = Build.BRAND.orEmpty()): Boolean =
+        CLOSES_APPS.any { manufacturer.contains(it, ignoreCase = true) || brand.contains(it, ignoreCase = true) }
 
     @JvmStatic
     fun requestBatteryOptimizationExemption(activity: Activity) {
@@ -131,64 +137,5 @@ object AppPermissionManager {
                 }
             }
         }
-    }
-
-    @JvmStatic
-    fun openOemBackgroundSettings(activity: Activity): Boolean {
-        val oemIntents = arrayOf(
-            // Vivo / iQOO / OriginOS
-            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.PurviewTabActivity")),
-            Intent().setComponent(ComponentName("com.iqoo.powersaving", "com.iqoo.powersaving.PowerSavingActivity")),
-            Intent().setComponent(ComponentName("com.vivo.abe", "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity")),
-            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity")).putExtra("packagename", activity.packageName),
-            // Xiaomi MIUI / HyperOS
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.powercenter.PowerSettings")),
-            // Samsung Device Care
-            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
-            Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity")),
-            // Oppo / Realme / OnePlus
-            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity")),
-            Intent().setComponent(ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity")),
-            // Huawei / Honor
-            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
-            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
-            // Transsion / Infinix / Tecno
-            Intent().setComponent(ComponentName("com.transsion.phonemaster", "com.transsion.phonemaster.AutoStartActivity")),
-            // Android standard
-            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        )
-
-        for (intent in oemIntents) {
-            try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                activity.startActivity(intent)
-                return true
-            } catch (_: Throwable) {}
-        }
-        return false
-    }
-
-    /**
-     * Executes the next ungranted permission prompt in sequence.
-     * Returns true if a prompt was launched, false if all are already granted.
-     */
-    @JvmStatic
-    fun grantNextUngrantedPermission(activity: Activity): Boolean {
-        if (!isStorageGranted(activity)) {
-            requestStorage(activity)
-            return true
-        }
-        if (!isNotificationGranted(activity)) {
-            requestNotification(activity)
-            return true
-        }
-        if (!isBatteryOptimizationExempted(activity)) {
-            requestBatteryOptimizationExemption(activity)
-            return true
-        }
-        return openOemBackgroundSettings(activity)
     }
 }

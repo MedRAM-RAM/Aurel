@@ -32,9 +32,10 @@ object Shots {
         act.setTheme(androidx.appcompat.R.style.Theme_AppCompat_NoActionBar)
         ctrl.setup()
         AppTheme.init(act)
-        if (arabic) {
-            act.getSharedPreferences("fishbowl_settings", 0).edit().putString("app_language", "ar").commit()
-        }
+        // "Remove animations" of the phone: an endless animation would keep the looper busy for ever
+        android.provider.Settings.Global.putFloat(act.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        org.robolectric.shadows.ShadowEnvironment.addExternalDir("sdcard")   // Android asks the storage permission about it
+        act.getSharedPreferences("fishbowl_settings", 0).edit().putString("app_language", if (arabic) "ar" else "en").commit()
         I18n.init(act)
         return act
     }
@@ -47,6 +48,7 @@ object Shots {
     fun view(act: AppCompatActivity, name: String, v: View, height: Int = 1800) {
         val root = FrameLayout(act)
         root.setBackgroundColor(AppTheme.bg())
+        I18n.attach(root)   // as in the app, where the whole screen is attached
         root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         act.setContentView(root)
         repeat(5) { Shadows.shadowOf(Looper.getMainLooper()).idle(); Robolectric.flushForegroundThreadScheduler() }
@@ -57,5 +59,6 @@ object Shots {
         val bmp = Bitmap.createBitmap(w, height, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bmp))
         FileOutputStream(File(out, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, "$name.txt").writeText(ScreenText.of(root).joinToString("\n"))   // what it says, to look for untranslated words
     }
 }

@@ -32,16 +32,16 @@ internal fun DialogChrome(
     title: String, subtitle: String?, content: View?, negText: String?, posText: String?, posColor: Int?,
     onNeg: () -> Unit, onPos: () -> Unit,
 ) {
-    val shape = com.medram.aurelserver.ui.design.jxShape(16)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Jx.R_CARD)
     Column(Modifier.fillMaxWidth().clip(shape).background(Jx.card).border(1.dp, Jx.line, shape).padding(20.dp)) {
         Text(tr(title), color = Jx.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (!subtitle.isNullOrEmpty()) Text(tr(subtitle), color = Jx.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        if (!subtitle.isNullOrEmpty()) Text(tr(subtitle), color = Jx.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         if (content != null) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             AndroidView(factory = { content }, modifier = Modifier.fillMaxWidth())
         }
         if (negText != null || posText != null) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (negText != null) PillButton(negText, onNeg, style = PillStyle.OUTLINE, compact = true)

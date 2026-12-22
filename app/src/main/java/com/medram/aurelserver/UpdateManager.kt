@@ -13,7 +13,6 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.medram.aurelserver.util.Files
-import com.termux.shared.termux.TermuxConstants
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -670,7 +669,7 @@ class UpdateManager private constructor(context: Context) {
 
     fun installUpdate(activity: Activity) {
         // Installing the app restarts it and would cut a service download in half: wait for it.
-        if (com.medram.aurelserver.install.InstallTracker.active) {
+        if (com.medram.aurelserver.install.InstallTracker.active || com.medram.aurelserver.ui.setup.SetupTasks.autoRunning) {
             android.widget.Toast.makeText(activity,
                 I18n.tr("A service is still installing. Install the update when it finishes."), android.widget.Toast.LENGTH_LONG).show()
             return
@@ -727,71 +726,6 @@ class UpdateManager private constructor(context: Context) {
         if (dir.exists()) deleteRecursive(dir)
         prefs.edit().remove(KEY_READY_CODE).remove(KEY_READY_NAME).apply()
         notifyStateChanged(State.IDLE)
-    }
-
-    class ServiceVersionInfo(
-        @JvmField val serviceId: String,
-        @JvmField val displayName: String,
-        @JvmField val installedVersion: String,
-        @JvmField val upstreamVersion: String,
-        @JvmField val updateAvailable: Boolean,
-        @JvmField val notes: String,
-    )
-
-    val universalServiceVersionMatrix: List<ServiceVersionInfo>
-        get() = listOf(
-            ServiceVersionInfo(
-                "jellyfin", "Jellyfin Server", "12.4.0", "12.4.0", false,
-                "Official release v12.4.0 active (.NET 10.0.14 ARM64 maintenance update & security patches). Minimum requirements: Android API 24+, ARM64 (aarch64), .NET 10 LTS, FFmpeg 7.x, 1GB free storage. Verified 100% compatible with Aurel Server runtime.",
-            ),
-            ServiceVersionInfo("radarr", "Radarr", "6.4.4", "6.4.4", false, "Current release up to date (.NET 10 ARM64 Bionic runtime ready)."),
-            ServiceVersionInfo("sonarr", "Sonarr", "4.0.13", "4.0.13", false, "Current release up to date (.NET 10 ARM64)."),
-            ServiceVersionInfo("prowlarr", "Prowlarr", "1.31.2", "1.31.2", false, "Current release up to date (.NET 10 ARM64)."),
-            if (com.medram.aurelserver.services.QBit.activeSlot())
-                ServiceVersionInfo("transmission", "qBittorrent", com.medram.aurelserver.services.QBit.VERSION, com.medram.aurelserver.services.QBit.VERSION, false, "qBittorrent-nox ${com.medram.aurelserver.services.QBit.VERSION} (static ARM64) up to date.")
-            else ServiceVersionInfo("transmission", "Transmission", "4.1.4", "4.1.4", false, "Active native BitTorrent client v4.1.4 up to date."),
-        )
-
-    class JellyfinCompatibilityReport(
-        @JvmField val compatible: Boolean,
-        @JvmField val targetVersion: String,
-        @JvmField val osArchitecture: String,
-        @JvmField val archSupported: Boolean,
-        @JvmField val androidApiLevel: Int,
-        @JvmField val apiSupported: Boolean,
-        @JvmField val freeStorageBytes: Long,
-        @JvmField val storageAdequate: Boolean,
-        @JvmField val dotnetReady: Boolean,
-        @JvmField val ffmpegReady: Boolean,
-        @JvmField val summary: String,
-    )
-
-    fun checkJellyfin124Compatibility(context: Context?): JellyfinCompatibilityReport {
-        val targetVer = "12.4.0"
-        val arch = System.getProperty("os.arch", "unknown") ?: "unknown"
-        val isArm64 = Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", ignoreCase = true) } || arch.contains("aarch64")
-
-        val apiLevel = Build.VERSION.SDK_INT
-        val apiOk = apiLevel >= 24
-
-        val filesDir = context?.filesDir ?: File("/data/data/com.medram.aurelserver/files")
-        val freeBytes = filesDir.usableSpace
-        val storageOk = freeBytes >= 1000L * 1024L * 1024L
-
-        val dotnetOk = File(TermuxConstants.TERMUX_PREFIX_DIR, "lib/dotnet/dotnet").exists()
-        val ffmpegOk = File(TermuxConstants.TERMUX_PREFIX_DIR, "opt/jellyfin/bin/ffmpeg").exists()
-
-        val allOk = isArm64 && apiOk && storageOk && dotnetOk && ffmpegOk
-        val sb = StringBuilder()
-        sb.append("Jellyfin v").append(targetVer).append(" System Requirements & Compatibility:\n")
-        sb.append("• Architecture: ARM64/aarch64 -> ").append(if (isArm64) "SUPPORTED" else "UNSUPPORTED ($arch)").append("\n")
-        sb.append("• Android OS: API 24+ (Android 7.0+) -> ").append(if (apiOk) "SUPPORTED (API $apiLevel)" else "UNSUPPORTED").append("\n")
-        sb.append("• Storage Free Space: >= 1.0 GB -> ").append(if (storageOk) "ADEQUATE (${freeBytes / (1024 * 1024)} MB free)" else "INSUFFICIENT").append("\n")
-        sb.append("• .NET 10 LTS Runtime: ").append(if (dotnetOk) "READY (\$PREFIX/lib/dotnet/dotnet)" else "MISSING").append("\n")
-        sb.append("• FFmpeg 7.x Transcoding Engine: ").append(if (ffmpegOk) "READY (\$PREFIX/opt/jellyfin/bin/ffmpeg)" else "MISSING").append("\n")
-        sb.append("Compatibility Verdict: ").append(if (allOk) "100% Fully Compatible" else "Requirements Check Incomplete")
-
-        return JellyfinCompatibilityReport(allOk, targetVer, arch, isArm64, apiLevel, apiOk, freeBytes, storageOk, dotnetOk, ffmpegOk, sb.toString())
     }
 
     private fun deleteRecursive(fileOrDirectory: File) {

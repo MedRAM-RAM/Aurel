@@ -324,7 +324,7 @@ object TermuxPackages {
             throw lastErr ?: IOException("Failed to download package $pkgName from all mirrors")
         }
         checkCancel(deb)
-        progress?.setStep("Extracting $pkgName...", "")
+        progress?.setStep(com.medram.aurelserver.ui.F.tf("Unpacking {0}…", pkgName), "")
         Archives.extractDeb(deb, prefixDir, only)
         deb.delete()
     }

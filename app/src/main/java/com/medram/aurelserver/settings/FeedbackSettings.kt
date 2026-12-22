@@ -14,7 +14,6 @@ import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.services.UserFeedback
 import com.medram.aurelserver.ui.ThemedAlert
 import com.termux.BuildConfig
@@ -22,9 +21,15 @@ import org.json.JSONObject
 import java.util.UUID
 
 object FeedbackSettings {
-    fun show(act: Activity) {
+    /** [problem] starts a problem report with this text, after whatever the draft already holds. The user edits and sends it. */
+    fun show(act: Activity, problem: String? = null) {
         val kit = SettingsKit(act)
         val prefs = act.getSharedPreferences("user_feedback_draft", Context.MODE_PRIVATE)
+        if (problem != null) {
+            val draft = prefs.getString("body", "").orEmpty()
+            val body = if (problem in draft) draft else listOf(draft, problem).filter { it.isNotBlank() }.joinToString("\n\n")
+            prefs.edit().putString("type", "bug").putString("body", body).apply()
+        }
         val content = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(kit.dp(24), kit.dp(8), kit.dp(24), kit.dp(16))

@@ -33,7 +33,7 @@ object DownloadClientSwitch {
                 DownloadSwitchGuard.Result.READY -> {
                     val name = if (qbit) "qBittorrent" else "Transmission"
                     val installed = if (qbit) QBit.installed() else QBit.transmissionInstalled()
-                    toast(act, I18n.tr(if (installed) "Downloads now use {0}." else "Downloads now use {0}. Install it in Companion services.")
+                    toast(act, I18n.tr(if (installed) "Downloads now use {0}." else "Downloads now use {0}. Install it in Settings > Start & stop services.")
                         .replace("{0}", name))
                     com.medram.aurelserver.widget.AurelWidgetProvider.updateAllWidgets(act)
                     done(true)

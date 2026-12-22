@@ -19,8 +19,15 @@ object F {
         return I18n.displayText(s)
     }
 
-    fun joinDot(vararg parts: String?): String =
-        parts.mapNotNull { it?.trim() }.filter { it.isNotEmpty() }.joinToString(" · ")
+    /**
+     * "Radarr · running · 2 GB". In Arabic the Latin parts are isolated, so a name at the start does not turn the order
+     * of the whole line around. The Arabic parts are not: isolates inside a right-to-left line give nested levels, whose
+     * runs Android up to 14 puts in the wrong order.
+     */
+    fun joinDot(vararg parts: String?): String {
+        val list = parts.mapNotNull { it?.trim() }.filter { it.isNotEmpty() }
+        return if (list.size < 2 || !I18n.isArabic()) list.joinToString(" · ") else list.joinToString(" · ") { I18n.isolate(it) }
+    }
 
     fun orDash(s: String?): String = if (s.isNullOrBlank()) "—" else s
 
@@ -34,13 +41,15 @@ object F {
     /** Release age from minutes: 45m, 6h, 12d. */
     fun ageMinutes(minutes: Double): String = when {
         minutes < 0 || minutes.isNaN() -> ""
-        minutes < 60 -> "${minutes.toInt()}m"
-        minutes < 2880 -> "${(minutes / 60).toInt()}h"
-        else -> "${(minutes / 1440).toInt()}d"
+        minutes < 60 -> I18n.tr("${minutes.toInt()}m")
+        minutes < 2880 -> I18n.tr("${(minutes / 60).toInt()}h")
+        else -> I18n.tr("${(minutes / 1440).toInt()}d")
     }
 
     /** Remaining time from seconds: 45s, 12m, 3h 5m, 2d 4h. */
-    fun duration(seconds: Long): String {
+    fun duration(seconds: Long): String = I18n.tr(span(seconds))
+
+    private fun span(seconds: Long): String {
         if (seconds < 0) return ""
         if (seconds < 60) return "${seconds}s"
         val m = seconds / 60
@@ -54,7 +63,7 @@ object F {
     fun runtime(minutes: Int): String = when {
         minutes <= 0 -> ""
         minutes < 60 -> tf("{0} min", minutes)
-        else -> "${minutes / 60}h ${minutes % 60}m"
+        else -> duration(minutes * 60L)
     }
 
     /** Parses the *arr UTC timestamps ("2026-11-24T21:00:00Z", optional fraction); 0 when absent. */
@@ -73,18 +82,40 @@ object F {
 
     private fun utc(p: String) = SimpleDateFormat(p, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
 
-    fun dateTime(ms: Long): String = if (ms <= 0) "" else SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(ms))
+    /**
+     * A date the way the app's language writes it (not the phone's, when they differ), in the digits every other number
+     * of the app has: "6 ديسمبر 2025", not "٦ ديسمبر ٢٠٢٥" beside "2.4 MB".
+     */
+    private fun written(skeleton: String, d: Date): String {
+        val app = I18n.currentLanguage()
+        val locale = Locale.getDefault().takeIf { it.language == app } ?: Locale(app)
+        val pattern = try { android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton) } catch (_: Throwable) { null }
+        return SimpleDateFormat(pattern ?: "d MMM yyyy", locale).format(d)
+            .map { if (it.isDigit()) '0' + Character.getNumericValue(it) else it }.joinToString("")
+    }
+
+    fun dateTime(ms: Long): String = if (ms <= 0) "" else joinDot(written("dMMMyyyy", Date(ms)), time(ms))
     fun date(ms: Long): String = if (ms <= 0) "" else SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ms))
     fun time(ms: Long): String = if (ms <= 0) "" else SimpleDateFormat("HH:mm", Locale.US).format(Date(ms))
     fun dateTime(iso: String?): String = dateTime(parseIso(iso))
     fun date(iso: String?): String = date(parseIso(iso))
 
-    /** Release dates are calendar days: format the yyyy-MM-dd part without shifting time zones. */
-    fun day(iso: String?): String {
+    /** A typed number, also with Arabic, Persian or Hindi digits and a decimal comma; null when it is none. */
+    fun decimal(text: String): Double? = text.trim().map { c ->
+        val digit = Character.digit(c, 10)
+        if (digit >= 0) '0' + digit else if (c == ',' || c == '٫') '.' else c
+    }.joinToString("").toDoubleOrNull()?.takeIf { it.isFinite() }
+
+    /** Release dates are calendar days: the yyyy-MM-dd part is written without shifting time zones. "Sat, 6 Dec 2025". */
+    fun day(iso: String?): String = calendarDay(iso, "EEEdMMMyyyy")
+
+    /** "6 Dec", for a recent or a near day. */
+    fun shortDay(iso: String?): String = calendarDay(iso, "dMMM")
+
+    private fun calendarDay(iso: String?, skeleton: String): String {
         if (iso == null || iso.length < 10) return ""
         return try {
-            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.substring(0, 10)) ?: return ""
-            SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(d)
+            written(skeleton, SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.substring(0, 10)) ?: return "")
         } catch (t: Throwable) {
             ""
         }
@@ -106,10 +137,9 @@ object F {
             val h = p.getOrNull(0)?.toIntOrNull() ?: 0
             val m = p.getOrNull(1)?.toIntOrNull() ?: 0
             when {
-                days > 0 -> "${days}d ${h}h"
-                h > 0 -> "${h}h ${m}m"
-                m > 0 -> "${m}m"
-                else -> "<1m"
+                days > 0 -> I18n.tr("${days}d ${h}h")
+                h > 0 -> I18n.tr("${h}h ${m}m")
+                else -> I18n.tr("${maxOf(1, m)}m")
             }
         } catch (t: Throwable) {
             ""
@@ -127,7 +157,7 @@ object F {
             min < 60 -> tf(if (future) "in {0} min" else "{0} min ago", min)
             min < 60 * 24 -> tf(if (future) "in {0} h" else "{0} h ago", min / 60)
             min < 60 * 24 * 7 -> tf(if (future) "in {0} d" else "{0} d ago", min / 1440)
-            else -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(ms))
+            else -> written("dMMMyyyy", Date(ms))
         }
     }
 

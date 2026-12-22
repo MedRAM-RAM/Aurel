@@ -10,12 +10,18 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.medram.aurelserver.JellyfinBootstrapper
+import com.medram.aurelserver.JellyfinController
+import com.medram.aurelserver.JellyfinServerService
 import com.medram.aurelserver.UnifiedAccount
 import com.medram.aurelserver.install.InstallProgress
 import com.medram.aurelserver.install.ServiceInstaller
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.DownloadQuality
+import com.medram.aurelserver.services.NetworkRecovery
 import com.medram.aurelserver.model.ServiceState
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 
 /**
  * The long jobs of the first-run setup: installing the companion services, starting everything and signing it in
@@ -81,36 +87,43 @@ object SetupTasks {
 
     // ------------------------------------------------------------------ install
 
-    var installRunning by mutableStateOf(false)
-        private set
     var installCurrent by mutableStateOf<String?>(null)
-        private set
+        internal set
     var installPercent by mutableIntStateOf(0)
-        private set
+        internal set
     var installMessage by mutableStateOf("")
         private set
     /** id -> null when it installed, the reason when it failed. */
     val installResults = mutableStateMapOf<String, String?>()
-    @Volatile private var installCancel = false
 
-    fun cancelInstall() { installCancel = true }
+    /** How long the setup holds on an offline phone before it tries anyway (a network can work without Android's check). */
+    private const val OFFLINE_WAIT_MS = 60_000L
+    private const val WAITING_FOR_INTERNET = "Waiting for the internet…"
 
-    fun install(ctx: Context, ids: List<String>) {
-        if (installRunning || ids.isEmpty()) return
-        val app = ctx.applicationContext
-        installRunning = true
-        Thread({
-            installBlocking(app, ids)
-            ui {
-                installRunning = false
-                installCurrent = null
-            }
-        }, "setup-install").start()
+    /** Holds the setup while the phone is offline, at most [OFFLINE_WAIT_MS]. */
+    private fun waitForInternet(app: Context, note: (String) -> Unit) {
+        val end = System.currentTimeMillis() + OFFLINE_WAIT_MS
+        while (!NetworkRecovery.hasInternet(app) && System.currentTimeMillis() < end) {
+            note(WAITING_FOR_INTERNET)
+            Thread.sleep(3000)
+        }
     }
 
-    /** Installs [ids] one after another on the calling (worker) thread; results land in [installResults]. */
-    private fun installBlocking(app: Context, ids: List<String>) {
-        installCancel = false
+    /** Runs a download or install step up to three times; time spent offline does not count (see [SetupChecks.retry]). */
+    private fun withRetries(app: Context, note: (String) -> Unit, attempt: () -> String?): String? {
+        waitForInternet(app, note)
+        return SetupChecks.retry(3, 30, { NetworkRecovery.hasInternet(app) }, { waitForInternet(app, note) }, { Thread.sleep(it) }, attempt)
+    }
+
+    /** The error with its type when that says more than the text ("timeout" alone does not name a connection error). */
+    private fun describe(t: Throwable): String {
+        val message = t.message?.takeIf { it.isNotBlank() } ?: return t.javaClass.simpleName
+        return if (t is java.io.IOException && t.javaClass != java.io.IOException::class.java) "$message (${t.javaClass.simpleName})" else message
+    }
+
+    /** Installs [ids] one after another on the calling (worker) thread; returns each one's error, null when it installed. */
+    private fun installBlocking(app: Context, ids: List<String>): Map<String, String?> {
+        val results = HashMap<String, String?>()
         // qBittorrent alone also gets Transmission as a backup: setup switches to it if qBittorrent cannot start.
         val backup = QBITTORRENT in ids && "transmission" !in ids && !clientInstalled("transmission")
         val all = if (backup) ids + "transmission" else ids
@@ -118,7 +131,6 @@ object SetupTasks {
         val mgr = MediaServiceManager.getInstance(app)
         val clientsDone = HashSet<String>()
         for (id in all) {
-            if (installCancel) break
             val client = id == "transmission" || id == QBITTORRENT
             val svc = mgr.getService(if (client) "transmission" else id) ?: continue
             val newlyInstalled = !svc.isInstalled
@@ -128,7 +140,7 @@ object SetupTasks {
                 installMessage = "Preparing…"
             }
             val progress = object : InstallProgress {
-                override val isCancelled: Boolean get() = installCancel
+                override val isCancelled: Boolean get() = false
                 override fun setTitle(title: String) {}
                 override fun setMessage(msg: String) = ui { installMessage = msg }
                 override fun setProgress(pct: Int) = ui { installPercent = pct.coerceIn(0, 100) }
@@ -139,52 +151,44 @@ object SetupTasks {
                     if (totalBytes > 0) installPercent = (currentBytes * 100 / totalBytes).toInt().coerceIn(0, 100)
                 }
             }
-            val error: String? = try {
-                if (client) {
-                    val qbit = id == QBITTORRENT
-                    ServiceInstaller.installClient(app, qbit, progress)
-                    if (clientInstalled(id)) null.also { clientsDone.add(id) } else "Not installed"
-                } else {
-                    ServiceInstaller.install(app, svc, progress)
+            val error = withRetries(app, { note -> ui { installMessage = note } }) {
+                try {
+                    if (client) {
+                        ServiceInstaller.installClient(app, id == QBITTORRENT, progress)
+                        if (clientInstalled(id)) null.also { clientsDone.add(id) } else "Not installed"
+                    } else {
+                        ServiceInstaller.install(app, svc, progress)
+                        svc.reconcileInstalledState()
+                        if (svc.isInstalled) null else "Not installed"
+                    }
+                } catch (t: Throwable) {
+                    ServiceInstaller.cleanupPartial(app, id)
                     svc.reconcileInstalledState()
-                    if (svc.isInstalled) null else "Not installed"
+                    describe(t)
                 }
-            } catch (t: Throwable) {
-                ServiceInstaller.cleanupPartial(app, id)
-                svc.reconcileInstalledState()
-                if (installCancel || t is InterruptedException) "Cancelled" else (t.message ?: t.javaClass.simpleName)
             }
             if (error != null) Log.w(TAG, "install $id: $error")
-            if (error == null && newlyInstalled && id in listOf("radarr", "sonarr") &&
-                !SetupState.isDone(app) && !SetupState.wasRestored(app)) {
+            if (error == null && newlyInstalled && id in listOf("radarr", "sonarr") && firstRun && !SetupState.wasRestored(app)) {
                 app.getSharedPreferences("fresh_quality_setup", Context.MODE_PRIVATE).edit().putBoolean(id, true).apply()
             }
-            ui { installResults[id] = error }
+            results[id] = error
+            ui { installResults[id] = error?.let { SetupChecks.explain(it) } }
         }
         // The slot runs the client picked alone (the backup does not count); with both picked it stays on
         // Transmission (switch in Settings).
         if (clientsDone.isNotEmpty()) mgr.selectDownloaderWhileStopped(QBITTORRENT in clientsDone && "transmission" !in ids)
         mgr.reconcileDownloader()
         mgr.getService("transmission")?.reconcileInstalledState()
+        return results
     }
 
     // ------------------------------------------------------------------ start + account
-
-    enum class Phase { IDLE, STARTING, APPLYING, DONE }
-
-    var accountPhase by mutableStateOf(Phase.IDLE)
-        private set
-    /** Bumped whenever a service reports its account status. */
-    var accountTick by mutableIntStateOf(0)
-        private set
-    /** id -> answering on its port. */
-    val serviceUp = mutableStateMapOf<String, Boolean>()
 
     /** Ids (Jellyfin first) that the setup waits for: Jellyfin and every installed companion. */
     fun startTargets(c: Context): List<Pair<String, Int>> =
         listOf("jellyfin" to JELLYFIN_PORT) + COMPANIONS.map { (id, port) -> id to (MediaServiceManager.getInstance(c).getService(id)?.manifest?.defaultPort ?: port) }.filter { (id, _) -> MediaServiceManager.getInstance(c).getService(id)?.isInstalled == true }
 
-    /** Blocking: waits until every target answers or [timeoutMs] passes. Updates [serviceUp] as they come up. */
+    /** Blocking: waits until every target answers or [timeoutMs] passes. */
     private fun waitForServices(app: Context, timeoutMs: Long): Boolean {
         val mgr = MediaServiceManager.getInstance(app)
         val start = System.currentTimeMillis()
@@ -197,7 +201,6 @@ object SetupTasks {
             val graceOver = System.currentTimeMillis() - start > 20_000L
             for ((id, port) in startTargets(app)) { // re-read: a switch to the backup client changes the port
                 val up = mgr.isPortOccupied(port)
-                ui { serviceUp[id] = up }
                 val failed = !up && graceOver && id != "jellyfin" && mgr.getService(id)?.state in gaveUp
                 if (failed && id == "transmission" && !triedBackup && switchToBackupClient(app)) {
                     triedBackup = true
@@ -227,41 +230,20 @@ object SetupTasks {
         return true
     }
 
-    /**
-     * Starts everything ([startAll] is called on the main thread and starts Jellyfin and the companions), waits for
-     * them, then signs every running service in with the saved account. Services still busy creating their API key
-     * are retried for a short while.
-     */
-    fun startAndApplyAccount(ctx: Context, startAll: () -> Unit) {
-        if (accountPhase == Phase.STARTING || accountPhase == Phase.APPLYING) return
-        val app = ctx.applicationContext
-        accountPhase = Phase.STARTING
-        serviceUp.clear()
-        startAll()
-        Thread({ applyAccountBlocking(app) }, "setup-account").start()
-    }
-
     /** Waits for the started services, then signs them in with the saved account (worker thread). */
     private fun applyAccountBlocking(app: Context) {
         waitForServices(app, 240_000L)
-        if (UnifiedAccount.isConfigured(app)) {
-            ui { accountPhase = Phase.APPLYING }
-            val cb = UnifiedAccount.Progress { _, _, _ -> ui { accountTick++ } }
-            try {
-                UnifiedAccount.applyAll(app, true, cb)
-                var tries = 0
-                while (tries < 8 && pendingRunning(app)) {
-                    Thread.sleep(8000)
-                    UnifiedAccount.applyAll(app, false, cb)
-                    tries++
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "account apply: " + t.message)
+        if (!UnifiedAccount.isConfigured(app)) return
+        try {
+            UnifiedAccount.applyAll(app, true, null)
+            var tries = 0
+            while (tries < 8 && pendingRunning(app)) {
+                Thread.sleep(8000)
+                UnifiedAccount.applyAll(app, false, null)
+                tries++
             }
-        }
-        ui {
-            accountPhase = Phase.DONE
-            accountTick++
+        } catch (t: Throwable) {
+            Log.w(TAG, "account apply: " + t.message)
         }
     }
 
@@ -269,55 +251,6 @@ object SetupTasks {
     private fun pendingRunning(app: Context): Boolean {
         val mgr = MediaServiceManager.getInstance(app)
         return startTargets(app).any { (id, port) -> "pending" == UnifiedAccount.getStatus(app, id) && mgr.isPortOccupied(port) }
-    }
-
-    fun resetAccountPhase() {
-        if (accountPhase == Phase.DONE) accountPhase = Phase.IDLE
-    }
-
-    // ------------------------------------------------------------------ full sync
-
-    var syncRunning by mutableStateOf(false)
-        private set
-    var syncWaiting by mutableStateOf(false)
-        private set
-    val syncLines = mutableStateListOf<String>()
-    var syncResult by mutableStateOf<Pair<Boolean, String>?>(null)
-        private set
-
-    /** Starts the services when needed, waits for them, then runs the full sync with live steps. */
-    fun runSync(ctx: Context, startAll: () -> Unit) {
-        if (syncRunning) return
-        val app = ctx.applicationContext
-        val freshServices = if (!SetupState.isDone(app) && !SetupState.wasRestored(app)) {
-            val pending = app.getSharedPreferences("fresh_quality_setup", Context.MODE_PRIVATE)
-            listOf("radarr", "sonarr").filter { pending.getBoolean(it, false) }
-        } else emptyList()
-        syncRunning = true
-        syncWaiting = true
-        syncResult = null
-        syncLines.clear()
-        startAll()
-        Thread({
-            waitForServices(app, 240_000L)
-            for (service in freshServices) {
-                try {
-                    if (DownloadQuality.applyForFreshInstall(app, service)) {
-                        ui { syncLines.add("${service.uppercase()}: default download quality applied") }
-                    }
-                    app.getSharedPreferences("fresh_quality_setup", Context.MODE_PRIVATE).edit().remove(service).apply()
-                } catch (error: Exception) {
-                    ui { syncLines.add("${service.uppercase()}: could not set default quality: ${error.message}") }
-                }
-            }
-            ui { syncWaiting = false }
-            MediaServiceManager.getInstance(app).autoWireStack({ ok, message ->
-                ui {
-                    syncRunning = false
-                    syncResult = ok to message
-                }
-            }, { line -> ui { syncLines.add(line) } })
-        }, "setup-sync").start()
     }
 
     // ------------------------------------------------------------------ automatic setup
@@ -331,15 +264,21 @@ object SetupTasks {
     val stageNote = mutableStateMapOf<Stage, String>()
     val autoLog = mutableStateListOf<String>()
     var autoRunning by mutableStateOf(false)
-        private set
+        internal set
     /** The automatic setup ran to its end in this process (with or without problems). */
     var autoFinished by mutableStateOf(false)
         private set
     /** Jellyfin's download percent while the first stage runs. */
     var jellyfinPercent by mutableIntStateOf(0)
-        private set
+        internal set
     /** The progress strip on top of the app was closed by the user. */
     var stripHidden by mutableStateOf(false)
+    /** The first setup is running, or the part of it that failed is tried again. */
+    @Volatile private var firstRun = false
+    /** Why the setup stopped, to go on by itself once that is solved ([canContinue]). */
+    @Volatile private var stoppedBy: SetupChecks.Problem? = null
+    /** How each stage of the running setup ended, readable from its thread ([stageState] is written later, by the UI thread). */
+    private val outcome = java.util.concurrent.ConcurrentHashMap<Stage, StageState>()
     /** Runs on the main thread when the setup is finished (the activity runs what it held back). */
     @Volatile var onFinished: (() -> Unit)? = null
 
@@ -353,7 +292,8 @@ object SetupTasks {
         var done = 0.0
         for ((stage, w) in weights) {
             when (stageState[stage]) {
-                StageState.DONE, StageState.FAILED -> done += w
+                StageState.DONE -> done += w
+                StageState.FAILED -> if (stage != Stage.JELLYFIN) done += w // the setup goes on after the others only
                 StageState.RUNNING -> done += w * when (stage) {
                     Stage.JELLYFIN -> jellyfinPercent / 100.0
                     Stage.SERVICES -> {
@@ -369,16 +309,19 @@ object SetupTasks {
         return done.toInt().coerceIn(0, 99)
     }
 
-    private fun set(stage: Stage, state: StageState, note: String? = null) = ui {
-        stageState[stage] = state
-        if (note != null) stageNote[stage] = note else stageNote.remove(stage)
+    private fun set(stage: Stage, state: StageState, note: String? = null) {
+        outcome[stage] = state
+        ui {
+            stageState[stage] = state
+            if (note != null) stageNote[stage] = note else stageNote.remove(stage)
+        }
     }
 
     private fun log(line: String) = ui { autoLog.add(line) }
 
     /** Starts a server action of JellyfinServerService from the app context (the activity may be rebuilt). */
     private fun serverAction(app: Context, action: String) {
-        val i = android.content.Intent(app, com.medram.aurelserver.JellyfinServerService::class.java).setAction(action)
+        val i = android.content.Intent(app, JellyfinServerService::class.java).setAction(action)
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) app.startForegroundService(i) else app.startService(i)
         } catch (t: Throwable) {
@@ -387,8 +330,8 @@ object SetupTasks {
     }
 
     private fun startAll(app: Context) {
-        serverAction(app, com.medram.aurelserver.JellyfinServerService.ACTION_START_JELLYFIN)
-        com.medram.aurelserver.JellyfinController.getInstance().start(app)
+        serverAction(app, JellyfinServerService.ACTION_START_JELLYFIN)
+        JellyfinController.getInstance().start(app)
         try { MediaServiceManager.getInstance(app).startCompanionServices() } catch (_: Throwable) {}
     }
 
@@ -401,34 +344,47 @@ object SetupTasks {
         if (p.getBoolean("setup_defaults_applied", false) || SetupState.wasRestored(app)) return
         p.edit().putBoolean("auto_start_app", true).putBoolean("auto_start", true)
             .putBoolean("auto_start_companions", true).putBoolean("setup_defaults_applied", true).apply()
+        com.medram.aurelserver.ui.home.FirstSteps.setWanted(app, true)
     }
 
     /**
      * The whole setup after the welcome screen, on its own thread: Jellyfin, the download services, the account,
      * the download quality, the links between the services and the search sites. Every step skips what is already
-     * done, so it can run again after a failure or a restart of the app. The setup is marked done when Jellyfin works.
+     * done, so it can run again after a failure or a restart of the app. The setup is marked done when Jellyfin works;
+     * the other steps that failed are remembered and tried again at the next start of the app ([resume]).
+     * [stages] limits a repeat to the steps that need it.
      */
-    fun runAuto(ctx: Context) {
+    fun runAuto(ctx: Context, stages: Set<Stage> = Stage.values().toSet()) {
         if (autoRunning) return
         val app = ctx.applicationContext
         autoRunning = true
         autoFinished = false
         stripHidden = false
         autoLog.clear()
-        Stage.values().forEach { stageState[it] = StageState.WAITING }
+        installResults.clear()
+        outcome.clear()
+        stoppedBy = null
+        Stage.values().forEach { stageState[it] = if (it in stages) StageState.WAITING else StageState.DONE }
         stageNote.clear()
         Thread({
             try {
+                firstRun = !SetupState.isDone(app) || SetupState.pending(app).isNotEmpty()
                 applyStartDefaults(app)
-                val jellyfinOk = runJellyfin(app)
-                if (jellyfinOk) {
-                    runServices(app)
-                    runAccount(app)
-                    runQuality(app)
-                    runLink(app)
-                    runSites(app)
+                // Made here because the app starts before the storage permission is given.
+                try { com.medram.aurelserver.MediaStorageManager.getInstance(app).ensureFolders() } catch (t: Throwable) { Log.w(TAG, "media folders", t) }
+                if (runJellyfin(app)) {
+                    if (Stage.SERVICES in stages) runServices(app)
+                    if (Stage.ACCOUNT in stages) runAccount(app)
+                    else {
+                        startAll(app)
+                        waitForServices(app, 180_000L)
+                    }
+                    if (Stage.QUALITY in stages) runQuality(app)
+                    if (Stage.LINK in stages) runLink(app)
+                    if (Stage.SITES in stages) runSites(app)
                     SetupState.markDone(app)
                     SetupState.setStep(app, SetupStep.DONE)
+                    SetupState.setPending(app, outcome.filterValues { it == StageState.FAILED }.keys.map { it.name }.toSet())
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "automatic setup", t)
@@ -442,35 +398,92 @@ object SetupTasks {
         }, "setup-auto").start()
     }
 
+    /** "Try again": the steps that failed and what builds on them, or everything when that is not known. */
+    fun retryFailed(ctx: Context) {
+        val failed = stageState.filterValues { it == StageState.FAILED }.keys.toSet()
+        if (failed.isEmpty() || !SetupState.isDone(ctx)) runAuto(ctx) else runAuto(ctx, SetupChecks.stagesToRepeat(failed))
+    }
+
+    private const val MAX_RESUMES = 3
+
+    /** The app opened: steps of the finished setup that failed last time are tried again, a few times at most. */
+    fun resume(ctx: Context) {
+        val app = ctx.applicationContext
+        val failed = SetupState.pending(app).mapNotNull { name -> Stage.values().firstOrNull { it.name == name } }.toSet()
+        if (autoRunning || autoFinished || failed.isEmpty()) return
+        val stackOff = !app.getSharedPreferences("fishbowl", Context.MODE_PRIVATE).getBoolean("media_stack_enabled", true)
+        if (stackOff || SetupState.pendingTries(app) >= MAX_RESUMES) {
+            SetupState.setPending(app, emptySet())
+            return
+        }
+        SetupState.addPendingTry(app)
+        runAuto(app, SetupChecks.stagesToRepeat(failed))
+    }
+
+    /** The user closed the strip: what is left is theirs to do, no more tries by itself. */
+    fun closeStrip(ctx: Context) {
+        stripHidden = true
+        SetupState.setPending(ctx.applicationContext, emptySet())
+    }
+
+    /** What went wrong, for the feedback dialog: the user reads and edits it before anything is sent. */
+    fun problemReport(): String {
+        val errors = autoLog.filter { it.startsWith("✗") || "✖" in it || it.startsWith("[FAIL]") }.takeLast(12)
+        return "Setup problem\n" + errors.ifEmpty { stageNote.values.toList() }.joinToString("\n")
+    }
+
+    /** The first setup stopped, and what stopped it (no space, no internet) is solved now. */
+    fun canContinue(ctx: Context): Boolean {
+        if (autoRunning || SetupState.isDone(ctx)) return false
+        return when (stoppedBy) {
+            SetupChecks.Problem.STORAGE -> SetupChecks.freeBytes(ctx) >= SetupChecks.MIN_FREE_BYTES
+            SetupChecks.Problem.INTERNET, SetupChecks.Problem.SERVER -> NetworkRecovery.hasInternet(ctx)
+            else -> false
+        }
+    }
+
     private fun runJellyfin(app: Context): Boolean {
-        val c = com.medram.aurelserver.JellyfinController.getInstance()
         set(Stage.JELLYFIN, StageState.RUNNING)
-        if (!com.medram.aurelserver.JellyfinBootstrapper.isInitialized(app)) {
-            serverAction(app, com.medram.aurelserver.JellyfinServerService.ACTION_START)
-            c.start(app)
-            val failedStates = setOf(com.medram.aurelserver.JellyfinController.State.FAILED,
-                com.medram.aurelserver.JellyfinController.State.CRASHED, com.medram.aurelserver.JellyfinController.State.CRASH_LOOP)
-            val end = System.currentTimeMillis() + 60 * 60_000L
-            while (!com.medram.aurelserver.JellyfinBootstrapper.isInitialized(app)) {
-                val pct = c.bootstrapProgressPercent
-                val msg = c.bootstrapProgressMessage
-                ui {
-                    jellyfinPercent = pct.coerceIn(0, 100)
-                    if (msg.isNotEmpty()) stageNote[Stage.JELLYFIN] = msg
-                }
-                if (c.state in failedStates || System.currentTimeMillis() > end) {
-                    val why = com.medram.aurelserver.JellyfinBootstrapper.getLastError() ?: c.lastError ?: "Installation failed or incomplete."
-                    set(Stage.JELLYFIN, StageState.FAILED, why)
-                    log("✗ Jellyfin: $why")
-                    return false
-                }
-                Thread.sleep(1000)
-            }
+        val error = when {
+            JellyfinBootstrapper.isInitialized(app) -> null
+            !SetupChecks.cpuSupported() -> SetupChecks.CPU_ERROR
+            else -> withRetries(app, { note -> ui { stageNote[Stage.JELLYFIN] = note } }) { installJellyfin(app) }
+        }
+        if (error != null) {
+            stoppedBy = SetupChecks.classify(error)
+            set(Stage.JELLYFIN, StageState.FAILED, SetupChecks.explain(error))
+            log("✗ Jellyfin: $error")
+            return false
         }
         ui { jellyfinPercent = 100 }
         set(Stage.JELLYFIN, StageState.DONE)
         log("✓ Jellyfin installed")
         return true
+    }
+
+    /** One try at downloading and unpacking Jellyfin; returns why it failed. */
+    private fun installJellyfin(app: Context): String? {
+        val c = JellyfinController.getInstance()
+        serverAction(app, JellyfinServerService.ACTION_START)
+        c.start(app)
+        val failedStates = setOf(JellyfinController.State.FAILED, JellyfinController.State.CRASHED, JellyfinController.State.CRASH_LOOP)
+        val end = System.currentTimeMillis() + 60 * 60_000L
+        while (!JellyfinBootstrapper.isInitialized(app)) {
+            val pct = c.bootstrapProgressPercent
+            val msg = c.bootstrapProgressMessage
+            ui {
+                jellyfinPercent = pct.coerceIn(0, 100)
+                if (msg.isNotEmpty()) stageNote[Stage.JELLYFIN] = msg
+            }
+            if (c.state in failedStates || System.currentTimeMillis() > end) {
+                // The controller repeats the installer's reason, or has its own (the port is taken).
+                val own = c.lastError
+                val boot = JellyfinBootstrapper.getLastError()
+                return if (own != null && (boot == null || boot !in own)) own else boot ?: "Installation failed or incomplete."
+            }
+            Thread.sleep(1000)
+        }
+        return null
     }
 
     private fun runServices(app: Context) {
@@ -480,34 +493,27 @@ object SetupTasks {
             val svc = mgr.getService(id)
             svc != null && !svc.isBlocked && !(if (id == "transmission") clientInstalled("transmission") else svc.isInstalled)
         }
-        ui { installRunning = true }
-        try {
-            if (todo.isNotEmpty()) installBlocking(app, todo)
+        val results = try {
+            if (todo.isNotEmpty()) installBlocking(app, todo) else emptyMap()
         } finally {
-            ui {
-                installRunning = false
-                installCurrent = null
-            }
+            ui { installCurrent = null }
         }
-        Thread.sleep(300) // let the posted results land before they are read
-        val failed = todo.mapNotNull { id -> installResults[id]?.let { "${names[id] ?: id}: $it" } }
-        todo.filter { installResults[it] == null }.forEach { log("✓ ${names[it] ?: it} installed") }
+        val failed = todo.mapNotNull { id -> results[id]?.let { "${names[id] ?: id}: $it" } }
+        todo.filter { results[it] == null }.forEach { log("✓ ${names[it] ?: it} installed") }
         failed.forEach { log("✗ $it") }
         set(Stage.SERVICES, if (failed.isEmpty()) StageState.DONE else StageState.FAILED, failed.joinToString("\n").ifEmpty { null })
     }
 
     private fun runAccount(app: Context) {
         set(Stage.ACCOUNT, StageState.RUNNING)
-        ui { serviceUp.clear() }
         startAll(app)
         applyAccountBlocking(app)
         val bad = (listOf("jellyfin") + COMPANIONS.map { it.first }).filter { "failed" == UnifiedAccount.getStatus(app, it) }
         val down = startTargets(app).filter { (_, port) -> !MediaServiceManager.getInstance(app).isPortOccupied(port) }.map { it.first }
-        val problems = bad.map { "${names[it] ?: it}: " + UnifiedAccount.getMessage(app, it).ifEmpty { "sign-in failed" } } +
-            down.map { "${names[it] ?: it}: did not start" }
-        problems.forEach { log("✗ $it") }
+        val problems = bad.map { it to UnifiedAccount.getMessage(app, it).ifEmpty { "The sign-in did not work." } } + down.map { it to "It did not start." }
+        problems.forEach { (id, what) -> log("✗ ${names[id] ?: id}: $what") }
         if (problems.isEmpty()) log("✓ Services started and signed in")
-        set(Stage.ACCOUNT, if (problems.isEmpty()) StageState.DONE else StageState.FAILED, problems.joinToString("\n").ifEmpty { null })
+        set(Stage.ACCOUNT, if (problems.isEmpty()) StageState.DONE else StageState.FAILED, problems.joinToString("\n") { (id, what) -> named(id, what) }.ifEmpty { null })
     }
 
     private fun runQuality(app: Context) {
@@ -520,10 +526,10 @@ object SetupTasks {
                 if (DownloadQuality.applyForFreshInstall(app, service)) log("✓ ${names[service]}: download quality set")
                 pending.edit().remove(service).apply()
             } catch (e: Exception) {
-                errors.add("${names[service]}: ${e.message}")
+                log("✗ ${names[service]}: ${e.message}")
+                errors.add(named(service, "The quality could not be set. Choose it in Media > Download quality."))
             }
         }
-        errors.forEach { log("✗ $it") }
         set(Stage.QUALITY, if (errors.isEmpty()) StageState.DONE else StageState.FAILED, errors.joinToString("\n").ifEmpty { null })
     }
 
@@ -537,7 +543,6 @@ object SetupTasks {
         }, { line -> log(line) })
         latch.await(10, java.util.concurrent.TimeUnit.MINUTES)
         val r = result
-        ui { syncResult = r }
         set(Stage.LINK, if (r?.first == true) StageState.DONE else StageState.FAILED,
             if (r?.first == true) null else r?.second ?: "The services did not answer in time.")
     }
@@ -556,8 +561,13 @@ object SetupTasks {
             log("✗ ${t.message}")
             false
         }
-        set(Stage.SITES, if (ok) StageState.DONE else StageState.FAILED, if (ok) null else "Some search sites could not be added.")
+        // Sites go down all the time: one that cannot be added now is no reason to call the setup broken.
+        val usable = ok || try { com.medram.aurelserver.services.ProwlarrApi.get(app).indexers().length() > 0 } catch (_: Throwable) { false }
+        set(Stage.SITES, if (usable) StageState.DONE else StageState.FAILED, if (ok) null else "Some search sites could not be added.")
     }
+
+    /** "Movies: It did not start." in the app's language. */
+    private fun named(id: String, what: String) = F.tr(ServiceLooks.title(id)) + ": " + F.tr(what)
 
     private val names = mapOf("jellyfin" to "Jellyfin", "transmission" to "Transmission", "radarr" to "Radarr",
         "sonarr" to "Sonarr", "prowlarr" to "Prowlarr", QBITTORRENT to "qBittorrent")

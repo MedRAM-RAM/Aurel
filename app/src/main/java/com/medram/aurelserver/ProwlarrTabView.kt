@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.medram.aurelserver.services.ProwlarrApi
 import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.design.SearchField
 import com.medram.aurelserver.ui.design.ltr
@@ -113,7 +114,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
     override fun api(): ProwlarrApi = ProwlarrApi.get(act)
 
     override fun errorText(t: Throwable): String =
-        if (ProwlarrApi.isOffline(t)) F.tr("Prowlarr is not running") else F.firstLine(t)
+        if (ProwlarrApi.isOffline(t)) F.tf("{0} is off", ServiceLooks.fullName("prowlarr")) else F.firstLine(t)
 
     override fun onLeaveSection() {
         page = 1
@@ -158,7 +159,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
     }
 
     private fun showFailure(t: Throwable, what: String) {
-        show(listOf(if (ProwlarrApi.isOffline(t)) offlineBlock("prowlarr", "Prowlarr", { ProwlarrApi.isPortOpen() })
+        show(listOf(if (ProwlarrApi.isOffline(t)) offlineBlock("prowlarr", { ProwlarrApi.isPortOpen() })
         else errorBlock(what, errorText(t))))
     }
 

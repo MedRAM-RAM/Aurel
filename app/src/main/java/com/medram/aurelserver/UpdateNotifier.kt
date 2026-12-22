@@ -18,7 +18,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.termux.R
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -162,14 +161,14 @@ object UpdateNotifier {
             if (um.isNetworkAllowedForAuto(ctx)) {
                 if (sel.found() && sel.code > cur && sel.apkUrl.isNotEmpty() && !um.isReadyToInstall(sel.code)) {
                     if (um.downloadBlocking(ctx, sel.code, sel.name, sel.apkUrl, sel.shaUrl) && sel.code == r.stable.code) {
-                        notifyUser(ctx, 7403, "Update downloaded", "v${sel.name} is ready - tap to install", null)
+                        notifyUser(ctx, 7403, "Update downloaded", "Version ${sel.name} is ready to install.", null)
                     }
                 }
             }
             val stable = r.stable
             if (stable.found() && stable.code > cur && p(ctx).getInt("notified_stable", 0) < stable.code) {
                 val big = Notification.BigTextStyle().bigText("v${stable.name}\n${stable.notes}")
-                if (notifyUser(ctx, 7401, "Aurel Server update available", "v${stable.name} - tap to see what's new and install", big)) {
+                if (notifyUser(ctx, 7401, "Aurel Server update available", "Version ${stable.name} is available. Tap to see what is new.", big)) {
                     p(ctx).edit().putInt("notified_stable", stable.code).apply()
                     NotificationCenter.post(ctx, NotificationCenter.UPDATE, "Update available", "v${stable.name}")
                 }
@@ -187,7 +186,7 @@ object UpdateNotifier {
             if (nm == null) false
             else {
                 if (Build.VERSION.SDK_INT >= 26) {
-                    nm.createNotificationChannel(NotificationChannel(NOTIF_CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
+                    nm.createNotificationChannel(NotificationChannel(NOTIF_CHANNEL_ID, I18n.tr("App updates"), NotificationManager.IMPORTANCE_DEFAULT))
                 }
                 val open = Intent(ctx, AurelActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -197,8 +196,8 @@ object UpdateNotifier {
                 @Suppress("DEPRECATION")
                 val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, NOTIF_CHANNEL_ID) else Notification.Builder(ctx))
                     .setSmallIcon(R.drawable.ic_aurel_logo)
-                    .setContentTitle(title)
-                    .setContentText(text)
+                    .setContentTitle(I18n.tr(title))
+                    .setContentText(I18n.tr(text))
                     .setContentIntent(pi)
                     .setAutoCancel(true)
                 if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(86_400_000L)

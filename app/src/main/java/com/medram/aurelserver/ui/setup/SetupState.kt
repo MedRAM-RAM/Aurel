@@ -7,11 +7,11 @@ import java.io.File
 import java.util.Properties
 
 /**
- * Where the first-run setup is. [PERMISSIONS] is the welcome screen (what gets installed, the login, permissions),
- * [BACKUP] the restore screen opened from it, [AUTO] the automatic setup running behind the app, [DONE] finished.
- * RUNTIME is the Jellyfin repair screen; SERVICES, ACCOUNT and SYNC are steps of the old setup, read as the welcome.
+ * Where the first-run setup is: [WELCOME] (what is installed), [ACCOUNT] (the login) and [PERMISSIONS] are the three steps,
+ * in this order, [BACKUP] the page opened from the first, [AUTO] the automatic setup running behind the app, [DONE]
+ * finished. [RUNTIME] is the repair of Jellyfin.
  */
-enum class SetupStep { PERMISSIONS, RUNTIME, SERVICES, BACKUP, ACCOUNT, SYNC, AUTO, DONE }
+enum class SetupStep { WELCOME, ACCOUNT, PERMISSIONS, BACKUP, RUNTIME, AUTO, DONE }
 
 /**
  * Where the first-run setup stands. Everything lives in the no-backup folder, so restoring a backup (which brings back
@@ -89,8 +89,7 @@ object SetupState {
         markStarted(c)
         edit(c) {
             setProperty(K_RESTORED, "true")
-            setProperty(K_STEP, SetupStep.PERMISSIONS.name)
-            remove("skipped_" + SetupStep.BACKUP.name)
+            setProperty(K_STEP, SetupStep.WELCOME.name)
         }
     }
 
@@ -100,32 +99,34 @@ object SetupState {
 
     @JvmStatic
     fun step(c: Context): SetupStep =
-        runCatching { SetupStep.valueOf(load(c).getProperty(K_STEP, "")) }.getOrDefault(SetupStep.PERMISSIONS)
+        runCatching { SetupStep.valueOf(load(c).getProperty(K_STEP, "")) }.getOrDefault(SetupStep.WELCOME)
 
     @JvmStatic
     fun setStep(c: Context, s: SetupStep) = edit(c) { setProperty(K_STEP, s.name) }
 
-    /** The user chose to do this step later (the summary then says where to find it). */
-    @JvmStatic
-    fun isSkipped(c: Context, s: SetupStep): Boolean = load(c).getProperty("skipped_" + s.name) == "true"
-
-    @JvmStatic
-    fun setSkipped(c: Context, s: SetupStep, skipped: Boolean) = edit(c) {
-        if (skipped) setProperty("skipped_" + s.name, "true") else remove("skipped_" + s.name)
-    }
-
-    /** Phone-maker autostart can't be read from Android: "opened" = the user went to its settings, "confirmed" = they said it is allowed. */
-    @JvmStatic
-    fun autostartOpened(c: Context): Boolean = load(c).getProperty("autostart_opened") == "true"
-
+    /** The phone maker's own list of apps that may start by themselves cannot be read: the user was in it. */
     @JvmStatic
     fun autostartConfirmed(c: Context): Boolean = load(c).getProperty("autostart_confirmed") == "true"
 
     @JvmStatic
-    fun setAutostartOpened(c: Context) = edit(c) { setProperty("autostart_opened", "true") }
-
-    @JvmStatic
     fun setAutostartConfirmed(c: Context) = edit(c) { setProperty("autostart_confirmed", "true") }
+
+    /** Steps of the finished setup that failed (stage names): they are tried again when the app opens, see [SetupTasks.resume]. */
+    fun pending(c: Context): Set<String> =
+        load(c).getProperty("pending_stages", "").split(',').filter { it.isNotEmpty() }.toSet()
+
+    fun setPending(c: Context, stages: Set<String>) = edit(c) {
+        if (stages.isEmpty()) { remove("pending_stages"); remove("pending_tries") }
+        else setProperty("pending_stages", stages.joinToString(","))
+    }
+
+    /** How often the app already tried [pending] again by itself. */
+    fun pendingTries(c: Context): Int = load(c).getProperty("pending_tries", "0").toIntOrNull() ?: 0
+
+    fun addPendingTry(c: Context) {
+        val n = pendingTries(c) + 1
+        edit(c) { setProperty("pending_tries", n.toString()) }
+    }
 
     /** "Run the setup again": back to the first step, nothing remembered from the last run. */
     @JvmStatic

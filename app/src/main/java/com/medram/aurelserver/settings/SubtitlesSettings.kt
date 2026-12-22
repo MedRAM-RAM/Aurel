@@ -1,60 +1,64 @@
 package com.medram.aurelserver.settings
 
-import android.content.res.ColorStateList
-import android.graphics.drawable.RippleDrawable
-import android.view.Gravity
-import android.widget.ImageView
-import androidx.appcompat.widget.TooltipCompat
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
-import com.medram.aurelserver.AppTheme
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.I18n
-import com.termux.R
-import com.medram.aurelserver.UiKit
+import com.medram.aurelserver.services.AddonUpdater
 import com.medram.aurelserver.services.AutoSubtitles
 import com.medram.aurelserver.services.JellyfinMediaSetup
+import com.medram.aurelserver.services.JellyfinSubtitlesPlugin
 import com.medram.aurelserver.services.MediaLanguages
-import com.medram.aurelserver.settings.SettingsKit.Companion.buttonLabel
+import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ThemedAlert
+import com.medram.aurelserver.ui.design.Badge
+import com.medram.aurelserver.ui.design.Jx
+import com.medram.aurelserver.ui.design.PillButton
+import com.medram.aurelserver.ui.design.PillStyle
+import com.medram.aurelserver.ui.design.RoundIconButton
+import com.medram.aurelserver.ui.design.tr
+import com.termux.R
 import java.util.Locale
 
 /**
- * Settings > Addons & Subtitles, top part: the languages Jellyfin uses (metadata, audio, subtitles), automatic
- * subtitles and intro skipping. Every choice is applied to Jellyfin at once by [JellyfinMediaSetup].
+ * Settings > Languages & subtitles: the languages of the library (titles, sound, subtitles), automatic subtitles,
+ * intro skipping and the subtitle search inside Jellyfin. Every choice is applied by [JellyfinMediaSetup].
  */
-class SubtitlesSettings(private val kit: SettingsKit) {
-    private val act = kit.act
-    private var redraw: Runnable? = null
+class SubtitlesSettings(private val kit: SettingsKit, private val host: Host) {
+    interface Host {
+        fun restartJellyfin()
+        /** The page of the addon that finds the subtitles. */
+        fun openAddon()
+    }
 
-    private fun dp(v: Int) = kit.dp(v)
-    private fun ui(): Locale = Locale.forLanguageTag(I18n.currentLanguage())
+    private val act = kit.act
+    private val languages = LinesPage(act) { Languages() }
+    private val subtitles = LinesPage(act) { Subtitles() }
+
+    fun build(): View = kit.pages(SettingsPages.SUBTITLES,
+        "Languages" to { languages.build() },
+        "Subtitles" to { subtitles.build() },
+    )
 
     fun refresh() {
-        redraw?.run()
+        languages.refresh()
+        subtitles.refresh()
     }
 
-    fun build(): View {
-        val section = UiKit.column(act)
-        section.addView(kit.sectionHeader(I18n.tr("LANGUAGES")))
-        val langs = kit.sectionCard()
-        section.addView(langs)
-        section.addView(kit.sectionHeader(I18n.tr("AUTOMATIC SUBTITLES")))
-        val subs = kit.sectionCard()
-        section.addView(subs)
-        section.addView(kit.sectionHeader(I18n.tr("SKIP INTRO")))
-        val intro = kit.sectionCard()
-        section.addView(intro)
-        redraw = Runnable {
-            drawLanguages(langs)
-            drawAutoSubtitles(subs)
-            drawIntro(intro)
-        }
-        redraw?.run()
-        return section
-    }
+    // ---- languages ------------------------------------------------------------------------------
 
-    /** A list of languages sorted by name; picking one calls [onPick] with its index. */
+    /** A list of names; picking one calls [onPick] with its index. */
     private fun pick(title: String, labels: List<String>, onPick: (Int) -> Unit) {
         val d = ThemedAlert(act).setTitle(I18n.tr(title))
             .setItems(labels.toTypedArray()) { _, which -> onPick(which) }
@@ -62,141 +66,156 @@ class SubtitlesSettings(private val kit: SettingsKit) {
         kit.safeShow(d.create())
     }
 
-    /** An icon alone, no frame: 48 dp to tap, a round ripple when pressed. */
-    private fun bareIcon(res: Int, label: String, tint: Int, onClick: () -> Unit): View = ImageView(act).apply {
-        setImageResource(res)
-        imageTintList = ColorStateList.valueOf(tint)
-        scaleType = ImageView.ScaleType.FIT_CENTER
-        setPadding(dp(13), dp(13), dp(13), dp(13))
-        background = RippleDrawable(ColorStateList.valueOf((AppTheme.accent() and 0x00FFFFFF) or 0x33000000), null, null)
-        contentDescription = label
-        TooltipCompat.setTooltipText(this, label)
-        setOnClickListener { onClick() }
-    }
-
-    private fun chooserButton(label: String, onClick: () -> Unit): View =
-        UiKit.outline(act, "$label  ▾", null).apply {
-            setOnClickListener { onClick() }
-            contentDescription = label
+    @Composable
+    private fun Languages() {
+        val ui = Locale.forLanguageTag(I18n.currentLanguage())
+        val titles = MediaLanguages.metadataByTag(JellyfinMediaSetup.metadataLanguage(act))?.name(ui) ?: "Not chosen (English)"
+        val sound = MediaLanguages.byCode(JellyfinMediaSetup.audioLanguage(act))?.name(ui) ?: "The video's own track"
+        Group("Titles and sound", "A new language for the titles also changes the ones already in the library. This takes a while.") {
+            OpenLine("Titles, descriptions and posters", titles, R.drawable.ic_movie) {
+                val all = MediaLanguages.sortedForMetadata(ui)
+                pick("Titles, descriptions and posters", all.map { it.name(ui) }) { i ->
+                    JellyfinMediaSetup.setMetadataLanguage(act, all[i].tag)
+                    kit.toast(I18n.tr("Saved. The library is changing to the new language."), false)
+                    refresh()
+                }
+            }
+            OpenLine("Sound, when a video has several tracks", sound, R.drawable.ic_play) {
+                val all = MediaLanguages.sorted(ui)
+                pick("Sound, when a video has several tracks", listOf(I18n.tr("The video's own track")) + all.map { it.name(ui) }) { i ->
+                    JellyfinMediaSetup.setAudioLanguage(act, if (i == 0) "" else all[i - 1].code)
+                    refresh()
+                }
+            }
         }
 
-    private fun drawLanguages(card: LinearLayout) {
-        card.removeAllViews()
-        val ui = ui()
-
-        // metadata
-        card.addView(kit.subtitle("Jellyfin language"))
-        card.addView(kit.caption(I18n.tr("Titles, descriptions and artwork of the whole library. Changing it updates the titles already there (this takes a while)."), 2, 6))
-        val meta = JellyfinMediaSetup.metadataLanguage(c = act)
-        val metaName = MediaLanguages.metadataByTag(meta)?.name(ui) ?: I18n.tr("Not chosen (English)")
-        card.addView(chooserButton(metaName) {
-            val all = MediaLanguages.sortedForMetadata(ui)
-            pick("Jellyfin language", all.map { it.name(ui) }) { i ->
-                JellyfinMediaSetup.setMetadataLanguage(act, all[i].tag)
-                kit.toast(I18n.tr("Saved. Jellyfin is updating the library in the new language."), false)
-                redraw?.run()
-            }
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-
-        // audio
-        card.addView(kit.divider())
-        card.addView(kit.subtitle("Audio language"))
-        card.addView(kit.caption(I18n.tr("The audio track Jellyfin plays when a video has several."), 2, 6))
-        val audio = JellyfinMediaSetup.audioLanguage(act)
-        val audioName = MediaLanguages.byCode(audio)?.name(ui) ?: I18n.tr("The video's default track")
-        card.addView(chooserButton(audioName) {
-            val all = MediaLanguages.sorted(ui)
-            pick("Audio language", listOf(I18n.tr("The video's default track")) + all.map { it.name(ui) }) { i ->
-                JellyfinMediaSetup.setAudioLanguage(act, if (i == 0) "" else all[i - 1].code)
-                redraw?.run()
-            }
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-
-        // subtitles
-        card.addView(kit.divider())
-        card.addView(kit.subtitle("Subtitle languages"))
-        card.addView(kit.caption(I18n.tr("The first one is your preferred language: Jellyfin always shows it when the video has it. Subtitles are downloaded in every language of the list."), 2, 6))
         val chosen = JellyfinMediaSetup.subtitleLanguages(act)
-        chosen.forEachIndexed { i, code ->
-            val row = UiKit.row(act).apply { gravity = Gravity.CENTER_VERTICAL }
-            val name = MediaLanguages.byCode(code)?.name(ui) ?: code
-            row.addView(UiKit.text(act, name, 14f, AppTheme.text(), UiKit.MEDIUM), LinearLayout.LayoutParams(0, -2, 1f))
-            if (i == 0) {
-                row.addView(UiKit.chip(act, I18n.tr("Preferred"), true))
-            } else {
-                row.addView(bareIcon(R.drawable.ic_arrow_up, I18n.tr("Make preferred"), AppTheme.accent()) {
-                    JellyfinMediaSetup.setSubtitleLanguages(act, listOf(code) + chosen.filter { it != code })
-                    redraw?.run()
-                }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(4) })
-            }
-            if (chosen.size > 1) {
-                row.addView(bareIcon(R.drawable.ic_close, I18n.tr("Remove") + " " + name, AppTheme.textSecondary()) {
-                    JellyfinMediaSetup.setSubtitleLanguages(act, chosen.filter { it != code })
-                    redraw?.run()
-                }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(4) })
-            }
-            card.addView(row, LinearLayout.LayoutParams(-1, dp(52)))
+        fun save(list: List<String>) {
+            JellyfinMediaSetup.setSubtitleLanguages(act, list)
+            refresh()
         }
-        val add = UiKit.iconTonal(act, R.drawable.ic_add, buttonLabel("ADD LANGUAGE")) {
-            val rest = MediaLanguages.sorted(ui).filter { it.code !in chosen }
-            pick("Add a subtitle language", rest.map { it.name(ui) }) { i ->
-                JellyfinMediaSetup.setSubtitleLanguages(act, chosen + rest[i].code)
-                redraw?.run()
+        Group("Subtitle languages", "The first one is shown by itself when a video has it. Subtitles are looked for in every language of the list.") {
+            chosen.forEachIndexed { i, code ->
+                val name = MediaLanguages.byCode(code)?.name(ui) ?: code
+                EditLine(name) {
+                    if (i == 0) Badge(tr("First"), Jx.accent)
+                    else RoundIconButton(R.drawable.ic_arrow_up, F.tf("Put {0} first", name), { save(listOf(code) + chosen.filter { it != code }) })
+                    if (chosen.size > 1) RoundIconButton(R.drawable.ic_close, F.tf("Remove {0}", name), { save(chosen.filter { it != code }) })
+                }
+            }
+            Inside {
+                PillButton(tr("Add a language"), {
+                    val rest = MediaLanguages.sorted(ui).filter { it.code !in chosen }
+                    pick("Add a language", rest.map { it.name(ui) }) { i -> save(chosen + rest[i].code) }
+                }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add)
             }
         }
-        add.text = buttonLabel("ADD LANGUAGE")
-        card.addView(add, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
-        val st = JellyfinMediaSetup.languageStatus(act)
-        if (st.isNotEmpty()) card.addView(kit.caption(I18n.tr(st), 8))
-    }
-
-    private fun drawAutoSubtitles(card: LinearLayout) {
-        card.removeAllViews()
-        card.addView(kit.switchRow(
-            "Download subtitles automatically",
-            "Up to 5 per language for every movie and episode, the best timed first. New titles as soon as they reach Jellyfin, the rest of the library in the background.",
-            JellyfinMediaSetup.isAutoSubtitles(act),
-        ) { _, on ->
-            JellyfinMediaSetup.setAutoSubtitles(act, on)
-            redraw?.run()
-        })
-        val s = AutoSubtitles.summary(act)
-        val problem = s.optString("problem")
-        val text: String = when {
-            !JellyfinMediaSetup.isAutoSubtitles(act) -> ""
-            problem.isNotEmpty() -> I18n.tr(problem)
-            s.optInt("added") == 0 -> I18n.tr("Waiting for the first titles. Subtitles come from the Stremio & Nuvio addon, which must be turned on.")
-            else -> I18n.tr("Subtitles added:") + " " + s.optInt("added") + " · " + I18n.tr("titles:") + " " + s.optInt("titles") +
-                "\n" + I18n.tr("Last:") + " " + s.optString("last")
-        }
-        if (text.isNotEmpty()) {
-            card.addView(kit.caption(text, 6).apply {
-                setTextColor(if (problem.isNotEmpty()) AppTheme.danger() else AppTheme.textSecondary())
-            })
-        }
-        if (JellyfinMediaSetup.isAutoSubtitles(act)) {
-            card.addView(UiKit.outline(act, buttonLabel("LOOK AGAIN NOW")) {
-                kit.runBg { AutoSubtitles.retryAll(act) }
-                kit.toast(I18n.tr("Looking for subtitles in the background."), false)
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        if (JellyfinMediaSetup.languageStatus(act).startsWith("Could not")) {
+            Text(tr("Saved. The library takes the languages the next time the server is on."), color = Jx.warn, fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
         }
     }
 
-    private fun drawIntro(card: LinearLayout) {
-        card.removeAllViews()
-        card.addView(kit.switchRow(
-            "Skip intros",
-            "Finds the intro of every episode when it is added; Jellyfin's apps then show a Skip intro button. Uses the open-source Intro Skipper plugin, installed and set up by the app.",
-            JellyfinMediaSetup.isIntroSkip(act),
-        ) { _, on ->
-            JellyfinMediaSetup.setIntroSkip(act, on)
-            redraw?.run()
-        })
-        val st = JellyfinMediaSetup.introStatus(act)
-        if (st.isNotEmpty()) {
-            val t: TextView = kit.caption(I18n.tr(st), 6)
-            if (st.startsWith("Could not")) t.setTextColor(AppTheme.danger())
-            card.addView(t)
+    // ---- subtitles ------------------------------------------------------------------------------
+
+    @Composable
+    private fun Subtitles() {
+        var auto by remember { mutableStateOf(JellyfinMediaSetup.isAutoSubtitles(act)) }
+        Group("Automatic subtitles") {
+            SwitchLine("Look for subtitles by itself", "For every movie and episode: up to 5 in each language, the best timed first.", auto) {
+                auto = it
+                JellyfinMediaSetup.setAutoSubtitles(act, it)
+            }
+            if (auto) {
+                val s = AutoSubtitles.summary(act)
+                val problem = s.optString("problem")
+                val added = s.optInt("added")
+                when {
+                    problem.isNotEmpty() -> ResultLine("Subtitles are waiting", problem, false, "Open") { host.openAddon() }
+                    added == 0 -> ResultLine("Ready", "The first subtitles appear when a title reaches the library.", true)
+                    else -> ResultLine(F.tf("{0} subtitles added for {1} titles", added, s.optInt("titles")), F.tf("Last: {0}", s.optString("last")), true)
+                }
+                Inside {
+                    PillButton(tr("Look again now"), {
+                        kit.runBg { AutoSubtitles.retryAll(act) }
+                        kit.toast(I18n.tr("Looking for subtitles in the background."), false)
+                    }, Modifier.fillMaxWidth(), icon = R.drawable.ic_search)
+                }
+            }
+        }
+        Group("Intros") {
+            var skip by remember { mutableStateOf(JellyfinMediaSetup.isIntroSkip(act)) }
+            SwitchLine("Show a button that skips the intro", "Finds the intro of every episode that is added. Works in Jellyfin's own apps.", skip) {
+                skip = it
+                JellyfinMediaSetup.setIntroSkip(act, it)
+            }
+            val st = JellyfinMediaSetup.introStatus(act)
+            if (skip && st.isNotEmpty() && st != "Off") ResultLine(if (st.startsWith("Active")) "On" else "Not ready yet", st, st.startsWith("Active"))
+        }
+        SearchInJellyfin()
+    }
+
+    /** The plugin that adds the app's own subtitle sources to Jellyfin's "Search for subtitles". */
+    @Composable
+    private fun SearchInJellyfin() {
+        var version by remember { mutableIntStateOf(0) }
+        var loaded by remember { mutableStateOf<String?>(null) }
+        val bundled = remember(version) { JellyfinSubtitlesPlugin.bundledVersion(act) }
+        val have = remember(version) { JellyfinSubtitlesPlugin.installedVersion() }
+        val pending = remember(version) { JellyfinSubtitlesPlugin.isRestartPending(act) }
+        LaunchedEffect(version) {
+            if (have != null && !pending) kit.runBg {
+                val st = JellyfinSubtitlesPlugin.loadedStatus(act)
+                kit.ui { loaded = st }
+            }
+        }
+        // a newer plugin may be waiting in the addons repository (asked at most every 12 hours)
+        LaunchedEffect(Unit) { AddonUpdater.checkInBackground(act, false) { kit.ui { if (kit.isUiAlive) version++ } } }
+
+        fun install() {
+            val err = JellyfinSubtitlesPlugin.install(act)
+            if (err == null) JellyfinSubtitlesPlugin.setAutoInstall(act, true)
+            kit.toast(I18n.tr(err ?: "Installed. Restart Jellyfin to load it."))
+            version++
+        }
+        fun restart() {
+            host.restartJellyfin()
+            kit.toast(I18n.tr("Restarting Jellyfin..."), false)
+        }
+
+        Group("Search for subtitles inside Jellyfin", "Adds the same subtitles to Jellyfin's own search. The Stremio & Nuvio addon must be on.") {
+            if (bundled == null) {
+                ResultLine("Not available", "This version of the app does not include it.", false)
+                return@Group
+            }
+            when {
+                have == null -> ResultLine("Not installed", "", false, "Install") { install() }
+                pending || loaded == "NotLoaded" -> ResultLine("Restart Jellyfin to use it", "", false, "Restart") { restart() }
+                JellyfinSubtitlesPlugin.compare(have, bundled) != 0 -> ResultLine("A newer version is ready", "", false, "Update") { install() }
+                loaded == null || loaded == "Active" -> ResultLine("Installed", "", true)
+                else -> ResultLine("Jellyfin could not start it", loaded.orEmpty(), false, "Reinstall") { install() }
+            }
+            var keep by remember { mutableStateOf(JellyfinSubtitlesPlugin.isAutoInstall(act)) }
+            SwitchLine("Install and update it by itself", "Each time the server starts.", keep) {
+                keep = it
+                JellyfinSubtitlesPlugin.setAutoInstall(act, it)
+            }
+            if (have != null) Inside {
+                PillButton(tr("Remove"), {
+                    val err = JellyfinSubtitlesPlugin.remove(act)
+                    kit.toast(I18n.tr(err ?: "Removed. Restart Jellyfin to finish."))
+                    version++
+                }, Modifier.fillMaxWidth(), style = PillStyle.OUTLINE)
+            }
+        }
+    }
+
+    companion object {
+        /** "العربية, English": the subtitle languages in the order they are preferred. */
+        fun summary(c: android.content.Context): String {
+            val ui = Locale.forLanguageTag(I18n.currentLanguage())
+            val names = JellyfinMediaSetup.subtitleLanguages(c).mapNotNull { MediaLanguages.byCode(it)?.name(ui) }
+            return if (names.isEmpty()) F.tr("Not chosen") else F.tf("Subtitles: {0}", names.joinToString(if (ui.language == "ar") "، " else ", "))
         }
     }
 }

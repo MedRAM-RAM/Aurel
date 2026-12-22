@@ -1,6 +1,5 @@
 package com.medram.aurelserver.ui.shell
 
-import com.medram.aurelserver.Retheme
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.drawable.ColorDrawable
@@ -23,7 +22,7 @@ import com.termux.R
 /**
  * The bottom bar (Menu, Home, Discover, Downloads, Settings) and the screen header with the bell above the content.
  * Icons only (a long press shows the name; each item carries it for TalkBack). Three looks, chosen in
- * Settings > Appearance: a floating card across the width, a flat line along the bottom edge with a small glowing
+ * Settings > Appearance: a floating card across the width, a flat line along the bottom edge with a thin
  * mark over the open screen, or a compact island in the middle. Corners follow the corner setting.
  */
 class BottomNav(private val act: Activity, private val host: Host) {
@@ -172,15 +171,12 @@ class BottomNav(private val act: Activity, private val host: Host) {
         }
 
         if (isLine) {
-            // The glowing mark above the open screen's icon: a soft halo around a thin accent bar.
+            // A thin accent bar above the open screen's icon.
             val mark = View(act)
             mark.tag = "mark"
-            mark.background = LayerDrawable(arrayOf(
-                UiKit.shape(act, AppTheme.withAlpha(AppTheme.accent(), 0x38), 0, UiKit.R_PILL),
-                UiKit.shape(act, AppTheme.accent(), 0, UiKit.R_PILL),
-            )).apply { setLayerInset(1, dp(5), dp(2), dp(5), dp(3)) }
+            mark.background = UiKit.shape(act, AppTheme.accent(), 0, UiKit.R_PILL)
             mark.visibility = View.INVISIBLE
-            tab.addView(mark, LinearLayout.LayoutParams(dp(30), dp(8)).apply { bottomMargin = dp(6) })
+            tab.addView(mark, LinearLayout.LayoutParams(dp(20), dp(3)).apply { topMargin = dp(2); bottomMargin = dp(9) })
         }
 
         // Active indicator that holds the icon: a pill (floating), a circle (island), nothing (line).
@@ -228,7 +224,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
                 pill.background = when {
                     !selected -> null
                     isIsland -> UiKit.shape(act, AppTheme.accent(), 0, UiKit.R_PILL)
-                    else -> UiKit.shape(act, AppTheme.accentContainer(), 0, 18)
+                    else -> UiKit.shape(act, AppTheme.inner(), 0, 18)
                 }
                 // Only the item that just became selected animates; the others stay still.
                 if (selected && !was) {
@@ -248,7 +244,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
                 !selected -> AppTheme.textSecondary()
                 isLine -> AppTheme.accent()
                 isIsland -> AppTheme.onAccent()
-                else -> AppTheme.onAccentContainer()
+                else -> AppTheme.accent()
             }
             if (index == -1) {
                 menuIcon?.let { m ->
@@ -256,7 +252,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
                     m.to = tint
                     m.invalidateSelf()
                 }
-            } else icon?.let { Retheme.tint(it) { tint } }
+            } else icon?.setColorFilter(tint)
         }
     }
 
@@ -290,7 +286,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
                 }
                 val b = ImageView(act)
                 b.setImageResource(a.icon)
-                Retheme.tint(b) { AppTheme.text() }
+                b.setColorFilter(AppTheme.text())
                 b.scaleType = ImageView.ScaleType.CENTER
                 b.contentDescription = I18n.tr(a.label)
                 b.isClickable = true
@@ -319,8 +315,8 @@ class BottomNav(private val act: Activity, private val host: Host) {
 
             header.addView(TextView(act).apply {
                 tag = TAG_TITLE
-                text = I18n.tr("Dashboard")
-                textSize = 20f
+                text = I18n.tr("Home")
+                textSize = 26f
                 typeface = UiKit.BOLD
                 setTextColor(AppTheme.text())
                 setSingleLine(true)
@@ -346,11 +342,11 @@ class BottomNav(private val act: Activity, private val host: Host) {
             bell.setOnClickListener { onBell.run() }
             val bellIcon = ImageView(act)
             bellIcon.setImageResource(R.drawable.ic_bell)
-            Retheme.tint(bellIcon) { AppTheme.text() }
+            bellIcon.setColorFilter(AppTheme.text())
             bell.addView(bellIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             val badge = TextView(act).apply {
                 tag = TAG_BADGE
-                textSize = 10f
+                textSize = 12f
                 typeface = UiKit.BOLD
                 gravity = Gravity.CENTER
                 setTextColor(AppTheme.onAccent())
@@ -363,7 +359,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
                 topMargin = dp(5)
                 marginEnd = dp(3)
             })
-            header.addView(bell, LinearLayout.LayoutParams(dp(44), dp(44)))
+            header.addView(bell, LinearLayout.LayoutParams(dp(48), dp(48)))
             outer.addView(header)
             return outer
         }

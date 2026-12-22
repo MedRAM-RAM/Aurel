@@ -1,6 +1,5 @@
 package com.medram.aurelserver.ui
 
-import com.medram.aurelserver.ThemedGradient
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.GradientDrawable
@@ -13,8 +12,58 @@ import com.medram.aurelserver.model.ServiceState.*
 import com.termux.R
 import java.util.Locale
 
-/** How a service looks: its logo, brand colour and the colour of its state. */
+/** How a service looks and what it is called: by what it does, with the program's own name kept for the small print. */
 object ServiceLooks {
+    /** "Movies", "Series"...: the title of a service everywhere (translated by the caller). */
+    @JvmStatic
+    fun title(serviceId: String?): String = when (serviceId?.lowercase(Locale.ROOT)) {
+        "radarr" -> "Movies"
+        "sonarr" -> "Series"
+        "prowlarr" -> "Search sites"
+        "transmission", "qbittorrent", "transmission-daemon" -> "Downloads"
+        "stremio" -> "Stremio & Nuvio"
+        else -> "Library"
+    }
+
+    /** The program behind [title], for the small print: "Radarr". */
+    @JvmStatic
+    fun program(serviceId: String?): String = when (serviceId?.lowercase(Locale.ROOT)) {
+        "radarr" -> "Radarr"
+        "sonarr" -> "Sonarr"
+        "prowlarr" -> "Prowlarr"
+        "qbittorrent" -> "qBittorrent"
+        "transmission-daemon" -> "Transmission"
+        "transmission" -> if (com.medram.aurelserver.services.QBit.activeSlot()) "qBittorrent" else "Transmission"
+        "stremio" -> "Stremio"
+        else -> "Jellyfin"
+    }
+
+    /** "Movies · Radarr", translated: one line that says both, where there is no room for two. */
+    @JvmStatic
+    fun fullName(serviceId: String?): String = F.joinDot(F.tr(title(serviceId)), program(serviceId))
+
+    /** The section colour of a service ([AppTheme.section]). */
+    @JvmStatic
+    fun section(serviceId: String?): Int = when (serviceId?.lowercase(Locale.ROOT)) {
+        "radarr" -> AppTheme.MOVIES
+        "sonarr" -> AppTheme.SERIES
+        "prowlarr" -> AppTheme.SEARCH
+        "transmission", "qbittorrent", "transmission-daemon" -> AppTheme.DOWNLOADS
+        "stremio" -> AppTheme.APPS
+        else -> AppTheme.LIBRARY
+    }
+
+    /** The plain one-colour icon that goes with [title]. */
+    @JvmStatic
+    fun glyph(serviceId: String?): Int = when (serviceId?.lowercase(Locale.ROOT)) {
+        "radarr" -> R.drawable.ic_movie
+        "sonarr" -> R.drawable.ic_tv
+        "prowlarr" -> R.drawable.ic_search
+        "transmission", "qbittorrent", "transmission-daemon" -> R.drawable.ic_downloads
+        "stremio" -> R.drawable.ic_puzzle
+        else -> R.drawable.ic_play
+    }
+
     @JvmStatic
     fun iconRes(serviceId: String?): Int = when (serviceId?.lowercase(Locale.ROOT)) {
         "radarr" -> R.drawable.logo_radarr
@@ -82,7 +131,7 @@ object ServiceLooks {
         when {
             "logo" == icon.tag -> applyColorLogoState(icon, category != 0)
             category == 0 -> {
-                com.medram.aurelserver.Retheme.tint(icon) { AppTheme.textMuted() }
+                icon.setColorFilter(AppTheme.textMuted())
                 icon.alpha = 0.45f
             }
             else -> {
@@ -95,7 +144,7 @@ object ServiceLooks {
             tile.background = null
         } else {
             val dp = { v: Int -> UiKit.dp(icon.context, v.toFloat()) }
-            tile.background = ThemedGradient().apply {
+            tile.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor((ring and 0x00FFFFFF) or 0x26000000)
                 setStroke(dp(2), ring)

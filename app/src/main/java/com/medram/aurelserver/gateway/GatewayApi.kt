@@ -97,7 +97,7 @@ object GatewayApi {
                 val r = recs.optJSONObject(i) ?: continue
                 val s = r.optJSONObject("series")
                 val e = r.optJSONObject("episode")
-                val sub = if (e != null) "S%02dE%02d %s".format(e.optInt("seasonNumber"), e.optInt("episodeNumber"), e.optString("title")) else ""
+                val sub = if (e != null) "S%02dE%02d %s".format(java.util.Locale.US, e.optInt("seasonNumber"), e.optInt("episodeNumber"), e.optString("title")) else ""
                 arr.put(entry(r, s?.optString("title") ?: r.optString("title"), sub.trim(), "series", poster(s)))
             }
         } catch (t: Throwable) { errors.put("sonarr") }

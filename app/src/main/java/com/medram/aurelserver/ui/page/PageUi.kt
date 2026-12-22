@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -49,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -60,6 +58,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.ui.PosterCache
@@ -82,6 +84,8 @@ import com.medram.aurelserver.ui.design.SummaryCard
 import com.medram.aurelserver.ui.design.SearchToggle
 import com.medram.aurelserver.ui.design.collapseHost
 import com.medram.aurelserver.ui.design.collapsing
+import com.medram.aurelserver.ui.design.dotted
+import com.medram.aurelserver.ui.design.figure
 import com.medram.aurelserver.ui.design.jxShape
 import com.medram.aurelserver.ui.design.ltr
 import com.medram.aurelserver.ui.design.rememberCollapseState
@@ -91,10 +95,11 @@ import com.termux.R
 /** Everything a screen shows: section bar or back bar, summary, toolbar, the blocks, then its sheets and dialog. */
 @Composable
 internal fun PageHost(s: PageScreen<*>) {
-    // Titles and overviews from the services are often English: each paragraph takes the direction of its own text.
+    // Titles and values from the services are often English: they read in their own direction, but line up with the page.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(
-            textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+            textDirection = TextDirection.Content, textAlign = if (rtl) TextAlign.Right else TextAlign.Left),
     ) {
         PageBody(s)
         // Apart from the page: a page refresh (the live queue) no longer redraws an open sheet.
@@ -118,7 +123,7 @@ private fun PageBody(s: PageScreen<*>) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 6.dp).collapseHost(collapse)) {
         val back = page.back ?: s.backTitle()
         if (back != null) BackBar(tr(back)) { s.onBackBar() }
-        page.summary?.let { SummaryCard(it.icon, it.value, it.second, tr(it.caption)) }
+        page.summary?.let { SummaryCard(it.value, it.second, dotted(tr(it.caption))) }
         val tb = page.toolbar
         val showSections = back == null && sections.size > 1
         // The search field stays hidden until the search button is tapped (or a search is in progress).
@@ -199,17 +204,14 @@ private fun BackBar(title: String, onBack: () -> Unit) {
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // ic_back is drawn for left-to-right and is not auto-mirrored: flip it for Arabic.
-        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-        Box(Modifier.size(40.dp).mirrored(rtl), contentAlignment = Alignment.Center) {
-            Glyph(R.drawable.ic_back, Jx.text, 22.dp, tr("Back"))
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Glyph(R.drawable.ic_back, Jx.text, 24.dp, tr("Back"))
         }
-        Spacer(Modifier.width(6.dp))
-        Text(title, color = Jx.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(4.dp))
+        Text(title, color = Jx.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-private fun Modifier.mirrored(on: Boolean): Modifier = if (on) graphicsLayer(scaleX = -1f) else this
 
 @Composable
 private fun BlockList(blocks: List<Block>, state: LazyListState) {
@@ -233,7 +235,7 @@ private fun BlockList(blocks: List<Block>, state: LazyListState) {
 @Composable
 internal fun BlockView(b: Block, top: Boolean = false) {
     when (b) {
-        is Block.Summary -> SummaryCard(b.icon, b.value, b.second, tr(b.caption))
+        is Block.Summary -> SummaryCard(b.value, b.second, tr(b.caption))
         is Block.Label -> LabelView(b, top)
         is Block.Item -> if (top) ItemCard(b) else ItemRow(b)
         is Block.Grid -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { b.cells.chunked(b.columns).forEach { GridRow(it, b.columns) } }
@@ -241,16 +243,17 @@ internal fun BlockView(b: Block, top: Boolean = false) {
         is Block.KV -> KVView(b)
         is Block.Body -> Text(
             if (b.translate) tr(b.text) else b.text, color = b.color?.let { Color(it) } ?: if (b.small) Jx.muted else Jx.text2,
-            fontSize = if (b.small) 12.sp else 14.sp, lineHeight = if (b.small) 17.sp else 20.sp,
+            fontSize = if (b.small) 13.sp else 14.sp,
             fontFamily = if (b.mono) FontFamily.Monospace else null, maxLines = b.maxLines, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Start,
         )
         is Block.Buttons -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             b.acts.forEach { ActButton(it) }
         }
         is Block.Toggle -> ToggleView(b)
         is Block.Meter -> Column {
-            if (b.title != null) Text(ltr(b.title), color = Jx.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 2)
-            Spacer(Modifier.height(6.dp))
+            if (b.title != null) Text(b.title, color = Jx.text, fontSize = 14.sp, maxLines = 2)
+            Spacer(Modifier.height(8.dp))
             ProgressLine(b.fraction, color = Color(b.color))
             if (b.caption != null) {
                 Spacer(Modifier.height(4.dp))
@@ -278,7 +281,7 @@ internal fun BlockView(b: Block, top: Boolean = false) {
 @Composable
 private fun LabelView(b: Block.Label, top: Boolean) {
     Row(Modifier.fillMaxWidth().padding(top = if (top) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(b.text), color = if (b.accent) Jx.accent else Jx.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        Text(dotted(tr(b.text)), color = if (b.accent) Jx.accent else Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         b.action?.let { ActButton(it, compact = true) }
     }
@@ -323,17 +326,12 @@ private fun ItemBody(b: Block.Item) {
             PosterImage(b.poster, b.posterW.dp, Modifier.width(b.posterW.dp).aspectRatio(2f / 3f))
             Spacer(Modifier.width(12.dp))
         } else if (b.icon != 0) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(Jx.accentSoft), contentAlignment = Alignment.Center) {
-                if (ServiceLooks.isColorLogo(b.icon)) {
-                    Image(painterResource(b.icon), null, Modifier.size(26.dp))
-                } else {
-                    Glyph(b.icon, Jx.onAccentSoft, 20.dp)
-                }
-            }
-            Spacer(Modifier.width(12.dp))
+            if (ServiceLooks.isColorLogo(b.icon)) Image(painterResource(b.icon), null, Modifier.size(36.dp))
+            else Glyph(b.icon, Jx.text2, 24.dp)
+            Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(b.title, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = b.titleLines, overflow = TextOverflow.Ellipsis)
+            Text(b.title, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = b.titleLines, overflow = TextOverflow.Ellipsis)
             val tag = b.tag
             if (tag != null || !b.subtitle.isNullOrEmpty()) {
                 Spacer(Modifier.height(4.dp))
@@ -341,15 +339,15 @@ private fun ItemBody(b: Block.Item) {
                     if (tag != null) {
                         StatusDot(Color(tag.color))
                         Spacer(Modifier.width(6.dp))
-                        Text(tr(tag.text), color = Color(tag.color), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        if (!b.subtitle.isNullOrEmpty()) Text(" · ", color = Jx.muted, fontSize = 12.sp)
+                        Text(tr(tag.text), color = Color(tag.color), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        if (!b.subtitle.isNullOrEmpty()) Text(" · ", color = Jx.muted, fontSize = 13.sp)
                     }
-                    if (!b.subtitle.isNullOrEmpty()) Text(b.subtitle, color = Jx.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!b.subtitle.isNullOrEmpty()) Text(dotted(b.subtitle), color = Jx.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (b.poster != null || b.icon != 0) MetaLines(b)
         }
-        b.trailing?.let { RoundIconButton(it.icon, tr(it.label), it.onClick, Jx.accent, it.selected) }
+        b.trailing?.let { RoundIconButton(it.icon, tr(it.label), it.onClick, Jx.text2, it.selected) }
     }
     if (b.poster == null && b.icon == 0) MetaLines(b)
     if (b.acts.isNotEmpty()) {
@@ -367,11 +365,11 @@ private fun MetaLines(b: Block.Item) {
     }
     if (!b.meta.isNullOrEmpty()) {
         Spacer(Modifier.height(6.dp))
-        Text(b.meta, color = Jx.muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(dotted(b.meta), color = Jx.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     if (!b.note.isNullOrEmpty()) {
         Spacer(Modifier.height(4.dp))
-        Text(b.note, color = b.noteColor?.let { Color(it) } ?: Jx.warn, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 4,
+        Text(tr(b.note), color = b.noteColor?.let { Color(it) } ?: Jx.warn, fontSize = 13.sp, maxLines = 4,
             overflow = TextOverflow.Ellipsis)
     }
 }
@@ -386,9 +384,8 @@ private fun GridRow(cells: List<Cell>, columns: Int) {
                     c.tag?.let { Box(Modifier.padding(6.dp)) { Badge(tr(it.text), Color(it.color)) } }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(c.title, color = Jx.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    lineHeight = 16.sp)
-                if (c.sub.isNotEmpty()) Text(c.sub, color = Jx.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(c.title, color = Jx.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (c.sub.isNotEmpty()) Text(dotted(c.sub), color = Jx.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
@@ -397,10 +394,10 @@ private fun GridRow(cells: List<Cell>, columns: Int) {
 
 @Composable
 private fun PanelView(b: Block.Panel) {
-    JxCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+    JxCard(Modifier.fillMaxWidth(), padding = 16.dp) {
         if (b.title != null || b.action != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(b.title ?: ""), color = Jx.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(tr(b.title ?: ""), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 b.action?.let { ActButton(it) }
             }
             Spacer(Modifier.height(8.dp))
@@ -417,10 +414,9 @@ private fun PanelView(b: Block.Panel) {
 @Composable
 private fun KVView(b: Block.KV) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-        Text(tr(b.label), color = Jx.muted, fontSize = 13.sp, modifier = Modifier.weight(0.42f))
-        Spacer(Modifier.width(10.dp))
-        Text(if (b.mono) ltr(b.value.ifEmpty { "—" }) else b.value.ifEmpty { "—" }, color = Jx.text, fontSize = 13.sp,
-            fontFamily = if (b.mono) FontFamily.Monospace else null, modifier = Modifier.weight(0.58f))
+        Text(tr(b.label), color = Jx.muted, fontSize = 14.sp, modifier = Modifier.weight(0.42f))
+        Spacer(Modifier.width(12.dp))
+        Text(figure(b.value.ifEmpty { "—" }), color = Jx.text, fontSize = 14.sp, modifier = Modifier.weight(0.58f))
     }
 }
 
@@ -435,14 +431,15 @@ private fun ToggleView(b: Block.Toggle) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(tr(b.title), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            if (!b.note.isNullOrEmpty()) Text(tr(b.note), color = Jx.muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(tr(b.title), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (!b.note.isNullOrEmpty()) Text(tr(b.note), color = Jx.muted, fontSize = 13.sp)
         }
         Spacer(Modifier.width(12.dp))
         Switch(
             checked = b.state.value, enabled = b.enabled,
             onCheckedChange = { v -> b.state.value = v; b.onChange?.invoke(v) },
-            colors = SwitchDefaults.colors(checkedTrackColor = Jx.accent, checkedThumbColor = Jx.onAccent),
+            colors = SwitchDefaults.colors(checkedTrackColor = Jx.fill, checkedThumbColor = Jx.onFill, uncheckedThumbColor = Jx.text2,
+                uncheckedTrackColor = Jx.inner, uncheckedBorderColor = Jx.lineStrong),
         )
     }
 }
@@ -453,7 +450,7 @@ private fun PagerView(b: Block.Pager) {
     if (pages <= 1) return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         PillButton(tr("Previous"), { b.onPage(b.page - 1) }, style = PillStyle.OUTLINE, enabled = b.page > 1, compact = true)
-        Text(ltr("${b.page} / $pages"), color = Jx.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+        Text(ltr("${b.page} / $pages"), color = Jx.muted, fontSize = 14.sp)
         PillButton(tr("Next"), { b.onPage(b.page + 1) }, style = PillStyle.OUTLINE, enabled = b.page < pages, compact = true)
     }
 }
@@ -463,15 +460,12 @@ private fun PagerView(b: Block.Pager) {
 private fun FailureView(b: Block.Failure) {
     JxCard(Modifier.fillMaxWidth(), padding = 24.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(64.dp).clip(CircleShape).background(Jx.bad.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_warning, Jx.bad, 30.dp)
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(tr(b.title), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Glyph(R.drawable.ic_warning, Jx.bad, 40.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(tr(b.title), color = Jx.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (!b.text.isNullOrEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(tr(b.text), color = Jx.muted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(tr(b.text), color = Jx.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
             if (b.acts.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
@@ -552,10 +546,10 @@ private fun HeroView(b: Block.Hero) {
             PosterImage(b.poster, 96.dp, Modifier.width(96.dp).aspectRatio(2f / 3f))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(b.title, color = Jx.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(b.title, color = Jx.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (b.caption.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
-                    Text(b.caption, color = Jx.muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(dotted(b.caption), color = Jx.muted, fontSize = 13.sp)
                 }
                 if (b.tags.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
@@ -568,7 +562,7 @@ private fun HeroView(b: Block.Hero) {
         if (!b.text.isNullOrEmpty()) {
             var open by remember(b.text) { mutableStateOf(false) }
             Spacer(Modifier.height(12.dp))
-            Text(b.text, color = Jx.text2, fontSize = 13.sp, lineHeight = 19.sp, maxLines = if (open) Int.MAX_VALUE else 4,
+            Text(b.text, color = Jx.text2, fontSize = 14.sp, maxLines = if (open) Int.MAX_VALUE else 4, textAlign = TextAlign.Start,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { open = !open })
         }
     }

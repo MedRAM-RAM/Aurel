@@ -81,7 +81,7 @@ internal class QBitSettings(info: JSONObject) {
         int("max_active_uploads", maxSeeds, -1); int("max_active_torrents", maxActive, -1)
         bool("dont_count_slow_torrents", skipSlow)
         bool("max_ratio_enabled", ratioOn)
-        val r = ratio.value.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }
+        val r = F.decimal(ratio.value)?.takeIf { it >= 0 }
             ?: throw IllegalArgumentException(F.tr("Enter a ratio of 0 or more"))
         if (r != p.optDouble("max_ratio")) o.put("max_ratio", r)
         bool("max_seeding_time_enabled", seedTimeOn); int("max_seeding_time", seedTime, 1)

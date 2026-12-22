@@ -45,8 +45,6 @@ internal object WidgetKit {
         )
     }
 
-    fun tr(ar: String, en: String): String = if (I18n.isArabic()) ar else en
-
     /** Compact (one row), medium or large, from the size the launcher gives this widget. [widthDp] is the width too. */
     class Box(val size: Int, val widthDp: Int)
 
@@ -105,10 +103,10 @@ internal object WidgetKit {
     }
 
     fun catLabel(cat: Int): String = when (cat) {
-        2 -> tr("يعمل", "Running")
-        1 -> tr("يبدأ", "Starting")
-        3 -> tr("خطأ", "Error")
-        else -> tr("متوقف", "Off")
+        2 -> I18n.tr("On")
+        1 -> I18n.tr("Starting")
+        3 -> I18n.tr("Failed")
+        else -> I18n.tr("Off")
     }
 
     private val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

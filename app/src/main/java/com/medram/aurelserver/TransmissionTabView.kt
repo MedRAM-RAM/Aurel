@@ -14,6 +14,7 @@ import com.medram.aurelserver.services.TransmissionApi.Companion.ST_SEED_WAIT
 import com.medram.aurelserver.services.TransmissionApi.Companion.ST_STOPPED
 import com.medram.aurelserver.services.TransmissionHistory
 import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.design.ltr
 import com.medram.aurelserver.ui.page.Act
@@ -112,8 +113,8 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     }
 
     override fun errorText(t: Throwable): String = when {
-        TransmissionApi.isNotRunning(t) -> F.tr(if (qbit) "qBittorrent is not running" else "Transmission is not running")
-        TransmissionApi.isAuthError(t) -> if (qbit) F.tr("qBittorrent login failed — check the account in Settings > Security & Identity") else F.tr(TransmissionApi.AUTH_FAILED)
+        TransmissionApi.isNotRunning(t) -> F.tf("{0} is off", ServiceLooks.fullName("transmission"))
+        TransmissionApi.isAuthError(t) -> F.tr(TransmissionApi.AUTH_FAILED)
         else -> F.firstLine(t)
     }
 
@@ -146,14 +147,14 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
     private fun showFailure(t: Throwable, what: String) {
         show(listOf(when {
-            TransmissionApi.isNotRunning(t) -> offlineBlock("transmission", com.medram.aurelserver.services.QBit.name(act), {
+            TransmissionApi.isNotRunning(t) -> offlineBlock("transmission", {
                 try {
                     api().sessionGet(); true
                 } catch (e: Throwable) {
                     TransmissionApi.isAuthError(e)
                 }
             })
-            TransmissionApi.isAuthError(t) -> errorBlock(if (qbit) "qBittorrent login failed" else "Transmission login failed", "Check the account in Settings > Security & Identity, then retry.")
+            TransmissionApi.isAuthError(t) -> errorBlock("The sign-in was refused", TransmissionApi.AUTH_FAILED)
             else -> errorBlock(what, F.firstLine(t))
         }), key = "failure")
         failureShown = true
@@ -1008,7 +1009,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
         private fun int(s: MutableState<String>, def: Int): Int = s.value.trim().toIntOrNull() ?: def
 
-        private fun dbl(s: MutableState<String>, def: Double): Double = s.value.trim().replace(',', '.').toDoubleOrNull() ?: def
+        private fun dbl(s: MutableState<String>, def: Double): Double = F.decimal(s.value) ?: def
 
         private fun isDone(t: JSONObject) = t.optDouble("percentDone", 0.0) >= 1.0 ||
             (t.optLong("sizeWhenDone") > 0 && t.optLong("leftUntilDone", 1) == 0L)

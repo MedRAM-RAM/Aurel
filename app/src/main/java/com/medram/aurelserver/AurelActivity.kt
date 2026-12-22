@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Typeface
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
@@ -40,11 +39,13 @@ import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.install.ServiceInstaller
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.NativeFlareSolver
-import com.medram.aurelserver.settings.SettingsKit
+import com.medram.aurelserver.settings.SettingsPages
+import com.medram.aurelserver.permissions.AppPermissionManager
 import com.medram.aurelserver.ui.page.Block
 import com.medram.aurelserver.ui.account.UnifiedAccountUi
 import com.medram.aurelserver.ui.home.ConnectCard
 import com.medram.aurelserver.ui.home.ErrorDiagnosis
+import com.medram.aurelserver.ui.home.FirstSteps
 import com.medram.aurelserver.ui.home.HomeTab
 import com.medram.aurelserver.ui.home.PasswordResetBanner
 import com.medram.aurelserver.ui.home.ServerStatus
@@ -91,9 +92,8 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     private var statusBarInsetTop = 0
     private var statusBarInsetBottom = 0
 
-    // Slim header loading bar and status banner
+    // Slim loading bar under the header
     private var headerProgressBar: ProgressBar? = null
-    private var headerStatusBanner: TextView? = null
 
     private var restoreFilePickerLauncher: ActivityResultLauncher<Intent>? = null
 
@@ -229,7 +229,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             requestStoragePermissionIfNeeded()
         }
         Thread({
-            MediaStorageManager.getInstance(applicationContext).initializeOnLaunch(applicationContext)
+            MediaStorageManager.getInstance(applicationContext).initializeOnLaunch()
         }, "AurelStorageInit").start()
 
         // Watch for Jellyfin password reset token files and notify the user
@@ -449,6 +449,13 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             radialMenu().close()
             return
         }
+        // The setup covers every tab: Back belongs to it, not to the tab underneath.
+        if (isSetupShowing()) {
+            if (setupOverlay().closeIfAllowed()) return
+            Toast.makeText(this, I18n.tr("Setup in progress. Please keep Aurel Server open."), Toast.LENGTH_SHORT).show()
+            moveTaskToBack(true)
+            return
+        }
         // A Radarr / Sonarr page opened from Discover: Back closes it and returns to Discover.
         if (returnToDiscover && (activeTab == 6 || activeTab == TAB_RADARR)) {
             returnToDiscover = false
@@ -482,12 +489,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             activeTab = 0
             updateBottomNavSelection()
             renderActiveTab()
-            return
-        }
-        if (isSetupShowing()) {
-            if (setupOverlay().closeIfAllowed()) return
-            Toast.makeText(this, I18n.tr("Setup in progress. Please keep Aurel Server open."), Toast.LENGTH_SHORT).show()
-            moveTaskToBack(true)
             return
         }
         moveTaskToBack(true)
@@ -574,7 +575,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(AppTheme.bg())
-        Retheme.markShown()
         rootLayout = root
 
         // Persistent update bar (download progress / install): stays until the user closes it
@@ -595,17 +595,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         headerProgressBar = progress
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
 
-        // Slim status banner right below it
-        val banner = TextView(this)
-        banner.textSize = 12f
-        banner.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        banner.setPadding(dp(16), dp(6), dp(16), dp(6))
-        banner.setBackgroundColor(AppTheme.card())
-        banner.setTextColor(AppTheme.textSecondary())
-        banner.visibility = View.GONE
-        headerStatusBanner = banner
-        root.addView(banner)
-        serverStatus().bindHeader(progress, banner)
+        serverStatus().bindHeader(progress)
 
         // First-run setup progress (runs behind the app after the welcome screen); empty the rest of the time
         root.addView(setupOverlay().buildStrip(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -770,14 +760,14 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         when (kind) {
             NotificationCenter.DOWNLOAD -> selectTab(if (stack) TAB_DOWNLOADS else 0)
             NotificationCenter.IMPORT -> selectTab(if (stack) 1 else 0)
-            NotificationCenter.UPDATE -> { selectTab(3); openSettingsSectionByName("Software Updates") }
+            NotificationCenter.UPDATE -> { selectTab(3); openSettingsSectionByName(SettingsPages.UPDATES) }
             else -> selectTab(0)
         }
     }
 
     fun openTraktSettings() {
         selectTab(3)
-        openSettingsSectionByName("Trakt")
+        openSettingsSectionByName(SettingsPages.TRAKT)
     }
 
     /**
@@ -882,7 +872,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         if (setupActive) {
             headerBar?.visibility = View.GONE
             headerProgressBar?.visibility = View.GONE
-            headerStatusBanner?.visibility = View.GONE
             bottomNavLayout?.visibility = View.GONE
             navDivider?.visibility = View.GONE
         } else {
@@ -901,6 +890,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         override fun controller(): JellyfinController? = this@AurelActivity.controller
         override fun isSetupShowing(): Boolean = this@AurelActivity.isSetupShowing()
         override fun setChromeForSetup(active: Boolean) = setChromeVisibilityForSetup(active)
+        override fun isHomeShowing(): Boolean = activeTab == 0
         override fun renderCurrentState() = this@AurelActivity.renderCurrentState()
     }).also { serverStatus = it }
 
@@ -918,7 +908,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         override fun showReinstallConfirmation() = this@AurelActivity.showReinstallConfirmation()
         override fun restoreBackup(file: File) = confirmAndRestoreFromFile(file)
         override fun pickBackupFile() = launchFilePickerForRestore()
-        override fun openSettings(section: String) = openSettingsSectionByName(section)
         override fun onSetupFinished() {
             refreshServicesTabUI()
             refreshHomeServicesBadge()
@@ -926,6 +915,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             triggerAutoStartOnAppLaunchIfEnabled()
             showStartupPrompts()
         }
+        override fun openFirstSteps() = selectTab(0)
     }).also { setupOverlay = it }
 
     private fun isSetupShowing(): Boolean = setupOverlay?.isShowing == true
@@ -948,21 +938,24 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         override fun serviceAction(id: String, action: String) {
             // logs and details are sheets of Settings > Companion services: open that page first
             if (action == com.medram.aurelserver.ui.home.QuickAction.LOGS || action == com.medram.aurelserver.ui.home.QuickAction.DETAILS) {
-                openSettingsSectionByName("Companion services")
+                openSettingsSectionByName(SettingsPages.SERVICES)
             }
             servicesTab().quickAction(id, action)
         }
-        override fun openAddons() = openSettingsSectionByName("Addons & Subtitles")
+        override fun openAddons() = openSettingsSectionByName("Stremio & Nuvio")
         override fun startServer() = startFullServer()
         override fun stopServer() = stopFullServer()
         override fun restartServer() = triggerServerAction(JellyfinServerService.ACTION_RESTART_ALL)
         override fun showReinstall() = showReinstallConfirmation()
         override fun runBg(r: Runnable) = this@AurelActivity.runBg(r)
         override fun resetBannerView(): View = resetBanner().build()
-        override fun heroView(): View = serverStatus().buildHero()
+        override fun serverStatus(): ServerStatus = this@AurelActivity.serverStatus()
+        override fun connectCard(): ConnectCard = this@AurelActivity.connectCard()
         override fun errorView(): View = errorDiagnosis().build()
-        override fun startupView(): View = serverStatus().buildStartupCard()
-        override fun connectView(): View = connectCard().build()
+        override fun firstStepsView(): View = FirstSteps(this@AurelActivity, object : FirstSteps.Host {
+            override fun selectTab(tab: Int) = this@AurelActivity.selectTab(tab)
+            override fun openImport() = openMediaImport()
+        }).build()
         override fun clearErrorDismissed() { errorDiagnosis().dismissed = false }
     }).also { homeTab = it }
 
@@ -982,7 +975,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     private fun triggerServerAction(action: String) {
         if (JellyfinServerService.ACTION_STOP_JELLYFIN == action || JellyfinServerService.ACTION_STOP_ALL == action) {
-            serverStatus().resetStartup()
+            serverStatus().stopPolling()
         }
         val svc = Intent(this, JellyfinServerService::class.java)
         svc.action = action
@@ -1086,7 +1079,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     private fun isDrawerTab(tab: Int): Boolean =
         tab == 5 || tab == 6 || (tab in 10..12) || ((tab == 1 || tab == 2) && isMediaStackEnabled())
 
-    private fun isRtlLayout(): Boolean = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
 
     // -- Media tab (Radarr / Sonarr import, libraries, tools): ui/media/MediaTab.kt ----------------------
 
@@ -1094,7 +1086,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     private fun mediaTab(): MediaTab = mediaTab ?: MediaTab(this, object : MediaTab.Host {
         override fun isShown(): Boolean = activeTab == 1
-        override fun openCompanionServices() = openSettingsSectionByName("Companion services")
+        override fun openCompanionServices() = openSettingsSectionByName(SettingsPages.SERVICES)
     }).also { mediaTab = it }
 
     /** Downloads > Import to library and the Home card: the Import section of the Media tab. */
@@ -1107,20 +1099,20 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     /** Settings > Download quality: the Download quality section of the Media tab. */
     private fun openMediaQuality() {
         if (!isMediaStackEnabled()) {
-            Toast.makeText(this, I18n.tr("Turn the media stack on to set the download quality."), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, I18n.tr("Install the movies or series service first."), Toast.LENGTH_LONG).show()
             return
         }
         selectTab(1)
         mediaTab().openQuality()
     }
 
-    // -- Companion services (Settings > Companion services): ui/services/ServicesTab.kt ----------------
+    // -- Companion services (Settings > Start & stop services): ui/services/ServicesTab.kt ----------------
 
     private var servicesTab: ServicesTab? = null
 
     private fun servicesTab(): ServicesTab = servicesTab ?: ServicesTab(this, object : ServicesTab.Host {
         override fun controller(): JellyfinController? = this@AurelActivity.controller
-        override fun isShown(): Boolean = activeTab == 3 && settingsTab().openName == "Companion services"
+        override fun isShown(): Boolean = activeTab == 3 && settingsTab().openName == SettingsPages.SERVICES
         override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
         override fun setMediaStackEnabled(enabled: Boolean) = this@AurelActivity.setMediaStackEnabled(enabled)
         override fun showInstallServices() = showSelectiveInstallDialog()
@@ -1160,7 +1152,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     private fun showServiceInstallCompatibilityDialog(svc: ManagedService) = installDialogs().showInstall(svc)
     private fun confirmUninstallService(svc: ManagedService) = installDialogs().confirmUninstall(svc)
-    private fun showSelectiveInstallDialog(firstRun: Boolean = false) = installDialogs().showSelectiveInstall(firstRun)
+    private fun showSelectiveInstallDialog() = installDialogs().showSelectiveInstall()
     private fun showSelectiveUninstallDialog() = installDialogs().showSelectiveUninstall()
 
     // -- Logs --------------------------------------------------------------------------------------------
@@ -1187,17 +1179,16 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     private fun settingsTab(): SettingsTab = settingsTab ?: SettingsTab(this, object : SettingsTab.Host {
         override fun controller(): JellyfinController = this@AurelActivity.controller
         override fun autoStartIfEnabled() = triggerAutoStartOnAppLaunchIfEnabled()
-        override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
-        override fun setMediaStackEnabled(enabled: Boolean) = this@AurelActivity.setMediaStackEnabled(enabled)
         override fun restartForTheme() = this@AurelActivity.restartForTheme()
         override fun companionServicesView(): View = servicesTab().build()
         override fun onCompanionServicesShown() { servicesTab().onShown() }
+        override fun servicesSummary(): String = servicesTab().summary()
         override fun accountCard(): Block = unifiedAccount().block
         override fun pickBackupFile() = launchFilePickerForRestore()
         override fun requestBatteryExemption() = requestIgnoreBatteryOptimizationsIfNeeded()
         override fun applyUnifiedAccount() = unifiedAccount().applyNow()
         override fun refreshHomeAccounts() = refreshHomeAccountsUI()
-        override fun updatesSection(kit: SettingsKit): View = updateUi().buildSettingsSection(kit)
+        override fun updatesSection(): View = updateUi().buildSettingsSection()
         override fun showSetupOverlay() = this@AurelActivity.showSetupOverlay(true)
         override fun refreshSetupPermissions() = setupOverlay().refreshPermissions()
         override fun showSettingsTab() {
@@ -1206,7 +1197,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             renderActiveTab()
         }
         override fun openDownloadQuality() = openMediaQuality()
-        override fun isRtl(): Boolean = isRtlLayout()
+        override fun openLogs() = selectTab(2)
     }).also { settingsTab = it }
 
     private fun buildSettingsTab(): View = settingsTab().build()
@@ -1237,9 +1228,9 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
             val intent = Intent(Intent.ACTION_GET_CONTENT)
             intent.type = "*/*"
             intent.addCategory(Intent.CATEGORY_OPENABLE)
-            restoreFilePickerLauncher?.launch(Intent.createChooser(intent, "Select Aurel Server Backup (.zip)"))
+            restoreFilePickerLauncher?.launch(Intent.createChooser(intent, I18n.tr("Choose the backup file")))
         } catch (t: Throwable) {
-            Toast.makeText(this, I18n.tr("Cannot open file picker: " + t.message), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, I18n.tr("This phone has no app to choose a file with."), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1252,6 +1243,9 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == AppPermissionManager.REQUEST_NOTIFICATION) {
+            AppPermissionManager.onNotificationAnswer(this, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        }
         refreshPermissionsUI()
     }
 
@@ -1355,7 +1349,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     private var updateUi: UpdateUi? = null
 
     private fun updateUi(): UpdateUi = updateUi ?: UpdateUi(this, object : UpdateUi.Host {
-        override fun openUpdatesSection() = openSettingsSectionByName("Software Updates")
+        override fun openUpdatesSection() = openSettingsSectionByName(SettingsPages.UPDATES)
         override fun onBannerChanged() = applyTopInsets()
     }).also { updateUi = it }
 

@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
-import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
@@ -25,12 +24,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Aurel Server Media Storage Manager.
@@ -150,7 +145,7 @@ class MediaStorageManager private constructor(private val appContext: Context) {
      * First launch initialization: create the media root and subfolders, probe read/write, persist the root,
      * recover interrupted atomic writes, consolidate legacy folders and migrate legacy internal media.
      */
-    fun initializeOnLaunch(@Suppress("UNUSED_PARAMETER") context: Context?): StorageDiagnosticResult {
+    fun initializeOnLaunch() {
         ensureFolders()
 
         // /sdcard/Fishbowl and /sdcard/Download/FishBowl_Backups into AurelServerMedia
@@ -160,13 +155,11 @@ class MediaStorageManager private constructor(private val appContext: Context) {
             Log.i(TAG, "Legacy media detected in private app storage. Triggering automatic migration...")
             performLegacyMigration()
         }
-
-        return runDiagnostics()
     }
 
     /**
      * The cheap part of [initializeOnLaunch]: folders, saved root and interrupted atomic writes. Safe on the main
-     * thread at process start; the library walk and migrations stay in [initializeOnLaunch] (background only).
+     * thread at process start; the migrations stay in [initializeOnLaunch] (background only).
      */
     fun ensureFolders() {
         val root = mediaRoot
@@ -414,7 +407,7 @@ class MediaStorageManager private constructor(private val appContext: Context) {
     }
 
     fun removeTransmissionTorrent(torrentId: Int, deleteData: Boolean): Boolean {
-        TransmissionHistoryTracker.noteRemoval(torrentId, deleteData, "manual")
+        TransmissionHistoryTracker.noteRemoval(torrentId, deleteData, "by you")
         return try {
             val args = JSONObject().put("ids", JSONArray().put(torrentId)).put("delete-local-data", deleteData)
             TransmissionRpc.call(appContext, "torrent-remove", args).code == 200
@@ -474,160 +467,6 @@ class MediaStorageManager private constructor(private val appContext: Context) {
         false
     }
 
-    // ---- storage breakdown & usage ----
-
-    class StorageSizeBreakdown(
-        @JvmField val moviesBytes: Long,
-        @JvmField val tvBytes: Long,
-        @JvmField val downloadsBytes: Long,
-        @JvmField val musicBytes: Long,
-        @JvmField val booksBytes: Long,
-        @JvmField val otherBytes: Long,
-        @JvmField val totalLogicalBytes: Long,
-        @JvmField val totalPhysicalBytes: Long,
-        @JvmField val directorySizes: Map<String, Long>,
-    )
-
-    fun calculateStorageBreakdown(): StorageSizeBreakdown {
-        val movies = calculateDirLogicalSize(moviesDir)
-        val tv = calculateDirLogicalSize(tvDir)
-        val downloads = calculateDirLogicalSize(downloadsDir)
-        val music = calculateDirLogicalSize(musicDir)
-        val books = calculateDirLogicalSize(booksDir)
-        val other = calculateDirLogicalSize(otherDir)
-        val sizes = LinkedHashMap<String, Long>()
-        sizes["Movies"] = movies
-        sizes["TV"] = tv
-        sizes["Downloads"] = downloads
-        sizes["Music"] = music
-        sizes["Books"] = books
-        sizes["Other"] = other
-        val logical = movies + tv + downloads + music + books + other
-        val physical = calculatePhysicalSizeDeduplicated(mediaRoot)
-        return StorageSizeBreakdown(movies, tv, downloads, music, books, other, logical, physical, sizes)
-    }
-
-    private fun calculateDirLogicalSize(dir: File?): Long {
-        if (dir == null || !dir.exists() || !dir.isDirectory) return 0
-        val files = ArrayList<File>()
-        collectFilesRecursive(dir, files)
-        return files.sumOf { it.length() }
-    }
-
-    private fun calculatePhysicalSizeDeduplicated(dir: File?): Long {
-        if (dir == null || !dir.exists() || !dir.isDirectory) return 0
-        val files = ArrayList<File>()
-        collectFilesRecursive(dir, files)
-        val seenInodes = HashSet<String>()
-        var physicalSum = 0L
-        for (f in files) {
-            try {
-                val stat = Os.stat(f.absolutePath)
-                if (seenInodes.add(stat.st_dev.toString() + ":" + stat.st_ino)) physicalSum += stat.st_size
-            } catch (_: Throwable) {
-                physicalSum += f.length()
-            }
-        }
-        return physicalSum
-    }
-
-    class StorageDiagnosticResult @JvmOverloads constructor(
-        @JvmField val mediaRoot: String,
-        @JvmField val rootExists: Boolean,
-        @JvmField val rootReadable: Boolean,
-        @JvmField val rootWritable: Boolean,
-        @JvmField val directoryStatus: Map<String, Boolean>,
-        @JvmField val transmissionAccess: Boolean,
-        @JvmField val radarrAccess: Boolean,
-        @JvmField val sonarrAccess: Boolean,
-        @JvmField val jellyfinAccess: Boolean,
-        @JvmField val summary: String,
-        // extended diagnostics
-        @JvmField val hardlinkSupported: Boolean = false,
-        @JvmField val hardlinkReason: String = "Not probed",
-        @JvmField val sameFilesystem: Boolean = true,
-        @JvmField val directorySizes: Map<String, Long> = emptyMap(),
-        @JvmField val totalLogicalBytes: Long = 0,
-        @JvmField val totalPhysicalBytes: Long = 0,
-        @JvmField val potentialSavingsBytes: Long = 0,
-    )
-
-    /**
-     * Comprehensive storage diagnostics: media root state, canonical subfolders, hardlink probe,
-     * service access and the logical vs physical usage.
-     */
-    fun runDiagnostics(): StorageDiagnosticResult {
-        val root = mediaRoot
-        val rExists = root.exists() && root.isDirectory
-        val rReadable = rExists && root.canRead()
-        val rWritable = testProbeWritable(root)
-
-        val dirStatus = LinkedHashMap<String, Boolean>()
-        for (sub in REQUIRED_SUBDIRECTORIES) {
-            val d = File(root, sub)
-            dirStatus[sub] = d.exists() && d.isDirectory && testProbeWritable(d)
-        }
-
-        val torrentsDir = File(root, SUB_DOWNLOADS_TORRENTS)
-        val radarrDlDir = File(root, SUB_DOWNLOADS_RADARR)
-        val sonarrDlDir = File(root, SUB_DOWNLOADS_SONARR)
-        val movies = File(root, SUB_MOVIES)
-        val tv = File(root, SUB_TV)
-        val music = File(root, SUB_MUSIC)
-
-        val transOk = torrentsDir.exists() && torrentsDir.canRead() && testProbeWritable(torrentsDir)
-        val radarrOk = movies.exists() && radarrDlDir.exists() && testProbeWritable(movies)
-        val sonarrOk = tv.exists() && sonarrDlDir.exists() && testProbeWritable(tv)
-        val jfOk = movies.exists() && tv.exists() && music.exists() && movies.canRead()
-
-        val breakdown = calculateStorageBreakdown()
-        val savings = maxOf(0L, breakdown.totalLogicalBytes - breakdown.totalPhysicalBytes)
-
-        fun mark(ok: Boolean) = if (ok) "[OK]" else "[FAIL]"
-        val sb = StringBuilder()
-        sb.append("MEDIA STORAGE\n\n")
-        sb.append("Root: ").append(root.absolutePath).append("\n\n")
-        sb.append("Status:\n")
-        sb.append(if (rExists) "  [OK] Exists\n" else "  [FAIL] Exists (Missing)\n")
-        sb.append(if (rReadable) "  [OK] Readable\n" else "  [FAIL] Readable (Permission denied)\n")
-        sb.append(if (rWritable) "  [OK] Writable\n\n" else "  [FAIL] Writable (Write probe failed)\n\n")
-
-        sb.append("Storage Usage:\n")
-        for ((name, size) in breakdown.directorySizes) {
-            sb.append("  ").append(String.format(Locale.US, "%-12s", name)).append(": ").append(formatBytes(size)).append("\n")
-        }
-        sb.append("  --------------------\n")
-        sb.append("  Logical size   : ").append(formatBytes(breakdown.totalLogicalBytes)).append("\n")
-        sb.append("  Physical size  : ").append(formatBytes(breakdown.totalPhysicalBytes)).append("\n")
-        if (savings > 0) sb.append("  Hardlink savings: ").append(formatBytes(savings)).append("\n")
-        sb.append("\n")
-
-        sb.append("Service Access:\n")
-        sb.append("  ").append(mark(transOk)).append(" Transmission access\n")
-        sb.append("  ").append(mark(radarrOk)).append(" Radarr access\n")
-        sb.append("  ").append(mark(sonarrOk)).append(" Sonarr access\n")
-        sb.append("  ").append(mark(jfOk)).append(" Jellyfin access\n")
-
-        return StorageDiagnosticResult(root.absolutePath, rExists, rReadable, rWritable, dirStatus, transOk, radarrOk, sonarrOk, jfOk,
-            sb.toString(), false, "Radarr / Sonarr copy files (no hard links)", false, breakdown.directorySizes,
-            breakdown.totalLogicalBytes, breakdown.totalPhysicalBytes, savings)
-    }
-
-    private fun testProbeWritable(dir: File?): Boolean {
-        if (dir == null || !dir.exists() || !dir.isDirectory) return false
-        val probe = File(dir, ".fishbowl_probe_" + System.currentTimeMillis())
-        return try {
-            if (probe.createNewFile()) {
-                probe.delete()
-                true
-            } else {
-                probe.exists() && probe.delete()
-            }
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
     class MigrationResult(
         @JvmField val success: Boolean,
         @JvmField val filesMigrated: Int,
@@ -678,21 +517,6 @@ class MediaStorageManager private constructor(private val appContext: Context) {
                         if (isFinished && percentDone >= 1.0 && leftUntilDone == 0L) DownloadLifecycleState.COMPLETE
                         else DownloadLifecycleState.DOWNLOADING
                 }
-            }
-
-        val statusString: String
-            get() = when (lifecycleState) {
-                DownloadLifecycleState.QUEUED -> "Queued"
-                DownloadLifecycleState.CHECKING -> "Checking Files"
-                DownloadLifecycleState.DOWNLOADING -> "Downloading (" + Math.round(percentDone * 100) + "%)"
-                DownloadLifecycleState.STALLED -> "Stalled (" + Math.round(percentDone * 100) + "%)"
-                DownloadLifecycleState.WAITING_FINAL_PIECES ->
-                    "Waiting for final pieces (" + String.format(Locale.US, "%.2f", percentDone * 100) + "%)"
-                DownloadLifecycleState.VERIFYING -> "Verifying Integrity"
-                DownloadLifecycleState.SEEDING -> "Seeding (100%)"
-                DownloadLifecycleState.COMPLETE -> "Complete"
-                DownloadLifecycleState.PAUSED -> "Paused"
-                DownloadLifecycleState.ERROR -> "Error: " + (errorString ?: "Unknown")
             }
     }
 

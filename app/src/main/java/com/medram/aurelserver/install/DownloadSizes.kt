@@ -6,7 +6,7 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Size of what an optional service downloads (the archive or the packages), not its size once unpacked.
+ * Size of what a service downloads (the archive or the packages), not its size once unpacked.
  * Asked from the download server itself; the answer is kept for the run of the app.
  */
 object DownloadSizes {
@@ -23,13 +23,26 @@ object DownloadSizes {
 
     private const val QBIT_BYTES = 12442516L
 
+    /** What the first setup installs, in the order it is shown. */
+    val SETUP = listOf("jellyfin", "radarr", "sonarr", "transmission", "prowlarr")
+    /** Their usual sizes, until their servers have answered. */
+    private val USUAL = mapOf("jellyfin" to 137_019_436L, "radarr" to 85_000_000L, "sonarr" to 85_000_000L,
+        "transmission" to 5_000_000L, "prowlarr" to 85_000_000L)
+
+    /** Bytes the first setup downloads. */
+    fun setupTotal(): Long = SETUP.sumOf { cached(it) ?: USUAL.getValue(it) }
+
     /** Looks the size up (network, call off the main thread). Null when no server answered. */
     @JvmStatic
     fun fetch(id: String): Long? {
         val key = id.lowercase()
         cached(key)?.let { return it }
         val size = try {
-            if (key == "transmission") transmissionSize() else archiveSize(key)
+            when (key) {
+                "transmission" -> transmissionSize()
+                "jellyfin" -> remoteLength(com.medram.aurelserver.JellyfinBootstrapper.RUNTIME_URL)
+                else -> archiveSize(key)
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "Size of $key unknown: " + t.message)
             null
@@ -46,26 +59,30 @@ object DownloadSizes {
 
     private fun archiveSize(id: String): Long? {
         val url = ServiceInstaller.downloadUrl(id) ?: return null
-        return headLength(url) ?: ServiceInstaller.gitHubFallbackUrl(id)?.let { headLength(it) }
+        return remoteLength(url) ?: ServiceInstaller.gitHubFallbackUrl(id)?.let { remoteLength(it) }
     }
 
-    private fun headLength(url: String): Long? {
+    /**
+     * Size of the file behind [url]: a GET for its first byte, because the projects' servers refuse HEAD and send
+     * a GET on to GitHub.
+     */
+    internal fun remoteLength(url: String): Long? {
         var u = url
         repeat(6) {
             val c = URL(u).openConnection() as HttpURLConnection
             try {
-                c.requestMethod = "HEAD"
                 c.instanceFollowRedirects = false
                 c.connectTimeout = 15000
                 c.readTimeout = 15000
                 c.setRequestProperty("User-Agent", "Aurel-Server")
-                val code = c.responseCode
-                if (code in 300..399) {
-                    val loc = c.getHeaderField("Location") ?: return null
-                    u = URL(URL(u), loc).toString()
-                } else if (code == 200) {
-                    return c.contentLengthLong.takeIf { it > 0 }
-                } else return null
+                c.setRequestProperty("Range", "bytes=0-0")
+                c.setRequestProperty("Accept-Encoding", "identity")
+                when (c.responseCode) {
+                    in 300..399 -> u = URL(URL(u), c.getHeaderField("Location") ?: return null).toString()
+                    206 -> return c.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    200 -> return c.contentLengthLong.takeIf { it > 0 }
+                    else -> return null
+                }
             } finally { c.disconnect() }
         }
         return null

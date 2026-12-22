@@ -29,22 +29,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.snapshotFlow
@@ -52,33 +43,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,22 +78,43 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.medram.aurelserver.AppTheme
+import androidx.compose.ui.semantics.stateDescription
+import com.medram.aurelserver.ui.design.ltr
+import com.medram.aurelserver.ui.design.figure
+import com.medram.aurelserver.ui.design.SheetTitle
+import com.medram.aurelserver.ui.design.SegmentedTabs
+import com.medram.aurelserver.ui.design.SectionLabel
+import com.medram.aurelserver.ui.design.SearchField
+import com.medram.aurelserver.ui.design.PillStyle
+import com.medram.aurelserver.ui.design.PillButton
+import com.medram.aurelserver.ui.design.JxCard
+import com.medram.aurelserver.ui.design.Jx
+import com.medram.aurelserver.ui.design.FoldArrow
+import com.medram.aurelserver.ui.design.Glyph
+import com.medram.aurelserver.ui.design.FilterChip
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.settings.SwitchLine
+import com.medram.aurelserver.settings.PickLine
+import com.medram.aurelserver.settings.OpenLine
+import com.medram.aurelserver.settings.Group
 import com.medram.aurelserver.I18n
+import com.medram.aurelserver.ui.design.EmptyCard
+import com.medram.aurelserver.ui.design.FilterBar
+import com.medram.aurelserver.ui.design.JxTheme
+import com.medram.aurelserver.ui.design.RoundIconButton
+import com.medram.aurelserver.ui.design.dot
+import com.termux.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -146,20 +146,11 @@ class DiscoverView(private val act: Activity) {
     }
 
     val view: ComposeView = ComposeView(act).apply {
-        setContent { DiscoverTheme { DiscoverScreen(repo, tick, reloadRequest, settingsRequest, searchRequest, openTrakt, openPage) } }
+        setContent { JxTheme { DiscoverScreen(repo, tick, reloadRequest, settingsRequest, searchRequest, openTrakt, openPage) } }
     }
 
     /** Called when the tab is shown again: re-reads the library state. */
     fun refresh() { tick++ }
-}
-
-@Composable
-private fun DiscoverTheme(content: @Composable () -> Unit) {
-    val themeVersion = com.medram.aurelserver.Retheme.version.intValue
-    androidx.compose.runtime.key(themeVersion) {
-    val scheme = com.medram.aurelserver.ui.design.jxColorScheme()
-    MaterialTheme(colorScheme = scheme, shapes = com.medram.aurelserver.ui.design.jxShapes(), content = content)
-    }
 }
 
 @Immutable
@@ -207,6 +198,7 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     // Lists by shelf key: absent = not loaded yet (skeleton), empty = nothing came back (row hidden).
     val data = remember { mutableStateMapOf<String, List<Title>>() }
     var results by remember { mutableStateOf<List<Title>?>(null) }
+    var looking by remember { mutableStateOf(false) }
     var latest by remember { mutableStateOf<List<Title>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var library by remember { mutableStateOf(repo.library) }
@@ -217,7 +209,6 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     var showFilters by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
-    val searchFocus = remember { FocusRequester() }
     var listsVersion by remember { mutableIntStateOf(0) }
     var dismissed by remember { mutableStateOf(DiscoverPrefs.dismissed(appCtxEarly)) }
     var openShelf by remember { mutableStateOf<Shelf?>(null) }
@@ -230,7 +221,6 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     LaunchedEffect(searchRequest) {
         if (searchRequest > 0) { searchOpen = !searchOpen; if (!searchOpen) { query = ""; submitted = "" } }
     }
-    LaunchedEffect(searchOpen) { if (searchOpen) searchFocus.requestFocus() }
     val search: (String) -> Unit = { q -> if (q.isNotBlank()) { history = DiscoverStore.pushHistory(appCtx, q) }; submitted = q }
     LaunchedEffect(Unit) { addOpts = AddOptions(minAvailability = DiscoverPrefs.minAvailability(appCtx), searchNow = DiscoverPrefs.searchNow(appCtx)) }
     var hideLibrary by remember { mutableStateOf(DiscoverPrefs.hideLibrary(appCtx)) }
@@ -285,10 +275,12 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     LaunchedEffect(submitted, filter) {
         if (submitted.isBlank()) { results = null; return@LaunchedEffect }
         results = emptyList()
+        looking = true
         val types = when (filter) { 1 -> listOf("movie"); 2 -> listOf("series"); else -> listOf("movie", "series") }
         val found = ArrayList<Title>()
         types.map { t -> launch { val r = withContext(Dispatchers.IO) { repo.search(t, submitted) }; found += r } }.forEach { it.join() }
         results = found.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 }
+        looking = false
     }
 
     /** After an add: open the title's page in Radarr / Sonarr, or say what went wrong. */
@@ -303,7 +295,15 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                 return
             }
         }
-        snackbar.showSnackbar(if (err == null) tr("Added. It will download automatically.") else tr(friendly(err, t.type)))
+        if (err == null) {
+            snackbar.showSnackbar(tr("Added. It will download automatically."))
+            return
+        }
+        val off = isOff(err) && !com.medram.aurelserver.ui.setup.SetupTasks.autoRunning
+        val tapped = snackbar.showSnackbar(tr(friendly(err, t.type)), if (off) tr("Turn on") else null, duration = SnackbarDuration.Long)
+        if (tapped == SnackbarResult.ActionPerformed) {
+            com.medram.aurelserver.services.MediaServiceManager.getInstance(appCtx).startService(if (t.type == "movie") "radarr" else "sonarr")
+        }
     }
 
     val addTitle: (Title) -> Unit = { t ->
@@ -356,59 +356,27 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
             // ---- search and type filter (they slide away while a list scrolls down); the title, refresh and
             // settings buttons are in the app header
             Column(Modifier.collapsing(collapse)) {
-            if (searchOpen) TextField(
-                value = query,
-                onValueChange = { query = it; if (it.isEmpty()) submitted = "" },
-                placeholder = { Text(tr("Search movies and series")) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = ""; submitted = "" }) {
-                        Icon(Icons.Filled.Clear, contentDescription = tr("Clear"))
-                    }
-                },
-                singleLine = true,
-                shape = jxShape(28),
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { search(query); focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .focusRequester(searchFocus).onFocusChanged { searchFocused = it.isFocused },
+            if (searchOpen) SearchField(
+                query, { query = it; if (it.isEmpty()) submitted = "" }, tr("Search movies and series"),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).onFocusChanged { searchFocused = it.hasFocus },
+                onSubmit = { search(query); focus.clearFocus() }, autoFocus = true,
             )
             // the last five searches, only while the field is focused; typing narrows them
             val suggestions = history.filter { query.isBlank() || (it.startsWith(query.trim(), true) && !it.equals(query.trim(), true)) }.take(5)
             if (searchOpen && searchFocused && suggestions.isNotEmpty()) {
-                Surface(
-                    shape = jxShape(16), tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                ) {
-                    Column {
-                        suggestions.forEach { q ->
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { query = q; search(q); focus.clearFocus() }.padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        }
-                        TextButton(onClick = { DiscoverStore.clearHistory(appCtx); history = emptyList() }, modifier = Modifier.padding(start = 8.dp)) { Text(tr("Clear history")) }
+                JxCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), padding = 8.dp) {
+                    suggestions.forEach { q ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { query = q; search(q); focus.clearFocus() }.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) { Text(q, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
+                    PillButton(tr("Clear history"), { DiscoverStore.clearHistory(appCtx); history = emptyList() }, style = PillStyle.TEXT, compact = true)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                    listOf(tr("All"), tr("Movies"), tr("Series")).forEachIndexed { i, label ->
-                        SegmentedButton(
-                            selected = filter == i,
-                            onClick = { filter = i },
-                            shape = SegmentedButtonDefaults.itemShape(i, 3),
-                        ) { Text(label, maxLines = 1) }
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                if (filters.active) FilledTonalButton(onClick = { showFilters = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Filter")) }
-                else OutlinedButton(onClick = { showFilters = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Filter")) }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterBar(listOf(tr("All"), tr("Movies"), tr("Series")), filter, { filter = it }, Modifier.weight(1f))
+                RoundIconButton(R.drawable.ic_tune, tr("Filter and sort"), { showFilters = true }, selected = filters.active)
             }
             Spacer(Modifier.height(8.dp))
             }
@@ -417,8 +385,9 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
             if (searching) {
                 val list = remember(results, library, hideLibrary, filters) { filters.apply(results.orEmpty().filter { !hideLibrary || library[it.imdb] == null }) }
                 if (list.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (submitted.isNotBlank()) CircularProgressIndicator()
+                    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = if (looking) Alignment.Center else Alignment.TopCenter) {
+                        if (looking) CircularProgressIndicator()
+                        else EmptyCard(tr("Nothing found"), tr("Check the spelling, or search for the title in English."), R.drawable.ic_search)
                     }
                 } else {
                     LazyVerticalGrid(
@@ -436,19 +405,8 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
             } else {
                 val allFailed = shelfList.all { data[it.key]?.isEmpty() == true }
                 if (allFailed) {
-                    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(tr("Could not load the lists"), style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(4.dp))
-                            Text(tr("Check the internet connection and try again."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(16.dp))
-                            FilledTonalButton(onClick = { shelfList.forEach { data.remove(it.key) }; reload++ }) {
-                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(tr("Retry"))
-                            }
-                        }
-                    }
+                    EmptyCard(tr("The lists did not load"), tr("Check the internet connection, then try again."), R.drawable.ic_discover, tr("Try again"),
+                        { shelfList.forEach { data.remove(it.key) }; reload++ })
                 } else {
                     val first = data[shelfList[0].key]
                     val second = data[shelfList.getOrNull(1)?.key ?: ""]
@@ -456,29 +414,6 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                         listOfNotNull(first, second).flatMap { it.take(4) }.filter { it.background != null }.distinctBy { it.imdb }.take(5)
                     }
                     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()), modifier = Modifier.fillMaxSize()) {
-                        if ("whatsnew-5.0.20" !in dismissed) item(key = "msg-new", contentType = "msg") {
-                            InfoBanner(
-                                tr("What's new in Discover"),
-                                tr("Add with the quality profile and folder you choose, filter and sort every list, View all, search history, Watch later, trailers, cast and similar titles, and rows from Trakt."),
-                                null, {}, { DiscoverPrefs.dismiss(appCtx, "whatsnew-5.0.20"); dismissed = DiscoverPrefs.dismissed(appCtx) },
-                            )
-                        }
-                        // only for people who have not connected Trakt
-                        if ("trakt-promo" !in dismissed && (TRAKT_PROMO_FOR_ALL || !com.medram.aurelserver.services.TraktApi.isConnected(appCtx))) item(key = "msg-trakt", contentType = "msg") {
-                            InfoBanner(
-                                tr("Get more with Trakt"),
-                                tr("Add your Trakt Client ID and sign in to get cast and similar titles, Coming soon and Trending rows, recommendations made for you, and your own Trakt lists as rows."),
-                                tr("Open Trakt settings"), openTrakt, { DiscoverPrefs.dismiss(appCtx, "trakt-promo"); dismissed = DiscoverPrefs.dismissed(appCtx) },
-                            )
-                        }
-                        // for people who closed both messages above: Trakt lists can replace Discover
-                        if ("trakt-instead" !in dismissed && "whatsnew-5.0.20" in dismissed && "trakt-promo" in dismissed) item(key = "msg-instead", contentType = "msg") {
-                            InfoBanner(
-                                tr("You can do without Discover"),
-                                tr("Trakt can replace this screen: create a private Trakt list called Download, add any movie or series to it on Trakt, and your server adds it by itself. Settings > Trakt > Lists has a button that sets it up."),
-                                tr("Open Trakt settings"), openTrakt, { DiscoverPrefs.dismiss(appCtx, "trakt-instead"); dismissed = DiscoverPrefs.dismissed(appCtx) },
-                            )
-                        }
                         if (filter != 2) item(key = "latest", contentType = "latest") {
                             val fresh = latest
                             if (fresh == null) ShelfSkeleton(tr("Latest releases"), posterW)
@@ -507,6 +442,14 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
                                 val shown = remember(titles, library, hideLibrary, filters) { filters.apply(titles.filter { !hideLibrary || library[it.imdb] == null }) }
                                 if (shown.isNotEmpty()) ShelfRow(shelf.title, shown, library, posterW, onViewAll = { openShelf = shelf }) { selected = it }
                             }
+                        }
+                        // After the lists, and only without Trakt: it must not push the titles down on a first visit.
+                        if ("trakt-promo" !in dismissed && !com.medram.aurelserver.services.TraktApi.isConnected(appCtx)) item(key = "msg-trakt", contentType = "msg") {
+                            InfoBanner(
+                                tr("More rows with Trakt"),
+                                tr("Sign in to Trakt for suggestions made for you, the cast and similar titles. A Trakt list called Download adds what you put in it to your server by itself."),
+                                tr("Open Trakt settings"), openTrakt, { DiscoverPrefs.dismiss(appCtx, "trakt-promo"); dismissed = DiscoverPrefs.dismissed(appCtx) },
+                            )
                         }
                     }
                 }
@@ -568,12 +511,16 @@ private fun DiscoverScreen(repo: DiscoverRepository, tick: Int, reloadRequest: I
     }
 }
 
+/** The add failed because Radarr / Sonarr does not run. */
+private fun isOff(err: String): Boolean = err.lowercase().let { "connect" in it || "refused" in it || "not running" in it || "offline" in it || " is off" in it }
+
 private fun friendly(err: String, type: String): String {
     val e = err.lowercase()
     return when {
-        "connect" in e || "refused" in e || "not running" in e || "offline" in e ->
-            if (type == "movie") "Radarr is not running. Start it from the Services tab." else "Sonarr is not running. Start it from the Services tab."
         "already" in e || "exists" in e -> "It is already in your library."
+        // A new user opens Discover while the services are still being installed.
+        com.medram.aurelserver.ui.setup.SetupTasks.autoRunning -> "The setup is still running. You can add titles when the bar at the top says it is ready."
+        isOff(err) -> if (type == "movie") "The movies service is off, so nothing was added." else "The series service is off, so nothing was added."
         else -> err
     }
 }
@@ -637,24 +584,13 @@ private fun Hero(items: List<Title>, library: Library, adding: String?, onAction
 /** The top section: movies that came out most recently, newest first, each with its release date. */
 @Composable
 private fun LatestRow(items: List<Title>, library: Library, posterW: androidx.compose.ui.unit.Dp, onOpen: (Title) -> Unit) {
-    Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
-        Text(
-            tr("Latest releases"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
-        )
-        Text(
-            tr("Newest digital releases"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        Spacer(Modifier.height(8.dp))
+    Column {
+        SectionLabel(tr("Latest releases"), Modifier.padding(horizontal = 16.dp).semantics { heading() })
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.imdb }, contentType = { "latest" }) { t ->
                 Column(Modifier.width(posterW)) {
                     PosterCard(t, library[t.imdb], Modifier.fillMaxWidth()) { onOpen(t) }
-                    if (t.released.isNotEmpty()) Text(
-                        t.released, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                    if (t.released.isNotEmpty()) Text(F.shortDay(t.released), color = Jx.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
                 }
             }
         }
@@ -672,12 +608,8 @@ private fun HeroSkeleton() {
 /** Placeholder row while a list loads: same size as the real one, so nothing jumps when it arrives. */
 @Composable
 private fun ShelfSkeleton(title: String, posterW: androidx.compose.ui.unit.Dp) {
-    Column(Modifier.padding(top = 20.dp)) {
-        Text(
-            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
+    Column {
+        SectionLabel(title, Modifier.padding(horizontal = 16.dp))
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(4) {
                 Column(Modifier.width(posterW)) {
@@ -689,35 +621,32 @@ private fun ShelfSkeleton(title: String, posterW: androidx.compose.ui.unit.Dp) {
     }
 }
 
-/** Round icon button: add (auto-download), adding, or the library state (tap opens the title's page). */
+/** Round button on a picture: add (it is downloaded by itself), adding, or the library state (a tap opens the title's page). */
 @Composable
 private fun AddButton(state: LibState?, busy: Boolean, onClick: () -> Unit) {
-    when {
-        busy -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Color.White)
-        }
-        state == LibState.AVAILABLE -> FilledIconButton(
-            onClick = onClick, modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(AppTheme.success()), contentColor = Color.White),
-        ) { Icon(Icons.Filled.CheckCircle, contentDescription = tr("In your library")) }
-        state == LibState.WANTED -> FilledIconButton(
-            onClick = onClick, modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-        ) { Icon(Icons.Filled.Check, contentDescription = tr("Added, downloading")) }
-        else -> FilledIconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Filled.Add, contentDescription = tr("Add to library"))
-        }
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(if (state == null) Jx.fill else Jx.card).clickable(enabled = !busy, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = if (state == null) Jx.onFill else Jx.text)
+        else if (state == null) Glyph(R.drawable.ic_add, Jx.onFill, 24.dp, tr("Add to library"))
+        else StateGlyph(state, 24.dp)
     }
 }
+
+/** What the library has of a title: there, or on its way. */
+@Composable
+private fun StateGlyph(state: LibState, size: androidx.compose.ui.unit.Dp) =
+    if (state == LibState.AVAILABLE) Glyph(R.drawable.ic_check, Jx.ok, size, tr("In your library"))
+    else Glyph(R.drawable.ic_downloads, Jx.accent, size, tr("Added, downloading"))
 
 @Composable
 private fun MetaLine(t: Title, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val parts = listOfNotNull(t.year.ifEmpty { null }, if (t.type == "movie") tr("Movie") else tr("Series"))
-        Text(parts.joinToString(" · "), color = color, fontSize = 13.sp)
+        Text(dot(t.year, if (t.type == "movie") tr("Movie") else tr("TV series")), color = color, fontSize = 13.sp)
         if (t.rating.isNotEmpty()) {
             Text("  ·  ", color = color, fontSize = 13.sp)
-            Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFF5C518), modifier = Modifier.size(14.dp))
+            Icon(Icons.Filled.Star, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
             Text(" " + t.rating, color = color, fontSize = 13.sp)
         }
     }
@@ -728,11 +657,8 @@ private fun ShelfRow(
     title: String, items: List<Title>, library: Library, posterW: androidx.compose.ui.unit.Dp,
     onViewAll: (() -> Unit)? = null, onOpen: (Title) -> Unit,
 ) {
-    Column(Modifier.padding(top = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-            if (onViewAll != null) TextButton(onClick = onViewAll) { Text(tr("View all")) }
-        }
+    Column {
+        SectionLabel(title, Modifier.padding(horizontal = 16.dp).semantics { heading() }, if (onViewAll == null) null else tr("View all"), onViewAll)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.imdb }, contentType = { "poster" }) { t -> PosterCard(t, library[t.imdb], Modifier.width(posterW)) { onOpen(t) } }
         }
@@ -742,31 +668,18 @@ private fun ShelfRow(
 @Composable
 private fun PosterCard(t: Title, state: LibState?, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(jxShape(12)).semantics { contentDescription = t.name }.clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(jxShape(12)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(jxShape(12)).background(Jx.inner)) {
             AsyncImage(model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            if (state != null) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).clip(CircleShape)
-                        .background(if (state == LibState.AVAILABLE) Color(AppTheme.success()) else MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (state == LibState.AVAILABLE) Icons.Filled.CheckCircle else Icons.Filled.Check,
-                        contentDescription = if (state == LibState.AVAILABLE) tr("In your library") else tr("Added, downloading"),
-                        tint = Color.White, modifier = Modifier.size(16.dp),
-                    )
-                }
+            if (state != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp).clip(CircleShape).background(Jx.card), contentAlignment = Alignment.Center) {
+                StateGlyph(state, 18.dp)
             }
         }
-        Text(
-            t.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp, bottom = 2.dp),
-        )
+        Text(t.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp, bottom = 2.dp))
     }
 }
 
 @Composable
-private fun DetailSheet(
+internal fun DetailSheet(
     t: Title, state: LibState?, canOpen: Boolean, busy: Boolean, repo: DiscoverRepository,
     opts: AddOptions, onOpts: (AddOptions) -> Unit, onOpenTitle: (Title) -> Unit, onPerson: (TraktDiscover.Person) -> Unit, saved: Boolean, onSave: () -> Unit, onAction: () -> Unit,
 ) {
@@ -791,99 +704,62 @@ private fun DetailSheet(
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
             AsyncImage(
                 model = rememberImage(t.poster), contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.width(92.dp).aspectRatio(2f / 3f).clip(jxShape(12)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.width(92.dp).aspectRatio(2f / 3f).clip(jxShape(12)).background(Jx.inner),
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(t.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
-                MetaLine(t, MaterialTheme.colorScheme.onSurfaceVariant)
-                meta?.runtime?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                MetaLine(t, Jx.text2)
+                meta?.runtime?.takeIf { it.isNotEmpty() }?.let { Text(figure(tr(it)), color = Jx.text2, fontSize = 13.sp) }
+                if (state != null) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StateGlyph(state, 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr(if (state == LibState.AVAILABLE) "In your library" else "Added, downloading"), color = Jx.text2, fontSize = 13.sp)
                 }
             }
         }
-        meta?.trailer?.let { yt ->
-            OutlinedButton(
-                onClick = {
+        // The button comes first: what follows is long, and a new user looked for it at the end of it.
+        PillButton(
+            tr(if (state == null) "Add" else "Open its page"), onAction, Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(),
+            style = PillStyle.PRIMARY, icon = if (state == null) R.drawable.ic_add else 0, enabled = state == null || canOpen, busy = busy,
+        )
+        if (state == null) Text(
+            tr(if (t.type == "movie") "It is downloaded by itself in the quality you chose, then it is in your library."
+                else "The episodes you pick are downloaded by themselves, then they are in your library."),
+            color = Jx.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state == null) PillButton(tr(if (saved) "Remove from watch later" else "Save for later"), onSave, compact = true)
+            meta?.trailer?.let { yt ->
+                PillButton(tr("Watch trailer"), {
                     try {
                         ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$yt")))
                     } catch (_: Throwable) {}
-                },
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 48.dp),
-            ) { Text(tr("Watch trailer")) }
-        }
-        if (t.genres.isNotEmpty()) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(t.genres) { g ->
-                    Text(
-                        tr(g), style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clip(jxShape(8)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
+                }, icon = R.drawable.ic_play, compact = true)
             }
         }
-        if (t.description.isNotEmpty()) {
-            Text(
-                t.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 20.dp).clickable { expanded = !expanded },
-            )
-        }
+        if (state == null) AddOptionsPanel(t.type, repo, opts, onOpts)
+        if (t.description.isNotEmpty()) Text(
+            t.description, color = Jx.text2, fontSize = 14.sp, maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        if (t.genres.isNotEmpty()) Text(dot(*t.genres.map { tr(it) }.toTypedArray()), color = Jx.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
         credits?.let { c ->
             if (c.directors.isNotEmpty()) {
-                Text(tr("Directed by"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp))
+                SectionLabel(tr("Directed by"), Modifier.padding(horizontal = 16.dp))
                 PeopleRow(c.directors, onPerson)
             }
             if (c.cast.isNotEmpty()) {
-                Text(tr("Cast"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
+                SectionLabel(tr("Cast"), Modifier.padding(horizontal = 16.dp))
                 PeopleRow(c.cast, onPerson)
             }
         }
         if (related.isNotEmpty()) {
-            Text(tr("Similar titles"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 6.dp))
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionLabel(tr("Similar titles"), Modifier.padding(horizontal = 16.dp))
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(related, key = { it.imdb }) { r -> PosterCard(r, null, Modifier.width(96.dp)) { onOpenTitle(r) } }
             }
-        }
-        Spacer(Modifier.height(20.dp))
-        if (state == null) AddOptionsPanel(t.type, repo, opts, onOpts)
-        if (state != null) {
-            // already added: its state, and a button to its full page (seasons, episodes, files)
-            Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    if (state == LibState.AVAILABLE) Icons.Filled.CheckCircle else Icons.Filled.Check, contentDescription = null,
-                    tint = if (state == LibState.AVAILABLE) Color(AppTheme.success()) else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (state == LibState.AVAILABLE) tr("In your library") else tr("Added, downloading"),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Button(
-            onClick = onAction, enabled = !busy && (state == null || canOpen),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 52.dp),
-            shape = jxShape(16),
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Icon(if (state == null) Icons.Filled.Add else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(if (state == null) tr("Add") else tr("Details"), fontWeight = FontWeight.SemiBold)
-        }
-        if (state == null) {
-            TextButton(onClick = onSave, modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp)) {
-                Text(if (saved) tr("Remove from watch later") else tr("Save for later"))
-            }
-            Text(
-                if (t.type == "movie") tr("Radarr adds it and downloads the best release automatically.")
-                else tr("Sonarr adds it and downloads the episodes you pick."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
         }
     }
 }
@@ -895,11 +771,17 @@ private fun TraktListsSetting(ctx: android.content.Context, onChange: () -> Unit
     var lists by remember { mutableStateOf<List<DiscoverStore.ListRef>?>(null) }
     var on by remember { mutableStateOf(DiscoverStore.traktLists(ctx).map { it.key }.toSet()) }
     LaunchedEffect(Unit) { lists = withContext(Dispatchers.IO) { TraktDiscover.availableLists(ctx) } }
-    Text(tr("Trakt lists as rows"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    SectionLabel(tr("Trakt lists as rows"))
     val scope = rememberCoroutineScope()
     var note by remember { mutableStateOf<String?>(null) }
-    OutlinedButton(
-        onClick = {
+    val all = lists
+    if (all == null) Text(tr("Loading…"), color = Jx.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+    else Group {
+        for (l in all) SwitchLine(l.name, null, l.key in on) {
+            on = DiscoverStore.toggleTraktList(ctx, l).map { it.key }.toSet()
+            onChange()
+        }
+        OpenLine("Create the Download list", note ?: "What you put in it on Trakt is added to your server by itself.") {
             scope.launch {
                 note = withContext(Dispatchers.IO) {
                     try { if (com.medram.aurelserver.services.TraktLists.createDownloadList(ctx) == "ALREADY") "The Download list already exists." else "The Download list was created on Trakt and added here." }
@@ -907,53 +789,34 @@ private fun TraktListsSetting(ctx: android.content.Context, onChange: () -> Unit
                 }
                 lists = withContext(Dispatchers.IO) { TraktDiscover.availableLists(ctx) }
             }
-        },
-        modifier = Modifier.heightIn(min = 48.dp),
-    ) { Text(tr("Create the Download list")) }
-    note?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    val all = lists
-    if (all == null) Text(tr("Loading..."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    else if (all.isEmpty()) Text(tr("No Trakt lists found."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    else all.forEach { l ->
-        SwitchRow(l.name, l.key in on) {
-            on = DiscoverStore.toggleTraktList(ctx, l).map { it.key }.toSet()
-            onChange()
         }
     }
 }
 
-/** A message at the top of Discover; the close button hides it for good. */
+/** A message in Discover; the close button hides it for good. */
 @Composable
-private fun InfoBanner(title: String, body: String, action: String?, onAction: () -> Unit, onClose: () -> Unit) {
-    Surface(
-        shape = jxShape(16), color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = 6.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(body, style = MaterialTheme.typography.bodySmall)
-                if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
-            }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tr("Close")) }
+private fun InfoBanner(title: String, body: String, action: String, onAction: () -> Unit, onClose: () -> Unit) {
+    JxCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            RoundIconButton(R.drawable.ic_close, tr("Close"), onClose, tint = Jx.muted)
         }
+        Text(body, color = Jx.text2, fontSize = 14.sp)
+        PillButton(action, onAction, Modifier.padding(top = 12.dp), compact = true)
     }
 }
-
-private const val TRAKT_PROMO_FOR_ALL = false
 
 @Composable
 private fun PeopleRow(people: List<TraktDiscover.Person>, onPerson: (TraktDiscover.Person) -> Unit) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(people, key = { it.slug }) { p ->
             Column(
-                Modifier.clip(jxShape(12)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(onClickLabel = p.name) { onPerson(p) }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.clip(jxShape(16)).background(Jx.inner)
+                    .clickable(onClickLabel = p.name) { onPerson(p) }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(p.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                if (p.role.isNotEmpty()) Text(p.role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(p.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                if (p.role.isNotEmpty()) Text(p.role, color = Jx.muted, fontSize = 13.sp, maxLines = 1)
             }
         }
     }
@@ -966,10 +829,10 @@ private fun PersonWorks(p: TraktDiscover.Person, library: Library, posterW: andr
     var works by remember(p.slug) { mutableStateOf<List<Title>?>(null) }
     LaunchedEffect(p.slug) { works = withContext(Dispatchers.IO) { TraktDiscover.personWorks(ctx, p.slug) } }
     Column(Modifier.fillMaxSize()) {
-        Text(p.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        Box(Modifier.padding(horizontal = 16.dp)) { SheetTitle(p.name) }
         val list = works
         if (list == null) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        else if (list.isEmpty()) Text(tr("Nothing found."), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+        else if (list.isEmpty()) Text(tr("Nothing found"), color = Jx.muted, modifier = Modifier.padding(20.dp))
         else LazyVerticalGrid(
             columns = GridCells.Adaptive(posterW - 4.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f),
@@ -980,35 +843,24 @@ private fun PersonWorks(p: TraktDiscover.Person, library: Library, posterW: andr
 }
 
 /** Sort and filter for every list. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FilterSheet(f: Filters, genres: List<String>, onChange: (Filters) -> Unit) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-        Text(tr("Filter and sort"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        @Composable fun group(title: String, content: @Composable () -> Unit) {
-            Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-        }
-        group(tr("Sort by")) {
-            listOf(Sort.DEFAULT to tr("Default"), Sort.RATING to tr("Rating"), Sort.YEAR to tr("Newest")).forEach { (v, l) ->
-                FilterChip(selected = f.sort == v, onClick = { onChange(f.copy(sort = v)) }, label = { Text(l) })
-            }
-        }
-        group(tr("Rating")) {
-            listOf(0.0 to tr("Any"), 6.0 to "6+", 7.0 to "7+", 8.0 to "8+").forEach { (v, l) ->
-                FilterChip(selected = f.minRating == v, onClick = { onChange(f.copy(minRating = v)) }, label = { Text(l) })
-            }
-        }
-        group(tr("Year")) {
-            listOf(0 to tr("Any"), 2020 to "2020s", 2010 to "2010s", 2000 to "2000s", 1990 to "1990s").forEach { (v, l) ->
-                FilterChip(selected = f.decade == v, onClick = { onChange(f.copy(decade = v)) }, label = { Text(l) })
-            }
-        }
-        if (genres.isNotEmpty()) group(tr("Genre")) {
-            FilterChip(selected = f.genre.isEmpty(), onClick = { onChange(f.copy(genre = "")) }, label = { Text(tr("Any")) })
-            genres.forEach { g -> FilterChip(selected = f.genre == g, onClick = { onChange(f.copy(genre = g)) }, label = { Text(tr(g)) }) }
-        }
-        if (f.active) TextButton(onClick = { onChange(Filters()) }, modifier = Modifier.padding(top = 12.dp)) { Text(tr("Reset")) }
+internal fun FilterSheet(f: Filters, genres: List<String>, onChange: (Filters) -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        SheetTitle(tr("Filter and sort"))
+        Choices("Sort by", listOf(Sort.DEFAULT to tr("As in the list"), Sort.RATING to tr("Rating"), Sort.YEAR to tr("Newest")), f.sort) { onChange(f.copy(sort = it)) }
+        Choices("Rating", listOf(0.0 to tr("Any"), 6.0 to ltr("6+"), 7.0 to ltr("7+"), 8.0 to ltr("8+")), f.minRating) { onChange(f.copy(minRating = it)) }
+        Choices("Year", listOf(0 to tr("Any"), 2020 to ltr("2020+"), 2010 to ltr("2010–2019"), 2000 to ltr("2000–2009"), 1990 to ltr("1990–1999")), f.decade) { onChange(f.copy(decade = it)) }
+        if (genres.isNotEmpty()) Choices("Genre", listOf("" to tr("Any")) + genres.map { it to tr(it) }, f.genre) { onChange(f.copy(genre = it)) }
+        if (f.active) PillButton(tr("Reset"), { onChange(Filters()) }, Modifier.padding(top = 16.dp))
+    }
+}
+
+/** One of several short values, as chips under a heading. */
+@Composable
+private fun <T> Choices(title: String, values: List<Pair<T, String>>, current: T, onPick: (T) -> Unit) {
+    SectionLabel(tr(title))
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((v, label) in values) FilterChip(label, v == current) { onPick(v) }
     }
 }
 
@@ -1046,7 +898,7 @@ private fun ViewAll(sh: Shelf, repo: DiscoverRepository, library: Library, poste
     }
     val shown = filters.apply(all.filter { !hideLibrary || library[it.imdb] == null })
     Column(Modifier.fillMaxSize()) {
-        Text(sh.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        Box(Modifier.padding(horizontal = 16.dp)) { SheetTitle(sh.title) }
         LazyVerticalGrid(
             state = grid, columns = GridCells.Adaptive(posterW - 4.dp),
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + com.medram.aurelserver.ui.shell.NavReserve.dp()),
@@ -1070,118 +922,62 @@ private fun AddOptionsPanel(type: String, repo: DiscoverRepository, opts: AddOpt
     LaunchedEffect(open, type) {
         if (open && choices == null) choices = withContext(Dispatchers.IO) { try { repo.choices(type) } catch (_: Throwable) { null } }
     }
+    val state = tr(if (open) "Expanded" else "Collapsed")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = !open }.padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.semantics { stateDescription = state }.heightIn(min = 48.dp).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(tr("Advanced options"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Text(if (open) "−" else "+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("Quality and folder"), fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        FoldArrow(open)
     }
     if (!open) return
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
         val c = choices
-        if (c == null) {
-            Text(tr("Loading..."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            if (c.profiles.isNotEmpty()) {
-                Text(tr("Quality profile"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val current = if (opts.profileId > 0) opts.profileId else c.defaultProfile
-                    c.profiles.forEach { (id, name) ->
-                        FilterChip(selected = id == current, onClick = { onOpts(opts.copy(profileId = id)) }, label = { Text(name) })
-                    }
-                }
-            }
-            if (c.roots.size > 1) {
-                Text(tr("Save to folder"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val current = opts.root ?: c.roots.first()
-                    c.roots.forEach { path ->
-                        FilterChip(selected = path == current, onClick = { onOpts(opts.copy(root = path)) }, label = { Text(path) })
-                    }
-                }
-            }
+        if (c == null) Text(tr("Loading…"), color = Jx.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        else {
+            if (c.profiles.isNotEmpty()) Choices("Quality", c.profiles, if (opts.profileId > 0) opts.profileId else c.defaultProfile) { onOpts(opts.copy(profileId = it)) }
+            if (c.roots.size > 1) Choices("Save to folder", c.roots.map { it to ltr(it.removePrefix("/storage/emulated/0/")) }, opts.root ?: c.roots.first()) { onOpts(opts.copy(root = it)) }
         }
-        if (type == "movie") {
-            Text(tr("Minimum availability"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("announced" to tr("Announced"), "inCinemas" to tr("In cinemas"), "released" to tr("Released")).forEach { (v, label) ->
-                    FilterChip(selected = opts.minAvailability == v, onClick = { onOpts(opts.copy(minAvailability = v)) }, label = { Text(label) })
-                }
-            }
-        }
-        SwitchRow(tr("Search for it right after adding"), opts.searchNow) { onOpts(opts.copy(searchNow = it)) }
+        if (type == "movie") Choices("Start looking for it", listOf("announced" to tr("Now"), "inCinemas" to tr("From its day in cinemas"), "released" to tr("When it is out for home")),
+            opts.minAvailability) { onOpts(opts.copy(minAvailability = it)) }
+        Spacer(Modifier.height(8.dp))
+        SwitchLine("Search for it right after adding", null, opts.searchNow) { onOpts(opts.copy(searchNow = it)) }
     }
 }
 
 /** Which episodes of a series to download. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EpisodePicker(t: Title, lookup: JSONObject, onAdd: (Monitor, List<Int>) -> Unit) {
+internal fun EpisodePicker(t: Title, lookup: JSONObject, onAdd: (Monitor, List<Int>) -> Unit) {
     val seasons = remember(lookup) {
         val a = lookup.optJSONArray("seasons")
         (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it)?.optInt("seasonNumber", -1) }.filter { it >= 0 }.sorted()
     }
-    var choice by remember { mutableIntStateOf(0) }
+    var choice by remember { mutableStateOf(Monitor.ALL) }
     var picked by remember { mutableStateOf(seasons.filter { it > 0 }.maxOrNull()?.let { setOf(it) } ?: emptySet()) }
-    val options = listOf(
-        Triple(Monitor.ALL, tr("Whole series"), tr("Every season, past and future.")),
-        Triple(Monitor.LATEST, tr("Latest season"), tr("Only the most recent season.")),
-        Triple(Monitor.FUTURE, tr("Future episodes"), tr("Nothing now; new episodes as they air.")),
-        Triple(Monitor.MISSING, tr("Missing episodes"), tr("Episodes you do not have yet.")),
-        Triple(Monitor.FIRST, tr("First season"), tr("Start from the beginning.")),
-        Triple(Monitor.PICKED, tr("Choose seasons"), tr("Pick the seasons to download.")),
-    )
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-        Text(tr("Which episodes?"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(t.name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
-        options.forEachIndexed { i, (_, label, help) ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(jxShape(14))
-                    .background(if (choice == i) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .selectable(selected = choice == i, role = Role.RadioButton, onClick = { choice = i })
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = choice == i, onClick = null)
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(label, fontWeight = FontWeight.SemiBold)
-                    Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        SheetTitle(tr("Which episodes?"), t.name)
+        Group {
+            PickLine("Whole series", "Every season, past and future.", choice == Monitor.ALL) { choice = Monitor.ALL }
+            PickLine("Latest season", "Only the most recent season.", choice == Monitor.LATEST) { choice = Monitor.LATEST }
+            PickLine("Future episodes", "Nothing now; new episodes as they air.", choice == Monitor.FUTURE) { choice = Monitor.FUTURE }
+            PickLine("Missing episodes", "Episodes you do not have yet.", choice == Monitor.MISSING) { choice = Monitor.MISSING }
+            PickLine("First season", "Start from the beginning.", choice == Monitor.FIRST) { choice = Monitor.FIRST }
+            PickLine("Choose seasons", "Pick the seasons to download.", choice == Monitor.PICKED) { choice = Monitor.PICKED }
         }
-        if (options[choice].first == Monitor.PICKED) {
-            androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                seasons.forEach { n ->
-                    FilterChip(
-                        selected = n in picked,
-                        onClick = { picked = if (n in picked) picked - n else picked + n },
-                        label = { Text(if (n == 0) tr("Specials") else tr("Season") + " " + n) },
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Button(
-            onClick = { onAdd(options[choice].first, picked.sorted()) },
-            enabled = options[choice].first != Monitor.PICKED || picked.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = jxShape(16),
+        if (choice == Monitor.PICKED) androidx.compose.foundation.layout.FlowRow(
+            Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(tr("Add series"), fontWeight = FontWeight.SemiBold)
+            for (n in seasons) FilterChip(if (n == 0) tr("Specials") else F.tf("Season {0}", n), n in picked) { picked = if (n in picked) picked - n else picked + n }
         }
+        PillButton(tr("Add"), { onAdd(choice, picked.sorted()) }, Modifier.fillMaxWidth().padding(top = 16.dp), style = PillStyle.PRIMARY,
+            icon = R.drawable.ic_add, enabled = choice != Monitor.PICKED || picked.isNotEmpty())
     }
 }
 
 /** Discover's options: what happens when a series is added, what is shown, and the size of the posters. */
 @Composable
-private fun DiscoverSettings(
+internal fun DiscoverSettings(
     ctx: android.content.Context,
     onHide: (Boolean) -> Unit,
     onPoster: (String) -> Unit,
@@ -1192,49 +988,24 @@ private fun DiscoverSettings(
     var default by remember { mutableIntStateOf(DiscoverPrefs.defaultMonitor(ctx)) }
     var hide by remember { mutableStateOf(DiscoverPrefs.hideLibrary(ctx)) }
     var size by remember { mutableStateOf(DiscoverPrefs.posterSize(ctx)) }
-    val choices = listOf(tr("Whole series"), tr("Latest season"), tr("Future episodes"), tr("Missing episodes"), tr("First season"))
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-        Text(tr("Discover settings"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        SwitchRow(tr("Ask which episodes when adding a series"), ask) { ask = it; DiscoverPrefs.setAskEpisodes(ctx, it) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        SheetTitle(tr("Discover settings"))
+        Group {
+            SwitchLine("Ask which episodes when adding a series", null, ask) { ask = it; DiscoverPrefs.setAskEpisodes(ctx, it) }
+            SwitchLine("Hide titles already in my library", null, hide) { hide = it; DiscoverPrefs.setHideLibrary(ctx, it); onHide(it) }
+        }
         if (!ask) {
-            Text(tr("Default choice"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-            choices.forEachIndexed { i, label ->
-                Row(
-                    Modifier.fillMaxWidth().selectable(selected = default == i, role = Role.RadioButton, onClick = { default = i; DiscoverPrefs.setDefaultMonitor(ctx, i) })
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = default == i, onClick = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text(label)
+            SectionLabel(tr("Episodes of a new series"))
+            Group {
+                listOf("Whole series", "Latest season", "Future episodes", "Missing episodes", "First season").forEachIndexed { i, label ->
+                    PickLine(label, null, default == i) { default = i; DiscoverPrefs.setDefaultMonitor(ctx, i) }
                 }
             }
         }
-        SwitchRow(tr("Hide titles already in my library"), hide) { hide = it; DiscoverPrefs.setHideLibrary(ctx, it); onHide(it) }
-        Text(tr("Poster size"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf("s" to tr("Small"), "m" to tr("Medium"), "l" to tr("Large")).forEachIndexed { i, (v, label) ->
-                SegmentedButton(
-                    selected = size == v,
-                    onClick = { size = v; DiscoverPrefs.setPosterSize(ctx, v); onPoster(v) },
-                    shape = SegmentedButtonDefaults.itemShape(i, 3),
-                ) { Text(label) }
-            }
-        }
+        SectionLabel(tr("Poster size"))
+        val sizes = listOf("s", "m", "l")
+        SegmentedTabs(listOf(tr("Small"), tr("Medium"), tr("Large")), sizes.indexOf(size).coerceAtLeast(0), { size = sizes[it]; DiscoverPrefs.setPosterSize(ctx, size); onPoster(size) })
         if (com.medram.aurelserver.services.TraktApi.isConnected(ctx)) TraktListsSetting(ctx, onLists)
-        FilledTonalButton(onClick = onClearCache, modifier = Modifier.padding(top = 16.dp)) { Text(tr("Clear cache")) }
-    }
-}
-
-@Composable
-private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = on, onCheckedChange = null)
+        PillButton(tr("Load the lists again"), onClearCache, Modifier.padding(top = 20.dp))
     }
 }

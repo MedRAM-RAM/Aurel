@@ -112,7 +112,8 @@ object AppStats {
             o.put("dpi", dm.densityDpi)
         } catch (ignored: Throwable) {}
         try { o.put("tv", c.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) } catch (ignored: Throwable) {}
-        try { o.put("theme", "s" + AppTheme.getStyle() + "m" + AppTheme.getMode(c) + "n" + AppTheme.getNavStyle(c)) } catch (ignored: Throwable) {}
+        try { o.put("theme", AppTheme.getLook(c).let { if (it >= 0) AppTheme.LOOKS[it].name else "Custom" } +
+            " m" + AppTheme.getMode(c) + "n" + AppTheme.getNavStyle(c)) } catch (ignored: Throwable) {}
         val running = JSONArray()
         val installed = JSONArray()
         try {

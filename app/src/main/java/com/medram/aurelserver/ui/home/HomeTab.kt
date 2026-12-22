@@ -2,8 +2,10 @@ package com.medram.aurelserver.ui.home
 
 import android.app.Activity
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -14,7 +16,6 @@ import com.medram.aurelserver.JellyfinBootstrapper
 import com.medram.aurelserver.JellyfinController
 import com.medram.aurelserver.JellyfinController.State
 import com.medram.aurelserver.UiKit
-import com.medram.aurelserver.settings.SettingsKit
 import com.medram.aurelserver.ui.shell.RadialMenu
 import java.io.File
 
@@ -42,10 +43,10 @@ class HomeTab(private val act: Activity, private val host: Host) {
         fun runBg(r: Runnable)
         /** Home cards, built by their own classes. */
         fun resetBannerView(): View
-        fun heroView(): View
+        fun serverStatus(): ServerStatus
+        fun connectCard(): ConnectCard
         fun errorView(): View
-        fun startupView(): View
-        fun connectView(): View
+        fun firstStepsView(): View
         /** Pressing start / restart clears a dismissed error card. */
         fun clearErrorDismissed()
     }
@@ -54,8 +55,11 @@ class HomeTab(private val act: Activity, private val host: Host) {
 
     var dashboard: HomeDashboard? = null
         private set
-    private var controls: ServerControls? = null
     private var lastPressMs = 0L
+
+    /** The extra buttons of the sign when something is wrong with the server. */
+    private var repairLabel by mutableStateOf<String?>(null)
+    private var showReinstall by mutableStateOf(false)
 
     @Volatile private var dbCorrupt = false
     @Volatile private var dbCheckRunning = false
@@ -72,19 +76,17 @@ class HomeTab(private val act: Activity, private val host: Host) {
             isSmoothScrollingEnabled = true
             isFillViewport = true
             setBackgroundColor(AppTheme.bg())
-            // Bottom padding ensures content scrolls completely clear of the docked action bar
-            setPadding(dp(16), dp(12), dp(16), dp(96))
+            setPadding(dp(16), dp(4), dp(16), dp(24))
             clipToPadding = false
         }
         val layout = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
 
         layout.addView(host.resetBannerView())   // emergency password reset banner (auto-hides)
-        layout.addView(host.heroView())
-        // While the server starts its progress card comes first and pushes the rest down; it hides when done.
-        layout.addView(host.startupView())
+        layout.addView(buildSign())
         layout.addView(host.errorView())      // error diagnosis, hides itself when idle
+        layout.addView(host.firstStepsView()) // after a first setup, until the user closes it
 
-        // Dashboard (Compose): performance and storage, one downloads bar, waiting imports, service tiles
+        // Dashboard (Compose): the services with the downloads, waiting imports, the phone's load
         dashboard?.dispose()
         val d = HomeDashboard(act, object : HomeDashboard.Host {
             override fun jellyfinState(): Int = when (host.controller()?.state ?: State.STOPPED) {
@@ -102,16 +104,11 @@ class HomeTab(private val act: Activity, private val host: Host) {
             override fun openMedia() { act.runOnUiThread { host.openImport() } }
             override fun openAddons() { act.runOnUiThread { host.openAddons() } }
         }).also { dashboard = it }
-        layout.addView(d.view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-        // Streaming addresses and linked account: last, reached by scrolling.
-        layout.addView(View(act), LinearLayout.LayoutParams(-1, dp(16)))
-        layout.addView(host.connectView())
+        layout.addView(d.view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        layout.addView(host.connectCard().build())
 
         scroll.addView(layout)
         root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(buildDock(), FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.BOTTOM })
         return root
     }
 
@@ -135,58 +132,34 @@ class HomeTab(private val act: Activity, private val host: Host) {
         return true
     }
 
-    private fun buildDock(): View {
-        val c = ServerControls(act,
-            Runnable {
-                if (!debounce()) return@Runnable
-                host.clearErrorDismissed()
-                controls?.render(ServerControls.BUSY)
-                host.startServer()
-            },
-            Runnable {
-                if (!debounce()) return@Runnable
-                controls?.render(ServerControls.BUSY)
-                host.stopServer()
-            },
-            Runnable {
-                if (!debounce()) return@Runnable
-                host.clearErrorDismissed()
-                controls?.render(ServerControls.BUSY)
-                host.restartServer()
-            },
-            Runnable { if (debounce()) host.controller()?.resetCrashLoop(act) },
-            Runnable { host.showReinstall() })
-        controls = c
-        c.view.tag = com.medram.aurelserver.ui.shell.NavReserve.DOCK_TAG
-        return c.view
+    private fun buildSign(): View = composeView(act) {
+        LitSign(host.serverStatus().sign, host.connectCard().address, SignActions(
+            onStart = { press { host.clearErrorDismissed(); host.startServer() } },
+            onStop = { press { host.stopServer() } },
+            onRestart = { press { host.clearErrorDismissed(); host.restartServer() } },
+            onCopy = { host.connectCard().copyAddress() },
+            repairLabel = repairLabel, onRepair = { press { host.controller()?.resetCrashLoop(act) } },
+            showReinstall = showReinstall, onReinstall = { host.showReinstall() },
+        ))
     }
 
-    /** Server state changed: the circles, the crash-loop button and the reinstall button follow it. */
+    private fun press(action: () -> Unit) {
+        if (debounce()) action()
+    }
+
+    /** Server state changed: which repair buttons the sign offers. */
     fun render(state: State) {
-        val busy = state == State.INITIALIZING || state == State.STARTING || state == State.STOPPING
-        val crashLoop = state == State.CRASH_LOOP
-        val failed = state == State.FAILED || state == State.CRASHED
-
-        controls?.render(when {
-            state == State.RUNNING -> ServerControls.RUNNING
-            busy -> ServerControls.BUSY
-            crashLoop -> ServerControls.CRASH_LOOP
-            failed -> ServerControls.FAILED
-            else -> ServerControls.STOPPED
-        })
-
-        if (crashLoop) {
+        if (state == State.CRASH_LOOP) {
             // PRAGMA quick_check on a large jellyfin.db must not run on the UI thread.
             refreshDbHealth()
-            controls?.setCrash(crashLabel())
+            repairLabel = crashLabel()
         } else {
-            controls?.setCrash(null)
+            repairLabel = null
         }
-        controls?.setReinstall(failed || !JellyfinBootstrapper.isInitialized(act), !busy)
+        showReinstall = state == State.FAILED || state == State.CRASHED || !JellyfinBootstrapper.isInitialized(act)
     }
 
-    private fun crashLabel(): String =
-        SettingsKit.buttonLabel(if (dbCorrupt) "AUTO-HEAL DATABASE & RESTART" else "RESET CRASH LOOP & RESTART") ?: ""
+    private fun crashLabel(): String = if (dbCorrupt) "Repair the library database and start" else "Reset and start again"
 
     private fun refreshDbHealth() {
         if (dbCheckRunning || (dbCheckedAt > 0 && SystemClock.elapsedRealtime() - dbCheckedAt < 30000L)) return
@@ -202,7 +175,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
                 dbCheckRunning = false
                 dbCheckedAt = SystemClock.elapsedRealtime()
                 dbCorrupt = corrupt
-                if (host.controller()?.state == State.CRASH_LOOP) controls?.setCrash(crashLabel())
+                if (host.controller()?.state == State.CRASH_LOOP) repairLabel = crashLabel()
             }
         })
     }

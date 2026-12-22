@@ -9,6 +9,9 @@ import com.medram.aurelserver.BackupRestoreManager
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
+import com.medram.aurelserver.ui.setup.SetupChecks
 import com.medram.aurelserver.util.Files
 import com.termux.shared.termux.TermuxConstants
 import java.io.File
@@ -109,11 +112,11 @@ object ServiceInstaller {
         checkCancel(progress)
         // the address and SHA-256 of the newest build come from the project's release service; a file that does
         // not match is deleted and never unpacked
-        progress?.setMessage(I18n.tr("Checking the newest " + svc.displayName + " release..."))
+        progress?.setMessage(F.tf("Looking for the newest {0}…", svc.displayName))
         val release = ServiceChecksums.resolve(id)
         checkCancel(progress)
-        val step = "Downloading " + svc.displayName + "..."
-        progress?.setMessage(I18n.tr(step))
+        val step = F.tf("Downloading {0}…", svc.displayName)
+        progress?.setMessage(step)
         val tar = File(context.cacheDir, "$id.tar.gz")
         val cb = object : Downloader.Callback {
             override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
@@ -126,11 +129,11 @@ object ServiceInstaller {
             tar.delete()
             throw InterruptedException("Installation cancelled")
         }
-        progress?.setMessage(I18n.tr("Verifying " + svc.displayName + "..."))
+        progress?.setMessage(F.tf("Checking {0}…", svc.displayName))
         ServiceChecksums.verify(tar, release.sha256)
         Log.i(TAG, "${svc.id} ${release.version}: checksum verified")
 
-        progress?.setStep("Extracting " + svc.displayName + " binaries...", "")
+        progress?.setStep(F.tf("Unpacking {0}…", svc.displayName), "")
         val targetDir = File(servicesDir, id)
         val capName = id.replaceFirstChar { it.uppercaseChar() }
         Files.deleteRecursively(targetDir)
@@ -238,7 +241,7 @@ object ServiceInstaller {
         target.parentFile?.mkdirs()
         val temp = File.createTempFile("qbit-", ".tar.gz.part", target.parentFile)
         try {
-            val step = I18n.tr("Downloading qBittorrent...")
+            val step = F.tf("Downloading {0}…", "qBittorrent")
             progress?.setMessage(step)
             Downloader.download(com.medram.aurelserver.services.QBit.URL_BINARY, temp, object : Downloader.Callback {
                 override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
@@ -282,7 +285,7 @@ object ServiceInstaller {
     fun installClientWithDialog(act: Activity, qbit: Boolean, onChanged: Runnable) {
         if (busy(act)) return
         val name = if (qbit) "qBittorrent" else "Transmission"
-        val progress = TaskProgressDialog.show(act, I18n.tr("Installing") + " " + name, "Preparing runtime environment...", true, hideable = true)
+        val progress = TaskProgressDialog.show(act, F.tf("Installing {0}", name), F.tr("Preparing…"), true, hideable = true)
         Thread {
             val error = try {
                 installClient(act, qbit, progress)
@@ -294,9 +297,9 @@ object ServiceInstaller {
                 progress.dismiss()
                 onChanged.run()
                 when (error) {
-                    null -> toast(act, "$name installed successfully!")
-                    "" -> toast(act, "Installation cancelled.", false)
-                    else -> toast(act, "Installation failed: $error")
+                    null -> toast(act, F.tf("{0} is installed.", name))
+                    "" -> toast(act, "The installation was cancelled.", false)
+                    else -> toast(act, failed(error))
                 }
             }
         }.start()
@@ -305,11 +308,13 @@ object ServiceInstaller {
     // ------------------------------------------------------------------ with a progress dialog
 
     private fun toast(act: Activity, text: String, long: Boolean = true) =
-        Toast.makeText(act, I18n.tr(text), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        Toast.makeText(act, F.tr(text), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+
+    private fun failed(error: String?) = F.tf("Not installed. {0}", F.tr(SetupChecks.explain(error.orEmpty())))
 
     /** One install at a time: a second request waits for the one that is running (shown in the top bar). */
     private fun busy(act: Activity): Boolean {
-        if (!InstallTracker.active) return false
+        if (!InstallTracker.active && !com.medram.aurelserver.ui.setup.SetupTasks.autoRunning) return false
         toast(act, "Another install is running. Wait for it to finish; it shows at the top.")
         return true
     }
@@ -319,8 +324,7 @@ object ServiceInstaller {
     fun installWithDialog(act: Activity, svc: ManagedService, onChanged: Runnable) {
         if (busy(act)) return
         val progress = TaskProgressDialog.show(
-            act, "INSTALLING " + svc.displayName.uppercase(Locale.ROOT), "Preparing runtime environment...", true,
-            hideable = true,
+            act, F.tf("Installing {0}", ServiceLooks.fullName(svc.id)), F.tr("Preparing…"), true, hideable = true,
         )
         Thread {
             try {
@@ -329,7 +333,7 @@ object ServiceInstaller {
                     progress.dismiss()
                     svc.reconcileInstalledState()
                     onChanged.run()
-                    toast(act, svc.displayName + " installed successfully!")
+                    toast(act, F.tf("{0} is installed.", ServiceLooks.fullName(svc.id)))
                 }
             } catch (t: Throwable) {
                 cleanupPartial(act, svc.id)
@@ -339,8 +343,7 @@ object ServiceInstaller {
                     progress.dismiss()
                     svc.reconcileInstalledState()
                     onChanged.run()
-                    if (cancelled) toast(act, "Installation cancelled.", false)
-                    else toast(act, "Installation failed: " + t.message)
+                    if (cancelled) toast(act, "The installation was cancelled.", false) else toast(act, failed(t.message))
                 }
             }
         }.start()
@@ -350,7 +353,7 @@ object ServiceInstaller {
     @JvmStatic
     fun installAllWithDialog(act: Activity, services: List<ManagedService>, onChanged: Runnable) {
         if (services.isEmpty() || busy(act)) return
-        val progress = TaskProgressDialog.show(act, "INSTALLING SERVICES", "Preparing batch setup...", true, hideable = true)
+        val progress = TaskProgressDialog.show(act, F.tr("Installing the services"), F.tr("Preparing…"), true, hideable = true)
         Thread {
             var ok = 0
             var cancelled = false
@@ -360,8 +363,8 @@ object ServiceInstaller {
                     cancelled = true
                     break
                 }
-                progress.setTitle(I18n.tr("INSTALLING (" + (i + 1) + "/" + services.size + ") " + svc.displayName.uppercase(Locale.ROOT)))
-                progress.setMessage(I18n.tr("Preparing runtime environment..."))
+                progress.setTitle(F.tf("Installing {0} of {1}: {2}", i + 1, services.size, ServiceLooks.fullName(svc.id)))
+                progress.setMessage(F.tr("Preparing…"))
                 progress.setProgress(0)
                 try {
                     install(act, svc, progress)
@@ -371,8 +374,8 @@ object ServiceInstaller {
                     cleanupPartial(act, svc.id)
                     break
                 } catch (t: Throwable) {
-                    Log.e(TAG, "Batch installation error for " + svc.id, t)
-                    failures.add(svc.displayName + ": " + (t.message ?: t.javaClass.simpleName))
+                    Log.e(TAG, "Installing " + svc.id + " failed", t)
+                    failures.add(F.tr(ServiceLooks.title(svc.id)))
                     cleanupPartial(act, svc.id)
                 }
             }
@@ -380,9 +383,9 @@ object ServiceInstaller {
                 progress.dismiss()
                 services.forEach { it.reconcileInstalledState() }
                 onChanged.run()
-                if (cancelled) toast(act, "Installation cancelled ($ok installed).")
-                else if (failures.isNotEmpty()) toast(act, "Installed $ok. Failed: " + failures.joinToString("; "))
-                else toast(act, "Batch installation complete ($ok installed)!")
+                if (cancelled) toast(act, "The installation was cancelled.")
+                else if (failures.isNotEmpty()) toast(act, F.tf("Not installed: {0}. Check the internet and the free space, then try again.", failures.joinToString(if (I18n.isArabic()) "، " else ", ")))
+                else toast(act, "Everything is installed.")
             }
         }.start()
     }
@@ -398,7 +401,7 @@ object ServiceInstaller {
     @JvmStatic
     fun restoreWithDialog(act: Activity, ids: List<String>, pending: MutableSet<String>, onStep: Runnable, onChanged: Runnable) {
         if (ids.isEmpty() || busy(act)) return
-        val progress = TaskProgressDialog.show(act, I18n.tr("RESTORING SERVICES"), "Preparing...", true, hideable = true)
+        val progress = TaskProgressDialog.show(act, F.tr("Installing the services"), F.tr("Preparing…"), true, hideable = true)
         Thread {
             val mgr = MediaServiceManager.getInstance(act)
             var ok = 0
@@ -406,12 +409,12 @@ object ServiceInstaller {
             val failures = ArrayList<String>()
             for ((i, id) in ids.withIndex()) {
                 if (progress.isCancelled) { cancelled = true; break }
-                val name = when (id) {
-                    CLIENT_TRANSMISSION -> "Transmission"
-                    CLIENT_QBITTORRENT -> "qBittorrent"
-                    else -> mgr.getService(id)?.displayName ?: id
-                }
-                progress.setTitle(I18n.tr("RESTORING (" + (i + 1) + "/" + ids.size + ") " + name.uppercase(Locale.ROOT)))
+                val name = ServiceLooks.fullName(when (id) {
+                    CLIENT_TRANSMISSION -> "transmission-daemon"
+                    CLIENT_QBITTORRENT -> "qbittorrent"
+                    else -> id
+                })
+                progress.setTitle(F.tf("Installing {0} of {1}: {2}", i + 1, ids.size, name))
                 progress.setProgress(0)
                 try {
                     when (id) {
@@ -427,7 +430,7 @@ object ServiceInstaller {
                     break
                 } catch (t: Throwable) {
                     Log.e(TAG, "Restore failed for $id", t)
-                    failures.add(name + ": " + (t.message ?: t.javaClass.simpleName))
+                    failures.add(name)
                     if (id != CLIENT_TRANSMISSION && id != CLIENT_QBITTORRENT) cleanupPartial(act, id)
                 }
             }
@@ -436,9 +439,9 @@ object ServiceInstaller {
                 mgr.allServices.forEach { it.reconcileInstalledState() }
                 runCatching { mgr.reconcileDownloader() }
                 onChanged.run()
-                if (cancelled) toast(act, "Restore cancelled ($ok restored). Install the rest from Companion services.")
-                else if (failures.isNotEmpty()) toast(act, "Restored $ok. Failed: " + failures.joinToString("; "))
-                else toast(act, "Services restored ($ok)!")
+                if (cancelled) toast(act, "The installation was cancelled. The rest is in Settings > Start & stop services.")
+                else if (failures.isNotEmpty()) toast(act, F.tf("Not installed: {0}. Check the internet and the free space, then try again.", failures.joinToString(if (I18n.isArabic()) "، " else ", ")))
+                else toast(act, "Everything is installed.")
             }
         }.start()
     }
@@ -446,13 +449,12 @@ object ServiceInstaller {
     /** Uninstalls several services one after the other behind one progress dialog. */
     @JvmStatic
     fun uninstallAllWithDialog(act: Activity, services: List<ManagedService>, purge: Boolean, onChanged: Runnable) {
-        val progress = TaskProgressDialog.show(act, "UNINSTALLING SERVICES", "Stopping processes and removing packages...", false)
+        val progress = TaskProgressDialog.show(act, F.tr("Removing the services"), F.tr("Stopping it and deleting its files…"), false)
         Thread {
             var count = 0
             val mgr = MediaServiceManager.getInstance(act)
             for ((i, s) in services.withIndex()) {
-                progress.setTitle(I18n.tr("UNINSTALLING (" + (i + 1) + "/" + services.size + ") " + s.displayName.uppercase(Locale.ROOT)))
-                progress.setMessage(I18n.tr("Reclaiming binaries..."))
+                progress.setTitle(F.tf("Removing {0} of {1}: {2}", i + 1, services.size, ServiceLooks.fullName(s.id)))
                 progress.setProgress((i + 1) * 100 / services.size)
                 val latch = CountDownLatch(1)
                 mgr.uninstallService(s.id, purge) { latch.countDown() }
@@ -465,7 +467,7 @@ object ServiceInstaller {
             act.runOnUiThread {
                 progress.dismiss()
                 onChanged.run()
-                toast(act, "Uninstalled $count service(s).")
+                toast(act, if (count == services.size) "The services were removed." else "Some services could not be removed. Try again.")
             }
         }.start()
     }

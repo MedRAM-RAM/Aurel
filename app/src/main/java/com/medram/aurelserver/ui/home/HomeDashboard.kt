@@ -4,72 +4,73 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.TextStyle
-import com.medram.aurelserver.ui.design.jxShape
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.LayoutDirection
-import com.medram.aurelserver.ui.F
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.ComposeView
+import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.MediaStorageManager
-import com.termux.R
 import com.medram.aurelserver.model.ServiceState
 import com.medram.aurelserver.services.AddonManager
 import com.medram.aurelserver.services.ArrManualImport
+import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.RadarrApi
 import com.medram.aurelserver.services.SonarrApi
-import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.Caption
+import com.medram.aurelserver.ui.design.Chevron
+import com.medram.aurelserver.ui.design.Glyph
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
+import com.medram.aurelserver.ui.design.JxDivider
 import com.medram.aurelserver.ui.design.JxTheme
 import com.medram.aurelserver.ui.design.ProgressLine
+import com.medram.aurelserver.ui.design.SectionLabel
 import com.medram.aurelserver.ui.design.StatusDot
+import com.medram.aurelserver.ui.design.dot
+import com.medram.aurelserver.ui.design.jxShape
+import com.medram.aurelserver.ui.design.jxSurface
+import com.medram.aurelserver.ui.design.ltr
 import com.medram.aurelserver.ui.design.tr
 import com.medram.aurelserver.util.Fmt
+import com.termux.R
 import java.util.concurrent.Executors
 
 /**
- * The Home tab's dashboard (the "control room" layout): the phone's load and storage, every unfinished download
- * summed into one bar, the files waiting for the user and a small tile per service. Hosted in the View-based Home tab as a ComposeView;
- * the Jellyfin controls (start, stop, open) and the connect card stay below it.
+ * The Home tab's dashboard, under the sign: every unfinished download summed into one bar, the files waiting for the
+ * user, a tile per service named by what it does, and the phone's load. Hosted in the View-based Home tab as a ComposeView.
  */
 class HomeDashboard(private val act: Activity, private val host: Host) {
 
@@ -86,7 +87,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         fun serviceAction(id: String, action: String)
     }
 
-    class Service(val id: String, val name: String, val icon: Int, val state: Int, val detail: String, val status: String? = null)
+    /** [name] is the program's own name; its title comes from [ServiceLooks]. [status] replaces the state ("Add"). */
+    class Service(val id: String, val name: String, val state: Int, val detail: String, val status: String? = null)
     class Snapshot(
         val storageUsed: Long = 0,
         val storageTotal: Long = 0,
@@ -97,7 +99,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         val pendingImports: Int = 0,
         val loaded: Boolean = false,
         /** One of [ServiceTiles] LAYOUT_*. */
-        val tileLayout: Int = ServiceTiles.LAYOUT_BALANCED,
+        val tileLayout: Int = ServiceTiles.LAYOUT_COMPACT,
     )
 
     private var snapshot by mutableStateOf(Snapshot())
@@ -205,11 +207,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         val mgr = MediaServiceManager.getInstance(act)
         val services = ArrayList<Service>()
         val js = host.jellyfinState()
-        services.add(Service("jellyfin", "Jellyfin", R.drawable.logo_jellyfin, js, ""))
-        for ((id, icon) in listOf(
-            "sonarr" to R.drawable.logo_sonarr, "radarr" to R.drawable.logo_radarr,
-            "prowlarr" to R.drawable.logo_prowlarr, "transmission" to com.medram.aurelserver.ui.ServiceLooks.iconRes("transmission"),
-        )) {
+        services.add(Service("jellyfin", "Jellyfin", js, ""))
+        for (id in listOf("radarr", "sonarr", "transmission", "prowlarr")) {
             val s = mgr?.getService(id) ?: continue
             if (!s.isInstalled) continue
             val st = s.state
@@ -221,7 +220,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
                 else -> 0
             }
             val detail = if (state == 2) s.uptimeFormatted ?: "" else ""
-            services.add(Service(id, s.displayName, icon, state, detail))
+            services.add(Service(id, s.displayName, state, detail))
         }
         stremioTile()?.let { services.add(it) }
         var downloads: DownloadTotals? = null
@@ -235,7 +234,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         val perf = try { stats.sample() } catch (_: Throwable) { PerfSample() }
         val running = services.filter { it.state == 2 }.map { it.id }.toSet()
         val ordered = ServiceTiles.order(services, ServiceTiles.orderMode(act), ServiceTiles.custom(act),
-            { it.id }, { it.name }, { it.state == 2 })
+            { it.id }, { tr(ServiceLooks.title(it.id)) }, { it.state == 2 })
         return Snapshot(used, total, ordered, downloads, perf, waitingImports(running), true, ServiceTiles.layout(act))
     }
 
@@ -260,8 +259,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         val id = AddonManager.STREMIO
         val installed = am.installedVersion(id) != null && !am.isRemoved(id)
         val running = installed && am.addon(id)?.isRunning == true
-        Service(STREMIO_TILE, "Stremio", R.drawable.logo_stremio_addon, if (running) 2 else 0, "",
-            if (installed) null else "Add")
+        Service(STREMIO_TILE, "", if (running) 2 else 0, "", if (installed) null else "Add")
     } catch (_: Throwable) {
         null
     }
@@ -291,145 +289,192 @@ internal fun stateText(state: Int): String = tr(
 
 @Composable
 internal fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        if (s.downloads != null) CompactPerformanceCard(s) else PerformanceCard(s)
-        s.downloads?.let { d ->
-            Spacer(Modifier.height(10.dp))
-            DownloadsBar(d, host::openDownloads)
+    Column(Modifier.fillMaxWidth()) {
+        s.downloads?.let {
+            DownloadsBar(it, host::openDownloads)
+            Spacer(Modifier.height(8.dp))
         }
         if (s.pendingImports > 0) {
-            Spacer(Modifier.height(10.dp))
-            JxCard(onClick = host::openMedia, padding = 14.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusDot(Jx.warn, 10.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "${s.pendingImports} " + tr("downloads wait for an import"),
-                            color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        Caption(tr("Radarr / Sonarr did not import them: open Import"))
-                    }
-                    Text(if (LocalLayoutDirection.current == LayoutDirection.Rtl) "‹" else "›", color = Jx.muted, fontSize = 20.sp)
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(tr("Services"), Modifier.weight(1f), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            // The optional Add tile is an installation shortcut, not an offline service.
-            val installed = s.services.filter { it.status == null }
-            val running = installed.count { it.state == 2 }
-            val failed = installed.count { it.state == 3 }
-            if (failed > 0) {
-                Caption("$failed " + tr("Failed"), color = Jx.bad)
-                Spacer(Modifier.width(8.dp))
-            }
-            if (installed.isNotEmpty()) {
-                Text(
-                    ltr("$running / ${installed.size}") + " " + tr("active"),
-                    Modifier.background(Jx.accentSoft, jxShape(12)).padding(horizontal = 10.dp, vertical = 4.dp),
-                    color = Jx.onAccentSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                )
-            }
+            WaitingImports(s.pendingImports, host::openMedia)
+            Spacer(Modifier.height(8.dp))
         }
         ServiceGrid(s.services, s.tileLayout, host)
+        PhoneLoad(s)
     }
 }
 
-// Keep pairs of numbers and Latin units together in a right-to-left paragraph.
-private fun ltr(value: String) = "\u2066$value\u2069"
-
-private val Mono = FontFamily.Monospace
-
+/** Every unfinished download summed into one bar. */
 @Composable
-private fun CompactPerformanceCard(s: HomeDashboard.Snapshot) {
-    val p = s.perf
-    val memory = if (p.memTotal > 0) "${(p.memUsed * 100 / p.memTotal)}%" else "—"
-    JxCard(Modifier.fillMaxWidth(), padding = 12.dp) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric(tr("CPU"), if (p.cpuPercent >= 0) "${p.cpuPercent}%" else "—", Jx.accent, Modifier.weight(1f))
-            Metric(tr("Memory"), memory, Jx.text, Modifier.weight(1f))
-            Metric(tr("Battery temperature"), p.tempC?.let { "${it.toInt()}°C" } ?: "—", Jx.text, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric("↓ " + tr("Download"), shortRate(p.rxRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
-            Metric("↑ " + tr("Upload"), shortRate(p.txRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
-            Metric(tr("Storage"), if (s.storageTotal > 0) ltr(Fmt.bytes(s.storageUsed) + " / " + Fmt.bytes(s.storageTotal)) else "—", Jx.text, Modifier.weight(1f), valueSize = 12.sp)
-        }
-    }
-}
-
-/** Load of the phone at a glance: CPU, memory, temperature, network, a CPU trace and the storage bar. */
-@Composable
-private fun PerformanceCard(s: HomeDashboard.Snapshot) {
-    val p = s.perf
-    val memF = if (p.memTotal > 0) p.memUsed.toFloat() / p.memTotal else 0f
-    val t = p.tempC
-    val cpuColor = when {
-        p.cpuPercent >= 85 -> Jx.bad
-        p.cpuPercent >= 60 -> Jx.warn
-        else -> Jx.accent
-    }
-    JxCard(Modifier.fillMaxWidth(), padding = 16.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                Caption(tr("CPU") + " · " + tr("app and services"), color = Jx.text2)
-                Text(if (p.cpuPercent >= 0) "${p.cpuPercent}%" else "—",
-                    color = cpuColor, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Mono)
+private fun DownloadsBar(d: DownloadTotals, onClick: () -> Unit) {
+    val color = Jx.section(AppTheme.DOWNLOADS)
+    JxCard(Modifier.fillMaxWidth(), onClick = onClick, fill = Jx.sectionFill(AppTheme.DOWNLOADS)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph(R.drawable.ic_downloads, color, 24.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(F.tf("Downloading {0}", F.tf(if (d.count == 1) "{0} file" else "{0} files", d.count)), color = Jx.text, fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Caption(if (d.rate <= 0) tr("Waiting for a source")
+                    else dot(ltr(Fmt.bytes(d.rate) + "/s"), if (d.etaSeconds >= 0) F.tf("{0} left", F.duration(d.etaSeconds)) else null))
             }
             Spacer(Modifier.width(12.dp))
-            Sparkline(p.cpuHistory, cpuColor, Modifier.weight(1f).height(48.dp))
+            Text(ltr("${(d.fraction * 100).toInt()}%"), color = Jx.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Metric(tr("Memory"), if (p.memTotal > 0) "${(memF * 100).toInt()}%" else "—",
-                if (memF > 0.9f) Jx.bad else if (memF > 0.8f) Jx.warn else Jx.text, Modifier.weight(1f),
-                if (p.memTotal > 0) ltr(Fmt.bytes(p.memUsed) + " / " + Fmt.bytes(p.memTotal)) else null)
-            Metric(tr("Battery temperature"), if (t != null) "${t.toInt()}°C" else "—",
-                if (t != null && t >= 45f) Jx.bad else if (t != null && t >= 40f) Jx.warn else Jx.text,
-                Modifier.weight(1f))
+        ProgressLine(d.fraction, height = 8.dp, color = if (d.rate > 0) color else Jx.muted)
+    }
+}
+
+/** Finished downloads Radarr / Sonarr could not place by themselves. */
+@Composable
+private fun WaitingImports(count: Int, onClick: () -> Unit) {
+    JxCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph(R.drawable.ic_warning, Jx.warn, 24.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Finished, but not in your library yet") + " ($count)", color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Caption(tr("Tap to choose where they go."))
+            }
+            Chevron()
         }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Metric("↓ " + tr("Download"), shortRate(p.rxRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
-            Metric("↑ " + tr("Upload"), shortRate(p.txRate), Jx.text, Modifier.weight(1f), valueSize = 12.sp)
+    }
+}
+
+/**
+ * Service tiles in the layout chosen in Settings > Appearance ([ServiceTiles]): two columns, up to three that fill the
+ * width, a fixed three-column grid, or a list.
+ */
+@Composable
+private fun ServiceGrid(services: List<HomeDashboard.Service>, layout: Int, host: HomeDashboard.Host) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = maxWidth.value / LocalDensity.current.fontScale
+        val effective = ServiceTiles.adaptiveLayout(layout, available)
+        if (effective == ServiceTiles.LAYOUT_LIST) ServiceList(services, host) else TileRows(services, effective, host)
+    }
+}
+
+private fun open(sv: HomeDashboard.Service, host: HomeDashboard.Host) =
+    if (sv.id == HomeDashboard.STREMIO_TILE) host.openAddons() else host.openService(sv.id)
+
+@Composable
+private fun TileRows(services: List<HomeDashboard.Service>, layout: Int, host: HomeDashboard.Host) {
+    // Without cards there is nothing between two tiles: more air instead.
+    val gap = if (AppTheme.getSurface() == AppTheme.SURFACE_OPEN) 24.dp else 8.dp
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        var from = 0
+        ServiceTiles.rows(services.size, layout).forEach { n ->
+            val row = services.subList(from, from + n)
+            from += n
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEach { sv -> Tile(sv, Modifier.weight(1f), narrow = n > 2 || layout == ServiceTiles.LAYOUT_GRID) { open(sv, host) } }
+                if (layout == ServiceTiles.LAYOUT_GRID) repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
-        Spacer(Modifier.height(14.dp))
-        val f = if (s.storageTotal > 0) s.storageUsed.toFloat() / s.storageTotal else 0f
+    }
+}
+
+private fun tileStatusColor(sv: HomeDashboard.Service): Color = when {
+    sv.status != null -> Jx.accent
+    sv.state == 3 -> Jx.bad
+    sv.state == 1 || sv.state == 4 -> Jx.warn
+    else -> Jx.muted
+}
+
+/** "Radarr · Running"; a narrow tile keeps the state only, its icon and title already say which one it is. */
+private fun tileNote(sv: HomeDashboard.Service, narrow: Boolean = false): String =
+    dot(if (narrow) null else sv.name, if (sv.status != null) tr(sv.status) else stateText(sv.state))
+
+@Composable
+private fun Tile(sv: HomeDashboard.Service, modifier: Modifier, narrow: Boolean, open: () -> Unit) {
+    val section = ServiceLooks.section(sv.id)
+    Column(
+        modifier.jxSurface(jxShape(22), Jx.sectionFill(section)).clickable(role = Role.Button, onClick = open)
+            .padding(horizontal = if (AppTheme.getSurface() == AppTheme.SURFACE_OPEN) 4.dp else if (narrow) 12.dp else 16.dp, vertical = 14.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Caption(tr("Storage"), modifier = Modifier.weight(1f))
-            Text(
-                if (s.storageTotal > 0) ltr(Fmt.bytes(s.storageUsed) + " / " + Fmt.bytes(s.storageTotal)) else "—",
-                color = Jx.text2, fontSize = 12.sp, fontFamily = Mono,
-            )
+            Glyph(ServiceLooks.glyph(sv.id), Jx.section(section), 26.dp)
+            Spacer(Modifier.weight(1f))
+            if (sv.status == null) StatusDot(stateColor(sv.state))
         }
-        Spacer(Modifier.height(6.dp))
-        ProgressLine(f, height = 8.dp, color = if (f > 0.9f) Jx.bad else if (f > 0.75f) Jx.warn else Jx.accent)
-        if (s.storageTotal > 0) {
-            Spacer(Modifier.height(4.dp))
-            Caption(ltr(Fmt.bytes(s.storageTotal - s.storageUsed)) + " " + tr("free"), size = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(tr(ServiceLooks.title(sv.id)), color = Jx.text, fontSize = if (narrow) 14.sp else 16.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tileNote(sv, narrow), color = tileStatusColor(sv), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** One card with a row per service. */
+@Composable
+private fun ServiceList(services: List<HomeDashboard.Service>, host: HomeDashboard.Host) {
+    JxCard(Modifier.fillMaxWidth(), padding = 4.dp) {
+        services.forEachIndexed { i, sv ->
+            if (i > 0) JxDivider(Modifier.padding(horizontal = 12.dp))
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(sv, host) }.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Glyph(ServiceLooks.glyph(sv.id), Jx.section(ServiceLooks.section(sv.id)), 26.dp)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr(ServiceLooks.title(sv.id)), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tileNote(sv), color = tileStatusColor(sv), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (sv.detail.isNotEmpty()) Caption(tr(sv.detail))
+                Spacer(Modifier.width(8.dp))
+                if (sv.status == null) StatusDot(stateColor(sv.state)) else Chevron()
+            }
+        }
+    }
+}
+
+/** How the phone is doing: three figures, and the rest of them when tapped. */
+@Composable
+private fun PhoneLoad(s: HomeDashboard.Snapshot) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val p = s.perf
+    val memory = if (p.memTotal > 0) p.memUsed.toFloat() / p.memTotal else -1f
+    val used = if (s.storageTotal > 0) s.storageUsed.toFloat() / s.storageTotal else -1f
+    val hot = p.tempC != null && p.tempC >= 45f
+    SectionLabel(tr("This phone"))
+    JxCard(Modifier.fillMaxWidth(), onClick = { open = !open }) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Figure(tr("CPU"), if (p.cpuPercent >= 0) "${p.cpuPercent}%" else "—", level(p.cpuPercent / 100f, 0.6f, 0.85f), Modifier.weight(1f))
+            Figure(tr("Memory"), if (memory >= 0) "${(memory * 100).toInt()}%" else "—", level(memory, 0.8f, 0.9f), Modifier.weight(1f))
+            Figure(tr("Free space"), if (s.storageTotal > 0) Fmt.bytes(s.storageTotal - s.storageUsed) else "—", level(used, 0.9f, 0.95f), Modifier.weight(1.3f))
+        }
+        if (hot && !open) {
+            Spacer(Modifier.height(12.dp))
+            Text(F.tf("The battery is hot: {0}", "${p.tempC?.toInt()}°C"), color = Jx.bad, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        if (open) {
+            Spacer(Modifier.height(16.dp))
+            Sparkline(p.cpuHistory, Jx.accent, Modifier.fillMaxWidth().height(48.dp))
+            Spacer(Modifier.height(8.dp))
+            Fact(tr("Memory in use"), if (p.memTotal > 0) Fmt.bytes(p.memUsed) + " / " + Fmt.bytes(p.memTotal) else "—")
+            Fact(tr("Storage in use"), if (s.storageTotal > 0) Fmt.bytes(s.storageUsed) + " / " + Fmt.bytes(s.storageTotal) else "—")
+            Fact(tr("Battery temperature"), p.tempC?.let { "${it.toInt()}°C" } ?: "—", if (hot) Jx.bad else Jx.text)
+            Fact(tr("Download speed"), shortRate(p.rxRate))
+            Fact(tr("Upload speed"), shortRate(p.txRate))
         }
     }
 }
 
 @Composable
-private fun Metric(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier,
-    detail: String? = null,
-    valueSize: TextUnit = 16.sp,
-) {
+private fun level(value: Float, warn: Float, bad: Float): Color = if (value >= bad) Jx.bad else if (value >= warn) Jx.warn else Jx.text
+
+@Composable
+private fun Figure(label: String, value: String, color: Color, modifier: Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Caption(label, color = Jx.text2)
-        Text(value, color = color, fontSize = valueSize, fontWeight = FontWeight.SemiBold,
-            style = TextStyle(textDirection = TextDirection.Ltr), maxLines = 2)
-        if (detail != null) Caption(detail, size = 11.sp)
+        Text(ltr(value), color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = Jx.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String, color: Color = Jx.text) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Jx.text2, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(ltr(value), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -456,133 +501,6 @@ private fun Sparkline(values: List<Int>, color: Color, modifier: Modifier) {
             val y = size.height - 2f - (v / max) * (size.height - 4f)
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        val rtl = layoutDirection == LayoutDirection.Rtl
-        val fill = Path().apply {
-            addPath(path)
-            lineTo(if (rtl) 0f else size.width, size.height)
-            lineTo(if (rtl) size.width else 0f, size.height)
-            close()
-        }
-        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), Color.Transparent)))
         drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-/** Every unfinished download summed into one bar. */
-@Composable
-private fun DownloadsBar(d: DownloadTotals, onClick: () -> Unit) {
-    JxCard(padding = 14.dp, onClick = onClick) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Downloads"), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(8.dp))
-            Caption("${d.count} " + tr("active"), modifier = Modifier.weight(1f))
-            Text("${(d.fraction * 100).toInt()}%", color = Jx.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Mono)
-        }
-        Spacer(Modifier.height(8.dp))
-        ProgressLine(d.fraction, height = 8.dp, color = if (d.rate > 0) Jx.accent else Jx.muted)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Text(ltr(Fmt.bytes(d.done) + " / " + Fmt.bytes(d.size)), color = Jx.muted, fontSize = 12.sp, fontFamily = Mono,
-                modifier = Modifier.weight(1f))
-            Caption(
-                if (d.rate > 0) ltr("↓ " + Fmt.bytes(d.rate) + "/s") + (if (d.etaSeconds >= 0) " · " + F.duration(d.etaSeconds) + " " + tr("left") else "")
-                else tr("Waiting"),
-            )
-        }
-    }
-}
-
-/**
- * Service tiles in the layout chosen in Settings > Appearance ([ServiceTiles]): rows that fill the width whatever
- * the count, a fixed three-column grid, two columns of short tiles, or a list.
- */
-@Composable
-private fun ServiceGrid(services: List<HomeDashboard.Service>, layout: Int, host: HomeDashboard.Host) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val available = maxWidth.value / LocalDensity.current.fontScale
-        val effective = ServiceTiles.adaptiveLayout(layout, available)
-        TileRows(services, effective, host)
-    }
-}
-
-@Composable
-private fun TileRows(services: List<HomeDashboard.Service>, layout: Int, host: HomeDashboard.Host) {
-    val rows = ServiceTiles.rows(services.size, layout)
-    val gap = if (layout == ServiceTiles.LAYOUT_LIST) 6.dp else 8.dp
-    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-        var from = 0
-        rows.forEach { n ->
-            val row = services.subList(from, from + n)
-            from += n
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { sv ->
-                    val open = { if (sv.id == HomeDashboard.STREMIO_TILE) host.openAddons() else host.openService(sv.id) }
-                    val m = Modifier.weight(1f)
-                    when (layout) {
-                        ServiceTiles.LAYOUT_COMPACT -> CompactTile(sv, m, open)
-                        ServiceTiles.LAYOUT_LIST -> ListTile(sv, m, open)
-                        else -> Tile(sv, m, wide = n < 3 && layout == ServiceTiles.LAYOUT_BALANCED, open = open)
-                    }
-                }
-                if (layout == ServiceTiles.LAYOUT_GRID) repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-private fun tileStatusColor(sv: HomeDashboard.Service): Color = if (sv.status != null) Jx.accent else stateColor(sv.state)
-
-private fun tileStatus(sv: HomeDashboard.Service): String = tr(sv.status ?: stateText(sv.state))
-
-@Composable
-private fun Tile(sv: HomeDashboard.Service, modifier: Modifier, wide: Boolean, open: () -> Unit) {
-    JxCard(modifier.heightIn(min = 96.dp), padding = 12.dp, onClick = open) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(if (wide) 28.dp else 24.dp))
-            Spacer(Modifier.weight(1f))
-            StatusDot(tileStatusColor(sv))
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(sv.name, color = Jx.text, fontSize = if (wide) 14.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
-        val status = if (wide && sv.detail.isNotEmpty()) tileStatus(sv) + " · " + sv.detail else tileStatus(sv)
-        Text(status, color = if (sv.status != null) Jx.accent else Jx.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun CompactTile(sv: HomeDashboard.Service, modifier: Modifier, open: () -> Unit) {
-    JxCard(modifier.heightIn(min = 64.dp), padding = 0.dp, onClick = open) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(6.dp))
-            Column(Modifier.weight(1f)) {
-                Text(sv.name, color = Jx.text, fontSize = if (sv.name.length > 10) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tileStatus(sv), color = if (sv.status != null) Jx.accent else Jx.muted, fontSize = 11.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-            }
-            StatusDot(tileStatusColor(sv))
-        }
-    }
-}
-
-@Composable
-private fun ListTile(sv: HomeDashboard.Service, modifier: Modifier, open: () -> Unit) {
-    JxCard(modifier.heightIn(min = 64.dp), padding = 0.dp, onClick = open) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(sv.name, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sv.detail.isNotEmpty()) Caption(sv.detail, size = 11.sp)
-            }
-            Spacer(Modifier.width(6.dp))
-            StatusDot(tileStatusColor(sv))
-            Spacer(Modifier.width(6.dp))
-            Text(tileStatus(sv), color = if (sv.status != null) Jx.accent else Jx.text2, fontSize = 12.sp, maxLines = 1)
-            Spacer(Modifier.width(6.dp))
-            Text(if (LocalLayoutDirection.current == LayoutDirection.Rtl) "‹" else "›", color = Jx.muted, fontSize = 20.sp)
-        }
     }
 }

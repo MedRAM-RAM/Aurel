@@ -1,8 +1,6 @@
 package com.medram.aurelserver
 
 import android.app.Activity
-import androidx.appcompat.app.AlertDialog
-import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +26,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.Caption
+import com.medram.aurelserver.ui.design.EmptyCard
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
 import com.medram.aurelserver.ui.design.PillButton
@@ -38,7 +39,7 @@ import com.medram.aurelserver.ui.page.Block
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.RadarrApi
 import com.medram.aurelserver.services.SonarrApi
-import org.json.JSONArray
+import com.termux.R
 import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -70,6 +71,10 @@ class MediaToolsView(private val act: Activity) {
 
     /** The cards for the Media tab: one per installed service. */
     val block: Block get() = Block.Custom {
+        if (panels.all { it.phase == Phase.HIDDEN }) {
+            EmptyCard(tr("Nothing to set up yet"), tr("Once Movies or Series is installed, this is where you choose how its files are named."), R.drawable.ic_movie)
+            return@Custom
+        }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             panels.forEach { it.Card() }
         }
@@ -90,7 +95,6 @@ class MediaToolsView(private val act: Activity) {
     /** What the panel needs from Radarr / Sonarr. All methods block: call them off the UI thread. */
     private interface Arr {
         fun id(): String
-        fun title(): String
         fun fields(): List<Field>
         fun mediaManagement(): JSONObject
         fun saveMediaManagement(o: JSONObject)
@@ -102,10 +106,9 @@ class MediaToolsView(private val act: Activity) {
 
     private inner class RadarrArr : Arr {
         override fun id() = "radarr"
-        override fun title() = "Radarr · Movies"
         override fun fields() = listOf(
             Field(true, "renameMovies", "Rename movies on import", "Use the naming format below", true),
-            Field(true, "replaceIllegalCharacters", "Replace illegal characters", "Needed for FAT / exFAT storage", true),
+            Field(true, "replaceIllegalCharacters", "Replace illegal characters", "Needed for memory cards and USB drives", true),
             Field(false, "deleteEmptyFolders", "Delete empty folders", "After a movie is moved out", true),
             Field(false, "importExtraFiles", "Import extra files", "Subtitles and other files next to the movie", true),
             Field(true, "standardMovieFormat", "File name format", "{Movie Title} ({Release Year})", false),
@@ -121,10 +124,9 @@ class MediaToolsView(private val act: Activity) {
 
     private inner class SonarrArr : Arr {
         override fun id() = "sonarr"
-        override fun title() = "Sonarr · TV Shows"
         override fun fields() = listOf(
             Field(true, "renameEpisodes", "Rename episodes on import", "Use the naming format below", true),
-            Field(true, "replaceIllegalCharacters", "Replace illegal characters", "Needed for FAT / exFAT storage", true),
+            Field(true, "replaceIllegalCharacters", "Replace illegal characters", "Needed for memory cards and USB drives", true),
             Field(false, "deleteEmptyFolders", "Delete empty folders", "After an episode is moved out", true),
             Field(false, "importExtraFiles", "Import extra files", "Subtitles and other files next to the episode", true),
             Field(true, "standardEpisodeFormat", "Episode file format", "{Series Title} - S{season:00}E{episode:00}", false),
@@ -160,6 +162,18 @@ class MediaToolsView(private val act: Activity) {
         private fun service() = try { MediaServiceManager.getInstance(act).getService(arr.id()) } catch (_: Throwable) { null }
         private fun installed(): Boolean = try { service()?.isInstalled == true } catch (_: Throwable) { false }
         private fun running(): Boolean = try { service()?.isRunning == true } catch (_: Throwable) { false }
+
+        /** Starts the service and shows its settings once it runs. */
+        private fun start() {
+            phase = Phase.LOADING
+            try { MediaServiceManager.getInstance(act).startService(arr.id()) } catch (_: Throwable) { }
+            val my = ++gen
+            fun look(left: Int) {
+                if (act.isFinishing || act.isDestroyed || my != gen) return
+                if (running() || left == 0) reload() else act.window.decorView.postDelayed({ look(left - 1) }, 2000)
+            }
+            look(45)
+        }
 
         fun reload() {
             if (!installed()) {
@@ -218,11 +232,14 @@ class MediaToolsView(private val act: Activity) {
             val running = phase != Phase.STOPPED
             JxCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(arr.title()), color = Jx.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Caption(tr(if (running) "Running" else "Stopped"), if (running) Jx.ok else Jx.muted)
+                    Text(ServiceLooks.fullName(arr.id()), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Caption(tr(if (running) "Running" else "Off"), if (running) Jx.ok else Jx.muted)
                 }
                 when (phase) {
-                    Phase.STOPPED -> Caption(tr("Start the service from Home to manage its files."), modifier = Modifier.padding(top = 6.dp))
+                    Phase.STOPPED -> Column(Modifier.padding(top = 4.dp)) {
+                        Caption(tr("Start it to choose how its files are named."))
+                        PillButton(tr("Start"), { start() }, Modifier.padding(top = 12.dp), style = PillStyle.PRIMARY, compact = true)
+                    }
                     Phase.LOADING -> Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Jx.accent)
                         Spacer(Modifier.width(10.dp))
@@ -230,7 +247,7 @@ class MediaToolsView(private val act: Activity) {
                     }
                     Phase.FAILED -> Column(Modifier.padding(top = 8.dp)) {
                         Text(tr("Could not load settings"), color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        if (error.isNotEmpty()) Caption(error)
+                        if (error.isNotEmpty()) Caption(tr(error.lineSequence().first()))
                         PillButton(tr("Retry"), { reload() }, Modifier.padding(top = 8.dp), compact = true)
                     }
                     else -> Body()
@@ -240,7 +257,7 @@ class MediaToolsView(private val act: Activity) {
 
         @Composable
         private fun Body() {
-            Caption(tr("How files are handled"), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            Caption(tr("How new files are named and tidied"), modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
             for (f in shownFields) {
                 val sw = switches[f]
                 val tx = texts[f]
@@ -303,7 +320,7 @@ class MediaToolsView(private val act: Activity) {
                 .setPositiveButton(I18n.tr("Rename")) { _, _ ->
                     runAction(null) {
                         val n = arr.organize()
-                        act.runOnUiThread { toast(if (n == 0) I18n.tr("No files to rename") else I18n.tr("Renaming started for ") + n) }
+                        act.runOnUiThread { toast(if (n == 0) I18n.tr("No files to rename") else F.tf("Renaming the files of {0} titles.", n)) }
                     }
                 }
                 .setNegativeButton(I18n.tr("Cancel"), null)
@@ -323,7 +340,7 @@ class MediaToolsView(private val act: Activity) {
                     }
                     act.runOnUiThread {
                         if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                        if (err != null) toast(err) else if (okMessage != null) toast(okMessage)
+                        if (err != null) toast(I18n.tr(err.lineSequence().first())) else if (okMessage != null) toast(okMessage)
                     }
                 }
             } catch (_: RejectedExecutionException) {

@@ -65,8 +65,8 @@ class PasswordResetManager private constructor(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager?
             if (nm != null) {
-                val channel = NotificationChannel(CHANNEL_ID, "Aurel Server Password Reset", NotificationManager.IMPORTANCE_HIGH)
-                channel.description = "Jellyfin Password Reset PIN notifications"
+                val channel = NotificationChannel(CHANNEL_ID, I18n.tr("Password reset"), NotificationManager.IMPORTANCE_HIGH)
+                channel.description = I18n.tr("The code for a new library password.")
                 channel.enableVibration(true)
                 channel.setShowBadge(true)
                 nm.createNotificationChannel(channel)

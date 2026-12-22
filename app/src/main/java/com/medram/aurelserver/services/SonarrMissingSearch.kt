@@ -59,7 +59,7 @@ object SonarrMissingSearch {
     @Throws(Exception::class)
     fun fetchMissing(ctx: Context, page: Int, pageSize: Int): Page {
         val key = apiKey(ctx)
-        if (key.isNullOrEmpty()) throw Exception("Sonarr API key not found. Start Sonarr once first.")
+        if (key.isNullOrEmpty()) throw Exception("Start the series service once first.")
         val resp = request(
             "GET",
             "/wanted/missing?page=$page&pageSize=$pageSize&monitored=true&includeSeries=true&sortKey=airDateUtc&sortDirection=descending",
@@ -111,7 +111,7 @@ object SonarrMissingSearch {
             val mgr = MediaServiceManager.getInstance(app)
             if (mgr == null || !mgr.isServiceRunning("sonarr")) return "Skipped: Sonarr is not running."
             val key = mgr.getServiceApiKey("sonarr")
-            if (key.isNullOrEmpty()) return "Skipped: Sonarr API key not found."
+            if (key.isNullOrEmpty()) return "Skipped: the series service has not been started yet."
 
             val missing = fetchMissing(app, 1, 1).totalRecords
             if (missing == 0) {

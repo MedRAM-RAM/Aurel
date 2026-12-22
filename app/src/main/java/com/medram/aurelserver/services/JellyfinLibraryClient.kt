@@ -102,7 +102,7 @@ object JellyfinLibraryClient {
         synchronized(diag) { if (diag.length < 1200) diag.append("\n- ").append(line) }
     }
 
-    private fun unreachable() = UnreachableException("Jellyfin is not running")
+    private fun unreachable() = UnreachableException("The library server is off. Start it, then try again.")
 
     private fun appCtx(ctx: Context): Context = ctx.applicationContext ?: ctx
 
@@ -153,8 +153,8 @@ object JellyfinLibraryClient {
             remember(app, it)
             return it.token
         }
-        val detail = synchronized(diag) { diag.toString() }
-        throw AuthException("Could not sign in to Jellyfin automatically.$detail")
+        Log.w(TAG, "automatic sign-in failed:" + synchronized(diag) { diag.toString() })
+        throw AuthException("Could not sign in to Jellyfin automatically.")
     }
 
     /**
@@ -194,7 +194,7 @@ object JellyfinLibraryClient {
         synchronized(diag) { diag.setLength(0) }
         val user = username?.trim() ?: ""
         if (user.isEmpty()) return "Enter a username."
-        if (!isReachable()) return "Jellyfin is not running. Start it from the Services tab first."
+        if (!isReachable()) return "The library server is off. Start it, then try again."
         val unified = isUnifiedCredential(app, user, password)
         val l = authenticate(user, password)
         if (l == null) {

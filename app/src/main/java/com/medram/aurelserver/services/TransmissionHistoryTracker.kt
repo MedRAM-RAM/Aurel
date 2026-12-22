@@ -36,7 +36,7 @@ object TransmissionHistoryTracker {
     @JvmStatic
     fun noteRemoval(torrentId: Int, deleteData: Boolean, source: String?) {
         if (removalNotes.containsKey(torrentId)) return
-        removalNotes[torrentId] = (source ?: "manual") + (if (deleteData) ", files deleted" else ", files kept")
+        removalNotes[torrentId] = (source ?: "by you") + (if (deleteData) " · files deleted" else " · files kept")
     }
 
     private fun key(id: Int, name: String) = "$id|$name"
@@ -58,7 +58,7 @@ object TransmissionHistoryTracker {
         for (t in torrents) {
             val s = Snap()
             s.id = t.id
-            s.name = t.name ?: ("Torrent #" + t.id)
+            s.name = t.name ?: ("Download " + t.id)
             s.pct = t.percentDone
             s.status = t.status
             s.err = t.errorString?.trim() ?: ""
@@ -70,7 +70,7 @@ object TransmissionHistoryTracker {
             val prev = old[k]
             if (prev == null) {
                 if (!firstRun) {
-                    TransmissionHistory.append(app, TransmissionHistory.ADDED, s.name, "Size " + com.medram.aurelserver.util.Fmt.bytes(s.size))
+                    TransmissionHistory.append(app, TransmissionHistory.ADDED, s.name, com.medram.aurelserver.util.Fmt.bytes(s.size))
                     if (s.complete) {
                         TransmissionHistory.append(app, TransmissionHistory.COMPLETED, s.name, "Already complete when added")
                     }
@@ -83,12 +83,12 @@ object TransmissionHistoryTracker {
             if (prev.err.isEmpty() && s.err.isNotEmpty()) {
                 TransmissionHistory.append(app, TransmissionHistory.FAILED, s.name, s.err)
             } else if (prev.err.isNotEmpty() && s.err.isEmpty()) {
-                TransmissionHistory.append(app, TransmissionHistory.RECOVERED, s.name, "Error cleared")
+                TransmissionHistory.append(app, TransmissionHistory.RECOVERED, s.name, "It works again")
             }
             if (prev.status != 0 && s.status == 0 && !s.complete) {
-                TransmissionHistory.append(app, TransmissionHistory.PAUSED, s.name, String.format(Locale.US, "at %.1f%%", s.pct * 100))
+                TransmissionHistory.append(app, TransmissionHistory.PAUSED, s.name, String.format(Locale.US, "%.1f%%", s.pct * 100))
             } else if (prev.status == 0 && s.status != 0 && !s.complete) {
-                TransmissionHistory.append(app, TransmissionHistory.RESUMED, s.name, String.format(Locale.US, "from %.1f%%", s.pct * 100))
+                TransmissionHistory.append(app, TransmissionHistory.RESUMED, s.name, String.format(Locale.US, "%.1f%%", s.pct * 100))
             }
         }
 
@@ -103,10 +103,10 @@ object TransmissionHistoryTracker {
             val done = gone.complete || byArr
             val event = if (done) TransmissionHistory.REMOVED else TransmissionHistory.CANCELLED
             val detail = when {
-                gone.complete -> "Finished download removed"
-                byArr -> String.format(Locale.US, "Finished and removed by Radarr / Sonarr (last seen at %.1f%%)", gone.pct * 100)
-                else -> String.format(Locale.US, "Removed at %.1f%%", gone.pct * 100)
-            } + (if (note != null) " ($note)" else if (!byArr) " (removed from $client)" else "")
+                gone.complete -> "Removed after it finished"
+                byArr -> "Finished and put in the library"
+                else -> String.format(Locale.US, "Removed at %.0f%%", gone.pct * 100)
+            } + (if (note != null) " · $note" else if (!byArr) " · $client" else "")
             TransmissionHistory.append(app, event, gone.name, detail)
         }
         removalNotes.clear()

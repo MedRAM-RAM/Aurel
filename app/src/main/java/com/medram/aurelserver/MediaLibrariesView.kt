@@ -33,11 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.permissions.AppPermissionManager
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.Caption
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
@@ -45,6 +46,7 @@ import com.medram.aurelserver.ui.design.JxTheme
 import com.medram.aurelserver.ui.design.PillButton
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.design.ProgressLine
+import com.medram.aurelserver.ui.design.dot
 import com.medram.aurelserver.ui.design.jxShape
 import com.medram.aurelserver.ui.design.ltr
 import com.medram.aurelserver.ui.design.tr
@@ -103,6 +105,7 @@ class MediaLibrariesView(private val act: Activity) {
         val libs = ArrayList<Lib>()
         val orphans = ArrayList<Orphan>()
         var jellyfinError: String? = null
+        var jellyfinOff = false
         var radarrUp = false
         var sonarrUp = false
     }
@@ -204,11 +207,12 @@ class MediaLibrariesView(private val act: Activity) {
             }
         } catch (t: Throwable) {
             s.jellyfinError = t.message ?: t.javaClass.simpleName
+            s.jellyfinOff = !JellyfinLibraryClient.isReachable()
         }
 
         if (s.jellyfinError == null) {
-            for (r in radarrRoots) if (r.isNotEmpty() && !shownBy(s, MOVIES, r)) s.orphans.add(Orphan("Radarr", MOVIES, r))
-            for (r in sonarrRoots) if (r.isNotEmpty() && !shownBy(s, TV, r)) s.orphans.add(Orphan("Sonarr", TV, r))
+            for (r in radarrRoots) if (r.isNotEmpty() && !shownBy(s, MOVIES, r)) s.orphans.add(Orphan("radarr", MOVIES, r))
+            for (r in sonarrRoots) if (r.isNotEmpty() && !shownBy(s, TV, r)) s.orphans.add(Orphan("sonarr", TV, r))
         }
         return s
     }
@@ -237,7 +241,7 @@ class MediaLibrariesView(private val act: Activity) {
         val s = snap
         JxCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Media storage"), color = Jx.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(tr("Libraries and folders"), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 PillButton(tr("Refresh"), { refresh(true) }, style = PillStyle.OUTLINE, enabled = !loading, compact = true)
             }
             if (s == null) {
@@ -278,12 +282,12 @@ class MediaLibrariesView(private val act: Activity) {
         }
 
         if (s.jellyfinError != null) {
-            Caption(tr("Start Jellyfin to see its libraries.") + "\n" + s.jellyfinError, Jx.warn, modifier = Modifier.padding(top = 12.dp))
+            Caption(tr(if (s.jellyfinOff) "The library server is off. Start it to see its folders." else s.jellyfinError.orEmpty().lineSequence().first()), Jx.warn, modifier = Modifier.padding(top = 12.dp))
             return
         }
 
         Category(s, MOVIES, tr("Movies"))
-        Category(s, TV, tr("TV Shows"))
+        Category(s, TV, tr("Series"))
     }
 
     @Composable
@@ -293,8 +297,8 @@ class MediaLibrariesView(private val act: Activity) {
         val libs = s.libs.filter { it.type == type }
         val total = libs.sumOf { l -> l.locs.sumOf { it.bytes } }
         if (libs.isEmpty()) {
-            Caption(tr("No Jellyfin library of this type yet."))
-            PillButton(tr(if (MOVIES == type) "Create Movies library" else "Create TV library"),
+            Caption(tr("No library of this kind yet."))
+            PillButton(tr(if (MOVIES == type) "Create a movies library" else "Create a series library"),
                 { confirmCreateLibrary(type, defaultFolder(type, null)) }, Modifier.padding(top = 8.dp), compact = true)
         } else {
             Caption(tf("{0} in {1} libraries", fmt(total), libs.size))
@@ -313,9 +317,9 @@ class MediaLibrariesView(private val act: Activity) {
             if (o.type != type) continue
             val target = libs.firstOrNull()
             Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
-                Caption(tf("{0} saves into {1}, but no Jellyfin library shows this folder.", o.service, o.path), Jx.warn)
+                Caption(tf("{0} saves into {1}, but no library shows this folder.", ServiceLooks.title(o.service), ltr(o.path)), Jx.warn)
                 PillButton(
-                    if (target == null) tr(if (MOVIES == type) "Create Movies library" else "Create TV library") else tf("Add to {0}", target.name),
+                    if (target == null) tr(if (MOVIES == type) "Create a movies library" else "Create a series library") else tf("Add to {0}", target.name),
                     {
                         if (target == null) confirmCreateLibrary(type, o.path)
                         else libraryCall(I18n.tr("Folder added")) {
@@ -331,27 +335,19 @@ class MediaLibrariesView(private val act: Activity) {
 
     @Composable
     private fun LocRow(s: Snapshot, lib: Lib, l: Loc) {
-        val meta = StringBuilder()
-        var color = Jx.muted
-        if (l.missing) {
-            meta.append(I18n.tr("Folder missing"))
-            color = Jx.bad
-        } else if (l.noAccess) {
-            meta.append(I18n.tr("No access"))
-            color = Jx.warn
-        } else {
-            meta.append(fmt(l.bytes)).append(" · ")
-                .append(if (l.truncated) "$MAX_COUNT+" else l.files.toString()).append(' ').append(I18n.tr("files"))
-        }
-        l.drive?.let { meta.append(" · ").append(it.name) }
-        if (l.radarr) meta.append(" · Radarr")
-        if (l.sonarr) meta.append(" · Sonarr")
+        val color = if (l.missing) Jx.bad else if (l.noAccess) Jx.warn else Jx.muted
+        val meta = dot(
+            if (l.missing) tr("Folder missing") else if (l.noAccess) tr("No access") else fmt(l.bytes),
+            if (l.missing || l.noAccess) null else tf("{0} files", if (l.truncated) "$MAX_COUNT+" else l.files),
+            l.drive?.name,
+            if (l.radarr || l.sonarr) tr("New downloads land here") else null,
+        )
 
         Column(
             Modifier.fillMaxWidth().clip(jxShape(12)).clickable { copy(l.path) }.padding(horizontal = 8.dp, vertical = 10.dp),
         ) {
-            Text(ltr(l.path), color = Jx.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-            Caption(meta.toString(), color, modifier = Modifier.padding(top = 3.dp))
+            Text(ltr(l.path), color = Jx.text, fontSize = 13.sp)
+            Caption(meta, color, modifier = Modifier.padding(top = 4.dp))
             if (s.libs.isNotEmpty()) {
                 val max = maxOf(1L, s.libs.maxOf { x -> x.locs.maxOfOrNull { it.bytes } ?: 0L })
                 ProgressLine(l.bytes.toFloat() / max, Modifier.padding(top = 6.dp))
@@ -386,10 +382,10 @@ class MediaLibrariesView(private val act: Activity) {
     }
 
     private fun confirmCreateLibrary(type: String, folder: String) {
-        val name = I18n.tr(if (MOVIES == type) "Movies" else "TV Shows")
+        val name = I18n.tr(if (MOVIES == type) "Movies" else "Series")
         com.medram.aurelserver.ui.ThemedAlert(act)
             .setTitle(I18n.tr("Create library"))
-            .setMessage(tf("Create the Jellyfin library \"{0}\" for:\n{1}", name, folder))
+            .setMessage(tf("Create the library \"{0}\" for:\n{1}", name, folder))
             .setPositiveButton(I18n.tr("Create")) { _, _ ->
                 libraryCall(I18n.tr("Library created")) {
                     val f = File(folder)
@@ -504,7 +500,7 @@ class MediaLibrariesView(private val act: Activity) {
         info.setPadding(0, dp(8), 0, 0)
         box.addView(info)
         val update: CheckBox = UiStyle.newCheckBox(act)
-        update.text = I18n.tr("Update Jellyfin, Radarr and Sonarr to the new folder")
+        update.text = I18n.tr("Use the new folder for the library and for new downloads")
         update.setTextColor(AppTheme.text())
         update.isChecked = true
         box.addView(update, topMargin(6))
@@ -689,11 +685,7 @@ class MediaLibrariesView(private val act: Activity) {
         }
     }
 
-    private fun tf(template: String, vararg args: Any?): String {
-        var s = I18n.tr(template)
-        for (i in args.indices) s = s.replace("{$i}", args[i].toString())
-        return s
-    }
+    private fun tf(template: String, vararg args: Any?): String = F.tf(template, *args)
 
     private fun dp(v: Int): Int = UiKit.dp(act, v.toFloat())
 

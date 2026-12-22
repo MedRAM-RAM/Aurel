@@ -143,7 +143,7 @@ object JellyfinSubtitlesPlugin {
             null
         } catch (t: Throwable) {
             Log.w(TAG, "install failed: ${t.message}")
-            "Install failed: ${t.message}"
+            "The plugin could not be installed. Check the internet, then try again."
         }
     }
 
@@ -156,7 +156,8 @@ object JellyfinSubtitlesPlugin {
         prefs(c).edit().putBoolean("auto", false).putBoolean("restart", true).apply()
         null
     } catch (t: Throwable) {
-        "Could not remove it: ${t.message}"
+        Log.w(TAG, "remove failed: ${t.message}")
+        "The plugin could not be removed. Try again."
     }
 
     private fun removeVersions() {

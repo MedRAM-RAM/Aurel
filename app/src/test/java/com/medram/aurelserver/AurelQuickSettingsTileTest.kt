@@ -32,30 +32,30 @@ class AurelQuickSettingsTileTest {
     fun presentationRunning() {
         val p = presentation(JellyfinController.State.RUNNING)
         assertEquals(AurelQuickSettingsTileService.STATE_ACTIVE, p.state)
-        assertEquals("Jellyfin", p.label)
-        assertEquals("Running", p.subtitle)
-        assertTrue(p.contentDescription.contains("running"))
+        assertEquals("Aurel Server", p.label)
+        assertEquals("On", p.subtitle)
+        assertTrue(p.contentDescription.contains("is on"))
     }
 
     @Test
     fun presentationStopped() {
         val p = presentation(JellyfinController.State.STOPPED)
         assertEquals(AurelQuickSettingsTileService.STATE_INACTIVE, p.state)
-        assertEquals("Jellyfin", p.label)
-        assertEquals("Stopped", p.subtitle)
-        assertTrue(p.contentDescription.contains("stopped"))
+        assertEquals("Aurel Server", p.label)
+        assertEquals("Off", p.subtitle)
+        assertTrue(p.contentDescription.contains("is off"))
     }
 
     @Test
     fun presentationStartingAndInitializing() {
         val unavailable = AurelQuickSettingsTileService.STATE_UNAVAILABLE
-        assertTile(JellyfinController.State.STARTING, unavailable, "Starting...")
-        assertTile(JellyfinController.State.INITIALIZING, unavailable, "Starting...")
+        assertTile(JellyfinController.State.STARTING, unavailable, "Starting")
+        assertTile(JellyfinController.State.INITIALIZING, unavailable, "Starting")
     }
 
     @Test
     fun presentationStopping() {
-        assertTile(JellyfinController.State.STOPPING, AurelQuickSettingsTileService.STATE_UNAVAILABLE, "Stopping...")
+        assertTile(JellyfinController.State.STOPPING, AurelQuickSettingsTileService.STATE_UNAVAILABLE, "Stopping")
         assertTrue(presentation(JellyfinController.State.STOPPING).contentDescription.contains("stopping"))
     }
 
@@ -65,13 +65,13 @@ class AurelQuickSettingsTileTest {
             JellyfinController.State.FAILED,
             JellyfinController.State.CRASHED,
             JellyfinController.State.CRASH_LOOP,
-        ).forEach { assertTile(it, AurelQuickSettingsTileService.STATE_INACTIVE, "Error") }
+        ).forEach { assertTile(it, AurelQuickSettingsTileService.STATE_INACTIVE, "Failed") }
     }
 
     @Test
     fun presentationUninitializedAndNull() {
-        assertTile(JellyfinController.State.UNINITIALIZED, AurelQuickSettingsTileService.STATE_INACTIVE, "Stopped")
-        assertTile(null, AurelQuickSettingsTileService.STATE_INACTIVE, "Stopped")
+        assertTile(JellyfinController.State.UNINITIALIZED, AurelQuickSettingsTileService.STATE_INACTIVE, "Off")
+        assertTile(null, AurelQuickSettingsTileService.STATE_INACTIVE, "Off")
     }
 
     @Test
@@ -121,6 +121,6 @@ class AurelQuickSettingsTileTest {
             assertEquals("tile after $server", expected, tile!!.state)
         }
         listener.onServerChanged(JellyfinController.State.CRASHED)
-        assertEquals("Error", tile!!.subtitle)
+        assertEquals("Failed", tile!!.subtitle)
     }
 }

@@ -23,6 +23,7 @@ import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.PosterCache
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.JxTheme
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.shell.HeaderAction
@@ -189,19 +190,19 @@ abstract class PageScreen<A : Any>(
      * "Service is not running" with a Start button that starts it and reloads the screen once [isUp] answers
      * (polled for up to [timeoutMs]).
      */
-    protected fun offlineBlock(serviceId: String, name: String, isUp: () -> Boolean, timeoutMs: Long = 120_000L): Block =
+    protected fun offlineBlock(serviceId: String, isUp: () -> Boolean, timeoutMs: Long = 120_000L): Block =
         Block.Failure(
-            F.tf("{0} is not running", name),
-            F.tf("Start {0} here or from the Services tab. This screen loads as soon as it is up.", name),
+            F.tf("{0} is off", ServiceLooks.fullName(serviceId)),
+            "Start it here. This page opens as soon as it answers.",
             listOf(
-                Act(if (starting) "Starting…" else F.tf("Start {0}", name), PillStyle.PRIMARY, key = "start-$serviceId", enabled = !starting) {
-                    startService(serviceId, name, isUp, timeoutMs)
+                Act(if (starting) "Starting…" else "Start", PillStyle.PRIMARY, key = "start-$serviceId", enabled = !starting) {
+                    startService(serviceId, isUp, timeoutMs)
                 },
                 Act("Retry", PillStyle.OUTLINE) { refresh() },
             ),
         )
 
-    private fun startService(id: String, name: String, isUp: () -> Boolean, timeoutMs: Long) {
+    private fun startService(id: String, isUp: () -> Boolean, timeoutMs: Long) {
         if (starting) return
         starting = true
         busyKeys["start-$id"] = true
@@ -229,7 +230,7 @@ abstract class PageScreen<A : Any>(
                     starting = false
                     busyKeys.remove("start-$id")
                     if (dead()) return@post
-                    if (!up) toast(F.tf("{0} has not started yet. Check the Services tab.", name))
+                    if (!up) toast(F.tf("{0} has not started yet. Its state is in Settings > Start & stop services.", F.tr(ServiceLooks.title(id))))
                     PosterCache.forgetFailures()
                     refresh()
                 }

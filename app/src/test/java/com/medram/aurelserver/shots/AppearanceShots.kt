@@ -8,6 +8,7 @@ import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.settings.AppearanceSettings
 import com.medram.aurelserver.settings.SettingsKit
+import com.medram.aurelserver.settings.SettingsPages
 import com.medram.aurelserver.ui.shell.BottomNav
 import com.medram.aurelserver.ui.shell.MenuMorphDrawable
 import org.junit.Test
@@ -21,13 +22,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "ar-ldrtl-w411dp-h891dp-xhdpi")
 class AppearanceShots {
 
-    private fun themed(mode: Int, accent: Int, style: Int, nav: Int = AppTheme.NAV_FLOATING): AppCompatActivity {
+    private fun shot(name: String, look: Int, page: Int, height: Int = 2400) {
         val a = Shots.activity()
-        AppTheme.setMode(a, mode)
-        AppTheme.setAccent(a, accent)
-        AppTheme.setStyle(a, style)
-        AppTheme.setNavStyle(a, nav)
-        return a
+        AppTheme.setLook(a, look)
+        SettingsKit.openPage(SettingsPages.APPEARANCE, page)
+        Shots.view(a, name, settings(a), height)
     }
 
     private fun settings(a: AppCompatActivity): ScrollView {
@@ -38,18 +37,13 @@ class AppearanceShots {
         }
     }
 
-    @Test fun appearanceAmberAurel() {
-        val a = themed(AppTheme.MODE_DARK, 3, AppTheme.STYLE_AUREL)
-        Shots.view(a, "appearance_amber", settings(a), 3400)
-    }
-
-    @Test fun appearanceAmoledTonal() {
-        val a = themed(AppTheme.MODE_AMOLED, 2, AppTheme.STYLE_TONAL)
-        Shots.view(a, "appearance_amoled_tonal", settings(a), 1800)
-    }
+    @Test fun looks() = shot("appearance_looks", 0, 0)
+    @Test fun looksInDaylight() = shot("appearance_looks_daylight", 1, 0)
+    @Test fun details() = shot("appearance_details", 2, 1)
+    @Test fun home() = shot("appearance_home", 4, 2)
 
     @Test fun bars() {
-        val a = themed(AppTheme.MODE_DARK, 3, AppTheme.STYLE_AUREL)
+        val a = Shots.activity()
         val col = UiKit.column(a)
         for (nav in intArrayOf(AppTheme.NAV_FLOATING, AppTheme.NAV_LINE, AppTheme.NAV_ISLAND)) {
             AppTheme.setNavStyle(a, nav)

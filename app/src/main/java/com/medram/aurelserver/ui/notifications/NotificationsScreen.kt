@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,7 +30,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,6 +37,7 @@ import com.medram.aurelserver.notifications.Notice
 import com.medram.aurelserver.notifications.NotificationCenter
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.design.Caption
+import com.medram.aurelserver.ui.design.EmptyCard
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
 import com.medram.aurelserver.ui.design.JxTheme
@@ -125,7 +124,7 @@ private fun NotificationsScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (unread > 0) F.tf("{0} unread", unread) else tr("All caught up"),
+                if (unread > 0) F.tf("{0} unread", unread) else if (notices.isEmpty()) "" else tr("All read"),
                 color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
             )
             if (unread > 0) TextAction(tr("Mark all read"), Jx.accent, onMarkAll)
@@ -133,20 +132,7 @@ private fun NotificationsScreen(
         }
         Spacer(Modifier.height(10.dp))
         if (notices.isEmpty()) {
-            JxCard(Modifier.fillMaxWidth(), padding = 24.dp) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(64.dp).clip(CircleShape).background(Jx.inner), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_bell), null, tint = Jx.text2, modifier = Modifier.size(30.dp))
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(tr("No notifications"), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        tr("Finished downloads, imports, stopped services and updates show up here."),
-                        color = Jx.muted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center,
-                    )
-                }
-            }
+            EmptyCard(tr("No notifications"), tr("Finished downloads, stopped services and new versions show up here."), R.drawable.ic_bell)
         } else {
             val now = System.currentTimeMillis()
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = com.medram.aurelserver.ui.shell.NavReserve.dp())) {
@@ -168,23 +154,18 @@ private fun TextAction(label: String, color: Color, onClick: () -> Unit) {
 private fun NoticeCard(n: Notice, now: Long, onOpen: (Notice) -> Unit, onRemove: (Notice) -> Unit) {
     JxCard(padding = 12.dp, onClick = { onOpen(n) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(if (n.read) Jx.inner else Jx.accentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(kindIcon(n.kind)), null, tint = if (n.read) Jx.text2 else Jx.onAccentSoft, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(12.dp))
+            Icon(painterResource(kindIcon(n.kind)), null, tint = if (n.read) Jx.muted else Jx.accent, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    tr(n.title), color = Jx.text, fontSize = 14.sp, fontWeight = if (n.read) FontWeight.Medium else FontWeight.Bold,
+                    tr(n.title), color = Jx.text, fontSize = 15.sp, fontWeight = if (n.read) FontWeight.Medium else FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 if (n.text.isNotBlank()) {
                     Text(n.text, color = Jx.text2, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(2.dp))
-                Caption(ago(now, n.timeMs), size = 11.sp)
+                Caption(ago(now, n.timeMs), size = 12.sp)
             }
             if (!n.read) Box(Modifier.size(8.dp).clip(CircleShape).background(Jx.accent))
             Box(

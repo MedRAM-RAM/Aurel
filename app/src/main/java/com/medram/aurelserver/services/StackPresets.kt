@@ -121,6 +121,9 @@ class StackPresets private constructor() {
 
     fun interface Log { fun line(s: String) }
 
+    /** A [Log] that also hears what became of each search site. */
+    interface SiteLog : Log { fun site(id: String, ok: Boolean) }
+
     @JvmField var prefix: String = "Aurel Server"
 
     /** app ("radarr" / "sonarr") -> resolution ("720p", "1080p", "2160p") -> {min, preferred, max} MB per item. */
@@ -161,10 +164,8 @@ class StackPresets private constructor() {
         sel.appliedIds.clear()
         if (sel.indexerIds.isNotEmpty()) ok = applyIndexers(ctx, sel, log) && ok
         if (sel.profileIds.isNotEmpty() || sel.ownProfile) {
-            var any = false
-            if (sel.radarr) { val r = applyQuality(radarrAdapter(ctx), "radarr", sel, log); ok = ok && r; any = any || r }
-            if (sel.sonarr) { val r = applyQuality(sonarrAdapter(ctx), "sonarr", sel, log); ok = ok && r; any = any || r }
-            if (any) markApplied(ctx)
+            if (sel.radarr) ok = applyQuality(radarrAdapter(ctx), "radarr", sel, log) && ok
+            if (sel.sonarr) ok = applyQuality(sonarrAdapter(ctx), "sonarr", sel, log) && ok
         }
         if (ok) {
             val key = if (sel.profileIds.isEmpty() && !sel.ownProfile) "last_indexers" else "last_selection"
@@ -174,6 +175,26 @@ class StackPresets private constructor() {
     }
 
     // ---- indexers
+
+    private fun keys(ix: Indexer): List<String> = listOf(ix.id.lowercase(Locale.ROOT), ix.label.lowercase(Locale.ROOT)) + ix.aliases
+
+    /** What Prowlarr has, by definition and by name. */
+    private fun existing(api: ProwlarrApi): Map<String, JSONObject> {
+        val have = HashMap<String, JSONObject>()
+        val cur = api.indexers()
+        for (i in 0 until cur.length()) {
+            val o = cur.optJSONObject(i) ?: continue
+            have[o.optString("definitionName", "").lowercase(Locale.ROOT)] = o
+            have[o.optString("name", "").lowercase(Locale.ROOT)] = o
+        }
+        return have
+    }
+
+    /** The ids of the ready-made sites Prowlarr already has. Blocking; throws when Prowlarr does not run. */
+    fun sitesInUse(ctx: Context): Set<String> {
+        val have = existing(ProwlarrApi.get(ctx))
+        return indexers.filter { ix -> keys(ix).any { it in have } }.mapTo(HashSet()) { it.id }
+    }
 
     private fun applyIndexers(ctx: Context, sel: Selection, log: Log): Boolean {
         log.line("Prowlarr: indexers")
@@ -195,13 +216,8 @@ class StackPresets private constructor() {
                 val nm = d.optString("name", "").lowercase(Locale.ROOT)
                 if (nm.isNotEmpty() && !schema.containsKey(nm)) schema[nm] = d
             }
-            val have = HashMap<String, JSONObject>()
-            val cur = api.indexers()
-            for (i in 0 until cur.length()) {
-                val o = cur.optJSONObject(i) ?: continue
-                have[o.optString("definitionName", "").lowercase(Locale.ROOT)] = o
-                have[o.optString("name", "").lowercase(Locale.ROOT)] = o
-            }
+            val have = existing(api)
+            val sites = log as? SiteLog
             var appProfileId = 1
             try {
                 val aps = api.appProfiles()
@@ -217,10 +233,7 @@ class StackPresets private constructor() {
             var cfTag = -1
             for (ix in indexers) {
                 if (!sel.indexerIds.contains(ix.id)) continue
-                val keys = ArrayList<String>()
-                keys.add(ix.id.lowercase(Locale.ROOT))
-                keys.add(ix.label.lowercase(Locale.ROOT))
-                keys.addAll(ix.aliases)
+                val keys = keys(ix)
                 val existing = keys.firstNotNullOfOrNull { have[it] }
                 val def = keys.firstNotNullOfOrNull { schema[it] }
                 if (existing != null) {
@@ -232,9 +245,14 @@ class StackPresets private constructor() {
                             log.line("  • ${ix.label}: could not switch it on: ${t.message}")
                         }
                     } else log.line("  • ${ix.label}: already added")
+                    sites?.site(ix.id, true)
                     continue
                 }
-                if (def == null) { log.line("  • ${ix.label}: not available in this Prowlarr version, skipped"); continue }
+                if (def == null) {
+                    log.line("  • ${ix.label}: not available in this Prowlarr version, skipped")
+                    sites?.site(ix.id, false)
+                    continue
+                }
                 try {
                     val body = JSONObject(def.toString())
                     body.put("name", ix.label)
@@ -251,9 +269,11 @@ class StackPresets private constructor() {
                     // Without forceSave Prowlarr tests the indexer first and refuses it when the test fails.
                     api.addIndexer(body, sel.forceIndexers)
                     added++
+                    sites?.site(ix.id, true)
                     log.line("  ✔ ${ix.label}: added" + (if (sel.forceIndexers) "" else " and tested") + (if (ix.cloudflare && cfTag > 0) " (Cloudflare solver on)" else ""))
                 } catch (t: Throwable) {
                     ok = false
+                    sites?.site(ix.id, false)
                     var msg = t.message.toString()
                     if (msg.length > 160) msg = msg.substring(0, 160) + "…"
                     log.line("  ✖ ${ix.label}: $msg — skipped")
@@ -500,19 +520,9 @@ class StackPresets private constructor() {
         @JvmStatic
         @Throws(Exception::class)
         fun load(ctx: Context): StackPresets {
-            var json: String? = null
-            try {
-                val f = File(ctx.filesDir, OVERRIDE_FILE)
-                if (f.isFile && f.length() > 0 && f.length() < 512 * 1024) {
-                    val t = f.readText()
-                    JSONObject(t) // valid JSON or fall back to the bundled copy
-                    json = t
-                }
-            } catch (ignored: Throwable) {
-                json = null
-            }
-            if (json == null) json = ctx.assets.open(OVERRIDE_FILE).use { String(it.readBytes(), Charsets.UTF_8) }
-            return parse(JSONObject(json))
+            val own = File(ctx.filesDir, OVERRIDE_FILE)
+            if (own.isFile && own.length() in 1 until 512 * 1024) runCatching { return parse(JSONObject(own.readText())) }   // unusable: the bundled copy
+            return parse(JSONObject(ctx.assets.open(OVERRIDE_FILE).use { String(it.readBytes(), Charsets.UTF_8) }))
         }
 
         @JvmStatic
@@ -595,22 +605,6 @@ class StackPresets private constructor() {
                 return (if (gb == Math.floor(gb)) gb.toInt().toString() else String.format(Locale.US, "%.1f", gb)) + " GB"
             }
             return Math.round(mb).toInt().toString() + " MB"
-        }
-
-        /** True once quality profiles were applied: SYNC STACK then leaves quality and size alone. */
-        @JvmStatic
-        fun wasApplied(ctx: Context): Boolean = try {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("quality_applied", false)
-        } catch (t: Throwable) {
-            false
-        }
-
-        private fun markApplied(ctx: Context) {
-            try {
-                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("quality_applied", true).apply()
-            } catch (ignored: Throwable) {
-                // the flag only skips the old built-in rules
-            }
         }
 
         /**

@@ -137,7 +137,7 @@ private fun Activity.showProfiles(
         setPadding(dp(22), dp(44), dp(22), dp(24))
         layoutDirection = if (I18n.isArabic()) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
     }
-    body.addView(UiKit.overline(ctx, "AUREL PLAYER").apply { setTextColor(AppTheme.accent()) })
+    body.addView(UiKit.overline(ctx, "Aurel Player"))
     body.addView(UiKit.space(ctx, 10))
     body.addView(UiKit.display(ctx, if (code == null) I18n.tr("Choose a profile") else "Quick Connect · " + code.digits))
     if (code != null) body.addView(UiKit.body(ctx, I18n.tr("Only approve if this code matches your player.")))
@@ -155,11 +155,11 @@ private fun Activity.showProfiles(
                 setOnClickListener { select(user) }
             }
             val avatar = FrameLayout(ctx).apply {
-                background = UiKit.shape(ctx, AppTheme.accentContainer(), 0, 200)
+                background = UiKit.shape(ctx, AppTheme.inner(), 0, 200)
                 clipToOutline = true
                 addView(UiKit.display(ctx, user.username.take(1).uppercase()).apply {
                     gravity = Gravity.CENTER
-                    setTextColor(AppTheme.onAccentContainer())
+                    setTextColor(AppTheme.text())
                 }, -1, -1)
                 addView(ImageView(ctx).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP

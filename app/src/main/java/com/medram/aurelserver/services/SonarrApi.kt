@@ -64,7 +64,7 @@ class SonarrApi private constructor(private val key: String) {
                 cachedKey = null
                 throw ApiException(
                     ApiException.AUTH, code,
-                    "Sonarr rejected the API key (HTTP 401). Restart Sonarr from the Services tab, then retry."
+                    "Sonarr rejected the API key (HTTP 401). Restart it in Settings > Start & stop services, then try again."
                 )
             }
             if (code >= 400) throw ApiException(ApiException.OTHER, code, errorMessage(code, text))
@@ -528,7 +528,7 @@ class SonarrApi private constructor(private val key: String) {
         private const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
         private const val KEY_TTL_MS = 60_000L
 
-        const val NOT_RUNNING = "Sonarr is not running (cannot reach 127.0.0.1:8989). Start it from the Services tab, then retry."
+        const val NOT_RUNNING = "The series service is off. Start it, then try again."
         const val NO_KEY = "Sonarr API key not found. Start Sonarr once so it creates its config."
 
         @Volatile

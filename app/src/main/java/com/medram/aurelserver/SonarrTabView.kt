@@ -255,7 +255,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
                 R.drawable.ic_service_sonarr, Act("Open Discover") { openDiscover?.run() }))
             list.isEmpty() -> blocks.add(Block.Empty("No matches", "Try another search or filter.", R.drawable.ic_search))
             else -> {
-                blocks.add(Block.Label(F.tf("{0} of {1} series", list.size, all.size) + " · " + F.tr(SORTS[sortMode])))
+                blocks.add(Block.Label(dot(F.tf("{0} of {1} series", list.size, all.size), F.tr(SORTS[sortMode]))))
                 if (grid) blocks.add(Block.Grid(list.map { seriesCell(it) }))
                 else list.forEach { blocks.add(seriesItem(it)) }
             }
@@ -414,9 +414,9 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
                 action("season-$id-$seasonNo", "Season search started.") { api -> api.searchSeason(id, seasonNo) }
             },
             Act("Manual", PillStyle.OUTLINE) {
-                if (!debounce()) showReleases(s.optString("title", "") + " · " + label, preview(s, seasonNo, null)) { api -> api.releasesForSeason(id, seasonNo) }
+                if (!debounce()) showReleases(dot(s.optString("title", ""), label), preview(s, seasonNo, null)) { api -> api.releasesForSeason(id, seasonNo) }
             },
-            Act(if (open) "Hide" else "Episodes", PillStyle.TONAL, if (open) R.drawable.ic_arrow_up else R.drawable.ic_chevron_down) {
+            Act(if (open) "Hide" else "Episodes", PillStyle.TONAL, if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down) {
                 if (!expandedSeasons.remove(seasonNo)) expandedSeasons.add(seasonNo)
                 renderDetail()
             },
@@ -444,14 +444,17 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
     private fun episodeItem(s: JSONObject, e: JSONObject): Block.Item {
         val (text, color) = episodeStatus(e)
         val et = str(e, "title")
-        return Block.Item(e.optInt("episodeNumber").toString() + " · " + et.ifEmpty { F.tr("TBA") }, titleLines = 1,
+        val no = e.optInt("episodeNumber")
+        // Sonarr calls an episode without a title "Episode 3" or "TBA": the number says it already.
+        val plain = et.isEmpty() || et == "TBA" || et.equals("Episode $no", ignoreCase = true)
+        return Block.Item(if (plain) F.tf("Episode {0}", no) else dot(num(no.toString()), et), titleLines = 1,
             tag = Tag(text, color), onClick = { if (!debounce()) showEpisodeActions(s, e) }, key = "e${e.optInt("id")}")
     }
 
     private fun showEpisodeActions(s: JSONObject, e: JSONObject) {
         val epId = e.optInt("id")
         val code = episodeCode(e)
-        val sheet = Sheet(code + " · " + str(e, "title"), s.optString("title", ""))
+        val sheet = Sheet(dot(num(code), F.tr(str(e, "title"))), s.optString("title", ""))
         val (text, color) = episodeStatus(e)
         val blocks = arrayListOf<Block>(Block.Body(text, color))
         val ov = str(e, "overview")
@@ -466,7 +469,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
             },
             Act("Manual search", PillStyle.OUTLINE) {
                 sheet.dismiss()
-                showReleases(s.optString("title", "") + " · " + code, preview(s, 0, e)) { api -> api.releasesForEpisode(epId) }
+                showReleases(dot(s.optString("title", ""), num(code)), preview(s, 0, e)) { api -> api.releasesForEpisode(epId) }
             },
         )
         val file = e.optJSONObject("episodeFile")

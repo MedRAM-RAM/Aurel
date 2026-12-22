@@ -2,7 +2,6 @@ package com.medram.aurelserver.diagnostics
 
 import com.medram.aurelserver.AppTheme
 import android.app.Activity
-import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -261,7 +260,7 @@ object BugReportHelper {
 
         val subTv = TextView(activity).apply {
             text = "Automatic device diagnostic detection"
-            textSize = 10.5f
+            textSize = 12f
             typeface = Typeface.MONOSPACE
             setTextColor(AppTheme.textMuted())
             setPadding(0, dp(2), 0, 0)
@@ -289,7 +288,7 @@ object BugReportHelper {
 
         val noticeTv = TextView(activity).apply {
             text = "Technical hardware and software specifications have been detected to assist debugging. No personal identifiers (IMEI, accounts, phone numbers, or credentials) are collected."
-            textSize = 11.5f
+            textSize = 12f
             setTextColor(AppTheme.textSecondary())
             setLineSpacing(dp(2).toFloat(), 1.15f)
         }
@@ -319,7 +318,7 @@ object BugReportHelper {
                 append("• Version: ").append(info.versionName).append(" (Code ").append(info.versionCode).append(")\n")
                 append("• Architecture: ").append(info.architecture)
             }
-            textSize = 11f
+            textSize = 12f
             typeface = Typeface.MONOSPACE
             setTextColor(AppTheme.accent())
             setLineSpacing(dp(2).toFloat(), 1.15f)
@@ -334,7 +333,7 @@ object BugReportHelper {
             } else {
                 "Review the detected parameters. Tap [COPY REPORT] to copy the diagnostic report, or tap [OPEN GITHUB] to pre-fill the issue in your browser."
             }
-            textSize = 10.5f
+            textSize = 12f
             setTextColor(if (isLongLog) AppTheme.warning() else AppTheme.textMuted())
             setPadding(0, dp(2), 0, dp(4))
             setLineSpacing(dp(1).toFloat(), 1.15f)
@@ -356,7 +355,7 @@ object BugReportHelper {
         fun createPixelBtn(textStr: String, bgCol: Int, textCol: Int): Button {
             return Button(activity).apply {
                 text = textStr
-                textSize = 10f
+                textSize = 12f
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 setTextColor(textCol)
                 val btnBg = GradientDrawable().apply {
@@ -443,7 +442,7 @@ object BugReportHelper {
 
         val msgTv = TextView(activity).apply {
             text = "No compatible web browser was detected on this device. The complete formatted bug report with device diagnostics has been copied to your clipboard.\n\nYou can manually paste it on GitHub:\nhttps://github.com/MedRAM-RAM/Aurel/issues"
-            textSize = 11f
+            textSize = 12f
             setTextColor(AppTheme.textSecondary())
             setPadding(0, dp(8), 0, dp(12))
             setLineSpacing(dp(2).toFloat(), 1.15f)
@@ -457,7 +456,7 @@ object BugReportHelper {
 
         val btnCopy = Button(activity).apply {
             text = "COPY AGAIN"
-            textSize = 10f
+            textSize = 12f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             setTextColor(AppTheme.text())
             background = GradientDrawable().apply {
@@ -472,7 +471,7 @@ object BugReportHelper {
 
         val btnDismiss = Button(activity).apply {
             text = "DISMISS"
-            textSize = 10f
+            textSize = 12f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             setTextColor(AppTheme.textSecondary())
             background = GradientDrawable().apply {
