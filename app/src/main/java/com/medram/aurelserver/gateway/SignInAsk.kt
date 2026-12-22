@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.ui.F
 import com.termux.R
@@ -47,7 +49,7 @@ internal object SignInAsk {
         val now = SystemClock.elapsedRealtime()
         if (ask.code == last && now - lastAt < LASTS_MS) return true
         if (lastAt > 0 && now - lastAt < 4_000) return false
-        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return false
+        val nm = ContextCompat.getSystemService(ctx, NotificationManager::class.java) ?: return false
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         I18n.init(ctx)
         val b = if (Build.VERSION.SDK_INT >= 26) {
@@ -69,8 +71,8 @@ internal object SignInAsk {
         )
         last = ask.code
         lastAt = now
-        return nm.areNotificationsEnabled()
+        return NotificationManagerCompat.from(ctx).areNotificationsEnabled()
     }
 
-    fun clear(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)?.cancel(ID)
+    fun clear(ctx: Context) = ContextCompat.getSystemService(ctx, NotificationManager::class.java)?.cancel(ID)
 }
