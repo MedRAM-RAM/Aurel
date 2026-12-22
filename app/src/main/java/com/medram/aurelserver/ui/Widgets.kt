@@ -306,14 +306,14 @@ object Widgets {
     fun copy(c: Context, label: String, text: String) {
         val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
         cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
-        android.widget.Toast.makeText(c, I18n.tr("Copied $label to clipboard"), android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(c, I18n.tr("Copied"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** Compact "✕" icon button that dismisses [d]. */
     @JvmStatic
     fun closeButton(d: Dialog): View = UiKit.text(d.context, "✕", 16f, AppTheme.textSecondary(), UiKit.MEDIUM).apply {
         gravity = Gravity.CENTER
-        contentDescription = "Close"
+        contentDescription = I18n.tr("Close")
         isClickable = true
         isFocusable = true
         background = UiKit.rowRipple(context)

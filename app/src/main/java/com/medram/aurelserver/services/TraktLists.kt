@@ -1,6 +1,7 @@
 package com.medram.aurelserver.services
 
 import android.content.Context
+import com.medram.aurelserver.ui.F
 import android.net.Uri
 import android.util.Log
 import org.json.JSONArray
@@ -432,7 +433,7 @@ object TraktLists {
             val report = ArrayList<String>()
             val l = find(c, id)
             if (l == null) {
-                report.add("This list no longer exists.")
+                report.add(F.tr("This list no longer exists."))
                 return report
             }
             try {
@@ -467,7 +468,7 @@ object TraktLists {
                     if (seen.contains(key)) continue     // handled in an earlier run
                     val why = filteredOut(l, it, watched)
                     if (why != null) {
-                        report.add("– ${it.label()}: $why")
+                        report.add(F.tf("– {0}: {1}", it.label(), F.tr(why)))
                         skipped++
                         if (!preview) seen.add(key)
                         continue
@@ -484,11 +485,11 @@ object TraktLists {
                                 }
                             }
                             if ((it.tmdb > 0 && haveMovies.contains(it.tmdb)) || (it.imdb.isNotEmpty() && haveImdb.contains(it.imdb))) {
-                                report.add("= ${it.label()}: already in Radarr")
+                                report.add(F.tf("= {0}: {1}", it.label(), F.tr("already there")))
                                 if (!preview) seen.add(key)
                                 continue
                             }
-                            if (preview) { report.add("+ ${it.label()} → Radarr"); addedCount++; continue }
+                            if (preview) { report.add(F.tf("+ {0}: {1}", it.label(), "Radarr")); addedCount++; continue }
                             val r = l.optJSONObject("radarr")!!
                             val found = radarr.lookup(if (it.tmdb > 0) "tmdb:${it.tmdb}" else "imdb:${it.imdb}")
                             if (found.length() == 0) throw Exception("Radarr did not find it")
@@ -503,9 +504,9 @@ object TraktLists {
                                 lookup, root, q, r.optBoolean("monitored", true),
                                 r.optString("min_avail", "released"), r.optBoolean("search", true)
                             )
-                            added.put(key, JSONObject().put("app", "radarr").put("id", made.optInt("id")))
+                            added.put(key, JSONObject().put("app", "radarr").put("id", made.optInt("id")).put("title", it.label()))
                             haveMovies.add(it.tmdb)
-                            report.add("+ ${it.label()} → Radarr")
+                            report.add(F.tf("+ {0}: {1}", it.label(), "Radarr"))
                             addedCount++
                         } else {
                             if (sonarr == null) {
@@ -518,11 +519,11 @@ object TraktLists {
                                 }
                             }
                             if ((it.tvdb > 0 && haveShows.contains(it.tvdb)) || (it.imdb.isNotEmpty() && haveImdb.contains(it.imdb))) {
-                                report.add("= ${it.label()}: already in Sonarr")
+                                report.add(F.tf("= {0}: {1}", it.label(), F.tr("already there")))
                                 if (!preview) seen.add(key)
                                 continue
                             }
-                            if (preview) { report.add("+ ${it.label()} → Sonarr"); addedCount++; continue }
+                            if (preview) { report.add(F.tf("+ {0}: {1}", it.label(), "Sonarr")); addedCount++; continue }
                             val s = l.optJSONObject("sonarr")!!
                             val found = sonarr.lookup(if (it.tvdb > 0) "tvdb:${it.tvdb}" else "imdb:${it.imdb}")
                             if (found.length() == 0) throw Exception("Sonarr did not find it")
@@ -537,14 +538,14 @@ object TraktLists {
                                 lookup, root, q, s.optString("monitor", "all"),
                                 s.optBoolean("season_folder", true), s.optString("type", "standard"), s.optBoolean("search", true)
                             )
-                            added.put(key, JSONObject().put("app", "sonarr").put("id", made.optInt("id")))
+                            added.put(key, JSONObject().put("app", "sonarr").put("id", made.optInt("id")).put("title", it.label()))
                             haveShows.add(it.tvdb)
-                            report.add("+ ${it.label()} → Sonarr")
+                            report.add(F.tf("+ {0}: {1}", it.label(), "Sonarr"))
                             addedCount++
                         }
                         seen.add(key)
                     } catch (t: Throwable) {
-                        report.add("! ${it.label()}: ${t.message}")
+                        report.add(F.tf("! {0}: {1}", it.label(), ArrMessages.plain(t.message.orEmpty())))
                         failed++
                     }
                 }
@@ -560,7 +561,9 @@ object TraktLists {
                 for (k in gone) {
                     val a = added.getJSONObject(k)
                     if ("none" == onRemove) continue
-                    if (preview) { report.add("× $k: would be $onRemove"); continue }
+                    val title = a.optString("title").ifEmpty { k }
+                    val leaving = F.tf("× {0}: {1}", title, F.tr(label(ON_REMOVE, onRemove)))
+                    if (preview) { report.add(leaving); continue }
                     try {
                         val files = "delete_files" == onRemove
                         if ("radarr" == a.optString("app")) {
@@ -582,12 +585,12 @@ object TraktLists {
                                 so.deleteSeries(a.optInt("id"), files)
                             }
                         }
-                        report.add("× $k: $onRemove")
+                        report.add(leaving)
                         added.remove(k)
                         seen.remove(k)
                         removed++
                     } catch (t: Throwable) {
-                        report.add("! $k: ${t.message}")
+                        report.add(F.tf("! {0}: {1}", title, ArrMessages.plain(t.message.orEmpty())))
                         failed++
                     }
                 }

@@ -27,18 +27,22 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
+import com.medram.aurelserver.ui.home.ErrorDiagnosis
+import com.medram.aurelserver.ui.setup.SetupChecks
 import com.termux.BuildConfig
 import com.termux.R
 import org.json.JSONObject
@@ -55,9 +59,10 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     private var web: WebView? = null
     private lateinit var rootLayout: FrameLayout
     private lateinit var loadingView: View
-    private var loadingText: TextView? = null
-    private var loadingBar: ProgressBar? = null
-    private var loadingActionBox: LinearLayout? = null
+    private lateinit var waitBar: ProgressBar
+    private lateinit var waitTitle: TextView
+    private lateinit var waitText: TextView
+    private lateinit var waitButtons: LinearLayout
     private var customView: View? = null
     private lateinit var screen: FrameLayout
     private lateinit var pageColumn: LinearLayout
@@ -67,7 +72,6 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     private lateinit var controller: JellyfinController
     private var loaded = false
     private var customUrl: String? = null
-    private var customTitle: String? = null
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var isDestroyedFlag = false
     private var jellyfinAutoSignInAttempts = 0
@@ -80,12 +84,8 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        customUrl = intent.getStringExtra(EXTRA_URL)
-        customTitle = intent.getStringExtra(EXTRA_TITLE)
-        if (!customUrl.isNullOrEmpty()) {
-            loaded = false
-            connectToCustomService()
-        }
+        // Another service was asked for (a notification, a widget): its name, its sign-in and its page start over.
+        if (intent.getStringExtra(EXTRA_URL) != customUrl) recreate()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -105,7 +105,6 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         window.navigationBarColor = AppTheme.bg()
 
         customUrl = intent?.getStringExtra(EXTRA_URL)
-        customTitle = intent?.getStringExtra(EXTRA_TITLE)
 
         rootLayout = FrameLayout(this)
         rootLayout.setBackgroundColor(AppTheme.bg())
@@ -305,8 +304,15 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         if (!customUrl.isNullOrEmpty()) {
             connectToCustomService()
         } else {
+            showWaiting(F.tf("Opening {0}…", ServiceLooks.fullName("jellyfin")))
             controller.addListener(this)
-            checkServerState(controller.state)
+            controller.reconcileStateAsync() // in a new process the state is not known yet
+            if (controller.state == JellyfinController.State.RUNNING) checkServerState(controller.state)
+            // A start that was asked for just before needs a moment to show in the state.
+            else handler.postDelayed({ checkServerState(controller.state) }, 1500)
+            handler.postDelayed({
+                if (controller.state == JellyfinController.State.UNINITIALIZED) checkServerState(JellyfinController.State.STOPPED)
+            }, 5000)
         }
     }
 
@@ -338,33 +344,38 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         }
     }
 
+    /** What is on the screen until the page can open: a spinner and one line, or what went wrong and the buttons that help. */
     private fun createLoadingView(): View {
-        val layout = FrameLayout(this)
-        layout.setBackgroundColor(AppTheme.bg())
+        val box = UiKit.column(this)
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        waitBar = ProgressBar(this)
+        waitTitle = UiKit.subtitle(this, "").apply { gravity = Gravity.CENTER }
+        waitText = UiKit.body(this, "").apply { gravity = Gravity.CENTER }
+        waitButtons = UiKit.column(this)
+        box.addView(waitBar, LinearLayout.LayoutParams(-2, -2))
+        box.addView(waitTitle, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        box.addView(waitText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        box.addView(waitButtons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        return FrameLayout(this).apply {
+            setBackgroundColor(AppTheme.bg())
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            addView(box, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        }
+    }
 
-        val centerBox = LinearLayout(this)
-        centerBox.orientation = LinearLayout.VERTICAL
-        centerBox.gravity = Gravity.CENTER
+    private fun showWaiting(what: String) = showMessage(what, "", true)
 
-        loadingBar = ProgressBar(this).also { centerBox.addView(it) }
+    private fun showProblem(what: String, fix: String, vararg buttons: View) = showMessage(what, fix, false, *buttons)
 
-        val text = TextView(this)
-        text.text = customTitle?.let { "Starting $it..." } ?: "Starting Aurel Server..."
-        text.setTextColor(AppTheme.text())
-        text.textSize = 15f
-        text.gravity = Gravity.CENTER
-        loadingText = text
-        centerBox.addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
-
-        val actions = LinearLayout(this)
-        actions.orientation = LinearLayout.HORIZONTAL
-        actions.gravity = Gravity.CENTER
-        actions.visibility = View.GONE
-        loadingActionBox = actions
-        centerBox.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
-
-        layout.addView(centerBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        return layout
+    private fun showMessage(title: String, text: String, busy: Boolean, vararg buttons: View) {
+        web?.visibility = View.GONE
+        loadingView.visibility = View.VISIBLE
+        waitBar.visibility = if (busy) View.VISIBLE else View.GONE
+        waitTitle.text = title
+        waitText.text = text
+        waitText.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        waitButtons.removeAllViews()
+        buttons.forEach { waitButtons.addView(it, LinearLayout.LayoutParams(-1, dp(UiKit.CONTROL)).apply { topMargin = dp(8) }) }
     }
 
     private fun showWeb() {
@@ -373,46 +384,26 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         web?.visibility = View.VISIBLE
     }
 
-    private fun actionButton(label: String, color: Int, textColor: Int, first: Boolean, onClick: () -> Unit): Button {
-        val b = Button(this)
-        b.text = label
-        b.textSize = 12f
-        b.setTextColor(textColor)
-        b.setBackgroundColor(color)
-        if (!first) b.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) }
-        b.setOnClickListener { onClick() }
-        return b
+    /** The service behind the page: the one the caller named, else the one that answers on this port. */
+    private fun serviceIdOf(url: String?): String? = intent?.getStringExtra(EXTRA_SERVICE_ID) ?: when {
+        url == null || url.contains(":8096") -> "jellyfin"
+        url.contains(":7878") -> "radarr"
+        url.contains(":8989") -> "sonarr"
+        url.contains(":9696") -> "prowlarr"
+        url.contains(":9091") || url.contains(":9092") -> "transmission"
+        else -> null
     }
 
     private fun connectToCustomService() {
         val target = customUrl ?: return
-        loadingView.visibility = View.VISIBLE
-        web?.visibility = View.GONE
-        loadingBar?.visibility = View.VISIBLE
-        loadingActionBox?.let {
-            it.removeAllViews()
-            it.visibility = View.GONE
-        }
-        loadingText?.text = "Connecting to ${customTitle ?: "service"}..."
-
-        var serviceId = intent?.getStringExtra(EXTRA_SERVICE_ID)
-        if (serviceId == null) {
-            serviceId = when {
-                target.contains(":8096") -> "jellyfin"
-                target.contains(":7878") -> "radarr"
-                target.contains(":8989") -> "sonarr"
-                target.contains(":9696") -> "prowlarr"
-                target.contains(":9091") || target.contains(":9092") -> "transmission"
-                else -> null
-            }
-        }
-
+        val serviceId = serviceIdOf(target)
         if (serviceId == null) {
             // direct load when no service id is mapped
             showWeb()
             web?.loadUrl(target)
             return
         }
+        showWaiting(F.tf("Opening {0}…", ServiceLooks.fullName(serviceId)))
         MediaServiceManager.getInstance(this).ensureServiceReadyAndGetUrl(serviceId, 60000L, object : MediaServiceManager.ServiceReadyCallback {
             override fun onReady(url: String?) {
                 if (isDestroyedFlag) return
@@ -422,22 +413,12 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
 
             override fun onError(errorReason: String?) {
                 if (isDestroyedFlag) return
-                loadingBar?.visibility = View.GONE
-                loadingText?.text = "Could not connect to ${customTitle ?: "service"}:\n$errorReason"
-                val box = loadingActionBox ?: return
-                box.removeAllViews()
-                box.visibility = View.VISIBLE
-                box.addView(actionButton("RETRY", AppTheme.success(), AppTheme.contrastOn(AppTheme.success()), true) { connectToCustomService() })
-                box.addView(actionButton("LOAD ANYWAY", AppTheme.outline(), AppTheme.text(), false) {
-                    showWeb()
-                    loadWithAutoSignIn(target)
-                })
-                box.addView(actionButton("BROWSER", AppTheme.outline(), AppTheme.text(), false) {
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
-                    } catch (_: Exception) {
-                    }
-                })
+                showProblem(ServiceLooks.fullName(serviceId), F.tr(SetupChecks.explainService(errorReason.orEmpty())),
+                    UiKit.primary(this@JellyfinWebActivity, F.tr("Try again")) { connectToCustomService() },
+                    UiKit.outline(this@JellyfinWebActivity, F.tr("Open it anyway")) {
+                        showWeb()
+                        loadWithAutoSignIn(target)
+                    })
             }
         })
     }
@@ -513,20 +494,36 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         }
     }
 
+    /** The library's own page follows the server: it opens once the server runs and says why it does not. */
     private fun checkServerState(state: JellyfinController.State?) {
         if (!customUrl.isNullOrEmpty()) return
         runOnUiThread {
-            if (state == JellyfinController.State.RUNNING) {
-                if (!loaded) {
+            if (isDestroyedFlag) return@runOnUiThread
+            when (state) {
+                JellyfinController.State.RUNNING -> if (!loaded) {
                     showWeb()
                     web?.loadUrl("http://127.0.0.1:8096/web/")
                 }
-            } else if (loaded) {
-                loaded = false
-                web?.visibility = View.GONE
-                loadingView.visibility = View.VISIBLE
+                JellyfinController.State.STOPPED, JellyfinController.State.FAILED, JellyfinController.State.CRASHED,
+                JellyfinController.State.CRASH_LOOP -> showLibraryOff(state)
+                JellyfinController.State.STARTING, JellyfinController.State.INITIALIZING, JellyfinController.State.STOPPING -> {
+                    loaded = false
+                    showWaiting(F.tr(if (state == JellyfinController.State.STOPPING) "Stopping" else "Starting the library…"))
+                }
+                else -> {} // not known yet
             }
         }
+    }
+
+    private fun showLibraryOff(state: JellyfinController.State) {
+        loaded = false
+        val why = if (state == JellyfinController.State.STOPPED) null
+            else ErrorDiagnosis.diagnose(state, controller.lastError.orEmpty(), JellyfinController.getAvailableInternalStorageMb())
+        showProblem(F.tr(why?.what ?: "The library is off"), why?.let { F.tr(it.fix) }.orEmpty(), UiKit.primary(this, F.tr("Start")) {
+            showWaiting(F.tr("Starting the library…"))
+            ContextCompat.startForegroundService(this,
+                Intent(this, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_START_JELLYFIN))
+        })
     }
 
     private fun headerIcon(res: Int, description: String, pad: Int, onClick: () -> Unit): ImageView {
@@ -559,8 +556,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         val titles = LinearLayout(this)
         titles.orientation = LinearLayout.VERTICAL
         titles.setPadding(dp(6), 0, dp(6), 0)
-        val name = customTitle ?: initialUrl?.let { serviceNameForUrl(it) } ?: "Jellyfin"
-        titles.addView(UiKit.singleLine(UiKit.title(this, name)))
+        titles.addView(UiKit.singleLine(UiKit.title(this, serviceIdOf(initialUrl)?.let { ServiceLooks.fullName(it) } ?: "Aurel Server")))
         val address = (initialUrl ?: "http://127.0.0.1:8096").substringAfter("://").trimEnd('/').substringBefore('/')
         titles.addView(UiKit.singleLine(UiKit.caption(this, address)))
         bar.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f))
@@ -593,15 +589,6 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         line.addView(progress, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM))
         wrapper.addView(line, LinearLayout.LayoutParams(-1, dp(2)))
         return wrapper
-    }
-
-    private fun serviceNameForUrl(url: String): String = when {
-        url.contains(":8096") -> "Jellyfin"
-        url.contains(":7878") -> "Radarr"
-        url.contains(":8989") -> "Sonarr"
-        url.contains(":9696") -> "Prowlarr"
-        url.contains(":9091") -> "Transmission"
-        else -> "Aurel Server"
     }
 
     /**
@@ -738,7 +725,6 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     companion object {
         private const val TAG = "JellyfinWebActivity"
         const val EXTRA_URL = "extra_url"
-        const val EXTRA_TITLE = "extra_title"
         const val EXTRA_SERVICE_ID = "extra_service_id"
 
         private val ALLOWED_PORTS = setOf(8096, 7878, 8989, 9696, 9091, 9092, 5055, 8686)

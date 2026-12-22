@@ -244,7 +244,7 @@ class TraktSettings(private val kit: SettingsKit) {
             row.addView(UiKit.caption(act, sub))
             val st = l.optJSONObject("state")
             if (st != null && st.optString("last_result").isNotEmpty()) {
-                row.addView(UiKit.caption(act, stamp(st.optLong("last_run")) + " · " + st.optString("last_result")).apply {
+                row.addView(UiKit.caption(act, stamp(st.optLong("last_run")) + " · " + I18n.tr(st.optString("last_result"))).apply {
                     setTextColor(if (st.optString("last_result").startsWith("Failed")) AppTheme.danger() else AppTheme.textMuted())
                 })
             }
@@ -580,7 +580,7 @@ class TraktSettings(private val kit: SettingsKit) {
             val rep = TraktLists.run(act, id, preview)
             kit.ui {
                 if (!kit.isUiAlive) return@ui
-                kit.showTextDialog(I18n.tr(if (preview) "Preview" else "Result"), rep.joinToString("\n"))
+                kit.showTextDialog(I18n.tr(if (preview) "Preview" else "Result"), rep.joinToString("\n") { I18n.tr(it) })
                 redraw.run()
             }
         }
@@ -588,7 +588,7 @@ class TraktSettings(private val kit: SettingsKit) {
 
     private fun showLog(id: String) {
         val log = TraktLists.find(act, id)?.optJSONObject("state")?.optJSONArray("log")
-        val text = (0 until (log?.length() ?: 0)).joinToString("") { log!!.optString(it) + "\n" }
+        val text = (0 until (log?.length() ?: 0)).joinToString("\n") { I18n.tr(log!!.optString(it)) }
         kit.showTextDialog(I18n.tr("Log"), text.ifEmpty { I18n.tr("Nothing yet.") })
     }
 

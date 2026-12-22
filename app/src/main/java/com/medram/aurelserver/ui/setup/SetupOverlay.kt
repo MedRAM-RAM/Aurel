@@ -828,7 +828,8 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
                 if (finished && !running && !problems && FirstSteps.isWanted(app)) {
                     PillButton(tr("First steps"), { SetupTasks.closeStrip(app); host.openFirstSteps() }, compact = true, style = PillStyle.PRIMARY)
                 } else PillButton(tr("Details"), { showDetails() }, compact = true)
-                if (!running) RoundIconButton(R.drawable.ic_close, tr("Close"), { SetupTasks.closeStrip(app) })
+                // A setup that stopped stays in sight: the app cannot work before it is finished.
+                if (!running && !stopped) RoundIconButton(R.drawable.ic_close, tr("Close"), { SetupTasks.closeStrip(app) })
             }
             if (running) ProgressLine(pct / 100f, Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), height = 4.dp)
         }

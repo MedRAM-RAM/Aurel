@@ -485,7 +485,6 @@ class JellyfinController private constructor() {
         }
     }
 
-    /** Reset crash-loop state and start. */
     /** Closes the library, repairs its database and starts it again when it is in order. [onDone] runs off the main thread. */
     fun repairDatabase(context: Context, onDone: (Boolean) -> Unit) {
         setContext(context)
@@ -498,6 +497,7 @@ class JellyfinController private constructor() {
         }
     }
 
+    /** Reset crash-loop state and start. */
     fun resetCrashLoop(context: Context?) {
         setContext(context)
         executor.execute {

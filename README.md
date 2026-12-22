@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.1.73](https://github.com/MedRAM-RAM/Aurel/releases)** · Sign in locally with one tap or scan the QR shown on another player from Watch links.
+**Latest release: [5.3.0 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · A new look with ready-made styles, a three-step setup that fits the screen, and Settings in 12 clear sections.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
@@ -26,12 +26,12 @@ Aurel Server is a home media server you carry in your pocket. Install one APK on
 runs the full stack natively, without root, containers or a cloud account, then does the tedious part for you:
 
 - **Set up in minutes, not evenings.** One account for every service, ready-made indexers and quality profiles,
-  and a single **FULL SYNC** that wires downloads, indexers, API keys and folders together.
+  and downloads, search sites, API keys and folders linked together for you.
 - **Run it all from the app.** Native screens for Radarr, Sonarr, Prowlarr, Transmission and your Jellyfin library,
   a Discover screen to find and add titles, storage across drives, backups and automation. No web dashboards to juggle.
 - **Watch anywhere at home.** Jellyfin for every device, plus a built-in Stremio addon for Stremio and Nuvio:
   your library with direct play, and subtitles that are checked and synced automatically. Just copy the addon URL; nothing to configure on a router or a domain.
-- **12 interface languages** with right-to-left Arabic and customizable themes including styles, accent colours, AMOLED black.
+- **12 interface languages** with right-to-left Arabic, and six ready-made looks you can mix: colours, cards, corners, pure black.
 
 ## Services
 
@@ -50,8 +50,10 @@ All services listen on the phone and on your local network only.
 
 ### Everyday use
 - **One app, one account.** A single username and password for Jellyfin, Sonarr, Radarr, Prowlarr and
-  Transmission, kept in sync from **Settings › Sync** (next to FULL SYNC and SETUP PRESETS). With an account set, the
-  web interfaces always ask for it, so signing out really signs out.
+  Transmission, kept in sync from Settings › **Account & linking**. With an account set, the web interfaces always ask
+  for it, so signing out really signs out.
+- **Named by what they do.** Every service carries its function in your language (Movies, Series, Downloads, Search sites,
+  Library) with the program's own name small under it.
 - **Discover.** Browse and search movies and series, see whether a title is already in your library or wanted, and add it to
   Radarr or Sonarr in one tap. For a series you choose which episodes to monitor: everything, latest season, future
   episodes, missing, the first season or seasons you pick.
@@ -60,20 +62,23 @@ All services listen on the phone and on your local network only.
 - **Built-in clients.** Full Sonarr, Radarr, Prowlarr and Transmission screens (library, add, interactive search,
   calendar, queue, history, wanted, system) and a Jellyfin library browser. Every screen has the same one-line summary and
   a search button that opens the search box only when you need it.
-- **Home dashboard.** CPU, memory, temperature, network and storage at a glance, every unfinished download in one bar,
-  and a tile per service. Tap a tile for its address and quick actions (web page, start / stop, restart, logs, details).
+- **Home.** A sign that lights up while the server runs, with the address for your other devices, every unfinished
+  download in one bar, a tile for each service, and the phone's processor, memory and free space. Tap a tile for its
+  address and quick actions (web page, start / stop, restart, logs, details).
 - **Radial menu.** Tap **Menu** in the bottom bar and the screens fan out as icons (the three bars fold into an X): the
   services with a dot that is green while they run, Media, Activity and Notifications. Long-press an icon for its name.
 
 ### Set-up and management
-- **FULL SYNC.** One tap connects everything: download folders, Transmission as the download client,
-  Prowlarr indexers pushed to Sonarr/Radarr, API keys and existing media.
+- **First setup in three steps.** What will be installed, a name and a password, the permissions; then the app installs
+  the services, links them and adds the search sites by itself while you look around. Each step fits the screen, and a
+  step that fails says why in plain words and can be tried again.
+- **Linking.** Settings › **Account & linking** connects download folders, the download client, the search sites, API keys
+  and existing media, again by itself whenever a service is installed or switched on.
 - **Download quality.** Media › **Download quality** shows the profile Radarr and Sonarr give to new titles and sets
   it in one place: a resolution, a size level, and — folded away — the smart filters that block CAM, 3D and
   hardcoded-subtitle releases, the exact MB limits and the extra ready-made profiles (*Saver 720p*, *Balanced 1080p*,
-  *High 4K*). One APPLY writes all of it; re-applying updates what Aurel Server created and never touches your own
-  profiles. Prowlarr's ready-made indexers (public, grouped by general / movies / TV / anime, each tested when added)
-  are in Settings › **Indexers**.
+  *High 4K*). One **Apply** writes all of it; re-applying updates what Aurel Server created and never touches your own
+  profiles. The ready-made search sites (public, each tested when added) are in Settings › **Downloads & search sites**.
 - **Manual import.** Media › **Import** is Radarr's and Sonarr's own manual import: pick a folder, choose the movie or
   series and episodes for each file, and copy or move them in. Finished downloads are otherwise imported by Radarr and
   Sonarr, never by the app.
@@ -81,7 +86,9 @@ All services listen on the phone and on your local network only.
   they live on. Move a library folder to another path or another drive; Jellyfin, Radarr and Sonarr are
   updated automatically.
 - **Companion services.** Install, start, stop and remove Sonarr, Radarr, Prowlarr and Transmission from
-  Settings › **Companion services**.
+  Settings › **Start & stop services**.
+- **Check & help.** Settings › **Check & help** tests the phone, permissions, internet, space and services, says what is
+  wrong with a button that fixes it, and holds the playback test, the repair tools and the logs.
 - **Trakt.** Use your own Trakt app to sync watched history and send Trakt lists to Radarr and Sonarr.
 - **Automation and recovery.** Transmission auto-cleanup and auto-recheck, automatic missing-episode search, Wi-Fi-only mode.
   When the internet comes back after an outage, the services that were running are checked and restarted if they stay
@@ -89,22 +96,20 @@ All services listen on the phone and on your local network only.
 - **Updates in the app.** Stable and beta channels, fast parallel download that resumes, install from the notification.
 - **Backup & restore** of every service configuration and database.
 
-### Appearance (Settings › Appearance)
-- **Styles:** *Aurel Server* (a deep ground tinted with your accent, outlined cards), *Tonal* (filled, tinted cards, almost no
-  borders) and *Control room* (neutral graphite). Each has a preview, and every one follows the accent you pick, so no
-  leftover colour from another accent.
-- **Modes:** System, Light, Dark and **AMOLED**, which is pure black for the background, cards, bars and dialogs.
-- **Accent:** ten round colour swatches and, on Android 12+, dynamic colours from your wallpaper. Plus corners
-  (sharp / soft / round) and a high-contrast option.
-- **Bottom bar:** icons only, in three looks: *Floating* card, flat *Line* with a glowing mark, or a compact *Island*.
+### Appearance (Settings › Appearance & language)
+- **Ready-made looks:** *Aurel* (plum with a gold sign and a colour for every section), *Daylight*, *Violet*, *Lit sign* (no
+  cards), *Black* for OLED screens and *Control room* (neutral graphite, sharp corners), each with a live picture.
+- **Or mix your own:** system / light / dark / black, ten accent colours or your wallpaper's (Android 12+), filled, outlined or
+  no cards, the tint of the background, one icon colour or one for each section, corners, and high contrast.
+- **Bottom bar:** icons only: *Floating*, *Line* or *Island*.
 - **Home services:** lay the service tiles out as *Balanced* (rows that always fill the width, 5 services = 3 + 2), *Grid*,
   *Compact* or *List*, ordered by default, running first, A–Z or your own order.
 - **Arabic, Bengali, Simplified Chinese, English, French, German, Hindi, Indonesian, Japanese, Portuguese, Russian and Spanish** with offline dictionaries. **Home screen widgets** and a quick-settings tile.
 
 ### Streaming and subtitles
-- **Stremio addon.** Installed from Settings › **Addons & Subtitles** (it is downloaded from
+- **Stremio addon.** Installed from Settings › **Watch in other apps** (it is downloaded from
   [aurel-addons](https://github.com/MedRAM-RAM/aurel-addons) and kept up to date). Add its URL to Stremio, or to
-  any app that takes Stremio addons (OPEN IN NUVIO hands the address to Nuvio), and you get your Jellyfin library with
+  any app that takes Stremio addons (**Open in Nuvio** hands the address to Nuvio), and you get your Jellyfin library with
   direct play, plus subtitles from Jellyfin, SubDL, Wyzie, SubSource, OpenSubtitles.com (your own keys), OpenSubtitles V3
   and any other Stremio subtitle addon (shown in turn so no source fills the list), in the languages you pick, with the
   ones that match the playing file first (old Arabic/Hebrew/Cyrillic files are converted to UTF-8). Titles that are not
@@ -116,21 +121,21 @@ All services listen on the phone and on your local network only.
   players) says the source, the fit percentage and what was done. Jellyfin's key never appears in a URL.
   It works on your home network: the device that plays must be on the same Wi-Fi as the phone. No tunnel, account or
   domain is needed.
-- **Languages and automatic subtitles.** Settings › Addons & Subtitles holds Jellyfin's metadata, audio and subtitle
+- **Languages and automatic subtitles.** Settings › **Languages & subtitles** holds Jellyfin's metadata, audio and subtitle
   languages (chosen from full language names, applied to the server, the libraries and every user), downloads up to 5
   subtitles per language for each new title as soon as it reaches the library (best timing first, saved beside the
   video), and installs Intro Skipper for a Skip intro button. You never need Jellyfin's web settings for this.
 - **Subtitles inside Jellyfin.** A small Jellyfin plugin, *Aurel Subtitles* (`jellyfin-plugin/`, built in CI; its
   structure follows [subbuzz](https://github.com/josdion/subbuzz) by josdion, GPLv3), adds an Aurel Server source to Jellyfin's own
   *Search for subtitles*. It asks the app on the same phone, so Jellyfin gets the same sources, ranking and sync as the
-  Stremio addon. The app installs and updates it by itself and manages it from Settings › Addons & Subtitles.
+  Stremio addon. The app installs and updates it by itself and manages it from Settings › Languages & subtitles.
 
 ## Download quality
 
 **Media › Download quality** is the one place quality is set; Radarr and Sonarr must be installed and running. The
 screen has three parts: the profile each service currently gives to new titles (tap to pick another), the resolution
 and size level for new downloads, and an **Advanced** part with the smart filters, the exact size limits and extra
-profiles. One **APPLY** writes everything.
+profiles. One **Apply** writes everything.
 
 The app keeps a single profile per service, `Aurel Server Download quality`, built from the chosen resolution (web,
 HDTV and Blu-ray of that resolution; remux and raw disc releases are left out) and made the profile new titles are
@@ -158,10 +163,10 @@ Size limits are set per resolution, for every quality of that resolution:
 - Profiles are created as `Aurel Server <name>`; applying again updates them in place. Your own profiles are never changed.
 - *Radarr and Sonarr store sizes in MB per minute*; the app converts using a typical runtime of 120 minutes per
   movie and 45 minutes per episode. Turn the limits off under **Advanced** if you manage them yourself.
-- FULL SYNC never touches quality or size: they are yours and this screen's.
+- Linking never touches quality or size: they are yours and this screen's.
 - Smart filters are custom formats that score CAM/Telesync, 3D and hardcoded-subtitle releases at -10000 (rejected).
   They need Radarr 4+ / Sonarr 4+; on older versions they are skipped.
-- Indexers (Settings › **Indexers**) are 10 popular public trackers. Each one is tested when added and skipped if the test fails; the ones behind
+- The search sites (Settings › **Downloads & search sites**) are 10 popular public trackers. Each one is tested when added and skipped if the test fails; the ones behind
   Cloudflare (1337x, TorrentGalaxy, LimeTorrents, uIndex) are tagged to use the built-in Cloudflare solver. After adding, Prowlarr pushes them to Radarr and Sonarr.
 - The catalogue is `app/src/main/assets/stack_presets.json`. Placing a file named `stack_presets.json` in the app's
   files directory overrides it, so indexers and profiles can be updated without a new release.
@@ -177,14 +182,13 @@ You are responsible for what you download; check the laws that apply to you.
 ## Installation
 
 1. Download the latest APK from [Releases](https://github.com/MedRAM-RAM/Aurel/releases).
-2. Install it and allow:
-   - **All files access**, so the services can read and write your media folders;
-   - **Unrestricted battery usage**, so Android does not stop the server in the background.
-3. Open Aurel Server and wait for the first-run setup (the runtime is unpacked once).
-4. Create the unified account when asked, then tap **START SERVER**.
-5. Install the companion services from Settings › **Companion services** and tap **FULL SYNC**.
-6. Optional: add indexers in Settings › **Indexers**, set Media › **Download quality** (see *Download quality* above),
-   and open Settings › **Addons & Subtitles** for the languages, automatic subtitles, skip intro, the Stremio addon and the Jellyfin subtitles plugin.
+2. Install it. The setup asks for two permissions: **All files access**, so the services can read and write your media
+   folders, and **unrestricted battery use**, so Android does not stop the server in the background.
+3. Open Aurel Server and follow the three steps: what will be installed, a name and a password, the permissions.
+4. Tap **Start setup**. The library is ready first; the other services are installed, linked and given search sites in the
+   background, with the progress under the header.
+5. Optional: set Media › **Download quality** (see *Download quality* above), and open Settings › **Languages & subtitles** and
+   Settings › **Watch in other apps** for automatic subtitles, skip intro and the Stremio addon.
 
 Jellyfin is then available at `http://<phone-ip>:8096` from any device on your network.
 
@@ -237,4 +241,4 @@ Termux, Microsoft or Google.
 
 ### Translation credits
 
-The ten additional dictionaries were generated offline using [Argos Translate models](https://github.com/argosopentech/argospm-index) and [OPUS-MT](https://opus.nlpl.eu/Opus-MT/) by Jörg Tiedemann, Santhosh Thottingal and contributors ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where applicable). Common controls and navigation labels were edited for context. Some machine translations may need correction. Unmatched text falls back to English.
+The ten additional dictionaries were generated offline using [Argos Translate models](https://github.com/argosopentech/argospm-index) and [OPUS-MT](https://opus.nlpl.eu/Opus-MT/) by Jörg Tiedemann, Santhosh Thottingal and contributors ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where applicable). The setup, the main controls, the settings and the error messages were translated again by hand for 5.3.0; other machine translations may need correction. Unmatched text falls back to English.

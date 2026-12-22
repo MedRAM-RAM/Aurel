@@ -298,7 +298,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         return Block.Item(
             title = c.name,
             subtitle = if (matched) m!!.label(service) else F.tr("Not matched: tap to choose"),
-            meta = F.joinDot(c.quality.ifEmpty { null }, if (c.size > 0) F.size(c.size) else null),
+            meta = F.joinDot(F.tr(c.quality).ifEmpty { null }, if (c.size > 0) F.size(c.size) else null),
             tag = tag,
             icon = ServiceLooks.iconRes(service),
             note = why.joinToString("\n").ifEmpty { null },
@@ -339,7 +339,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
     private fun showCandidate(c: Candidate) {
         val m = matchOf(c)
         val matched = c.isMatched(m)
-        val s = Sheet(c.name, F.joinDot(c.quality.ifEmpty { null }, if (c.size > 0) F.size(c.size) else null))
+        val s = Sheet(c.name, F.joinDot(F.tr(c.quality).ifEmpty { null }, if (c.size > 0) F.size(c.size) else null))
         val rows = ArrayList<Block>()
         rows.add(Block.KV(if (service == ArrManualImport.SONARR) "Series" else "Movie", if (matched) m!!.label(service) else "—"))
         rows.add(Block.KV("Path", c.path, true))

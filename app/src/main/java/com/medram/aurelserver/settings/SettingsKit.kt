@@ -2,9 +2,6 @@ package com.medram.aurelserver.settings
 
 import android.app.Activity
 import android.app.Dialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.text.InputType
@@ -27,6 +24,7 @@ import androidx.compose.ui.platform.ComposeView
 import com.medram.aurelserver.UiStyle
 import com.medram.aurelserver.ui.design.JxTheme
 import com.medram.aurelserver.ui.design.tr
+import com.medram.aurelserver.ui.Widgets
 import com.termux.R
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -231,17 +229,13 @@ class SettingsKit(@JvmField val act: Activity) {
         return row
     }
 
-    fun copyToClipboard(label: String, text: String) {
-        val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        cm.setPrimaryClip(ClipData.newPlainText(label, text))
-        toast(I18n.tr("Copied $label to clipboard"), false)
-    }
+    fun copyToClipboard(label: String, text: String) = Widgets.copy(act, label, text)
 
-    /** Selectable monospace text in a dialog (reports, logs). */
+    /** A report in the app's language, line by line, that can be selected. */
     fun showTextDialog(title: String, text: String) {
-        val tv = UiKit.mono(act, text).apply {
+        val tv = UiKit.body(act, text).apply {
             setTextIsSelectable(true)
-            textDirection = View.TEXT_DIRECTION_LTR
+            textDirection = View.TEXT_DIRECTION_LOCALE // a line that starts with an English title too
             setPadding(dp(18), dp(10), dp(18), dp(10))
         }
         val sv = ScrollView(act).apply { addView(tv) }

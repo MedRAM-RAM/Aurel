@@ -1,33 +1,38 @@
 package com.medram.aurelserver.diagnostics
 
-import com.medram.aurelserver.AppTheme
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
-import android.view.Gravity
-import android.view.View
-import android.view.Window
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.pm.PackageInfoCompat
+import com.medram.aurelserver.AppTheme
+import com.medram.aurelserver.settings.SpecLine
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.Widgets
+import com.medram.aurelserver.ui.design.Jx
+import com.medram.aurelserver.ui.design.JxTheme
+import com.medram.aurelserver.ui.design.PillButton
+import com.medram.aurelserver.ui.design.PillStyle
+import com.medram.aurelserver.ui.design.tr
+import com.termux.R
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Automates runtime device specification detection, issue prefilling,
- * and user-guided GitHub bug reporting for Aurel Server.
+ * A bug report for GitHub: what the phone and the app are, the log when there is one, and the form filled in with it.
  */
 object BugReportHelper {
 
@@ -207,295 +212,43 @@ object BugReportHelper {
         }
     }
 
-    @JvmStatic
-    fun copyReportToClipboard(context: Context, reportText: String) {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("fishbowl_bug_report", reportText))
-            Toast.makeText(context, "Bug report copied to clipboard", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     /**
-     * Initiates the bug reporting flow:
-     * 1. Detects runtime device specs.
-     * 2. Displays OLED confirmation dialog with detected technical specifications.
-     * 3. Explains URL log truncation limits and provides explicit copy and launch actions.
-     * 4. Does NOT overwrite system clipboard until user explicitly copies or confirms launch.
+     * Shows what the report holds, then opens GitHub's form with it. Nothing is sent before the person sends it there.
+     * A log does not fit in the address of the form: the whole report is copied as well, to be pasted.
      */
     @JvmStatic
-    fun openBugReportFlow(
-        activity: Activity,
-        customTitle: String? = null,
-        logExcerpt: String? = null
-    ) {
+    fun openBugReportFlow(activity: Activity, customTitle: String? = null, logExcerpt: String? = null) {
         val info = collectDeviceInfo(activity)
-        val fullReport = buildBugReportMarkdown(activity, null, logExcerpt)
-        val targetUrl = buildGitHubIssueUrl(activity, customTitle, logExcerpt)
-
-        val dialog = androidx.activity.ComponentDialog(activity)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-
-        val density = activity.resources.displayMetrics.density
-        fun dp(v: Int): Int = (v * density + 0.5f).toInt()
-
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            val bg = GradientDrawable().apply {
-                setColor(AppTheme.card())
-                setStroke(dp(1), AppTheme.outline())
-                cornerRadius = dp(14).toFloat()
-            }
-            background = bg
-        }
-
-        val titleTv = TextView(activity).apply {
-            text = "REPORT A BUG"
-            textSize = 14f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(AppTheme.text())
-        }
-        root.addView(titleTv)
-
-        val subTv = TextView(activity).apply {
-            text = "Automatic device diagnostic detection"
-            textSize = 12f
-            typeface = Typeface.MONOSPACE
-            setTextColor(AppTheme.textMuted())
-            setPadding(0, dp(2), 0, 0)
-        }
-        root.addView(subTv)
-
-        val divider = View(activity).apply {
-            setBackgroundColor(AppTheme.outline())
-            val lp = LinearLayout.LayoutParams(-1, dp(1)).apply {
-                topMargin = dp(10)
-                bottomMargin = dp(10)
-            }
-            layoutParams = lp
-        }
-        root.addView(divider)
-
-        val scroll = ScrollView(activity).apply {
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-
-        val contentBox = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        val noticeTv = TextView(activity).apply {
-            text = "Technical hardware and software specifications have been detected to assist debugging. No personal identifiers (IMEI, accounts, phone numbers, or credentials) are collected."
-            textSize = 12f
-            setTextColor(AppTheme.textSecondary())
-            setLineSpacing(dp(2).toFloat(), 1.15f)
-        }
-        contentBox.addView(noticeTv)
-
-        val specsCard = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            val cardBg = GradientDrawable().apply {
-                setColor(AppTheme.inner())
-                setStroke(dp(1), AppTheme.outline())
-                cornerRadius = dp(8).toFloat()
-            }
-            background = cardBg
-            val lp = LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(10)
-                bottomMargin = dp(8)
-            }
-            layoutParams = lp
-        }
-
-        val specsText = TextView(activity).apply {
-            text = buildString {
-                append("• Manufacturer: ").append(info.manufacturer).append("\n")
-                append("• Model: ").append(info.model).append("\n")
-                append("• Android: ").append(info.androidVersion).append(" (API ").append(info.apiLevel).append(")\n")
-                append("• Version: ").append(info.versionName).append(" (Code ").append(info.versionCode).append(")\n")
-                append("• Architecture: ").append(info.architecture)
-            }
-            textSize = 12f
-            typeface = Typeface.MONOSPACE
-            setTextColor(AppTheme.accent())
-            setLineSpacing(dp(2).toFloat(), 1.15f)
-        }
-        specsCard.addView(specsText)
-        contentBox.addView(specsCard)
-
-        val isLongLog = !logExcerpt.isNullOrBlank() && (fullReport.length > 800 || targetUrl.length > MAX_SAFE_URL_LENGTH)
-        val footerTv = TextView(activity).apply {
-            text = if (isLongLog) {
-                "Note: Long diagnostic logs cannot fit inside the GitHub issue URL and must be pasted manually. Tap [COPY REPORT] or [OPEN GITHUB] to copy the complete report with logs to your clipboard."
-            } else {
-                "Review the detected parameters. Tap [COPY REPORT] to copy the diagnostic report, or tap [OPEN GITHUB] to pre-fill the issue in your browser."
-            }
-            textSize = 12f
-            setTextColor(if (isLongLog) AppTheme.warning() else AppTheme.textMuted())
-            setPadding(0, dp(2), 0, dp(4))
-            setLineSpacing(dp(1).toFloat(), 1.15f)
-        }
-        contentBox.addView(footerTv)
-
-        scroll.addView(contentBox)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -2))
-
-        val btnRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            val lp = LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(14)
-            }
-            layoutParams = lp
-        }
-
-        fun createPixelBtn(textStr: String, bgCol: Int, textCol: Int): Button {
-            return Button(activity).apply {
-                text = textStr
-                textSize = 12f
-                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                setTextColor(textCol)
-                val btnBg = GradientDrawable().apply {
-                    setColor(bgCol)
-                    cornerRadius = dp(8).toFloat()
-                }
-                background = btnBg
-                isAllCaps = true
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-            }
-        }
-
-        val btnCancel = createPixelBtn("CANCEL", AppTheme.inner(), AppTheme.textSecondary()).apply {
-            setOnClickListener { dialog.dismiss() }
-        }
-        btnRow.addView(btnCancel, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(8) })
-
-        val btnCopy = createPixelBtn("COPY REPORT", AppTheme.inner(), AppTheme.text()).apply {
-            setOnClickListener {
-                copyReportToClipboard(activity, fullReport)
-            }
-        }
-        btnRow.addView(btnCopy, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(8) })
-
-        val btnOpen = createPixelBtn("OPEN GITHUB", AppTheme.accent(), AppTheme.onAccent()).apply {
-            setOnClickListener {
-                dialog.dismiss()
-                // Copy full report to clipboard upon confirming report action so long logs can be pasted
-                copyReportToClipboard(activity, fullReport)
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val report = buildBugReportMarkdown(activity, null, logExcerpt)
+        val withLog = !logExcerpt.isNullOrBlank()
+        val content = ComposeView(activity).apply {
+            setContent {
+                JxTheme {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(tr("GitHub opens with a form that already holds this. Nothing is sent before you send it there."), color = Jx.text2, fontSize = 14.sp)
+                        Spacer(Modifier.height(8.dp))
+                        SpecLine("Phone", "${info.manufacturer} ${info.model}")
+                        SpecLine("Processor", info.architecture)
+                        SpecLine("Android", info.androidVersion)
+                        SpecLine("Version", "${info.versionName} (${info.versionCode})")
+                        if (withLog) Text(tr("The log is too long for the form. It is copied when GitHub opens: paste it there under Logs."),
+                            color = Jx.text2, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                        PillButton(tr("Copy the report"), { Widgets.copy(activity, "Aurel Server report", report) }, Modifier.padding(top = 8.dp),
+                            style = PillStyle.TEXT, icon = R.drawable.ic_copy)
                     }
-                    activity.startActivity(intent)
-                } catch (t: Throwable) {
-                    showFallbackErrorDialog(activity, fullReport)
                 }
             }
         }
-        btnRow.addView(btnOpen, LinearLayout.LayoutParams(-2, dp(36)))
-
-        root.addView(btnRow)
-        dialog.setContentView(root)
-
-        dialog.window?.let { win ->
-            win.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-            win.setDimAmount(0.85f)
-            val lp = WindowManager.LayoutParams().apply {
-                copyFrom(win.attributes)
-                width = (activity.resources.displayMetrics.widthPixels * 0.92).toInt()
-                height = WindowManager.LayoutParams.WRAP_CONTENT
+        Widgets.dialog(activity, F.tr("Report it on GitHub"), null, content, F.tr("Open GitHub"), AppTheme.accent(), {
+            if (withLog) Widgets.copy(activity, "Aurel Server report", report)
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(buildGitHubIssueUrl(activity, customTitle, logExcerpt))))
+            } catch (_: Throwable) {
+                Widgets.copy(activity, "Aurel Server report", report)
+                Toast.makeText(activity, F.tf("This phone has no browser. The report is copied: paste it at {0}.", GITHUB_ISSUES), Toast.LENGTH_LONG).show()
             }
-            win.attributes = lp
-        }
-
-        dialog.show()
+        }, F.tr("Cancel"), null)
     }
 
-    private fun showFallbackErrorDialog(activity: Activity, fullReport: String) {
-        val density = activity.resources.displayMetrics.density
-        fun dp(v: Int): Int = (v * density + 0.5f).toInt()
-
-        val errDialog = androidx.activity.ComponentDialog(activity)
-        errDialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            val bg = GradientDrawable().apply {
-                setColor(AppTheme.card())
-                setStroke(dp(1), AppTheme.danger())
-                cornerRadius = dp(14).toFloat()
-            }
-            background = bg
-        }
-
-        val titleTv = TextView(activity).apply {
-            text = "COULD NOT LAUNCH BROWSER"
-            textSize = 13.5f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(AppTheme.danger())
-        }
-        root.addView(titleTv)
-
-        val msgTv = TextView(activity).apply {
-            text = "No compatible web browser was detected on this device. The complete formatted bug report with device diagnostics has been copied to your clipboard.\n\nYou can manually paste it on GitHub:\nhttps://github.com/MedRAM-RAM/Aurel/issues"
-            textSize = 12f
-            setTextColor(AppTheme.textSecondary())
-            setPadding(0, dp(8), 0, dp(12))
-            setLineSpacing(dp(2).toFloat(), 1.15f)
-        }
-        root.addView(msgTv)
-
-        val btnRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-        }
-
-        val btnCopy = Button(activity).apply {
-            text = "COPY AGAIN"
-            textSize = 12f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(AppTheme.text())
-            background = GradientDrawable().apply {
-                setColor(AppTheme.inner())
-                cornerRadius = dp(8).toFloat()
-            }
-            setOnClickListener {
-                copyReportToClipboard(activity, fullReport)
-            }
-        }
-        btnRow.addView(btnCopy, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(8) })
-
-        val btnDismiss = Button(activity).apply {
-            text = "DISMISS"
-            textSize = 12f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(AppTheme.textSecondary())
-            background = GradientDrawable().apply {
-                setColor(AppTheme.inner())
-                cornerRadius = dp(8).toFloat()
-            }
-            setOnClickListener { errDialog.dismiss() }
-        }
-        btnRow.addView(btnDismiss, LinearLayout.LayoutParams(-2, dp(36)))
-
-        root.addView(btnRow)
-        errDialog.setContentView(root)
-
-        errDialog.window?.let { win ->
-            win.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-            win.setDimAmount(0.85f)
-            val lp = WindowManager.LayoutParams().apply {
-                copyFrom(win.attributes)
-                width = (activity.resources.displayMetrics.widthPixels * 0.90).toInt()
-                height = WindowManager.LayoutParams.WRAP_CONTENT
-            }
-            win.attributes = lp
-        }
-
-        errDialog.show()
-    }
+    private const val GITHUB_ISSUES = "github.com/MedRAM-RAM/Aurel/issues"
 }
