@@ -1,7 +1,5 @@
 package com.medram.aurelserver.ui
 
-import com.medram.aurelserver.Retheme
-import com.medram.aurelserver.ThemedGradient
 import android.app.Activity
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
@@ -10,7 +8,6 @@ import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -63,23 +60,24 @@ object Widgets {
         val container = bg == AppTheme.accentContainer() || bg == AppTheme.dangerContainer() ||
             bg == AppTheme.successContainer() || bg == AppTheme.warningContainer()
         return when {
-            neutral && fg == AppTheme.accent() -> intArrayOf(AppTheme.accentContainer(), AppTheme.onAccentContainer(), 0, 0)
+            neutral && fg == AppTheme.accent() -> intArrayOf(AppTheme.inner(), AppTheme.text(), 0, 0)
             neutral -> intArrayOf(Color.TRANSPARENT, fg, AppTheme.outlineStrong(), maxOf(1, dp(c, 1)))
+            bg == AppTheme.accent() -> intArrayOf(AppTheme.fill(), AppTheme.onFill(), 0, 0)
             container || Color.alpha(bg) < 255 -> intArrayOf(bg, fg, 0, 0)
             else -> intArrayOf(bg, AppTheme.contrastOn(bg), 0, 0)
         }
     }
 
-    /** Button shape shared with UiKit: 12dp radius, ripple masked to the full shape (outlined buttons included). */
+    /** Button shape shared with UiKit: a pill, ripple masked to the full shape (outlined buttons included). */
     @JvmStatic
     fun buttonBackground(c: Context, fill: Int, stroke: Int, strokeWidthPx: Int, rippleColor: Int): Drawable {
-        val r = UiKit.dp(c, AppTheme.radius(UiKit.R_INNER.toFloat())).toFloat()
-        val shape = ThemedGradient().apply {
+        val r = UiKit.dp(c, AppTheme.radius(UiKit.BTN_R.toFloat())).toFloat()
+        val shape = GradientDrawable().apply {
             setColor(fill)
             cornerRadius = r
             if (strokeWidthPx > 0) setStroke(strokeWidthPx, stroke)
         }
-        val mask = ThemedGradient().apply {
+        val mask = GradientDrawable().apply {
             setColor(AppTheme.text())
             cornerRadius = r
         }
@@ -109,10 +107,9 @@ object Widgets {
     }
 
     @JvmStatic
-    fun baseMetrics(b: Button, sizeSp: Float, letterSpacing: Float) {
+    fun baseMetrics(b: Button, sizeSp: Float) {
         b.textSize = sizeSp
-        b.letterSpacing = letterSpacing
-        b.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        b.typeface = UiKit.BOLD
         b.minHeight = 0
         b.minimumHeight = 0
         b.minWidth = 0
@@ -122,15 +119,15 @@ object Widgets {
         b.stateListAnimator = null
     }
 
-    /** Full-width 40dp button; [bg] / [fg] go through the theme mapping (neutral fill = outlined...). */
+    /** Full-width 48dp button; [bg] / [fg] go through the theme mapping (neutral fill = outlined...). */
     @JvmStatic
     fun button(c: Context, text: String, bg: Int, fg: Int): Button = Button(c).apply {
         this.text = SettingsKit.buttonLabel(text)
         isAllCaps = false
-        baseMetrics(this, 12f, 0.02f)
-        setPadding(dp(c, 14), 0, dp(c, 14), 0)
+        baseMetrics(this, 14.5f)
+        setPadding(dp(c, 16), 0, dp(c, 16), 0)
         applyColors(this, bg, fg)
-        layoutParams = LinearLayout.LayoutParams(-1, dp(c, 40)).apply { topMargin = dp(c, 6) }
+        layoutParams = LinearLayout.LayoutParams(-1, dp(c, UiKit.CONTROL)).apply { topMargin = dp(c, 8) }
         attachPressMotion(this)
     }
 
@@ -138,10 +135,10 @@ object Widgets {
     fun outlineButton(c: Context, text: String, outlineColor: Int, textColor: Int): Button = Button(c).apply {
         this.text = SettingsKit.buttonLabel(text)
         isAllCaps = false
-        baseMetrics(this, 11.5f, 0.02f)
-        setPadding(dp(c, 14), 0, dp(c, 14), 0)
+        baseMetrics(this, 14.5f)
+        setPadding(dp(c, 16), 0, dp(c, 16), 0)
         applyOutline(this, outlineColor, textColor)
-        layoutParams = LinearLayout.LayoutParams(-1, dp(c, 36))
+        layoutParams = LinearLayout.LayoutParams(-1, dp(c, UiKit.CONTROL))
         attachPressMotion(this)
     }
 
@@ -160,21 +157,20 @@ object Widgets {
         b.isEnabled = enabled
         b.alpha = 1f
         b.isAllCaps = false
-        baseMetrics(b, 13.5f, 0.01f)
-        b.typeface = UiKit.BOLD
+        baseMetrics(b, 14.5f)
         b.setPadding(0, 0, 0, 0)
         applyColors(b, bg, fg)
     }
 
     @JvmStatic
-    fun rounded(c: Context, color: Int, radius: Int): GradientDrawable = ThemedGradient().apply {
+    fun rounded(c: Context, color: Int, radius: Int): GradientDrawable = GradientDrawable().apply {
         setColor(UiTheme.normalizeFill(color))
         cornerRadius = UiTheme.normalizeRadius(radius, c.resources.displayMetrics.density)
     }
 
     @JvmStatic
     fun roundedBordered(c: Context, bg: Int, border: Int, strokeWidthPx: Int, radius: Int): GradientDrawable =
-        ThemedGradient().apply {
+        GradientDrawable().apply {
             setColor(UiTheme.normalizeFill(bg))
             setStroke(strokeWidthPx, UiTheme.normalizeBorder(border))
             cornerRadius = UiTheme.normalizeRadius(radius, c.resources.displayMetrics.density)
@@ -285,26 +281,23 @@ object Widgets {
         val row = UiKit.row(c)
         row.setPadding(0, dp(c, 2), 0, dp(c, 2))
         if (!label.isNullOrEmpty()) {
-            row.addView(UiKit.text(c, label, 10.5f, AppTheme.onAccentContainer(), UiKit.BOLD).apply {
-                isAllCaps = true
+            row.addView(UiKit.text(c, label, 13f, AppTheme.textMuted(), UiKit.MEDIUM).apply {
                 isSingleLine = true
-                setPadding(dp(c, 8), dp(c, 2), dp(c, 8), dp(c, 2))
-                background = UiKit.shape(c, AppTheme.accentContainer(), 0, UiKit.R_PILL)
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(c, 8) })
         }
-        row.addView(UiKit.text(c, value, if (mono) 12.5f else 13f, AppTheme.text(), if (mono) android.graphics.Typeface.MONOSPACE else null).apply {
+        row.addView(UiKit.text(c, value, 14f, AppTheme.text(), null).apply {
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
             if (mono) textDirection = View.TEXT_DIRECTION_LTR
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(android.widget.ImageView(c).apply {
             setImageResource(com.termux.R.drawable.ic_copy)
-            Retheme.tint(this) { AppTheme.textSecondary() }
-            setPadding(dp(c, 9), dp(c, 9), dp(c, 9), dp(c, 9))
+            setColorFilter(AppTheme.textSecondary())
+            setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14))
             background = UiKit.rowRipple(c)
-            contentDescription = "Copy"
+            contentDescription = I18n.tr("Copy")
             setOnClickListener { copy(c, copyLabel, copyValue) }
-        }, LinearLayout.LayoutParams(dp(c, 36), dp(c, 36)))
+        }, LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)))
         return row
     }
 
@@ -325,7 +318,7 @@ object Widgets {
         isFocusable = true
         background = UiKit.rowRipple(context)
         setOnClickListener { d.dismiss() }
-        layoutParams = LinearLayout.LayoutParams(dp(context, 36), dp(context, 36))
+        layoutParams = LinearLayout.LayoutParams(dp(context, 48), dp(context, 48))
     }
 
     /** Size of a folder of the app (links and media folders are not followed). */

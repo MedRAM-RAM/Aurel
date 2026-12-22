@@ -1,5 +1,10 @@
 package com.medram.aurelserver.ui
 
+import com.medram.aurelserver.AppFonts
+import android.widget.ListView
+import android.widget.Button
+import android.view.ViewGroup
+import android.view.View
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.InsetDrawable
@@ -34,6 +39,7 @@ class ThemedAlert(ctx: Context) : AlertDialog.Builder(ctx) {
         @JvmStatic
         fun paint(d: AlertDialog) {
             try {
+                d.window?.decorView?.let { face(it) }
                 d.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(AppTheme.text())
                 d.findViewById<TextView>(android.R.id.message)?.setTextColor(AppTheme.textSecondary())
                 d.listView?.let { lv -> lv.selector = UiKit.rowRipple(d.context) }
@@ -43,6 +49,20 @@ class ThemedAlert(ctx: Context) : AlertDialog.Builder(ctx) {
                 d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(ColorStateList.valueOf(AppTheme.textSecondary()))
             } catch (_: Throwable) {
             }
+        }
+
+        /** The app's face instead of the platform's; rows a list makes later get it as they are added. */
+        private fun face(v: View) {
+            if (v is TextView) {
+                if (v is Button) v.isAllCaps = false
+                v.typeface = if (v.id == androidx.appcompat.R.id.alertTitle || v is Button) AppFonts.bold else AppFonts.regular
+            }
+            if (v !is ViewGroup) return
+            for (i in 0 until v.childCount) face(v.getChildAt(i))
+            if (v is ListView) v.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View, child: View) = face(child)
+                override fun onChildViewRemoved(parent: View, child: View) = Unit
+            })
         }
     }
 }

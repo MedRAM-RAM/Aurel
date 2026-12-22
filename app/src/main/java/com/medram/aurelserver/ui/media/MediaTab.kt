@@ -45,7 +45,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
     interface Host {
         /** True while the Media tab is the one on screen. */
         fun isShown(): Boolean
-        /** Settings > Companion services, where Radarr and Sonarr are installed. */
+        /** Settings > Start & stop services, where Radarr and Sonarr are installed. */
         fun openCompanionServices()
     }
 
@@ -130,8 +130,6 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         listOf(ArrManualImport.RADARR, ArrManualImport.SONARR).filter { preview || svc(it)?.isInstalled == true }
 
     private fun running(id: String) = preview || svc(id)?.isRunning == true
-
-    private fun serviceName(id: String) = if (id == ArrManualImport.SONARR) "Sonarr" else "Radarr"
 
     private fun defaultFolder(id: String): String {
         val msm = MediaStorageManager.getInstance(act)
@@ -223,22 +221,21 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         val inst = installed()
         if (inst.isEmpty()) {
             show(listOf(Block.Empty(
-                "Radarr and Sonarr are not installed",
-                "Install them in Settings > Companion services. Finished downloads are imported by them, and the ones they could not import show up here.",
+                "Movies and Series are not installed",
+                "They move finished downloads into the library. What they could not move shows up here, for you to sort.",
                 R.drawable.ic_folder_move,
-                Act("Companion services", PillStyle.PRIMARY) { host.openCompanionServices() },
+                Act("Install them", PillStyle.PRIMARY) { host.openCompanionServices() },
             )))
             return
         }
         val blocks = ArrayList<Block>()
         if (inst.size > 1) {
-            blocks.add(Block.Segments(listOf("Movies", "TV shows"), if (service == ArrManualImport.SONARR) 1 else 0) { i ->
+            blocks.add(Block.Segments(listOf("Movies", "Series"), if (service == ArrManualImport.SONARR) 1 else 0) { i ->
                 switchService(if (i == 1) ArrManualImport.SONARR else ArrManualImport.RADARR)
             })
         }
-        val name = serviceName(service)
         if (!running(service)) {
-            blocks.add(offlineBlock(service, name, { running(service) }))
+            blocks.add(offlineBlock(service, { running(service) }))
             show(blocks)
             return
         }
@@ -251,15 +248,15 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
                 showImport()
             },
             Block.Body(
-                if (mode == "move") "Move: the file leaves the download folder and the torrent can no longer seed."
-                else "Copy: the download stays where it is. Radarr / Sonarr remove it from the download app after a successful import.",
+                if (mode == "move") "Move: the file leaves the download folder, and the download is no longer shared with others."
+                else "Copy: the download stays where it is, and is removed by itself once it is in the library.",
                 small = true, translate = true,
             ),
         )))
 
         val summary = Block.Summary(R.drawable.ic_folder_move, candidates.size.toString(), null, "Files waiting for import")
         when {
-            loading -> blocks.add(Block.Loading(F.tf("{0} is looking for files…", name)))
+            loading -> blocks.add(Block.Loading(F.tr("Looking for files…")))
             loadError != null -> blocks.add(Block.Failure("Could not list the files", F.firstLine(loadError),
                 listOf(Act("Retry", PillStyle.OUTLINE) { reload() })))
             candidates.isEmpty() -> blocks.add(Block.Empty(
@@ -350,7 +347,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         blocks.add(Block.Panel(null, rows))
         val why = reasons(c)
         if (why.isNotEmpty()) {
-            blocks.add(Block.Panel(F.tf("Why {0} did not import it", serviceName(service)),
+            blocks.add(Block.Panel(F.tr("Why it was not imported"),
                 why.map { Block.Body(it, AppTheme.danger(), small = true) }))
         }
         s.blocks = blocks
@@ -402,7 +399,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
     private fun pickTitle(c: Candidate, titles: List<Title>) {
         val tv = service == ArrManualImport.SONARR
         if (titles.isEmpty()) {
-            info(if (tv) "No series in Sonarr" else "No movies in Radarr",
+            info(if (tv) "No series yet" else "No movies yet",
                 "Add it in Discover first, then come back to import this file.")
             return
         }
@@ -437,7 +434,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         toast("Loading episodes…")
         async({ _ -> ArrManualImport.episodes(SonarrApi.get(act).episodes(series.id)) }, slow = true) { eps ->
             if (eps.isEmpty()) {
-                info("No episodes", "Sonarr has no episodes for this series yet. Refresh the series in Sonarr and try again.")
+                info("No episodes", "The episodes of this series are not known yet. Open it in Series, refresh it and try again.")
                 return@async
             }
             val current = matchOf(c)?.takeIf { it.id == series.id }?.episodes?.map { it.id }?.toSet() ?: emptySet()
@@ -450,7 +447,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
                     season = e.season
                     blocks.add(Block.Label(if (season == 0) F.tr("Specials") else F.tf("Season {0}", season)))
                 }
-                blocks.add(Block.Toggle(e.label() + if (e.title.isNotEmpty()) " · " + e.title else "", null, states[i]))
+                blocks.add(Block.Toggle(F.joinDot(e.label(), e.title), null, states[i]))
             }
             s.blocks = blocks
             s.buttons = listOf(
@@ -487,7 +484,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         val s = Sheet("Other folder")
         s.blocks = listOf(
             Block.Field("Folder", path, hint = "/storage/emulated/0/...", mono = true),
-            Block.Body("Radarr / Sonarr read the folder themselves: it must be on this phone and readable by them.",
+            Block.Body("A folder on this phone or its memory card.",
                 small = true, translate = true),
         )
         s.confirmButtons("Scan") {
@@ -520,11 +517,11 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         }
         val id = service
         val m = mode
-        val msg = F.tf("{0} files will be imported into the library by {1}.", files.length(), serviceName(id)) + "\n\n" +
-            F.tr(if (m == "move") "Move: the file leaves the download folder and the torrent can no longer seed."
-            else "Copy: the download stays where it is. Radarr / Sonarr remove it from the download app after a successful import.")
+        val msg = F.tf("{0} files will be added to the library.", files.length()) + "\n\n" +
+            F.tr(if (m == "move") "Move: the file leaves the download folder, and the download is no longer shared with others."
+            else "Copy: the download stays where it is, and is removed by itself once it is in the library.")
         confirm("Import files", msg, if (m == "move") "Move" else "Copy") {
-            action("arr-import", F.tf("{0} started the import. Its progress shows in Activity there.", serviceName(id)), after = {
+            action("arr-import", F.tr("The import has started. The files show up in the library when it is done."), after = {
                 main.postDelayed({ if (!dead() && service == id) reload() }, 5000)
             }, slow = true) { _ ->
                 if (id == ArrManualImport.SONARR) SonarrApi.get(act).manualImport(files, m) else RadarrApi.get(act).manualImport(files, m)

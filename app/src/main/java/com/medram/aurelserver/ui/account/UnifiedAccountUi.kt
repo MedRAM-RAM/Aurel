@@ -1,39 +1,33 @@
 package com.medram.aurelserver.ui.account
 
 import android.app.Activity
-import android.app.Dialog
-import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.text.InputType
 import android.util.Log
 import android.view.View
 import android.view.Window
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.JellyfinBootstrapper
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.UnifiedAccount
 import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.settings.Group
+import com.medram.aurelserver.settings.Inside
+import com.medram.aurelserver.settings.LocalSide
 import com.medram.aurelserver.settings.SettingsKit
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,26 +35,23 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.ui.design.Badge
-import com.medram.aurelserver.ui.design.Caption
 import com.medram.aurelserver.ui.design.Jx
-import com.medram.aurelserver.ui.design.JxCard
-import com.medram.aurelserver.ui.design.JxDivider
 import com.medram.aurelserver.ui.design.PillButton
 import com.medram.aurelserver.ui.design.PillStyle
-import com.medram.aurelserver.ui.design.SectionLabel
-import com.medram.aurelserver.ui.design.jxShape
+import com.medram.aurelserver.ui.design.ltr
 import com.medram.aurelserver.ui.design.tr
 import com.medram.aurelserver.ui.page.Block
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.Widgets
 import com.medram.aurelserver.ui.setup.SetupState
 
 /**
- * One username and password for every service: the account dialog, the background apply and the "Account sync" card.
+ * One username and password for every service: the account dialog, the background apply and its lines in Settings.
  * (The first-run setup asks for the account itself: ui/setup.)
  */
 class UnifiedAccountUi(private val act: Activity, private val host: Host) {
@@ -116,7 +107,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         // the field keeps the UI font; password variation would otherwise switch it to monospace
-        typeface = Typeface.DEFAULT
+        typeface = UiKit.REGULAR
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
     }
 
@@ -226,11 +217,6 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         apply(true, true)
     }
 
-    /** SYNC ACCOUNTS (Settings > Sync): apply the saved account, or ask for one. */
-    fun syncOrAsk() {
-        if (UnifiedAccount.isConfigured(act)) apply(true, true) else showDialog(false)
-    }
-
     /**
      * Pushes the account to every service on a background thread; force = also re-apply services already OK.
      * Only one apply runs at a time; a forced request that arrives meanwhile (new password) runs right after.
@@ -283,96 +269,72 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
         }
     }
 
-    /** The account sync card (Settings > Sync). */
-    val block: Block get() = Block.Custom { Card() }
+    /** The account and what every service made of it (Settings > Account & linking). */
+    val block: Block get() = Block.Custom { Lines() }
 
-    /** Redraws the card (it reads the account and the per-service results when it is composed). */
+    /** Redraws the lines (they read the account and the per-service results when they are composed). */
     private fun render() {
         version++
     }
 
-    /**
-     * Header ("Signed in as ..." + what is kept in sync), then one row per service: name and status badge
-     * on one line, the error (if any) as a full-width selectable caption below. Buttons are disabled and a
-     * progress line is shown while an apply runs.
-     */
     @Composable
-    private fun Card() {
-        version // read: a change redraws the card
-        val busy = applyRunning
-        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-            SectionLabel("ACCOUNT SYNC")
-            JxCard(Modifier.fillMaxWidth()) {
-                if (!UnifiedAccount.isConfigured(act)) {
-                    Text(tr("No unified account yet. One username and password for all services."), color = Jx.text2, fontSize = 14.sp)
-                    PillButton(label(if (UnifiedAccount.canSignIn(act)) "SIGN IN / CREATE" else "CREATE ACCOUNT") ?: "", { showDialog(false) }, Modifier.padding(top = 12.dp), style = PillStyle.PRIMARY)
-                } else {
-                    Signed(busy)
+    private fun Lines() {
+        version // read: a change draws the lines again
+        val note = "The same name and password open the library and every service."
+        if (!UnifiedAccount.isConfigured(act)) {
+            Group("One account for everything", note) {
+                Inside {
+                    PillButton(tr(if (UnifiedAccount.canSignIn(act)) "Sign in or create the account" else "Create the account"), { showDialog(false) },
+                        Modifier.fillMaxWidth(), style = PillStyle.PRIMARY)
                 }
+            }
+            return
+        }
+        val busy = applyRunning
+        Group(F.tf("Signed in as {0}", UnifiedAccount.getUsername(act)), note) {
+            for (id in UnifiedAccount.SERVICES) Service(id, busy)
+            Inside {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(tr("Change"), { showDialog(false) }, Modifier.weight(1f), enabled = !busy)
+                    PillButton(tr("Apply again"), { apply(true, true) }, Modifier.weight(1f), enabled = !busy, busy = busy)
+                }
+                PillButton(tr("Forget the account"), { confirmForget() }, Modifier.fillMaxWidth().padding(top = 8.dp), style = PillStyle.OUTLINE, enabled = !busy)
             }
         }
     }
 
+    /** One service: whether it took the account, and what to do when it did not. */
     @Composable
-    private fun Signed(busy: Boolean) {
-        Text(tr("Signed in as") + " " + UnifiedAccount.getUsername(act), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Caption(tr("This account is kept in sync for Jellyfin, Sonarr, Radarr, Prowlarr and Transmission."),
-            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-        if (busy) {
-            Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Jx.accent)
-                Spacer(Modifier.width(8.dp))
-                Text(tr("Syncing…"), color = Jx.accent, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-            }
+    private fun Service(id: String, busy: Boolean) {
+        val svc = MediaServiceManager.getInstance(act).getService(id)
+        if (id != "jellyfin" && svc?.isInstalled != true) return
+        val st = UnifiedAccount.getStatus(act, id)
+        val now = busy && id !in reportedThisRun && (applyForced || "ok" != st)
+        val (color, text) = when {
+            now -> Jx.accent to "Applying…"
+            "ok" == st -> Jx.ok to "Applied"
+            "failed" == st -> Jx.bad to "Failed"
+            else -> Jx.warn to "Waiting"
         }
-
-        val labels = arrayOf("Jellyfin", "Sonarr", "Radarr", "Prowlarr", com.medram.aurelserver.services.QBit.name(act))
-        Column(Modifier.fillMaxWidth().clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
-            for (i in 0 until minOf(labels.size, UnifiedAccount.SERVICES.size)) {
-                val id = UnifiedAccount.SERVICES[i]
-                val st = UnifiedAccount.getStatus(act, id)
-                val msg = UnifiedAccount.getMessage(act, id)
-                val syncingRow = busy && id !in reportedThisRun && (applyForced || "ok" != st)
-                val (color, text) = when {
-                    syncingRow -> Jx.accent to tr("Syncing…")
-                    "ok" == st -> Jx.ok to tr("Applied")
-                    "failed" == st -> Jx.bad to tr("Failed")
-                    else -> Jx.warn to tr("Pending")
-                }
-                if (i > 0) JxDivider(Modifier.padding(vertical = 6.dp))
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(labels[i], color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        modifier = Modifier.weight(1f))
-                    Badge(text, color)
-                }
-                if (!syncingRow && !msg.isNullOrEmpty() && "ok" != st) {
-                    SelectionContainer {
-                        Text(tr(msg), color = if ("failed" == st) Jx.bad else Jx.muted, fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
-                    }
-                }
-                // A failed sign-in can always be done by hand in the service's own web page.
-                if (!syncingRow && "failed" == st) {
-                    PillButton(label("OPEN WEB TO SIGN IN") ?: "", {
-                        val svc = MediaServiceManager.getInstance(act).getService(id)
-                        if (svc != null) host.openWeb(svc)
-                        else Toast.makeText(act, I18n.tr("Service not installed"), Toast.LENGTH_SHORT).show()
-                    }, Modifier.padding(top = 4.dp), compact = true)
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = LocalSide.current, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr(ServiceLooks.title(id)), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(ltr(ServiceLooks.program(id)), color = Jx.muted, fontSize = 13.sp)
+                val message = UnifiedAccount.getMessage(act, id)
+                if (!now && "ok" != st && !message.isNullOrEmpty()) SelectionContainer {
+                    Text(tr(message), color = if ("failed" == st) Jx.bad else Jx.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+            Spacer(Modifier.width(12.dp))
+            Badge(tr(text), color)
         }
-
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(label("CHANGE") ?: "", { showDialog(false) }, Modifier.weight(1f), style = PillStyle.PRIMARY, enabled = !busy)
-            PillButton(if (busy) tr("Syncing…") else label("APPLY NOW") ?: "", { apply(true, true) }, Modifier.weight(1f),
-                style = PillStyle.OUTLINE, enabled = !busy)
-            PillButton(label("FORGET") ?: "", { confirmForget() }, Modifier.weight(1f), style = PillStyle.DANGER, enabled = !busy)
-        }
+        // a failed sign-in can always be done by hand on the service's own web page
+        if (!now && "failed" == st && svc != null) Inside { PillButton(tr("Sign in by hand"), { host.openWeb(svc) }) }
     }
 
     private fun confirmForget() {
-        val msg = UiKit.body(act, I18n.tr("Only the copy stored in this app is removed. Sonarr, Radarr, Prowlarr and Jellyfin keep their current login; Transmission stops requiring a login the next time it starts."))
-        Widgets.dialog(act, I18n.tr("Forget the saved account?"), null, msg, "FORGET", AppTheme.danger(), {
+        val msg = UiKit.body(act, I18n.tr("Only the copy in this app is removed. The library and the services keep the name and password they have now; the downloads open without them after the next start."))
+        Widgets.dialog(act, "Forget the account?", null, msg, "Forget", AppTheme.danger(), {
             UnifiedAccount.clear(act)
             render()
             host.refreshSecurity()

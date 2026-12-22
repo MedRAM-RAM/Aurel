@@ -19,6 +19,7 @@ import com.medram.aurelserver.JellyfinController
 import com.medram.aurelserver.JellyfinController.State
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.ui.Widgets
+import com.medram.aurelserver.ui.setup.SetupState
 import java.util.Locale
 
 /**
@@ -36,79 +37,43 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
     @JvmField
     var dismissed = false
 
-    private var shown by mutableStateOf(false)
-    private var category by mutableStateOf("DETECTED")
-    private var what by mutableStateOf("")
-    private var why by mutableStateOf("")
-    private var fix by mutableStateOf("")
+    /** What happened, in one line, and what to do about it. */
+    class Diagnosis(val what: String, val fix: String, val storage: Boolean = false)
+
+    private var shown by mutableStateOf<Diagnosis?>(null)
     private var raw by mutableStateOf("")
-    private var storageRow by mutableStateOf(false)
     private var popupShown = false
     private var lastIncident = ""
 
     fun build(): View = composeView(act) {
-        if (shown) ErrorCard(category, what, why, fix, raw, storageRow,
-            onDismiss = { dismissed = true; shown = false },
-            onClearCache = { host.showClearCache() }, onStorage = { openStorageSettings() },
-            onCopy = { copyReport() }, onLogs = { host.openLogs() })
-    }
-
-    private fun storageFull(err: String?, freeMb: Long, withEnospc: Boolean): Boolean {
-        val e = err?.lowercase(Locale.ROOT) ?: ""
-        return freeMb < 50 || e.contains("storage is full") || e.contains("disk is full") || e.contains("sqlite_full") ||
-            (withEnospc && e.contains("enospc"))
+        shown?.let {
+            ErrorCard(it, raw,
+                onDismiss = { dismissed = true; shown = null },
+                onClearCache = { host.showClearCache() }, onStorage = { openStorageSettings(act) },
+                onCopy = { copyReport() }, onLogs = { host.openLogs() })
+        }
     }
 
     /** Shows, fills or hides the card for the server's [state]. */
     fun update(state: State) {
         val ctl = host.controller() ?: return
         val err = ctl.lastError ?: ""
+        if (!SetupState.isDone(act)) { // the setup shows its own errors, and nothing crashed yet
+            shown = null
+            return
+        }
         if (state == State.RUNNING) {
             dismissed = false
-            shown = false
+            shown = null
             return
         }
         val isError = state == State.CRASHED || state == State.CRASH_LOOP || state == State.FAILED
         val hasMsg = err.isNotBlank() && state != State.STOPPED
         if ((!isError && !hasMsg) || dismissed) {
-            shown = false
+            shown = null
             return
         }
-        shown = true
-
-        val full = storageFull(err, JellyfinController.getAvailableInternalStorageMb(), true)
-        storageRow = full
-        val e = err.lowercase(Locale.ROOT)
-        val d: List<String> = when {
-            full -> listOf("CRITICAL: STORAGE FULL",
-                "Device internal storage is completely exhausted (< 50 MB free).",
-                "Jellyfin SQLite databases and server logs require disk space. Server launch and auto-restarts have been halted to prevent a continuous crash loop.",
-                "1. Tap CLEAR CACHE & FREE SPACE below to remove temporary transcode caches.\n2. Tap OPEN STORAGE SETTINGS to delete unused applications or media files.\n3. Relaunch server once at least 100 MB free space is available.")
-            err.contains("8096") || e.contains("port") -> listOf("PORT CONFLICT",
-                "HTTP Port 8096 is already bound or in use.",
-                "Another instance of Jellyfin or another network server on your phone is occupying TCP port 8096.",
-                "1. Tap RESTART SERVER to terminate stale process sockets.\n2. Verify no secondary background media servers are running.")
-            state == State.CRASH_LOOP || e.contains("crash loop") -> listOf("CRASH LOOP",
-                "Server failed repeatedly during launch sequence.",
-                "Consecutive crashes exceeded the safety threshold (3 retries). This typically points to corrupted configuration, damaged database, or native library mismatch.",
-                "1. Tap RESET CRASH LOOP to unlatch the server.\n2. Inspect terminal traces in the Logs tab.\n3. If database is corrupt, perform CLEAN REINSTALL in Settings.")
-            e.contains("bootstrap") || e.contains("extract") || e.contains("runtime") -> listOf("RUNTIME INIT ERROR",
-                "Jellyfin binary package initialization failed.",
-                "Asset decompression or binary permission setup was interrupted. Device storage may be exhausted or file access restricted.",
-                "1. Ensure at least 1 GB free internal storage.\n2. Confirm Storage permission is ON in Settings.\n3. Tap REINSTALL RUNTIME to unpack clean binaries.")
-            err.contains("139") || err.contains("137") || e.contains("sigkill") || e.contains("sigsegv") -> listOf("PROCESS KILLED",
-                "Jellyfin engine process was killed by the operating system.",
-                "Android Low Memory Killer (LMK) stopped the background process to reclaim memory, or a native library segmentation fault occurred.",
-                "1. Tap START SERVER to relaunch.\n2. Set Battery Optimization to UNRESTRICTED in Settings.\n3. Close heavy background apps before scanning large media libraries.")
-            else -> listOf("STARTUP FAILURE",
-                "Server process exited unexpectedly (" + state.name + ").",
-                err.ifEmpty { "The Jellyfin daemon stopped without completing readiness handshake." },
-                "1. Tap START SERVER or RESTART SERVER to retry.\n2. Review the terminal output in the Logs tab.\n3. Verify Storage and Battery permissions in Settings.")
-        }
-        category = d[0]
-        what = d[1]
-        why = d[2]
-        fix = d[3]
+        shown = diagnose(state, err, JellyfinController.getAvailableInternalStorageMb())
 
         val tail = ctl.logs?.split("\n")?.takeLast(4)?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString("\n") ?: ""
         raw = "State: " + state.name + (if (err.isEmpty()) "" else "\nError: $err") + (if (tail.isEmpty()) "" else "\nLogs:\n$tail")
@@ -134,7 +99,7 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
 
     /** Pops up once per incident (state + error) when the server crashed or storage is full. */
     fun maybePopup(state: State, lastError: String?) {
-        if (state == State.RUNNING || state == State.STOPPED || state == State.UNINITIALIZED) {
+        if (state == State.RUNNING || state == State.STOPPED || state == State.UNINITIALIZED || !SetupState.isDone(act)) {
             popupShown = false
             lastIncident = ""
             return
@@ -148,32 +113,56 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
         lastIncident = key
         if (act.isFinishing || act.isDestroyed) return
 
-        val tv = UiKit.text(act, "", 11.5f, AppTheme.textSecondary(), null).apply { setLineSpacing(UiKit.dp(act, 2f).toFloat(), 1.15f) }
+        val d = diagnose(state, lastError.orEmpty(), if (full) 0 else JellyfinController.getAvailableInternalStorageMb())
+        val text = UiKit.body(act, I18n.tr(d.fix))
         if (full) {
-            tv.text = "Device internal storage has less than 50 MB remaining. The server cannot safely write to SQLite or log files and auto-restart has been halted to prevent a crash loop.\n\nPlease free up internal storage space."
-            Widgets.dialog(act, "Critical: Storage Full", "Device storage space exhausted", tv,
-                "CLEAR CACHE", AppTheme.danger(), { host.showClearCache() }, "DISMISS", null)
+            Widgets.dialog(act, I18n.tr(d.what), null, text, I18n.tr("Free up space"), AppTheme.accent(), { host.showClearCache() }, I18n.tr("Close"), null)
         } else {
-            tv.text = (if (!lastError.isNullOrEmpty()) lastError else "The server process exited unexpectedly.") +
-                "\n\nA diagnostic report can be copied or submitted to GitHub."
-            Widgets.dialog(act, "Server Crash Detected", "State: " + state.name, tv,
-                "COPY REPORT", AppTheme.accent(), { copyReport() }, "DISMISS", null)
+            Widgets.dialog(act, I18n.tr(d.what), null, text, I18n.tr("Copy the report"), AppTheme.accent(), { copyReport() }, I18n.tr("Close"), null)
         }
     }
 
-    private fun openStorageSettings() {
-        val intents = listOf(
-            Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS),
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.packageName)),
-        )
-        for (i in intents) {
-            try {
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                act.startActivity(i)
-                return
-            } catch (_: Throwable) {
+    companion object {
+        private fun storageFull(err: String?, freeMb: Long, withEnospc: Boolean): Boolean {
+            val e = err?.lowercase(Locale.ROOT) ?: ""
+            return freeMb < 50 || e.contains("storage is full") || e.contains("disk is full") || e.contains("sqlite_full") ||
+                (withEnospc && e.contains("enospc"))
+        }
+
+        /** The likely cause of a stopped server, from its [state], its last error and the free space in MB. */
+        internal fun diagnose(state: State, err: String, freeMb: Long): Diagnosis {
+            val e = err.lowercase(Locale.ROOT)
+            return when {
+                storageFull(err, freeMb, true) -> Diagnosis("The phone's storage is full",
+                    "The server needs free space to run, so it stopped. Free up at least 500 MB, then start it again.", storage = true)
+                err.contains("8096") || e.contains("port") -> Diagnosis("Another app is using the server's port (8096)",
+                    "Start the server again. If it happens again, close other media server apps on this phone.")
+                state == State.CRASH_LOOP || e.contains("crash loop") -> Diagnosis("The server stopped several times in a row",
+                    "It was kept off to protect your library. Reset it with the button above. If it stops again, send us the report.")
+                e.contains("bootstrap") || e.contains("extract") || e.contains("runtime") -> Diagnosis("The server's files are not complete",
+                    "The installation was interrupted. Make sure at least 1 GB is free, then tap Reinstall above.")
+                err.contains("139") || err.contains("137") || e.contains("sigkill") || e.contains("sigsegv") -> Diagnosis("Android closed the server",
+                    "The phone was short of memory. Start it again, and allow the app to run in the background in Settings > Startup & permissions.")
+                else -> Diagnosis("The server stopped unexpectedly",
+                    "Start it again. If it keeps stopping, copy the report and send it to us from Settings > Check & help.")
             }
+        }
+    }
+}
+
+/** The phone's storage settings, where space is freed up. */
+internal fun openStorageSettings(act: Activity) {
+    val intents = listOf(
+        Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.packageName)),
+    )
+    for (i in intents) {
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            act.startActivity(i)
+            return
+        } catch (_: Throwable) {
         }
     }
 }

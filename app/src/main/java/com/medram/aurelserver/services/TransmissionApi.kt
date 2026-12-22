@@ -314,8 +314,8 @@ class TransmissionApi private constructor() {
         private const val MAX_BODY_BYTES = 32 * 1024 * 1024
 
         const val NOT_RUNNING =
-            "Transmission is not running (cannot reach 127.0.0.1:9091). Start it from the Services tab, then retry."
-        const val AUTH_FAILED = "Transmission login failed — check the account in Settings > Security & Identity"
+            "The download service is off. Start it, then try again."
+        const val AUTH_FAILED = "The download service refused the sign-in. Check the account in Settings > Account & linking."
 
         // torrent status codes (tr_torrent_activity)
         const val ST_STOPPED = 0

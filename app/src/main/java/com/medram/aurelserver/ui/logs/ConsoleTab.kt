@@ -4,11 +4,9 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Color
 import android.util.Log
 import android.view.View
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -43,14 +40,14 @@ import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinBootstrapper
 import com.medram.aurelserver.JellyfinController
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.EmptyCard
 import com.medram.aurelserver.ui.design.FilterBar
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
 import com.medram.aurelserver.ui.design.JxTheme
-import com.medram.aurelserver.ui.design.PillButton
-import com.medram.aurelserver.ui.design.PillStyle
+import com.medram.aurelserver.ui.design.RoundIconButton
 import com.medram.aurelserver.ui.design.tr
 import com.termux.R
 import java.util.Locale
@@ -67,7 +64,6 @@ class ConsoleTab(private val act: Activity) {
     class Line(val tag: String, val tagColor: Int, val text: String, val color: Int)
 
     private var serviceIds by mutableStateOf(listOf("ALL"))
-    private var running by mutableStateOf(emptySet<String>())
     private var lines by mutableStateOf(emptyList<Line>())
     private var message by mutableStateOf<String?>(null)
     private var status by mutableStateOf("")
@@ -112,19 +108,18 @@ class ConsoleTab(private val act: Activity) {
             if (autoScroll && lines.isNotEmpty() && (atEnd.value || tick > 0)) listState.scrollToItem(lines.size - 1)
         }
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 6.dp)) {
-            FilterBar(serviceIds.map { id -> (if (id in running) "● " else "") + tr(serviceLabel(id)) },
+            FilterBar(serviceIds.map { tr(serviceLabel(it)) },
                 serviceIds.indexOfFirst { it.equals(selectedService, true) }.coerceAtLeast(0),
                 { i -> selectedService = serviceIds[i]; refresh() })
             Spacer(Modifier.height(10.dp))
             FilterBar(LEVELS.map { tr(it.second) }, levelKeys.indexOf(selectedLevel).coerceAtLeast(0), { i -> selectedLevel = levelKeys[i]; refresh() })
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(tr("Auto-scroll"), { autoScroll = !autoScroll; if (autoScroll) tick++ },
-                    Modifier.weight(1f), if (autoScroll) PillStyle.TONAL else PillStyle.OUTLINE, compact = true)
-                PillButton(tr("Copy"), { copyLogs() }, Modifier.weight(1f), PillStyle.OUTLINE, R.drawable.ic_copy, compact = true)
-                PillButton(tr("Clear"), { clearSelected() }, Modifier.weight(1f), PillStyle.DANGER, R.drawable.ic_trash, compact = true)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.Text(tr(status), color = Jx.muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                RoundIconButton(R.drawable.ic_chevron_down, tr("Stay at the newest line"), { autoScroll = !autoScroll; if (autoScroll) tick++ }, selected = autoScroll)
+                RoundIconButton(R.drawable.ic_copy, tr("Copy"), { copyLogs() })
+                RoundIconButton(R.drawable.ic_trash, tr("Clear"), { clearSelected() })
             }
-            Spacer(Modifier.height(10.dp))
             if (lines.isEmpty()) {
                 EmptyCard(tr("No logs yet"), message?.let { tr(it) } ?: tr("Nothing has been logged for this filter."), R.drawable.ic_activity)
             } else {
@@ -133,10 +128,6 @@ class ConsoleTab(private val act: Activity) {
                         itemsIndexed(lines, key = { i, _ -> i }) { _, l -> LogLine(l) }
                     }
                 }
-            }
-            if (status.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                androidx.compose.material3.Text(status, color = Jx.muted, fontSize = 11.sp, maxLines = 1)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -151,19 +142,18 @@ class ConsoleTab(private val act: Activity) {
                     withStyle(SpanStyle(color = ComposeColor(l.tagColor), fontWeight = FontWeight.Bold)) { append("[" + l.tag + "] ") }
                     withStyle(SpanStyle(color = ComposeColor(l.color))) { append(l.text) }
                 },
-                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, lineHeight = 15.sp),
+                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 15.sp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
             )
         }
     }
 
-    internal fun preview(ids: List<String>, on: Set<String>, rows: List<Line>) {
+    internal fun preview(ids: List<String>, rows: List<Line>) {
         frozen = true
         generation.incrementAndGet()
         serviceIds = ids
-        running = on
         lines = rows
-        status = "[ALL] - ${rows.size} lines (ALL)"
+        status = F.tf("{0} lines", rows.size)
     }
 
     /** Line tag of a service: the download slot is tagged by the client that runs in it. */
@@ -173,8 +163,7 @@ class ConsoleTab(private val act: Activity) {
 
     private fun serviceLabel(id: String) = when (id) {
         "ALL" -> "All"
-        "JELLYFIN" -> "Jellyfin"
-        else -> displayName(id.lowercase(Locale.ROOT))
+        else -> ServiceLooks.title(id)
     }
 
     private fun copyLogs() {
@@ -182,7 +171,7 @@ class ConsoleTab(private val act: Activity) {
         val content = lines.joinToString("\n") { "[" + it.tag + "] " + it.text }
         (act.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.let { cm ->
             cm.setPrimaryClip(ClipData.newPlainText("Aurel Server Console Logs", content))
-            Toast.makeText(act, I18n.tr("Logs copied ($selectedService)"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(act, I18n.tr("Logs copied"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -197,7 +186,7 @@ class ConsoleTab(private val act: Activity) {
         }
         lines = emptyList()
         refresh()
-        Toast.makeText(act, I18n.tr("Cleared $selectedService logs"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(act, I18n.tr("Logs cleared"), Toast.LENGTH_SHORT).show()
     }
 
     /** The tab became visible. */
@@ -227,21 +216,7 @@ class ConsoleTab(private val act: Activity) {
         }
         if (ids.none { it.equals(selectedService, ignoreCase = true) }) selectedService = "ALL"
         if (ids != serviceIds) serviceIds = ids
-        val on = HashSet<String>()
-        for (id in ids) {
-            val up = when {
-                "ALL".equals(id, ignoreCase = true) -> false
-                "JELLYFIN".equals(id, ignoreCase = true) -> controller?.state == JellyfinController.State.RUNNING
-                else -> mgr.getService(id.lowercase(Locale.ROOT))?.isRunning == true
-            }
-            if (up) on.add(id)
-        }
-        if (on != running) running = on
     }
-
-    private fun displayName(id: String): String =
-        runCatching { mgr.getService(id)?.displayName }.getOrNull()
-            ?: id.replaceFirstChar { it.titlecase(Locale.ROOT) }
 
     private class Result(val lines: List<Line>, val message: String?, val subtitle: String?)
 
@@ -291,7 +266,7 @@ class ConsoleTab(private val act: Activity) {
             }
             "JELLYFIN".equals(service, ignoreCase = true) -> {
                 if (!JellyfinBootstrapper.isInitialized(act)) {
-                    return Result(emptyList(), "Jellyfin server runtime is not installed", "[JELLYFIN] - Not installed")
+                    return Result(emptyList(), "The library server is not installed yet", null)
                 }
                 if (c != null) {
                     jellyfinLog(c)?.takeIf { it.isNotEmpty() }?.let { add(it.split("\n").takeLast(250), "JELLYFIN") }
@@ -303,13 +278,13 @@ class ConsoleTab(private val act: Activity) {
             else -> {
                 val s = mgr.getService(service.lowercase(Locale.ROOT))
                 if (s == null || !s.isInstalled) {
-                    return Result(emptyList(), "This service is not installed", "[$service] - Not installed")
+                    return Result(emptyList(), "This service is not installed", null)
                 }
                 val raw = s.getRecentLogs(250)
                 if (!raw.isNullOrEmpty() && !raw.startsWith("--- No logs")) add(raw.split("\n"), tagOf(service))
             }
         }
-        val subtitle = "[$service] - ${out.size} lines ($level)"
+        val subtitle = F.tf("{0} lines", out.size)
         return Result(out, if (out.isEmpty()) "Nothing has been logged for this filter." else null, subtitle)
     }
 

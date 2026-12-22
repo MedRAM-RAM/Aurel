@@ -79,11 +79,12 @@ object DownloadQuality {
 
     /**
      * Called for a service installed during a first setup that restored no backup: gives it the app's profile at the
-     * smallest size, unless the user already chose something or the library is not empty.
+     * smallest size, unless the user already chose something or the library is not empty. Each service is judged by its
+     * own profiles: a flag shared by both made Radarr's turn stop Sonarr's.
      */
     @Synchronized
     fun applyForFreshInstall(context: Context, service: String): Boolean {
-        if (DiscoverQuality.selected(context, service) > 0 || StackPresets.wasApplied(context)) return false
+        if (DiscoverQuality.selected(context, service) > 0) return false
         val presets = StackPresets.load(context)
         val profiles: JSONArray
         val titles: JSONArray
@@ -95,16 +96,17 @@ object DownloadQuality {
             val api = SonarrApi.get(context)
             profiles = api.qualityProfiles(); titles = api.series()
         }
-        if (titles.length() != 0) return false
-        val knownDefaults = setOf("any", "sd", "hd-720p", "hd-1080p", "ultra-hd", "hd-720p/1080p", "hd - 720p/1080p",
-            "hd-1080p/720p", "hd - 720p", "hd - 1080p", "ultra hd", "remux + web 1080p", "remux + web 2160p",
-            "web-1080p", "web-2160p")
-        for (i in 0 until profiles.length()) {
-            if (profiles.getJSONObject(i).optString("name").lowercase(Locale.ROOT) !in knownDefaults) return false
-        }
+        if (!isUntouched(profiles, titles)) return false
         val selection = freshSelection(presets, QualityRecommendation.forDevice(context).resolution, service)
         return apply(context, presets, selection, StackPresets.Log { })
     }
+
+    private val SERVICE_DEFAULTS = setOf("any", "sd", "hd-720p", "hd-1080p", "ultra-hd", "hd-720p/1080p", "hd - 720p/1080p",
+        "hd-1080p/720p", "hd - 720p", "hd - 1080p", "ultra hd", "remux + web 1080p", "remux + web 2160p", "web-1080p", "web-2160p")
+
+    /** An empty library and only the profiles the service came with: nobody chose anything in it yet. */
+    internal fun isUntouched(profiles: JSONArray, titles: JSONArray): Boolean = titles.length() == 0 &&
+        (0 until profiles.length()).all { profiles.getJSONObject(it).optString("name").lowercase(Locale.ROOT) in SERVICE_DEFAULTS }
 
     /**
      * A new install's quality: the smallest size, 1080p when the screen shows 1080p (720p when no 1080p release

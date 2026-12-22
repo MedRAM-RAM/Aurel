@@ -19,6 +19,8 @@ import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.QBit
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
+import com.medram.aurelserver.ui.setup.SetupChecks
+import com.medram.aurelserver.ui.ThemedAlert
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.page.Act
 import com.medram.aurelserver.ui.page.Block
@@ -31,13 +33,13 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Settings > Companion services: stack controls, the companion services and the ones that can be installed. Every
+ * Settings > Start & stop services: the services by what they do, and the ones that can still be installed. Every
  * service opens a details sheet with its addresses, credentials, storage and logs (also reached from the Home tiles).
  */
 class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, arrayOf("Services")) {
     interface Host {
         fun controller(): JellyfinController?
-        /** True while Settings > Companion services is the page on screen. */
+        /** True while this page is on screen. */
         fun isShown(): Boolean
         fun isMediaStackEnabled(): Boolean
         fun setMediaStackEnabled(enabled: Boolean)
@@ -120,22 +122,22 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     private fun status(svc: ManagedService): Status {
         if (isJellyfin(svc)) {
             return when (host.controller()?.state ?: JellyfinController.State.STOPPED) {
-                JellyfinController.State.RUNNING -> Status("Running", AppTheme.success())
+                JellyfinController.State.RUNNING -> Status("On", AppTheme.success())
                 JellyfinController.State.STARTING, JellyfinController.State.INITIALIZING -> Status("Starting", AppTheme.warning())
                 JellyfinController.State.CRASHED, JellyfinController.State.FAILED, JellyfinController.State.CRASH_LOOP -> Status("Failed", AppTheme.danger())
-                else -> Status("Stopped", AppTheme.textMuted())
+                else -> Status("Off", AppTheme.textMuted())
             }
         }
         val st = svc.state
         return when {
-            svc.isBlocked -> Status("Blocked", AppTheme.danger())
-            st == ServiceState.CRASH_LOOP_PROTECTION -> Status("Crash loop", AppTheme.danger())
+            svc.isBlocked -> Status("Does not work here", AppTheme.danger())
+            st == ServiceState.CRASH_LOOP_PROTECTION -> Status("Keeps stopping", AppTheme.danger())
             st == ServiceState.FAILED || st == ServiceState.ERROR || st == ServiceState.UNHEALTHY -> Status("Failed", AppTheme.danger())
-            svc.isRunning -> Status("Running", AppTheme.success())
-            st == ServiceState.RECOVERING -> Status("Retrying", AppTheme.warning())
+            svc.isRunning -> Status("On", AppTheme.success())
+            st == ServiceState.RECOVERING -> Status("Trying again", AppTheme.warning())
             svc.isStarting -> Status("Starting", AppTheme.warning())
-            svc.isInstalled -> Status("Stopped", AppTheme.textMuted())
-            else -> Status("Available", AppTheme.textMuted())
+            svc.isInstalled -> Status("Off", AppTheme.textMuted())
+            else -> Status("Not installed", AppTheme.textMuted())
         }
     }
 
@@ -183,7 +185,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     }
 
     private fun startAll() {
-        toast("Starting companion media stack...")
+        toast("Starting the services…")
         mgr.startCompanionServices()
         main.postDelayed({
             mgr.reconcileRunningServices()
@@ -193,43 +195,71 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }, 3500)
     }
 
+    /** "4 of 5 are on": what the Settings row says. */
+    fun summary(): String {
+        if (!host.isMediaStackEnabled()) return F.tr("Only the library is in use")
+        val installed = mgr.allServices.filter { !isJellyfin(it) && it.isInstalled }
+        val on = installed.count { it.isRunning } + if (jellyfinRunning()) 1 else 0
+        return F.tf("{0} of {1} are on", on, installed.size + 1)
+    }
+
     private fun showServices() {
         val blocks = ArrayList<Block>()
         if (!host.isMediaStackEnabled()) {
-            blocks.add(Block.Panel("Media stack is paused", listOf(
-                Block.Body("Aurel Server is currently operating in standalone Jellyfin mode to conserve storage and RAM. Companion services are paused.",
+            blocks.add(Block.Panel("Only the library is in use", listOf(
+                Block.Body("The services for movies, series, downloads and search sites were removed from this phone. Your films and settings are still here.",
                     translate = true),
-                Block.Buttons(listOf(Act("Enable companion services", PillStyle.PRIMARY) { host.setMediaStackEnabled(true) })),
+                Block.Buttons(listOf(Act("Install them again", PillStyle.PRIMARY) { host.setMediaStackEnabled(true) })),
             )))
-            show(blocks, Block.Summary(0, "—", null, "Paused"))
+            show(blocks, Block.Summary(0, "—", null, "Services"))
             return
         }
 
-        val companions = mgr.allServices.filter { !isJellyfin(it) }
-        val installed = companions.filter { it.isInstalled }
-        val available = companions.filter { !it.isInstalled }
-        val running = installed.count { it.isRunning }
-        val anyActive = installed.any { it.isRunning || it.isStarting }
+        val all = mgr.allServices
+        val installed = all.filter { isJellyfin(it) || it.isInstalled }.sortedBy { !isJellyfin(it) }
+        val companions = installed.filter { !isJellyfin(it) }
+        val available = all.filter { it !in installed }
+        val running = companions.count { it.isRunning } + if (jellyfinRunning()) 1 else 0
 
-        val master = ArrayList<Act>()
-        if (!anyActive) master.add(Act("Start all", PillStyle.PRIMARY, R.drawable.ic_play, enabled = installed.isNotEmpty()) { startAll() })
-        master.add(Act("Install services", PillStyle.TONAL, R.drawable.ic_add, enabled = available.any { !it.isBlocked }) { host.showInstallServices() })
-        blocks.add(Block.Buttons(master))
-        blocks.add(Block.Buttons(listOf(
-            Act("Uninstall services", PillStyle.OUTLINE, R.drawable.ic_trash, enabled = installed.isNotEmpty()) { host.showUninstallServices() },
-        )))
-
+        if (companions.isNotEmpty() && companions.none { it.isRunning || it.isStarting }) {
+            blocks.add(Block.Buttons(listOf(Act("Start all", PillStyle.PRIMARY, R.drawable.ic_play) { startAll() })))
+        }
         installed.forEach { blocks.add(serviceItem(it)) }
 
         if (available.isNotEmpty()) {
-            blocks.add(Block.Label(F.tf("Available services ({0})", available.size)))
+            blocks.add(Block.Label("Not installed yet"))
+            if (available.count { !it.isBlocked } > 1) {
+                blocks.add(Block.Buttons(listOf(Act("Install several at once", PillStyle.TONAL, R.drawable.ic_add) { host.showInstallServices() })))
+            }
             available.forEach { blocks.add(serviceItem(it)) }
         }
         otherClientItem()?.let {
-            blocks.add(Block.Label("Other download client"))
+            blocks.add(Block.Label("The other download program"))
             blocks.add(it)
         }
-        show(blocks, Block.Summary(0, "$running / ${installed.size}", null, "Services active"))
+        if (companions.isNotEmpty()) {
+            blocks.add(Block.Label("Make room"))
+            blocks.add(Block.Buttons(listOf(
+                Act("Remove services", PillStyle.OUTLINE, R.drawable.ic_trash) { host.showUninstallServices() },
+                Act("Keep only the library", PillStyle.OUTLINE) { confirmLibraryOnly() },
+            )))
+        }
+        show(blocks, Block.Summary(0, "$running / ${installed.size}", null, "Services that are on"))
+    }
+
+    /** Lists what is removed when only the library stays, and asks. */
+    private fun confirmLibraryOnly() {
+        val names = mgr.allServices.filter { !isJellyfin(it) && it.isInstalled && it.id != "transmission" }.map { it.displayName }.toMutableList()
+        if (QBit.transmissionInstalled()) names.add("Transmission")
+        if (QBit.installed()) names.add("qBittorrent")
+        val text = F.tr("These are stopped and removed from this phone:") + "\n" + names.joinToString("\n") { "• $it" } + "\n\n" +
+            F.tr("Your films, series and settings stay. You can install them again here.")
+        ThemedAlert(act).setTitle(F.tr("Keep only the library?")).setMessage(text)
+            .setNegativeButton(F.tr("Cancel"), null)
+            .setPositiveButton(F.tr("Remove")) { _, _ ->
+                host.setMediaStackEnabled(false)
+                afterAction()
+            }.show()
     }
 
     /**
@@ -245,7 +275,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val tooOld = qbit && android.os.Build.VERSION.SDK_INT < 26
         val acts = ArrayList<Act>()
         when {
-            tooOld -> acts.add(Act("Incompatible", PillStyle.OUTLINE, enabled = false) {})
+            tooOld -> acts.add(Act("Needs Android 8", PillStyle.OUTLINE, enabled = false) {})
             installed -> acts.add(Act("Use", PillStyle.PRIMARY) { DownloadClientSwitch.switchTo(act, qbit) { afterAction() } })
             else -> acts.add(Act("Install", PillStyle.TONAL) {
                 com.medram.aurelserver.install.ServiceInstaller.installClientWithDialog(act, qbit) { afterAction() }
@@ -254,7 +284,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         return Block.Item(
             title = name,
             subtitle = F.tr(if (installed) "Installed, not in use" else "Not installed"),
-            meta = F.tr(if (qbit) "Categories, its own web page, port 9092" else "Light and simple, port 9091"),
+            meta = F.tr(if (qbit) "More options, with its own web page" else "Light and simple"),
             icon = ServiceLooks.iconRes(if (qbit) "qbittorrent" else "transmission-daemon"),
             acts = acts,
             key = "other-client",
@@ -262,27 +292,24 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     }
 
     private fun serviceItem(svc: ManagedService): Block {
-        val installed = svc.isInstalled
+        val installed = isJellyfin(svc) || svc.isInstalled
+        val running = if (isJellyfin(svc)) jellyfinRunning() else svc.isRunning
         val st = status(svc)
-        val ip = host.lanIp() ?: "127.0.0.1"
         val acts = ArrayList<Act>()
         when {
-            svc.isBlocked -> acts.add(Act("Incompatible", PillStyle.OUTLINE, enabled = false) {})
+            svc.isBlocked -> acts.add(Act("Does not work on this phone", PillStyle.OUTLINE, enabled = false) {})
             !installed -> acts.add(Act("Install", PillStyle.TONAL) { host.showInstall(svc) })
-            svc.state == ServiceState.CRASH_LOOP_PROTECTION -> acts.add(Act("Reset crash loop", PillStyle.DANGER) {
+            svc.state == ServiceState.CRASH_LOOP_PROTECTION -> acts.add(Act("Reset and start again", PillStyle.PRIMARY) {
                 mgr.resetCrashLoop(svc.id)
                 afterAction()
             })
-            !svc.isRunning -> acts.add(Act(if (svc.state == ServiceState.RECOVERING) "Retry now" else "Start",
-                PillStyle.PRIMARY, enabled = !svc.isStarting) { start(svc) })
-            else -> {
-                acts.add(Act("Stop", PillStyle.DANGER) { stop(svc) })
-            }
+            running -> acts.add(Act("Stop", PillStyle.OUTLINE) { stop(svc) })
+            else -> acts.add(Act(if (svc.state == ServiceState.RECOVERING) "Try now" else "Start",
+                PillStyle.TONAL, enabled = !svc.isStarting) { start(svc) })
         }
         return Block.Item(
-            title = svc.displayName,
-            subtitle = "v" + svc.manifest.version,
-            meta = "$ip:${svc.manifest.defaultPort}",
+            title = F.tr(ServiceLooks.title(svc.id)),
+            subtitle = ServiceLooks.program(svc.id) + " " + svc.manifest.version,
             tag = Tag(st.text, st.color),
             icon = ServiceLooks.iconRes(svc.id),
             acts = acts,
@@ -297,8 +324,8 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         if (svc == null || dead()) return
         val jellyfin = isJellyfin(svc)
         val installed = jellyfin || svc.isInstalled
-        val s = Sheet(svc.displayName, "v" + svc.manifest.version)
-        var size = if (installed) "Calculating..." else "~" + svc.manifest.storageRequiredMb + " MB"
+        val s = Sheet(F.tr(ServiceLooks.title(svc.id)), ServiceLooks.program(svc.id) + " " + svc.manifest.version)
+        var size = if (installed) F.tr("Measuring…") else "~" + svc.manifest.storageRequiredMb + " MB"
 
         fun build() {
             s.blocks = detailBlocks(svc, installed, size, s)
@@ -336,59 +363,58 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val out = ArrayList<Block>()
 
         if (installed && running) {
-            out.add(Block.Buttons(listOf(Act("Web UI", PillStyle.PRIMARY) { sheet.dismiss(); openWeb(svc) })))
+            out.add(Block.Buttons(listOf(Act("Open its web page", PillStyle.PRIMARY, R.drawable.ic_open_in_browser) { sheet.dismiss(); openWeb(svc) })))
         }
         out.add(Block.Item(F.tr(st.text), tag = Tag(st.text, st.color), icon = ServiceLooks.iconRes(id)))
 
         val lastError = svc.lastError
         if (!jellyfin && !lastError.isNullOrBlank() && !running) {
-            out.add(Block.Panel("Diagnostic notice", listOf(Block.Body(lastError, AppTheme.danger(), maxLines = 8, small = true))))
+            out.add(Block.Panel("What went wrong", listOf(Block.Body(SetupChecks.explainService(lastError), AppTheme.danger()))))
         }
 
         // addresses: every LAN endpoint + loopback
         val urls = ArrayList<Block>()
         fun urlRow(label: String, url: String, what: String) =
-            Block.Item(label, meta = url, trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(what, url) }, titleLines = 1)
+            Block.Item(F.tr(label), meta = url, trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(what, url) }, titleLines = 1)
         NetworkUtils.getAllAvailableLanEndpoints()?.forEach { e ->
             val u = e.getUrl(port, webPath)
             urls.add(urlRow(e.label, u, svc.displayName + " " + e.label + " URL"))
         }
         val local = localUrl(svc)
-        urls.add(urlRow("Local", local, svc.displayName + " Local URL"))
-        urls.add(Block.Body("Note: Browsers isolate cookies per IP/host (Same-Origin Policy). Logging in on USB/Wi-Fi IP does not transfer to 127.0.0.1 or other IPs.",
-            small = true, translate = true))
-        out.add(Block.Panel("Network & LAN access URLs", urls))
+        urls.add(urlRow("On this phone", local, svc.displayName + " Local URL"))
+        if (running) urls.add(Block.Body("A browser asks you to sign in once for each address.", small = true, translate = true))
+        out.add(Block.Panel("Its address", urls))
 
         // credentials: the unified account login (when set) and the service's API key
         val cred = ArrayList<Block>()
         val unified = UnifiedAccount.isConfigured(act)
         val user = UnifiedAccount.getUsername(act)
-        if (unified) cred.add(Block.Item(F.tr("Unified account"), meta = user ?: "",
+        if (unified) cred.add(Block.Item(F.tr("The account of every service"), meta = user ?: "",
             trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(svc.displayName + " Username", user ?: "") }, titleLines = 1))
         when (id) {
-            "jellyfin" -> if (!unified) cred.add(Block.Body("Admin account created during initial setup", small = true, translate = true))
+            "jellyfin" -> if (!unified) cred.add(Block.Body("The account you made in the setup.", small = true, translate = true))
             "transmission" -> if (!unified && svc.displayName == "qBittorrent") {
                 cred.add(Block.Item("admin", meta = F.tr("The app signs in for you; copy the password to sign in from another device."),
                     trailing = IconAct(R.drawable.ic_copy, "Copy password") {
                     copy("qBittorrent password", com.medram.aurelserver.services.QBit.password(act))
                 }))
             } else if (!unified) cred.add(Block.Body(
-                "No login required. Set a unified account in Settings > Security & Identity to protect it.", small = true, translate = true))
+                "It opens without a password. Create the account in Settings, Account & linking, to protect it.", small = true, translate = true))
             else -> {
                 val key = mgr.getServiceApiKey(id)
-                if (!key.isNullOrEmpty()) cred.add(Block.Item("API", meta = key,
+                if (!key.isNullOrEmpty()) cred.add(Block.Item(F.tr("Key for other apps"), meta = key,
                     trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(svc.displayName + " API Key", key) }, titleLines = 1))
-                else if (!unified) cred.add(Block.Body("Zero-Auth (Auto-generated on startup)", small = true, translate = true))
+                else if (!unified) cred.add(Block.Body("It opens without a password. Its key is made the first time it starts.", small = true, translate = true))
             }
         }
-        out.add(Block.Panel("Credentials / authentication", cred))
+        out.add(Block.Panel("Signing in", cred))
 
         // status & storage
         val stat = ArrayList<Block>()
         stat.add(Block.KV("Port", port.toString(), true))
-        stat.add(Block.KV(if (installed) "Size" else "Size after install", size, true))
+        stat.add(Block.KV(if (installed) "Takes" else "Takes after the install", size, true))
         if (!installed) com.medram.aurelserver.install.DownloadSizes.cached(id)?.let {
-            stat.add(Block.KV("Download size", MediaStorageManager.formatBytes(it), true))
+            stat.add(Block.KV("To download", MediaStorageManager.formatBytes(it), true))
         }
         val storage = MediaStorageManager.getInstance(act)
         val dir: File? = when (id) {
@@ -398,8 +424,8 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             "jellyfin" -> storage.mediaRoot
             else -> null
         }
-        if (dir != null) stat.add(Block.KV("Path", dir.absolutePath, true))
-        out.add(Block.Panel("Status & storage", stat))
+        if (dir != null) stat.add(Block.KV("Folder", dir.absolutePath, true))
+        out.add(Block.Panel("Space and folder", stat))
         return out
     }
 
@@ -417,10 +443,10 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }
         if (!jellyfin) {
             list.add(Act("Logs", PillStyle.OUTLINE, onClick = then { showLogs(svc) }))
-            list.add(Act("Uninstall", PillStyle.DANGER, onClick = then { host.confirmUninstall(svc) }))
+            list.add(Act("Remove", PillStyle.DANGER, onClick = then { host.confirmUninstall(svc) }))
         }
         if (running) {
-            list.add(Act("Stop", PillStyle.DANGER, onClick = then { stop(svc) }))
+            list.add(Act("Stop", PillStyle.TONAL, onClick = then { stop(svc) }))
         } else {
             list.add(Act("Start", PillStyle.PRIMARY, onClick = then { start(svc) }))
         }
@@ -430,14 +456,14 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     /** Opens the service's web page inside the app, starting it first when needed. */
     fun openWeb(svc: ManagedService) {
         if (svc.isBlocked) {
-            toast(svc.displayName + " is blocked: " + svc.blockedReason)
+            toast(F.tf("{0} does not work on this phone: {1}", svc.displayName, F.tr(svc.blockedReason)))
             return
         }
         // authentication must be off in config.xml for the in-app web view
         mgr.ensureServiceConfigSanitized(svc.id)
         if (isJellyfin(svc)) {
             if (!jellyfinRunning()) {
-                toast("Starting Aurel Server...")
+                toast("Starting the library…")
                 host.triggerServerAction(JellyfinServerService.ACTION_START)
                 invalidate()
                 refresh()
@@ -447,7 +473,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             return
         }
         if (!svc.isRunning) {
-            toast("Starting " + svc.displayName + "...")
+            toast(F.tf("Starting {0}…", F.tr(ServiceLooks.title(svc.id))))
             mgr.startService(svc.id)
             invalidate()
             refresh()
@@ -460,14 +486,14 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         try {
             act.startActivity(intent)
         } catch (_: Exception) {
-            toast("Could not open " + svc.displayName + " in-app webview")
+            toast(F.tf("The page of {0} could not be opened", svc.displayName))
         }
     }
 
     // ---- logs -------------------------------------------------------------------------------------
 
     private fun showLogs(svc: ManagedService) {
-        val s = Sheet(svc.displayName, "Logs")
+        val s = Sheet(F.tr(ServiceLooks.title(svc.id)), F.tr("Logs"))
         val errorsOnly = mutableStateOf(true)
         var shown = ""
 
@@ -476,9 +502,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
             if (errorsOnly.value) {
                 val errs = svc.getErrorAndCrashLogs(200)
                 if (errs.isBlank()) {
-                    shown = "✔ No errors or crashes recorded for " + svc.displayName + ".\n\n" +
-                        "Process is running normally with 0 error events.\n" +
-                        "Choose All logs above to inspect routine operational output."
+                    shown = F.tr("No errors were written down.")
                     color = AppTheme.success()
                 } else {
                     shown = errs
@@ -489,7 +513,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
                 color = AppTheme.text()
             }
             s.blocks = listOf(
-                Block.Segments(listOf("Errors & crashes", "All logs"), if (errorsOnly.value) 0 else 1) {
+                Block.Segments(listOf("Errors", "Everything"), if (errorsOnly.value) 0 else 1) {
                     errorsOnly.value = it == 0
                     render()
                 },
@@ -499,8 +523,8 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         render()
         s.buttons = listOf(
             Act("Copy", PillStyle.OUTLINE, R.drawable.ic_copy) { copy("logs", shown) },
-            Act("Export .txt", PillStyle.TONAL) { withReport(svc) { ServiceDiagnostics.export(act, it, svc.id) } },
-            Act("Report issue", PillStyle.OUTLINE) {
+            Act("Save as a file", PillStyle.TONAL) { withReport(svc) { ServiceDiagnostics.export(act, it, svc.id) } },
+            Act("Report a problem", PillStyle.OUTLINE) {
                 withReport(svc) {
                     com.medram.aurelserver.diagnostics.BugReportHelper.openBugReportFlow(act, "[" + svc.displayName + "] Issue Report", it)
                 }

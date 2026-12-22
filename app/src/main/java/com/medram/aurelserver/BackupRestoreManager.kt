@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.util.Files
 import com.termux.shared.termux.TermuxConstants
 import org.json.JSONArray
@@ -33,6 +34,7 @@ import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -270,7 +272,7 @@ object BackupRestoreManager {
         var told = false
         while (anyServicePortOpen() && System.currentTimeMillis() < end) {
             if (!told) {
-                postProgress(callback, "Waiting for the services to stop...")
+                postProgress(callback, "Stopping the services…")
                 told = true
             }
             try { Thread.sleep(700) } catch (_: InterruptedException) { return }
@@ -387,17 +389,15 @@ object BackupRestoreManager {
     @JvmStatic
     fun exportBackup(context: Context, parts: Set<BackupPart>, callback: BackupCallback) {
         EXECUTOR.execute {
-            postProgress(callback, "Checking available storage...")
+            postProgress(callback, "Checking the free space…")
             val usableCache = context.cacheDir.usableSpace
             val destDir = getBackupDirectory(context)
             val usableDest = destDir.usableSpace
             if (usableCache < 50 * 1024 * 1024L || usableDest < 50 * 1024 * 1024L) {
-                val minMb = minOf(usableCache, usableDest) / (1024 * 1024)
-                postOnMainThread { callback.onError("Insufficient storage: only $minMb MB available. At least 50 MB required.") }
+                postOnMainThread { callback.onError(noSpace(minOf(usableCache, usableDest))) }
                 return@execute
             }
 
-            postProgress(callback, "Preparing Aurel Server backup staging...")
             val stagingDir = File(context.cacheDir, "fishbowl_backup_staging_" + System.currentTimeMillis())
             if (!stagingDir.exists()) stagingDir.mkdirs()
             var tempZipFile: File? = null
@@ -407,7 +407,7 @@ object BackupRestoreManager {
                 val itemsArray = JSONArray()
 
                 // 1. Collect SharedPreferences
-                postProgress(callback, "Backing up Aurel Server preferences...")
+                postProgress(callback, "Saving the settings…")
                 val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
                 val stagingPrefs = File(stagingDir, "shared_prefs")
                 if (BackupPart.SETTINGS in parts && prefsDir.exists() && prefsDir.isDirectory) {
@@ -425,7 +425,7 @@ object BackupRestoreManager {
                 }
 
                 // 2. Collect Service Configs from TERMUX_HOME_DIR/.config
-                postProgress(callback, "Backing up media service configs...")
+                postProgress(callback, "Saving the services…")
                 val homeDir = TermuxConstants.TERMUX_HOME_DIR
                 val configDir = File(homeDir, ".config")
                 val stagingConfig = File(stagingDir, "config")
@@ -438,7 +438,7 @@ object BackupRestoreManager {
                 }
 
                 // 2b. Jellyfin database
-                postProgress(callback, "Backing up Jellyfin user database...")
+                postProgress(callback, "Saving the library…")
                 val jfDataDir = File(homeDir, ".local/share/jellyfin/data")
                 val stagingJfData = File(stagingDir, "jellyfin_data")
                 if (BackupPart.JELLYFIN_ACCOUNTS in parts && jfDataDir.exists() && jfDataDir.isDirectory) {
@@ -448,7 +448,6 @@ object BackupRestoreManager {
                         } catch (integrityEx: Throwable) {
                             // A busy/locked live database must not abort the whole backup.
                             Log.w(TAG, "Integrity check skipped for ${db.name}: ${integrityEx.message}")
-                            postProgress(callback, "Warning: could not verify ${db.name} (in use), copying anyway...")
                         }
                     }
                     try {
@@ -464,7 +463,6 @@ object BackupRestoreManager {
                 for (sub in JELLYFIN_SHARE_DIRS) {
                     val src = File(jfShare, sub)
                     if (!src.isDirectory || shareDirPart(sub) !in parts) continue
-                    postProgress(callback, "Backing up Jellyfin $sub...")
                     try {
                         totalCount += stageAllFiles(src, File(stagingDir, "jellyfin_share/$sub"), "jellyfin_share/$sub", itemsArray, 0)
                     } catch (shareEx: Throwable) {
@@ -494,13 +492,13 @@ object BackupRestoreManager {
                 FileOutputStream(File(stagingDir, META_FILENAME)).use { it.write(meta.toString(2).toByteArray(StandardCharsets.UTF_8)) }
 
                 // 4. Compress to a temporary archive first
-                postProgress(callback, "Compressing backup archive...")
+                postProgress(callback, "Packing the backup…")
                 val tmp = File(destDir, "Aurel_Backup_staging_" + System.currentTimeMillis() + ".tmp.zip")
                 tempZipFile = tmp
                 zipDirectory(stagingDir, tmp)
 
                 // 5. Verify the archive BEFORE replacing the existing backup
-                postProgress(callback, "Verifying backup archive integrity...")
+                postProgress(callback, "Checking the backup…")
                 verifyGeneratedBackupZip(tmp)
 
                 // 6. Promote the verified archive
@@ -529,10 +527,7 @@ object BackupRestoreManager {
                 postOnMainThread { callback.onSuccess(finalZipFile, finalZipFile.length(), finalCount) }
             } catch (t: Throwable) {
                 Log.e(TAG, "Export backup failed", t)
-                val st = t.stackTrace
-                val detail = "Backup failed: ${t.javaClass.simpleName}: ${t.message}" +
-                    (if (st.isNotEmpty()) "\nat ${st[0]}" else "") + "\nDestination: ${destDir.absolutePath}"
-                postOnMainThread { callback.onError(detail) }
+                postOnMainThread { callback.onError(plain(t)) }
             } finally {
                 tempZipFile?.let { if (it.exists()) try { it.delete() } catch (_: Throwable) {} }
                 deleteRecursively(stagingDir)
@@ -661,6 +656,15 @@ object BackupRestoreManager {
         return count
     }
 
+    private fun noSpace(free: Long) = "There is not enough free space.\n" + F.tf("{0} free, and at least {1} is needed.", F.size(free), F.size(50L shl 20))
+
+    /** What went wrong, for the person: which file or which check failed only matters in the log. */
+    private fun plain(t: Throwable): String = when {
+        t is SecurityException || t is ZipException || t.message.orEmpty().startsWith("Corrupt archive") -> "The backup file is damaged."
+        t is IllegalArgumentException -> "This file is not a backup of Aurel Server."
+        else -> t.message ?: t.javaClass.simpleName
+    }
+
     // ---- restore ----
 
     /** Asynchronously restores configuration from a backup File. */
@@ -673,7 +677,7 @@ object BackupRestoreManager {
         try {
             restoreFromInputStream(context, FileInputStream(backupFile), parts, callback)
         } catch (t: Throwable) {
-            callback.onError("Cannot open backup file: ${t.message}")
+            callback.onError("The chosen file could not be read.\n" + plain(t))
         }
     }
 
@@ -687,26 +691,26 @@ object BackupRestoreManager {
         try {
             val input = context.contentResolver.openInputStream(backupUri)
             if (input == null) {
-                callback.onError("Failed to read selected backup stream.")
+                callback.onError("The chosen file could not be read.")
                 return
             }
             restoreFromInputStream(context, input, parts, callback)
         } catch (t: Throwable) {
-            callback.onError("Failed to open backup URI: ${t.message}")
+            callback.onError("The chosen file could not be read.\n" + plain(t))
         }
     }
 
     private fun restoreFromInputStream(context: Context, input: InputStream, parts: Set<BackupPart>, callback: RestoreCallback) {
         EXECUTOR.execute {
-            postProgress(callback, "Checking usable storage...")
+            postProgress(callback, "Checking the free space…")
             val usableCache = context.cacheDir.usableSpace
             if (usableCache < 50 * 1024 * 1024L) {
-                postOnMainThread { callback.onError("Insufficient storage for restore: only ${usableCache / (1024 * 1024)} MB available in cache. At least 50 MB required.") }
+                postOnMainThread { callback.onError(noSpace(usableCache)) }
                 try { input.close() } catch (_: Throwable) {}
                 return@execute
             }
 
-            postProgress(callback, "Unpacking backup archive...")
+            postProgress(callback, "Unpacking the backup…")
             val stagingDir = File(context.cacheDir, "fishbowl_restore_staging_" + System.currentTimeMillis())
             if (!stagingDir.exists()) stagingDir.mkdirs()
             val snapshotDir = File(context.filesDir, "backup_prerestore_snapshot_" + System.currentTimeMillis())
@@ -719,11 +723,11 @@ object BackupRestoreManager {
                 unzip(input, stagingDir)
 
                 // 2. Validate the manifest BEFORE modifying any live file
-                postProgress(callback, "Verifying backup archive cryptographic manifest...")
+                postProgress(callback, "Checking the backup…")
                 validateManifestIntegrity(stagingDir)
 
                 // 3. Quiesce services before touching live data
-                postProgress(callback, "Quiescing active services...")
+                postProgress(callback, "Stopping the services…")
                 try {
                     MediaServiceManager.getInstance(context)?.stopAllServices()
                     JellyfinController.getInstance()?.stop()
@@ -735,7 +739,7 @@ object BackupRestoreManager {
                 waitForServicesStopped(callback, 60000L)
 
                 // 4. Pre-restore snapshot for automatic rollback on error
-                postProgress(callback, "Creating pre-restore recovery snapshot...")
+                postProgress(callback, "Keeping a copy of what is here now…")
                 if (!snapshotDir.exists()) snapshotDir.mkdirs()
                 File(dataDir, "shared_prefs").let { if (it.isDirectory) copyDirectory(it, File(snapshotDir, "shared_prefs")) }
                 File(home, ".config").let { if (it.isDirectory) copyDirectory(it, File(snapshotDir, "config")) }
@@ -743,7 +747,7 @@ object BackupRestoreManager {
                 snapshotCreated = true
 
                 // 5. Preferences
-                postProgress(callback, "Restoring preferences...")
+                postProgress(callback, "Bringing back the settings…")
                 var prefsCount = 0
                 val stagingPrefs = File(stagingDir, "shared_prefs")
                 if (BackupPart.SETTINGS in parts && stagingPrefs.isDirectory) {
@@ -756,7 +760,7 @@ object BackupRestoreManager {
                 }
 
                 // 6. Service configs
-                postProgress(callback, "Restoring service configurations...")
+                postProgress(callback, "Bringing back the services…")
                 var configCount = 0
                 val stagingConfig = File(stagingDir, "config")
                 if (BackupPart.SERVICES in parts && stagingConfig.isDirectory) {
@@ -776,7 +780,7 @@ object BackupRestoreManager {
                 // 6a. Jellyfin libraries, plugins and artwork (replaces what a fresh install created)
                 val stagingShare = File(stagingDir, "jellyfin_share")
                 if (stagingShare.isDirectory) {
-                    postProgress(callback, "Restoring Jellyfin libraries and artwork...")
+                    postProgress(callback, "Bringing back the library…")
                     val targetShare = File(home, ".local/share/jellyfin")
                     for (sub in JELLYFIN_SHARE_DIRS) {
                         val src = File(stagingShare, sub)
@@ -793,7 +797,7 @@ object BackupRestoreManager {
                 val stagingJfData = File(stagingDir, "jellyfin_data")
                 if (BackupPart.JELLYFIN_ACCOUNTS in parts && stagingJfData.isDirectory) {
                     UnifiedAccount.markAccountsRestored(context)
-                    postProgress(callback, "Restoring Jellyfin user database...")
+                    postProgress(callback, "Bringing back the library…")
                     val targetJfData = File(home, ".local/share/jellyfin/data")
                     if (!targetJfData.exists()) targetJfData.mkdirs()
 
@@ -806,7 +810,7 @@ object BackupRestoreManager {
                     // A backup made under the old package name keeps it in absolute paths (metadata, transcodes, ffmpeg).
                     rewriteOldPackagePaths(targetJfData, context.packageName)
 
-                    postProgress(callback, "Verifying SQLite database integrity...")
+                    postProgress(callback, "Checking the library…")
                     targetJfData.listFiles { _, name -> name != null && name.endsWith(".db") }?.forEach { verifySqliteIntegrity(it) }
                 }
 
@@ -830,7 +834,7 @@ object BackupRestoreManager {
                         Log.e(TAG, "Rollback error: ${rollbackErr.message}", rollbackErr)
                     }
                 }
-                postOnMainThread { callback.onError("Restore failed (original data preserved): ${t.message}") }
+                postOnMainThread { callback.onError(plain(t) + "\nEverything is as it was.") }
             } finally {
                 deleteRecursively(snapshotDir)
                 deleteRecursively(stagingDir)
@@ -847,11 +851,10 @@ object BackupRestoreManager {
             val share = Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, contentUri)
-                putExtra(Intent.EXTRA_SUBJECT, "Aurel Server Configuration Backup")
-                putExtra(Intent.EXTRA_TEXT, "Aurel Server System Backup: " + backupFile.name)
+                putExtra(Intent.EXTRA_SUBJECT, I18n.tr("Aurel Server backup"))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(share, "Share / Save Aurel Server Backup"))
+            context.startActivity(Intent.createChooser(share, I18n.tr("Save or send the backup")))
         } catch (t: Throwable) {
             Log.e(TAG, "Share backup failed", t)
         }

@@ -1,416 +1,159 @@
 package com.medram.aurelserver.install
 
 import android.app.Activity
-import android.app.Dialog
-import android.graphics.Color
-import android.graphics.Typeface
-import android.view.Gravity
-import android.view.View
-import android.view.Window
-import android.widget.CheckBox
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.AppTheme
-import com.medram.aurelserver.I18n
-import com.medram.aurelserver.MediaStorageManager
-import com.medram.aurelserver.UiKit
-import com.medram.aurelserver.UiStyle
 import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.services.MediaServiceManager
-import com.medram.aurelserver.services.StackPresets
-import com.medram.aurelserver.settings.SettingsKit
+import com.medram.aurelserver.settings.CheckLine
+import com.medram.aurelserver.settings.PickLine
+import com.medram.aurelserver.settings.SpecLine
+import com.medram.aurelserver.settings.SwitchLine
+import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.Widgets
-import com.medram.aurelserver.ui.services.ServiceDiagnostics
+import com.medram.aurelserver.ui.design.Caption
+import com.medram.aurelserver.ui.design.Jx
+import com.medram.aurelserver.ui.design.JxTheme
+import com.medram.aurelserver.ui.design.dot
+import com.medram.aurelserver.ui.design.tr
+import com.medram.aurelserver.ui.setup.SetupChecks
+import com.medram.aurelserver.ui.setup.SetupTasks
 import java.io.File
-import java.util.Locale
 
 /**
- * Dialogs around the companion services: install one (with its compatibility check), uninstall one (keep or purge
- * data), install / uninstall several at once, the setup presets and the full sync. [onChanged] refreshes the Media
- * tab and the home badge after a service was added or removed.
+ * The questions around the services: install one, remove one (with or without its settings), install or remove several
+ * at once. [onChanged] refreshes the screens after a service was added or removed.
  */
 class InstallDialogs(private val act: Activity, private val onChanged: Runnable) {
 
-    private fun dp(v: Int) = UiKit.dp(act, v.toFloat())
     private fun alive() = !act.isFinishing && !act.isDestroyed
-    private fun toast(msg: String, long: Boolean = false) =
-        Toast.makeText(act, I18n.tr(msg), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+    private fun toast(msg: String) = Toast.makeText(act, F.tr(msg), Toast.LENGTH_LONG).show()
 
-    private fun mono(text: String, size: Float, color: Int) = TextView(act).apply {
-        this.text = text
-        textSize = size
-        typeface = Typeface.MONOSPACE
-        setTextColor(color)
+    private fun content(lines: @Composable ColumnScope.() -> Unit) = ComposeView(act).apply {
+        setContent { JxTheme { Column(Modifier.fillMaxWidth(), content = lines) } }
     }
 
-    // ---- one service ----
+    private fun background(name: String, job: () -> Unit) = Thread(job, name).start()
+
+    private fun ui(block: () -> Unit) = act.runOnUiThread { if (alive()) block() }
+
+    // ---- one service
 
     fun showInstall(svc: ManagedService) {
-        // The check probes the service port with a socket: off the main thread, where it always read "available".
-        Thread({
-            val rep = ServiceDiagnostics.checkCompatibility(act, svc)
-            act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) showInstallDialog(svc, rep) }
-        }, "install-check").start()
+        if (!SetupChecks.cpuSupported()) return refuse(svc, SetupChecks.CPU_ERROR)
+        val need = (svc.manifest.storageRequiredMb + 50L) * 1024 * 1024
+        background("install-check") {
+            val free = SetupChecks.freeBytes(act)
+            val taken = MediaServiceManager.getInstance(act).isPortOccupied(svc.manifest.defaultPort) && !svc.isRunning
+            ui {
+                if (free < need) refuse(svc, F.tf("It needs {0} of free space, and {1} are free. Delete something from the phone, then try again.", F.size(need), F.size(free)))
+                else askInstall(svc, free, taken)
+            }
+        }
     }
 
-    private fun showInstallDialog(svc: ManagedService, rep: ServiceDiagnostics.Compatibility) {
-        val m = svc.manifest
-        val content = UiKit.column(act)
-        val list = UiKit.column(act).apply {
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = Widgets.roundedBordered(act, AppTheme.card(), AppTheme.outline(), dp(1), dp(6))
-        }
-        for (item in rep.details) {
-            val color = when {
-                item.startsWith("[OK]") -> AppTheme.success()
-                item.startsWith("[WARN]") -> AppTheme.warning()
-                else -> AppTheme.danger()
-            }
-            list.addView(mono(item, 10f, color).apply { setPadding(0, dp(2), 0, dp(2)) })
-        }
-        content.addView(list)
-        val note = if (rep.isCompatible) "Environment compatible. Size after install: ~${m.storageRequiredMb} MB."
-        else "Environment warning: ${rep.failureReason}"
-        content.addView(mono(note, 10f, AppTheme.textSecondary()).apply { setPadding(0, dp(8), 0, 0) })
+    private fun refuse(svc: ManagedService, why: String) {
+        Widgets.dialog(act, F.tf("{0} cannot be installed", ServiceLooks.fullName(svc.id)), null, content { Caption(tr(why), Jx.text2, size = 14.sp) },
+            null, 0, null, "Close", null)
+    }
 
-        Widgets.dialog(
-            act,
-            "INSTALL " + svc.displayName.uppercase(Locale.ROOT),
-            "v${m.version} • ${m.category.uppercase(Locale.ROOT)} : ${m.defaultPort}",
-            content,
-            if (rep.isCompatible) "PROCEED & INSTALL" else null,
-            AppTheme.accent(),
-            { ServiceInstaller.installWithDialog(act, svc, onChanged) },
-            if (rep.isCompatible) "CANCEL" else "CLOSE",
-            null,
-        )
+    private fun askInstall(svc: ManagedService, free: Long, portTaken: Boolean) {
+        var download by mutableStateOf(DownloadSizes.cached(svc.id))
+        if (download == null) background("install-size") { DownloadSizes.fetch(svc.id)?.let { ui { download = it } } }
+        Widgets.dialog(act, F.tf("Install {0}?", ServiceLooks.fullName(svc.id)), null, content {
+            SpecLine("Download", download?.let { F.size(it) } ?: "…")
+            SpecLine("On the phone", F.size(svc.manifest.storageRequiredMb * 1024L * 1024))
+            SpecLine("Free now", F.size(free))
+            if (portTaken) Caption(F.tf("Another app uses port {0}. If this one does not start, restart the phone.", svc.manifest.defaultPort),
+                Jx.warn, modifier = Modifier.padding(top = 8.dp))
+        }, "Install", AppTheme.accent(), { ServiceInstaller.installWithDialog(act, svc, onChanged) }, "Cancel", null)
     }
 
     fun confirmUninstall(svc: ManagedService) {
-        if ("jellyfin".equals(svc.id, ignoreCase = true)) {
-            toast("Jellyfin is the core media server and cannot be uninstalled.")
-            return
-        }
-        val installDir = File(svc.manifest.installDir)
-        val configDir = File(svc.manifest.configDir)
+        if ("jellyfin".equals(svc.id, ignoreCase = true)) return toast("The library server cannot be removed: everything else works with it.")
         // Walking the install tree (.NET runtimes: thousands of files) must not block the UI thread.
-        Thread({
-            val bin = Widgets.dirSize(installDir)
-            val cfg = Widgets.dirSize(configDir)
-            act.runOnUiThread { if (alive()) showUninstallOptions(svc, bin, cfg) }
-        }, "uninstall-size").start()
+        background("uninstall-size") {
+            val program = Widgets.dirSize(File(svc.manifest.installDir))
+            val settings = Widgets.dirSize(File(svc.manifest.configDir))
+            ui { askRemove(svc, program, settings) }
+        }
     }
 
-    private fun showUninstallOptions(svc: ManagedService, binBytes: Long, cfgBytes: Long) {
-        val name = svc.displayName
-        val d = androidx.activity.ComponentDialog(act)
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root = UiKit.column(act).apply {
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-            background = UiKit.shape(act, AppTheme.card(), AppTheme.outline(), UiKit.R_CARD)
-        }
-        val head = UiKit.row(act)
-        val headText = UiKit.column(act)
-        headText.addView(UiKit.title(act, SettingsKit.buttonLabel("UNINSTALL") + " " + name))
-        headText.addView(UiKit.caption(act, "Storage Reclaim & Data Retention Options").apply { setPadding(0, dp(2), 0, 0) })
-        head.addView(headText, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(Widgets.closeButton(d))
-        root.addView(head)
-
-        val stats = UiKit.inset(act)
-        stats.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
-        Widgets.kv(stats, I18n.tr("Binaries"), MediaStorageManager.formatBytes(binBytes), false)
-        Widgets.kv(stats, I18n.tr("Database & Configs"), MediaStorageManager.formatBytes(cfgBytes), false)
-        root.addView(stats)
-
-        fun run(purge: Boolean, title: String, message: String, done: String) {
-            d.dismiss()
-            val progress = TaskProgressDialog.show(act, title + " " + name.uppercase(Locale.ROOT), message, true)
-            MediaServiceManager.getInstance(act).uninstallService(svc.id, purge) {
+    private fun askRemove(svc: ManagedService, program: Long, settings: Long) {
+        var all by mutableStateOf(false)
+        val name = ServiceLooks.fullName(svc.id)
+        Widgets.dialog(act, F.tf("Remove {0}?", name), null, content {
+            PickLine("Keep its settings", F.tf("Frees {0}. Installing it again brings everything back.", F.size(program)), !all) { all = false }
+            PickLine("Delete its settings too", F.tf("Frees {0}. Its list of titles and its settings are gone for good.", F.size(program + settings)), all) { all = true }
+            Caption(tr("Your movies and series files are never deleted."), modifier = Modifier.padding(top = 8.dp))
+        }, "Remove", AppTheme.danger(), {
+            val progress = TaskProgressDialog.show(act, F.tf("Removing {0}", name), F.tr("Stopping it and deleting its files…"), false)
+            progress.setIndeterminate(true)
+            MediaServiceManager.getInstance(act).uninstallService(svc.id, all) {
                 progress.dismiss()
                 onChanged.run()
-                toast(done, true)
+                toast(F.tf("{0} was removed.", name))
             }
-        }
-
-        val keep = UiKit.outline(act, SettingsKit.buttonLabel("RECLAIM BINARIES ONLY (KEEP DATABASE)")) {
-            run(false, "UNINSTALLING", "Stopping process and reclaiming binaries...",
-                "$name binaries removed. Database & config preserved!")
-        }
-        root.addView(keep, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(16) })
-        root.addView(UiKit.caption(act, "Reclaims ~" + MediaStorageManager.formatBytes(binBytes) +
-            ". Settings, API keys, and library mappings remain saved. Reinstalling later restores your existing library instantly.")
-            .apply { setPadding(dp(4), dp(6), dp(4), dp(4)) })
-
-        val purge = UiKit.danger(act, SettingsKit.buttonLabel("PURGE EVERYTHING (CLEAN WIPE)")) {
-            run(true, "PURGING", "Stopping process and removing all data...",
-                "$name completely purged. " + MediaStorageManager.formatBytes(binBytes + cfgBytes) + " reclaimed!")
-        }
-        root.addView(purge, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(12) })
-        root.addView(UiKit.caption(act, "Permanently deletes binaries, SQLite databases, and all configuration files. " +
-            "Downloaded media files in AurelServerMedia are NEVER deleted.").apply { setPadding(dp(4), dp(6), dp(4), 0) })
-
-        d.setContentView(I18n.attach(root))
-        Widgets.applyDialogWindow(d, 0.92f)
-        Widgets.safeShow(act, d)
+        }, "Cancel", null)
     }
 
-    // ---- several services ----
+    // ---- several services
 
-    /** firstRun: nothing is ticked, the title says they are optional and CANCEL reads LATER (they stay in Settings). */
-    @JvmOverloads
-    fun showSelectiveInstall(firstRun: Boolean = false) {
+    fun showSelectiveInstall() {
         val candidates = companions().filter { !it.isInstalled }
-        if (candidates.isEmpty()) {
-            toast("All companion services are already installed!")
-            return
+        if (candidates.isEmpty()) return toast("Everything is already installed.")
+        var sizes by mutableStateOf(candidates.associate { it.id to DownloadSizes.cached(it.id) })
+        background("install-sizes") {
+            candidates.forEach { s -> DownloadSizes.fetch(s.id)?.let { n -> ui { sizes = sizes + (s.id to n) } } }
         }
-        // Learn the download sizes first (network), so the list shows them.
-        Thread {
-            candidates.forEach { DownloadSizes.fetch(it.id) }
-            act.runOnUiThread { if (!act.isFinishing) pickInstall(candidates, firstRun) }
-        }.start()
-    }
-
-    private fun pickInstall(candidates: List<ManagedService>, firstRun: Boolean) {
-        Picker(
-            badge = "MEDIA STACK INSTALLER",
-            badgeColor = AppTheme.accent(),
-            title = if (firstRun) "Optional services" else "Select Services to Install",
-            subtitle = if (firstRun)
-                "Jellyfin is ready. These extra services are optional: pick any you want now, or install them later from Settings > Companion services."
-            else "Choose companion engines to deploy to your media stack:",
-            selectAllLabel = "Select All (${candidates.size} available)",
-            candidates = candidates,
-            preselect = !firstRun,
-            listHeight = 220,
-            action = "INSTALL",
-            actionColor = AppTheme.accent(),
-            cancel = if (firstRun) "LATER" else "CANCEL",
-            describe = { s ->
-                val port = s.manifest?.defaultPort ?: 0
-                val dl = DownloadSizes.cached(s.id)
-                "Port $port" + (if (dl != null) " • Download " + com.medram.aurelserver.util.Fmt.bytes(dl) else "") to AppTheme.textMuted()
-            },
-            purgeOption = false,
-        ) { picked, _ -> ServiceInstaller.installAllWithDialog(act, picked, onChanged) }.show()
+        var chosen by mutableStateOf(candidates.map { it.id }.toSet())
+        var note by mutableStateOf<String?>(null)
+        val installed = companions().filter { it.isInstalled }.map { it.id }.toSet()
+        Widgets.dialog(act, "Install services", null, content {
+            candidates.forEach { s ->
+                CheckLine(ServiceLooks.title(s.id), dot(ServiceLooks.program(s.id), sizes[s.id]?.let { F.size(it) }), s.id in chosen) { on ->
+                    // Movies, Series and the search sites go together (same rule as the first setup).
+                    val r = SetupTasks.pick(chosen, s.id, on, installed)
+                    chosen = r.selected.filter { id -> candidates.any { it.id == id } }.toSet()
+                    note = r.reason
+                }
+            }
+            note?.let { Caption(tr(it), Jx.accent, modifier = Modifier.padding(top = 8.dp)) }
+        }, "Install", AppTheme.accent(), {
+            val picked = candidates.filter { it.id in chosen }
+            if (picked.isEmpty()) toast("Choose at least one service.") else ServiceInstaller.installAllWithDialog(act, picked, onChanged)
+        }, "Cancel", null)
     }
 
     fun showSelectiveUninstall() {
         val candidates = companions().filter { it.isInstalled }
-        if (candidates.isEmpty()) {
-            toast("No companion services installed to uninstall.")
-            return
-        }
-        Picker(
-            badge = "STORAGE MANAGEMENT",
-            badgeColor = AppTheme.danger(),
-            title = "Select Services to Uninstall",
-            subtitle = "Choose services to remove and reclaim storage:",
-            selectAllLabel = "Select All (${candidates.size} installed)",
-            candidates = candidates,
-            preselect = true,
-            listHeight = 180,
-            action = "UNINSTALL",
-            actionColor = AppTheme.danger(),
-            cancel = "CANCEL",
-            describe = { s ->
-                if (s.isRunning) "Running • Port ${s.manifest.defaultPort}" to AppTheme.success()
-                else "Stopped" to AppTheme.textMuted()
-            },
-            purgeOption = true,
-        ) { picked, purge -> ServiceInstaller.uninstallAllWithDialog(act, picked, purge, onChanged) }.show()
+        if (candidates.isEmpty()) return toast("There is nothing to remove.")
+        var chosen by mutableStateOf(emptySet<String>())
+        var all by mutableStateOf(false)
+        Widgets.dialog(act, "Remove services", null, content {
+            candidates.forEach { s ->
+                CheckLine(ServiceLooks.title(s.id), ServiceLooks.program(s.id), s.id in chosen) { on -> chosen = if (on) chosen + s.id else chosen - s.id }
+            }
+            SwitchLine("Delete their settings too", "Their lists of titles and settings are gone for good. Your movies and series files are never deleted.", all) { all = it }
+        }, "Remove", AppTheme.danger(), {
+            val picked = candidates.filter { it.id in chosen }
+            if (picked.isEmpty()) toast("Choose at least one service.") else ServiceInstaller.uninstallAllWithDialog(act, picked, all, onChanged)
+        }, "Cancel", null)
     }
 
     private fun companions(): List<ManagedService> =
         MediaServiceManager.getInstance(act).allServices.filter { !"jellyfin".equals(it.id, ignoreCase = true) }
-
-    /** A checklist of services with "select all", an optional purge box and an action button showing the count. */
-    private inner class Picker(
-        val badge: String, val badgeColor: Int, val title: String, val subtitle: String, val selectAllLabel: String,
-        val candidates: List<ManagedService>, val preselect: Boolean, val listHeight: Int,
-        val action: String, val actionColor: Int, val cancel: String,
-        val describe: (ManagedService) -> Pair<String, Int>, val purgeOption: Boolean,
-        val onPicked: (List<ManagedService>, Boolean) -> Unit,
-    ) {
-        private val selected = LinkedHashSet<String>()
-        private val boxes = ArrayList<CheckBox>()
-        private var syncing = false
-
-        private fun pill(bg: Int, border: Int, radius: Int, vPad: Int) = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(vPad), dp(12), dp(vPad))
-            background = Widgets.roundedBordered(act, bg, border, dp(1), dp(radius))
-        }
-
-        private fun toggleOnTap(card: View, cb: CheckBox) {
-            card.isClickable = true
-            card.setOnClickListener { cb.isChecked = !cb.isChecked }
-        }
-
-        fun show() {
-            if (preselect) candidates.forEach { selected.add(it.id) }
-            val d = androidx.activity.ComponentDialog(act)
-            d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-            val root = UiKit.column(act).apply {
-                setPadding(dp(18), dp(18), dp(18), dp(18))
-                background = Widgets.roundedBordered(act, AppTheme.card(), AppTheme.outline(), dp(1), dp(16))
-            }
-            root.addView(TextView(act).apply {
-                text = badge
-                textSize = 9f
-                setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-                setTextColor(badgeColor)
-                letterSpacing = 0.08f
-            })
-            root.addView(TextView(act).apply {
-                text = title
-                textSize = 15f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                setTextColor(AppTheme.text())
-                setPadding(0, dp(2), 0, 0)
-            })
-            root.addView(TextView(act).apply {
-                text = subtitle
-                textSize = 11f
-                setTextColor(AppTheme.textSecondary())
-                setPadding(0, dp(2), 0, dp(12))
-            })
-
-            val actionBtn = Widgets.button(act, "", actionColor, Color.WHITE)
-            val refreshAction = {
-                actionBtn.text = "$action (${selected.size})"
-                actionBtn.isEnabled = selected.isNotEmpty()
-                actionBtn.alpha = if (selected.isEmpty()) 0.35f else 1f
-            }
-
-            val allCard = pill(AppTheme.inner(), AppTheme.outline(), 10, 8)
-            allCard.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
-            val allCb = UiStyle.newCheckBox(act).apply { isChecked = preselect }
-            allCard.addView(allCb)
-            allCard.addView(TextView(act).apply {
-                text = selectAllLabel
-                textSize = 11.5f
-                typeface = UiKit.BOLD
-                setTextColor(AppTheme.text())
-                setPaddingRelative(dp(8), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            toggleOnTap(allCard, allCb)
-            root.addView(allCard)
-
-            val noteView = TextView(act).apply {
-                textSize = 11f
-                setTextColor(AppTheme.accent())
-                setPadding(0, dp(8), 0, 0)
-                visibility = View.GONE
-            }
-            val list = UiKit.column(act)
-            for (s in candidates) {
-                val card = pill(AppTheme.inner(), AppTheme.outline(), 10, 10)
-                card.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) }
-                card.addView(ImageView(act).apply {
-                    setImageResource(ServiceLooks.iconRes(s.id))
-                    setPadding(dp(4), dp(4), dp(4), dp(4))
-                    background = Widgets.roundedBordered(act, AppTheme.inner(), AppTheme.outlineStrong(), dp(1), dp(8))
-                }, LinearLayout.LayoutParams(dp(32), dp(32)))
-                val col = UiKit.column(act).apply { setPadding(dp(10), 0, dp(10), 0) }
-                col.addView(TextView(act).apply {
-                    text = s.displayName
-                    textSize = 12f
-                    typeface = UiKit.BOLD
-                    setTextColor(AppTheme.text())
-                })
-                val (desc, descColor) = describe(s)
-                col.addView(TextView(act).apply {
-                    text = desc
-                    textSize = 10f
-                    setTextColor(descColor)
-                })
-                card.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
-                val cb = UiStyle.newCheckBox(act).apply { isChecked = selected.contains(s.id) }
-                cb.setOnCheckedChangeListener { _, on ->
-                    if (syncing) return@setOnCheckedChangeListener
-                    syncing = true
-                    if (purgeOption) {
-                        if (on) selected.add(s.id) else selected.remove(s.id)
-                    } else {
-                        // Radarr, Sonarr and Prowlarr go together (same rule as the first-run setup).
-                        val installed = companions().filter { it.isInstalled }.map { it.id }.toSet()
-                        val r = com.medram.aurelserver.ui.setup.SetupTasks.pick(selected.toSet(), s.id, on, installed)
-                        selected.clear()
-                        selected.addAll(r.selected.filter { id -> candidates.any { it.id == id } })
-                        boxes.forEachIndexed { i, b -> b.isChecked = candidates[i].id in selected }
-                        noteView.text = r.reason?.let { com.medram.aurelserver.I18n.displayText(com.medram.aurelserver.I18n.tr(it)) } ?: ""
-                        noteView.visibility = if (r.reason == null) View.GONE else View.VISIBLE
-                    }
-                    allCb.isChecked = selected.size == candidates.size
-                    syncing = false
-                    refreshAction()
-                }
-                boxes.add(cb)
-                card.addView(cb)
-                toggleOnTap(card, cb)
-                list.addView(card)
-            }
-            allCb.setOnCheckedChangeListener { _, on ->
-                if (syncing) return@setOnCheckedChangeListener
-                syncing = true
-                selected.clear()
-                if (on) candidates.forEach { selected.add(it.id) }
-                boxes.forEach { it.isChecked = on }
-                syncing = false
-                refreshAction()
-            }
-            val sv = ScrollView(act).apply { overScrollMode = View.OVER_SCROLL_NEVER }
-            sv.addView(list, LinearLayout.LayoutParams(-1, -2))
-            root.addView(sv, LinearLayout.LayoutParams(-1, dp(listHeight)))
-            root.addView(noteView)
-
-            var purgeCb: CheckBox? = null
-            if (purgeOption) {
-                val purgeCard = pill(Widgets.withAlpha(AppTheme.danger(), 25), AppTheme.danger(), 8, 8)
-                purgeCard.setPadding(dp(10), dp(8), dp(10), dp(8))
-                purgeCard.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
-                val cb = UiStyle.newCheckBox(act)
-                purgeCard.addView(cb)
-                purgeCard.addView(TextView(act).apply {
-                    text = "Purge databases, configs & library indices"
-                    textSize = 10.5f
-                    setTextColor(AppTheme.danger())
-                    setPaddingRelative(dp(6), 0, 0, 0)
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                toggleOnTap(purgeCard, cb)
-                root.addView(purgeCard)
-                purgeCb = cb
-            }
-
-            val footer = LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(if (purgeOption) 12 else 14), 0, 0)
-            }
-            val cancelBtn = Widgets.outlineButton(act, cancel, AppTheme.outlineStrong(), AppTheme.textSecondary())
-            cancelBtn.textSize = 10f
-            cancelBtn.setOnClickListener { d.dismiss() }
-            footer.addView(cancelBtn, LinearLayout.LayoutParams(0, dp(38), 1f))
-            footer.addView(View(act), LinearLayout.LayoutParams(dp(10), 1))
-            actionBtn.textSize = 10f
-            actionBtn.setOnClickListener {
-                d.dismiss()
-                val picked = candidates.filter { selected.contains(it.id) }
-                if (picked.isNotEmpty()) onPicked(picked, purgeCb?.isChecked == true)
-            }
-            footer.addView(actionBtn, LinearLayout.LayoutParams(0, dp(38), 1.2f))
-            root.addView(footer)
-            refreshAction()
-
-            d.setContentView(I18n.attach(root))
-            Widgets.applyDialogWindow(d, 0.92f)
-            Widgets.safeShow(act, d)
-        }
-    }
 }

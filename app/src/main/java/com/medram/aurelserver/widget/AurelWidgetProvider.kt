@@ -1,5 +1,7 @@
 package com.medram.aurelserver.widget
 
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.I18n
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -104,10 +106,10 @@ class AurelWidgetProvider : AppWidgetProvider() {
                 else -> 0
             }
             val stateText = when {
-                running -> kit.tr("يعمل", "Running")
-                starting -> kit.tr("جارٍ التشغيل", "Starting")
-                stopping -> kit.tr("جارٍ الإيقاف", "Stopping")
-                else -> kit.tr("متوقف", "Stopped")
+                running -> I18n.tr("On")
+                starting -> I18n.tr("Starting")
+                stopping -> I18n.tr("Stopping")
+                else -> I18n.tr("Off")
             }
             val stateColor = if (cat == 2) p.success else if (cat == 1) p.warning else p.textMuted
             val pillBg = if (cat == 2) p.successBg else if (cat == 1) p.warningBg else p.inner
@@ -135,15 +137,15 @@ class AurelWidgetProvider : AppWidgetProvider() {
                 return
             }
 
-            v.setTextViewText(R.id.widget_sub, if (running) kit.formatUptime(uptime) else kit.tr("الخادم غير مفعّل", "Server is off"))
+            v.setTextViewText(R.id.widget_sub, if (running) kit.formatUptime(uptime) else I18n.tr("The server is off"))
             v.setTextColor(R.id.widget_sub, p.textSec)
             kit.tint(v, R.id.widget_pill_bg, pillBg)
             v.setTextViewText(
                 R.id.widget_text_endpoint,
-                if (running) "http://${NetworkUtils.getRawLanIp() ?: "127.0.0.1"}:8096" else kit.tr("اضغط تشغيل لبدء الخدمات", "Press start to launch the services"),
+                if (running) "http://${NetworkUtils.getRawLanIp() ?: "127.0.0.1"}:8096" else I18n.tr("Tap start to turn it on"),
             )
             v.setTextColor(R.id.widget_text_endpoint, p.textSec)
-            v.setTextViewText(R.id.widget_text_services, kit.tr("$online من $installed متصلة", "$online / $installed online"))
+            v.setTextViewText(R.id.widget_text_services, F.tf("{0} of {1} are on", online, installed))
             v.setTextColor(R.id.widget_text_services, p.text)
 
             // The four buttons: the one that makes sense now is lit, the others are quiet.

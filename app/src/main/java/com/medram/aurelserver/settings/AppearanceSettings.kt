@@ -4,53 +4,77 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.ThemedGradient
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.ui.ThemedAlert
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.Widgets
 import com.medram.aurelserver.ui.home.ServiceTiles
+import com.termux.R
 
 /**
- * Settings > Appearance: language, style, theme mode, accent colour, corners, contrast, the bottom bar and the Home
- * service tiles. Every change that alters colours or shapes rebuilds the screen behind a cross-fade
- * ([restartForTheme] -> ThemeSwitch), so all of the app takes it, including screens that are not on screen.
+ * Settings > Appearance & language, in three tabs: a ready-made look with the mode and the accent, the finer choices
+ * (surface, ground, icon colours, corners, bottom bar, contrast), and the services on Home. Every change that alters
+ * colours or shapes rebuilds the screen behind a cross-fade ([restartForTheme] -> ThemeSwitch), so all of the app takes
+ * it, including screens that are not on screen.
  */
 class AppearanceSettings(private val kit: SettingsKit, private val restartForTheme: Runnable) {
     private val act = kit.act
-    private val modeButtons = ArrayList<TextView>()
-    private val swatches = ArrayList<Pair<Int, FrameLayout>>()
-    private val cornerButtons = ArrayList<TextView>()
-    private val navButtons = ArrayList<TextView>()
-    private val layoutButtons = ArrayList<TextView>()
-    private val orderButtons = ArrayList<TextView>()
     private var customBox: LinearLayout? = null
 
     private fun dp(v: Int) = kit.dp(v)
 
-    fun build(): View {
-        modeButtons.clear()
-        swatches.clear()
-        cornerButtons.clear()
-        navButtons.clear()
-        layoutButtons.clear()
-        orderButtons.clear()
-        val section = UiKit.column(act)
+    fun build(): View = kit.pages(PAGE, "Look" to ::lookPage, "Details" to ::detailsPage, "Home" to ::homePage)
 
-        section.addView(kit.sectionHeader("LANGUAGE"))
+    // ---- look: language, ready-made looks, mode, accent ----
+
+    private fun lookPage(): View {
+        val page = UiKit.column(act)
+        page.addView(languageRow())
+
+        page.addView(kit.sectionHeader("Ready-made looks"))
+        val chosen = AppTheme.getLook(act)
+        AppTheme.LOOKS.indices.chunked(LOOKS_PER_ROW).forEach { ids ->
+            val row = UiKit.row(act)
+            row.gravity = Gravity.TOP
+            ids.forEachIndexed { i, id ->
+                row.addView(lookOption(id, id == chosen), LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(10) })
+            }
+            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        }
+        page.addView(kit.caption(I18n.tr(if (chosen < 0) "Your own mix. Pick a look to start again from it." else AppTheme.LOOKS[chosen].hint)))
+
+        page.addView(kit.sectionHeader("Mode"))
+        page.addView(choices(MODE_LABELS, MODE_VALUES.indexOf(AppTheme.getMode(act))) { i ->
+            change(MODE_VALUES[i] != AppTheme.getMode(act)) { AppTheme.setMode(act, MODE_VALUES[i]) }
+        })
+
+        page.addView(kit.sectionHeader("Accent colour"))
+        val current = AppTheme.getAccentIndex()
+        AppTheme.accentChoices().chunked(SWATCHES_PER_ROW).forEach { ids ->
+            val row = UiKit.row(act)
+            ids.forEach { id -> row.addView(swatch(id, id == current), LinearLayout.LayoutParams(0, dp(52), 1f)) }
+            repeat(SWATCHES_PER_ROW - ids.size) { row.addView(View(act), LinearLayout.LayoutParams(0, dp(52), 1f)) }
+            page.addView(row)
+        }
+        page.addView(kit.caption(I18n.tr(accentName()), top = 4).apply { gravity = Gravity.CENTER })
+        return page
+    }
+
+    private fun languageRow(): View {
         val codes = I18n.languages.keys.toList()
         val labels = I18n.languages.values.toTypedArray()
         labels[0] = I18n.tr("System")
         val selected = codes.indexOf(I18n.getChoice())
-        val picker = UiKit.outline(act, labels[selected]) {
+        val picker = UiKit.button(act, labels[selected], AppTheme.card(), AppTheme.text(), AppTheme.cardStroke()) {
             ThemedAlert(act)
                 .setTitle(I18n.tr("Language"))
                 .setSingleChoiceItems(labels, selected) { dialog, index ->
@@ -65,333 +89,291 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         }
         picker.contentDescription = I18n.tr("Language") + ", " + labels[selected]
         picker.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        val arrow = act.getDrawable(com.termux.R.drawable.ic_chevron_down)?.mutate()
-        arrow?.setTint(AppTheme.textSecondary())
+        val arrow = act.getDrawable(R.drawable.ic_chevron_down)?.mutate()
+        arrow?.setTint(AppTheme.textMuted())
         picker.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
-        section.addView(picker, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
-
-        section.addView(kit.sectionHeader("STYLE"))
-        val styleCard = kit.sectionCard()
-        val styleRow = UiKit.row(act)
-        AppTheme.STYLE_NAMES.forEachIndexed { i, name ->
-            styleRow.addView(styleOption(i, name), LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(8) })
-        }
-        styleCard.addView(styleRow)
-        styleCard.addView(UiKit.caption(act, I18n.tr(STYLE_HINTS[AppTheme.getStyle()])),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        section.addView(styleCard)
-
-        section.addView(kit.sectionHeader("THEME"))
-        val card = kit.sectionCard()
-        val modeRow = UiKit.row(act)
-        MODE_LABELS.forEachIndexed { i, label ->
-            val b = segment(label)
-            b.setOnClickListener {
-                if (MODE_VALUES[i] != AppTheme.getMode(act)) {
-                    AppTheme.setMode(act, MODE_VALUES[i])
-                    restartForTheme.run()
-                }
-            }
-            modeButtons.add(b)
-            modeRow.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) marginStart = dp(6) })
-        }
-        card.addView(modeRow)
-        if (AppTheme.getMode(act) == AppTheme.MODE_AMOLED) {
-            card.addView(UiKit.caption(act, I18n.tr("AMOLED: pure black background, cards and bars; only lines and inner boxes keep a trace of colour.")),
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        }
-
-        card.addView(UiKit.text(act, I18n.tr("Accent colour"), 13.5f, AppTheme.text(), UiKit.BOLD),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16); bottomMargin = dp(6) })
-        val ids = ArrayList<Int>()
-        if (AppTheme.isDynamicAvailable()) ids.add(AppTheme.ACCENT_DYNAMIC)
-        ids.addAll(AppTheme.ACCENT_NAMES.indices)
-        // Circles in a grid: every swatch keeps the same round size whatever the screen width.
-        ids.chunked(SWATCHES_PER_ROW).forEach { chunk ->
-            val row = UiKit.row(act)
-            chunk.forEach { id -> row.addView(swatch(id), LinearLayout.LayoutParams(0, dp(50), 1f)) }
-            repeat(SWATCHES_PER_ROW - chunk.size) { row.addView(View(act), LinearLayout.LayoutParams(0, dp(50), 1f)) }
-            card.addView(row)
-        }
-        val a = AppTheme.getAccentIndex()
-        card.addView(UiKit.caption(act, I18n.tr(if (a == AppTheme.ACCENT_DYNAMIC) "Dynamic" else AppTheme.ACCENT_NAMES[a])).apply {
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
-        section.addView(card)
-
-        section.addView(kit.sectionHeader("SHAPE & CONTRAST"))
-        val shapeCard = kit.sectionCard()
-        shapeCard.addView(UiKit.text(act, I18n.tr("Corners"), 13.5f, AppTheme.text(), UiKit.BOLD),
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        shapeCard.addView(segmentRow(AppTheme.CORNER_NAMES, cornerButtons) { i ->
-            if (i != AppTheme.getCorners()) {
-                AppTheme.setCorners(act, i)
-                restartForTheme.run()
-            }
-        })
-        shapeCard.addView(kit.switchRow("High contrast", "Brighter secondary text and stronger outlines", AppTheme.isHighContrast()) { _, on ->
-            if (on != AppTheme.isHighContrast()) {
-                AppTheme.setHighContrast(act, on)
-                restartForTheme.run()
-            }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        section.addView(shapeCard)
-
-        section.addView(kit.sectionHeader("BOTTOM BAR"))
-        val navCard = kit.sectionCard()
-        navCard.addView(segmentRow(AppTheme.NAV_NAMES, navButtons) { i ->
-            if (i != AppTheme.getNavStyle(act)) {
-                AppTheme.setNavStyle(act, i)
-                restartForTheme.run()
-            }
-        })
-        navCard.addView(UiKit.caption(act, I18n.tr("Icons only; a long press shows the name. Floating: a card across the width. Line: flat along the bottom edge with a glowing mark. Island: a compact bar in the middle.")),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        section.addView(navCard)
-
-        section.addView(kit.sectionHeader("HOME SERVICES"))
-        val homeCard = kit.sectionCard()
-        homeCard.addView(UiKit.text(act, I18n.tr("Layout"), 13.5f, AppTheme.text(), UiKit.BOLD),
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        homeCard.addView(segmentRow(ServiceTiles.LAYOUT_NAMES, layoutButtons) { i ->
-            ServiceTiles.setLayout(act, i)
-            paint()
-        })
-        homeCard.addView(UiKit.caption(act, I18n.tr("Balanced: rows that always fill the width (5 services = 3 + 2). Grid: three fixed columns. Compact: two columns of short tiles. List: one per row with its uptime.")),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        homeCard.addView(UiKit.text(act, I18n.tr("Order"), 13.5f, AppTheme.text(), UiKit.BOLD),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16); bottomMargin = dp(8) })
-        homeCard.addView(segmentRow(ServiceTiles.ORDER_NAMES, orderButtons) { i ->
-            ServiceTiles.setOrderMode(act, i)
-            paint()
-            fillCustom()
-        })
-        val box = UiKit.column(act).also { customBox = it }
-        homeCard.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        fillCustom()
-        section.addView(homeCard)
-
-        val reset = Widgets.button(act, "RESET TO DEFAULT", AppTheme.card(), AppTheme.textSecondary())
-        reset.setOnClickListener {
-            AppTheme.resetAll(act)
-            ServiceTiles.reset(act)
-            restartForTheme.run()
-        }
-        section.addView(reset, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(4) })
-        paint()
-        return section
+        val col = UiKit.column(act)
+        col.addView(kit.sectionHeader("Language"))
+        col.addView(picker, LinearLayout.LayoutParams(-1, dp(52)))
+        return col
     }
 
-    /** A small picture of a style in the current mode and accent, with its name under it. */
-    private fun styleOption(i: Int, name: String): View {
+    /** A small picture of Home in a look, with its name under it. */
+    private fun lookOption(id: Int, sel: Boolean): View {
+        val look = AppTheme.LOOKS[id]
         val col = UiKit.column(act)
         col.gravity = Gravity.CENTER_HORIZONTAL
         col.isClickable = true
         col.isFocusable = true
-        col.contentDescription = I18n.tr(name)
-        val sel = i == AppTheme.getStyle()
-        col.addView(StylePreview(act, AppTheme.stylePreview(act, i), sel, i == AppTheme.STYLE_TONAL), LinearLayout.LayoutParams(-1, dp(74)))
-        col.addView(UiKit.text(act, I18n.tr(name), 12f, if (sel) AppTheme.accent() else AppTheme.textSecondary(),
-            if (sel) UiKit.BOLD else UiKit.MEDIUM).apply {
-            gravity = Gravity.CENTER
-            isSingleLine = true
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        col.setOnClickListener {
-            if (i != AppTheme.getStyle()) {
-                AppTheme.setStyle(act, i)
+        col.isSelected = sel
+        col.contentDescription = I18n.tr(look.name) + ". " + I18n.tr(look.hint)
+        col.addView(LookPicture(act, AppTheme.lookPreview(act, id), look, sel), LinearLayout.LayoutParams(-1, dp(148)))
+        col.addView(UiKit.text(act, I18n.tr(look.name), 13f, if (sel) AppTheme.text() else AppTheme.textSecondary(),
+            if (sel) UiKit.BOLD else UiKit.MEDIUM).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        col.setOnClickListener { change(!sel) { AppTheme.setLook(act, id) } }
+        return col
+    }
+
+    private fun swatch(id: Int, sel: Boolean): View {
+        val color = AppTheme.accentPreview(act, id)
+        val dot = FrameLayout(act)
+        dot.isClickable = true
+        dot.isFocusable = true
+        dot.isSelected = sel
+        dot.contentDescription = I18n.tr(if (id == AppTheme.ACCENT_DYNAMIC) "Dynamic" else AppTheme.ACCENT_NAMES[id])
+        androidx.core.view.ViewCompat.setTooltipText(dot, dot.contentDescription)
+        dot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+            if (sel) setStroke(dp(3), AppTheme.text())
+        }
+        if (sel) {
+            dot.addView(ImageView(act).apply {
+                setImageResource(R.drawable.ic_check)
+                setColorFilter(AppTheme.contrastOn(color))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        }
+        dot.setOnClickListener { change(!sel) { AppTheme.setAccent(act, id) } }
+        return FrameLayout(act).apply { addView(dot, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER)) }
+    }
+
+    // ---- details ----
+
+    private fun detailsPage(): View {
+        val page = UiKit.column(act)
+        page.addView(kit.sectionHeader("Cards"))
+        page.addView(choices(AppTheme.SURFACE_NAMES, AppTheme.getSurface()) { i ->
+            change(i != AppTheme.getSurface()) { AppTheme.setSurface(act, i) }
+        })
+        page.addView(kit.sectionHeader("Background colour"))
+        page.addView(choices(AppTheme.GROUND_NAMES, AppTheme.getGround()) { i ->
+            change(i != AppTheme.getGround()) { AppTheme.setGround(act, i) }
+        })
+        page.addView(kit.sectionHeader("Icon colours"))
+        page.addView(choices(AppTheme.ICON_NAMES, AppTheme.getIcons()) { i ->
+            change(i != AppTheme.getIcons()) { AppTheme.setIcons(act, i) }
+        })
+        page.addView(kit.sectionHeader("Corners"))
+        page.addView(choices(AppTheme.CORNER_NAMES, AppTheme.getCorners()) { i ->
+            change(i != AppTheme.getCorners()) { AppTheme.setCorners(act, i) }
+        })
+        page.addView(kit.sectionHeader("Bottom bar"))
+        page.addView(choices(AppTheme.NAV_NAMES, AppTheme.getNavStyle(act)) { i ->
+            change(i != AppTheme.getNavStyle(act)) { AppTheme.setNavStyle(act, i) }
+        })
+        val card = kit.sectionCard()
+        card.addView(kit.switchRow("High contrast", "Brighter secondary text and stronger outlines", AppTheme.isHighContrast()) { _, on ->
+            change(on != AppTheme.isHighContrast()) { AppTheme.setHighContrast(act, on) }
+        })
+        page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20); bottomMargin = dp(12) })
+        page.addView(Widgets.button(act, "RESET TO DEFAULT", AppTheme.card(), AppTheme.text()).apply {
+            setOnClickListener {
+                AppTheme.resetAll(act)
+                ServiceTiles.reset(act)
                 restartForTheme.run()
             }
+        })
+        return page
+    }
+
+    // ---- the services on Home ----
+
+    private fun homePage(): View {
+        val page = UiKit.column(act)
+        page.addView(kit.sectionHeader("Layout"))
+        page.addView(choices(ServiceTiles.LAYOUT_NAMES, ServiceTiles.layout(act)) { i -> ServiceTiles.setLayout(act, i) })
+        page.addView(kit.sectionHeader("Order"))
+        page.addView(choices(ServiceTiles.ORDER_NAMES, ServiceTiles.orderMode(act)) { i ->
+            ServiceTiles.setOrderMode(act, i)
+            fillCustom()
+        })
+        val box = UiKit.column(act).also { customBox = it }
+        page.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        fillCustom()
+        return page
+    }
+
+    /** The user's own order of the services, with up / down buttons; shown when the order is Custom. */
+    private fun fillCustom() {
+        val box = customBox ?: return
+        box.removeAllViews()
+        val custom = ServiceTiles.orderMode(act) == ServiceTiles.ORDER_CUSTOM
+        box.visibility = if (custom) View.VISIBLE else View.GONE
+        if (!custom) return
+        val ids = ServiceTiles.custom(act)
+        ids.forEachIndexed { pos, id ->
+            val name = I18n.tr(ServiceLooks.title(id))
+            val row = UiKit.row(act)
+            row.setPaddingRelative(dp(16), 0, dp(4), 0)
+            row.background = UiKit.shape(act, AppTheme.card(), AppTheme.cardStroke(), UiKit.R_INNER)
+            row.addView(UiKit.text(act, name, 15f, AppTheme.text(), UiKit.MEDIUM), LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(arrow(0f, I18n.tr("Move up") + ", " + name, pos > 0) { ServiceTiles.setCustom(act, ServiceTiles.move(ids, id, -1)); fillCustom() })
+            row.addView(arrow(180f, I18n.tr("Move down") + ", " + name, pos < ids.size - 1) { ServiceTiles.setCustom(act, ServiceTiles.move(ids, id, 1)); fillCustom() })
+            box.addView(row, LinearLayout.LayoutParams(-1, dp(56)).apply { if (pos > 0) topMargin = dp(6) })
+        }
+    }
+
+    private fun arrow(turn: Float, label: String, enabled: Boolean, onClick: () -> Unit) = ImageView(act).apply {
+        setImageResource(R.drawable.ic_arrow_up)
+        rotation = turn
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = label
+        setColorFilter(if (enabled) AppTheme.text() else AppTheme.withAlpha(AppTheme.textMuted(), 0x60))
+        isEnabled = enabled
+        isClickable = enabled
+        background = UiKit.rowRipple(act)
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        setOnClickListener { onClick() }
+    }
+
+    // ---- helpers ----
+
+    /** One choice out of a few, as a bar of equal cells; two rows when four names would not fit side by side. */
+    private fun choices(names: Array<String>, selected: Int, pick: (Int) -> Unit): View {
+        val cells = ArrayList<TextView>()
+        val col = UiKit.column(act)
+        val perRow = if (names.size > 3) 2 else names.size
+        names.indices.chunked(perRow).forEachIndexed { r, ids ->
+            val row = UiKit.row(act)
+            ids.forEachIndexed { k, i ->
+                val b = UiKit.segment(act, I18n.tr(names[i]), i == selected)
+                b.isClickable = true
+                b.isFocusable = true
+                b.setOnClickListener {
+                    cells.forEachIndexed { n, t -> UiKit.styleSegment(act, t, n == i) }
+                    pick(i)
+                }
+                cells.add(b)
+                row.addView(b, LinearLayout.LayoutParams(0, dp(UiKit.CONTROL), 1f).apply { if (k > 0) marginStart = dp(8) })
+            }
+            col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (r > 0) topMargin = dp(8) })
         }
         return col
     }
 
-    private fun swatch(id: Int): View {
-        val cell = FrameLayout(act)
-        val dot = FrameLayout(act)
-        dot.isClickable = true
-        dot.isFocusable = true
-        dot.contentDescription = I18n.tr(if (id == AppTheme.ACCENT_DYNAMIC) "Dynamic" else AppTheme.ACCENT_NAMES[id])
-        androidx.core.view.ViewCompat.setTooltipText(dot, dot.contentDescription)
-        dot.setOnClickListener {
-            if (AppTheme.getAccentIndex() != id) {
-                AppTheme.setAccent(act, id)
-                restartForTheme.run()
-            }
-        }
-        swatches.add(id to dot)
-        cell.addView(dot, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
-        return cell
+    private fun change(differs: Boolean, apply: () -> Unit) {
+        if (!differs) return
+        apply()
+        restartForTheme.run()
     }
 
-    /** The user's own order of the tiles, with up / down buttons; shown when the order is Custom. */
-    private fun fillCustom() {
-        val box = customBox ?: return
-        box.removeAllViews()
-        if (ServiceTiles.orderMode(act) != ServiceTiles.ORDER_CUSTOM) {
-            box.visibility = View.GONE
-            return
-        }
-        box.visibility = View.VISIBLE
-        val ids = ServiceTiles.custom(act)
-        val names = ServiceTiles.KNOWN.toMap() + ("transmission" to com.medram.aurelserver.services.QBit.name(act))
-        ids.forEachIndexed { pos, id ->
-            val row = UiKit.row(act)
-            row.setPadding(dp(12), 0, dp(4), 0)
-            row.background = UiKit.shape(act, AppTheme.inner(), 0, UiKit.R_INNER)
-            row.addView(UiKit.text(act, (pos + 1).toString(), 12f, AppTheme.textMuted(), UiKit.BOLD),
-                LinearLayout.LayoutParams(dp(22), -2))
-            row.addView(UiKit.text(act, names[id] ?: id, 14f, AppTheme.text(), UiKit.MEDIUM), LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(arrow("↑", "Move up", pos > 0) { ServiceTiles.setCustom(act, ServiceTiles.move(ids, id, -1)); fillCustom() })
-            row.addView(arrow("↓", "Move down", pos < ids.size - 1) { ServiceTiles.setCustom(act, ServiceTiles.move(ids, id, 1)); fillCustom() })
-            box.addView(row, LinearLayout.LayoutParams(-1, dp(48)).apply { if (pos > 0) topMargin = dp(6) })
-        }
-    }
-
-    private fun arrow(glyph: String, label: String, enabled: Boolean, onClick: () -> Unit) = TextView(act).apply {
-        text = glyph
-        textSize = 18f
-        typeface = UiKit.BOLD
-        gravity = Gravity.CENTER
-        contentDescription = I18n.tr(label)
-        setTextColor(if (enabled) AppTheme.text() else AppTheme.withAlpha(AppTheme.textMuted(), 0x60))
-        isEnabled = enabled
-        isClickable = enabled
-        background = UiKit.rowRipple(act)
-        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
-        setOnClickListener { onClick() }
-    }
-
-    private fun segmentRow(labels: Array<String>, into: MutableList<TextView>, pick: (Int) -> Unit): View {
-        val row = UiKit.row(act)
-        labels.forEachIndexed { i, label ->
-            val b = segment(label)
-            b.setOnClickListener { pick(i) }
-            into.add(b)
-            row.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) marginStart = dp(6) })
-        }
-        return row
-    }
-
-    private fun segment(label: String) = TextView(act).apply {
-        text = I18n.tr(label)
-        textSize = 12f
-        typeface = UiKit.BOLD
-        gravity = Gravity.CENTER
-        maxLines = 2
-        setPadding(dp(4), 0, dp(4), 0)
-        isClickable = true
-        isFocusable = true
-    }
-
-    private fun mark(b: TextView, sel: Boolean) {
-        b.background = UiKit.shape(act, if (sel) AppTheme.accentContainer() else AppTheme.inner(), if (sel) AppTheme.accent() else 0, 12)
-        b.setTextColor(if (sel) AppTheme.onAccentContainer() else AppTheme.textSecondary())
-    }
-
-    /** Marks every chosen option with the current palette. */
-    private fun paint() {
-        val mode = AppTheme.getMode(act)
-        modeButtons.forEachIndexed { i, b -> mark(b, MODE_VALUES[i] == mode) }
-        fun markAll(list: List<TextView>, chosen: Int) = list.forEachIndexed { i, b -> mark(b, i == chosen) }
-        markAll(cornerButtons, AppTheme.getCorners())
-        markAll(navButtons, AppTheme.getNavStyle(act))
-        markAll(layoutButtons, ServiceTiles.layout(act))
-        markAll(orderButtons, ServiceTiles.orderMode(act))
-        val current = AppTheme.getAccentIndex()
-        swatches.forEach { (id, dot) ->
-            val color = AppTheme.accentPreview(act, id)
-            val sel = id == current
-            dot.background = ThemedGradient().apply {
-                shape = GradientDrawable.OVAL
-                setColor(color)
-                // The chosen one gets a thick ring in the text colour and a check mark.
-                if (sel) setStroke(dp(3), AppTheme.text()) else setStroke(dp(1), AppTheme.withAlpha(AppTheme.text(), 0x30))
-            }
-            dot.scaleX = if (sel) 1.08f else 1f
-            dot.scaleY = dot.scaleX
-            dot.removeAllViews()
-            if (sel) {
-                dot.addView(TextView(act).apply {
-                    text = "✓"
-                    textSize = 15f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(AppTheme.contrastOn(color))
-                    gravity = Gravity.CENTER
-                }, FrameLayout.LayoutParams(-1, -1))
-            }
-        }
-    }
-
-    /** A miniature screen in a style's colours: page, a card with two text lines, an accent button. */
-    private class StylePreview(c: Context, private val p: IntArray, private val selected: Boolean, private val tonal: Boolean) : View(c) {
+    /** Home in miniature: the sign, two services, the bottom bar, in the look's own colours. */
+    private class LookPicture(c: Context, private val p: AppTheme.Preview, private val look: AppTheme.Look, private val sel: Boolean) : View(c) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
         private val d = c.resources.displayMetrics.density
 
+        private fun box(canvas: Canvas, l: Float, t: Float, right: Float, b: Float, radius: Float, fill: Int, stroke: Int = 0) {
+            r.set(l, t, right, b)
+            if (fill != 0) {
+                paint.style = Paint.Style.FILL
+                paint.color = fill
+                canvas.drawRoundRect(r, radius, radius, paint)
+            }
+            if (stroke != 0) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = d
+                paint.color = stroke
+                canvas.drawRoundRect(r, radius, radius, paint)
+            }
+        }
+
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat()
             val h = height.toFloat()
-            val rad = AppTheme.radius(14f) * d
-            // page
-            paint.style = Paint.Style.FILL
-            paint.color = p[0]
-            r.set(d, d, w - d, h - d)
-            canvas.drawRoundRect(r, rad, rad, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = if (selected) 2.5f * d else d
-            paint.color = if (selected) p[3] else p[2]
-            canvas.drawRoundRect(r, rad, rad, paint)
-            // card
+            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            val pageR = AppTheme.radius(16f).coerceAtLeast(6f) * d
+            fun corner(v: Float) = v * p.radius * d
+            /** A box given from the reading edge, so the picture mirrors with the language. */
+            fun part(start: Float, t: Float, end: Float, b: Float, radius: Float, fill: Int, stroke: Int = 0) =
+                if (rtl) box(canvas, w - end, t, w - start, b, radius, fill, stroke) else box(canvas, start, t, end, b, radius, fill, stroke)
+            box(canvas, d, d, w - d, h - d, pageR, p.bg)
             val m = 9 * d
-            r.set(m, m, w - m, h - m - 12 * d)
+            // the lit sign: a word and its row of bulbs
+            part(m, m, w - m, m + 40 * d, corner(12f), p.fill)
+            part(m + 8 * d, m + 9 * d, m + 40 * d, m + 17 * d, 3 * d, p.onFill)
             paint.style = Paint.Style.FILL
-            paint.color = p[1]
-            val cr = AppTheme.radius(8f) * d
-            canvas.drawRoundRect(r, cr, cr, paint)
-            if (!tonal || p[1] == p[0]) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = d
-                paint.color = p[2]
-                canvas.drawRoundRect(r, cr, cr, paint)
+            paint.color = p.onFill
+            var x = m + 10 * d
+            while (x < w - m - 8 * d) {
+                canvas.drawCircle(x, m + 30 * d, 1.5f * d, paint)
+                x += 7 * d
             }
-            // text lines
+            // two services
+            var y = m + 48 * d
+            if (look.surface == AppTheme.SURFACE_OPEN) {
+                for (i in 0..1) {
+                    part(m, y + 4 * d, m + 9 * d, y + 13 * d, 2 * d, p.sections[i])
+                    part(m + 15 * d, y + 6 * d, w * 0.72f, y + 11 * d, 2 * d, p.text)
+                    box(canvas, m, y + 20 * d, w - m, y + 21 * d, 0f, p.line)
+                    y += 23 * d
+                }
+            } else {
+                val half = (w - 2 * m - 6 * d) / 2
+                for (i in 0..1) {
+                    val s = m + i * (half + 6 * d)
+                    val fill = if (look.surface == AppTheme.SURFACE_FILLED && look.icons == AppTheme.ICONS_SECTION)
+                        AppTheme.mix(p.card, p.sections[i], 0.12f) else p.card
+                    part(s, y, s + half, y + 40 * d, corner(9f), fill, p.stroke)
+                    part(s + 6 * d, y + 7 * d, s + 15 * d, y + 16 * d, 2 * d, p.sections[i])
+                    part(s + 6 * d, y + 26 * d, s + half * 0.75f, y + 31 * d, 2 * d, p.text)
+                }
+            }
+            // the bottom bar
+            val bottom = h - m
+            when (look.nav) {
+                AppTheme.NAV_LINE -> {
+                    box(canvas, d, h - 21 * d, w - d, h - 20 * d, 0f, p.line)
+                    dots(canvas, m, w - m, h - 11 * d, p.fill)
+                }
+                AppTheme.NAV_ISLAND -> {
+                    box(canvas, w * 0.18f, bottom - 17 * d, w * 0.82f, bottom, 9 * d, p.nav, p.line)
+                    dots(canvas, w * 0.18f, w * 0.82f, bottom - 8.5f * d, p.fill)
+                }
+                else -> {
+                    box(canvas, m, bottom - 17 * d, w - m, bottom, corner(9f), p.nav, p.line)
+                    dots(canvas, m, w - m, bottom - 8.5f * d, p.fill)
+                }
+            }
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = (if (sel) 3f else 1f) * d
+            paint.color = if (sel) AppTheme.text() else AppTheme.outline()
+            val e = paint.strokeWidth / 2
+            r.set(e, e, w - e, h - e)
+            canvas.drawRoundRect(r, pageR, pageR, paint)
+        }
+
+        private fun dots(canvas: Canvas, from: Float, to: Float, y: Float, on: Int) {
             paint.style = Paint.Style.FILL
-            paint.color = p[4]
-            val lx = r.left + 7 * d
-            r.set(lx, r.top + 7 * d, lx + (w - 2 * m) * 0.55f, r.top + 11 * d)
-            canvas.drawRoundRect(r, 2 * d, 2 * d, paint)
-            paint.color = p[5]
-            r.set(lx, r.bottom + 5 * d, lx + (w - 2 * m) * 0.35f, r.bottom + 8 * d)
-            canvas.drawRoundRect(r, 2 * d, 2 * d, paint)
-            // accent button
-            paint.color = p[3]
-            r.set(w - m - 26 * d, h - m - 8 * d, w - m, h - m)
-            canvas.drawRoundRect(r, 4 * d, 4 * d, paint)
-            paint.color = p[6]
-            r.set(m, h - m - 8 * d, m + 18 * d, h - m)
-            canvas.drawRoundRect(r, 4 * d, 4 * d, paint)
+            for (i in 0..3) {
+                paint.color = if (i == 1) on else p.muted
+                canvas.drawCircle(from + (to - from) * (i + 0.5f) / 4, y, (if (i == 1) 4f else 2.5f) * d, paint)
+            }
         }
     }
 
     companion object {
+        /** Key of the section's tabs in [SettingsKit.openPage]. */
+        const val PAGE = SettingsPages.APPEARANCE
         private const val SWATCHES_PER_ROW = 6
+        private const val LOOKS_PER_ROW = 3
         private val MODE_LABELS = arrayOf("System", "Light", "Dark", "AMOLED")
         private val MODE_VALUES = intArrayOf(AppTheme.MODE_SYSTEM, AppTheme.MODE_LIGHT, AppTheme.MODE_DARK, AppTheme.MODE_AMOLED)
-        private val STYLE_HINTS = arrayOf(
-            "Control room: neutral graphite and hairlines; only buttons and highlights take the accent.",
-            "Tonal: filled cards tinted with the accent and almost no borders.",
-            "Aurel Server: a deep ground tinted with the accent and outlined cards (the logo's indigo with violet).",
-        )
 
-        /** "Aurel Server · Dark · Violet": the summary shown on the Appearance menu row. */
+        private fun accentName(): String {
+            val a = AppTheme.getAccentIndex()
+            return if (a == AppTheme.ACCENT_DYNAMIC) "Dynamic" else AppTheme.ACCENT_NAMES[a]
+        }
+
+        /** "Aurel · Dark · العربية": what the Settings row shows under its name. */
         @JvmStatic
         fun summary(c: Context): String {
-            val m = AppTheme.getMode(c)
-            val i = MODE_VALUES.indexOf(m)
-            val mode = if (i >= 0) MODE_LABELS[i] else "AMOLED"
-            val a = AppTheme.getAccentIndex()
-            val accent = if (a == AppTheme.ACCENT_DYNAMIC) "Dynamic" else AppTheme.ACCENT_NAMES[a]
-            return I18n.tr(AppTheme.STYLE_NAMES[AppTheme.getStyle()]) + " · " + I18n.tr(mode) + " · " + I18n.tr(accent)
+            val look = AppTheme.getLook(c)
+            val first = if (look >= 0) I18n.tr(AppTheme.LOOKS[look].name)
+            else I18n.tr(MODE_LABELS[MODE_VALUES.indexOf(AppTheme.getMode(c)).coerceAtLeast(0)]) + " · " + I18n.tr(accentName())
+            val lang = I18n.languages[I18n.currentLanguage()] ?: "English"
+            return "$first · $lang"
         }
     }
 }

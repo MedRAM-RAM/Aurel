@@ -337,7 +337,7 @@ internal class QBit(private val ctx: Context) {
         }
         line("--$boundary--")
         check(request("torrents/add", bytes.toByteArray(), "multipart/form-data; boundary=$boundary").trim() != "Fails.") {
-            "qBittorrent rejected the torrent"
+            "qBittorrent did not accept the file."
         }
     }
 
@@ -366,7 +366,7 @@ internal class QBit(private val ctx: Context) {
         val requested = a.optJSONArray("ids")?.let { array -> (0 until array.length()).map { array.getInt(it) }.toSet() }
         val rows = JSONArray(get("torrents/info")).rows().filter { requested == null || id(it.getString("hash")) in requested }
         if (method == "torrent-get") return out.put("torrents", JSONArray(rows.map { torrent(it, a.optString("fields")) }))
-        if (requested != null) check(requested.isNotEmpty() && rows.size == requested.size) { "Torrent no longer available" }
+        if (requested != null) check(requested.isNotEmpty() && rows.size == requested.size) { "This download is not in the list any more." }
         val hashes = rows.joinToString("|") { it.getString("hash") }
         if (hashes.isEmpty()) return out
         fun action(name: String, vararg extra: Pair<String, Any>) {

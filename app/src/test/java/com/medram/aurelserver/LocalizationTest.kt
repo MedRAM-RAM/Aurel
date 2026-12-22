@@ -2,12 +2,11 @@ package com.medram.aurelserver
 
 import android.app.Activity
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TextView
 import com.medram.aurelserver.settings.AboutSettings
 import com.medram.aurelserver.settings.SettingsKit
+import com.medram.aurelserver.shots.ScreenText
 import com.medram.aurelserver.ui.F
 import org.junit.Assert.*
 import org.junit.Test
@@ -66,24 +65,54 @@ class LocalizationTest {
         assertEquals(0f, label.letterSpacing, 0f)
     }
 
-    @Test fun aboutKeepsRuntimeVisibleAndOpensEachSectionIndependently() {
+    /** A sentence without a translation stays whole: no Arabic word in the middle of English text. */
+    @Test fun anEnglishSentenceIsNeverHalfTranslated() {
+        I18n.setLanguage(activity(), "ar")
+        for (s in listOf(
+            "Turns on 3 of the 5 lamps", "The best of them all", "Start the car before the rain comes", "Some socks went missing",
+            "Your garden needs more files", "The seats are free", "A new set of releases", "A museum", "Stream them",
+            "It left. Nobody came back later", "Bring the rest of it")) {
+            val shown = I18n.tr(s)
+            assertFalse("$s -> $shown", shown.any { it in '\u0600'..'\u06FF' })
+        }
+    }
+
+    @Test fun shortTemplatesStillTranslateNumbersNamesAndLabels() {
+        I18n.setLanguage(activity(), "ar")
+        for (s in listOf("5m", "2h 5m", "2 missing", "0 of 1", "Start Radarr", "Start qBittorrent", "Error: could not open the file",
+            "Season 3", "Page 2 of 9", "12 files", "1.2 GB free")) {
+            val shown = I18n.tr(s)
+            assertTrue("$s -> $shown", shown.any { it in '\u0600'..'\u06FF' })
+        }
+        // Two texts joined by a dot are translated one by one.
+        assertEquals("Radarr · " + I18n.tr("5 missing"), I18n.tr("Radarr · 5 missing"))
+        assertEquals(I18n.tr("Running") + " · " + I18n.tr("Season 3"), I18n.tr("Running · Season 3"))
+    }
+
+    @Test fun joinedPartsKeepTheirOrderInArabic() {
         val act = activity()
+        I18n.setLanguage(act, "ar")
+        assertEquals("\u2066Radarr\u2069 · يعمل", F.joinDot("Radarr", null, " ", "يعمل"))
+        assertEquals("\u2066A24\u2069 · متبقٍ \u206620\u2069 د", F.joinDot("\u2066A24\u2069", "متبقٍ 20 د"))
+        assertEquals("Radarr", F.joinDot("Radarr", ""))
+        I18n.setLanguage(act, "en")
+        assertEquals("Radarr · running", F.joinDot("Radarr", "running"))
+    }
+
+    @Test fun aboutShowsTheVersionsAndUnfoldsTheLicences() {
+        val act = Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
         AppTheme.init(act)
         I18n.setLanguage(act, "en")
-        val runtime = View(act)
-        val page = AboutSettings(SettingsKit(act)) { runtime }.build() as LinearLayout
-        assertSame(runtime, page.getChildAt(1))
-        for (index in 2..4) {
-            val card = page.getChildAt(index) as LinearLayout
-            val toggle = card.getChildAt(0) as Button
-            val rows = card.getChildAt(1) as LinearLayout
-            assertEquals(View.GONE, rows.visibility)
-            toggle.performClick()
-            assertEquals(View.VISIBLE, rows.visibility)
-            assertTrue(rows.childCount > 0)
-            toggle.performClick()
-            assertEquals(View.GONE, rows.visibility)
-            assertEquals(View.VISIBLE, runtime.visibility)
-        }
+        val page = AboutSettings(SettingsKit(act)).build()
+        act.setContentView(page)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue(ScreenText.has(page, com.termux.BuildConfig.VERSION_NAME))
+        for (service in listOf("Jellyfin", "Radarr", "Sonarr", "Prowlarr")) assertTrue(service, ScreenText.has(page, service))
+        assertFalse(ScreenText.has(page, "GPL 3.0"))
+        ScreenText.press(page, "Open source parts")
+        assertTrue(ScreenText.has(page, "GPL 3.0"))
+        assertTrue("the versions stay on screen", ScreenText.has(page, "Radarr"))
+        ScreenText.press(page, "Open source parts")
+        assertFalse(ScreenText.has(page, "GPL 3.0"))
     }
 }

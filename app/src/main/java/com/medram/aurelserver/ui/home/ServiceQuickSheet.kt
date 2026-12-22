@@ -1,6 +1,5 @@
 package com.medram.aurelserver.ui.home
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
@@ -20,21 +19,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.Glyph
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.JxCard
 import com.medram.aurelserver.ui.design.RoundIconButton
 import com.medram.aurelserver.ui.design.StatusDot
+import com.medram.aurelserver.ui.design.dot
 import com.medram.aurelserver.ui.design.jxShape
+import com.medram.aurelserver.ui.design.ltr
 import com.medram.aurelserver.ui.design.tr
 import com.termux.R
 
@@ -63,16 +63,16 @@ internal fun ServiceQuickSheet(
     Dialog(onDismissRequest = onDismiss) {
         JxCard(Modifier.fillMaxWidth(), padding = 16.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(sv.icon), contentDescription = null, modifier = Modifier.size(32.dp))
+                Glyph(ServiceLooks.glyph(sv.id), Jx.section(ServiceLooks.section(sv.id)), 28.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(sv.name, color = Jx.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    Text(tr(ServiceLooks.title(sv.id)), color = Jx.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatusDot(stateColor(sv.state))
                         Spacer(Modifier.width(6.dp))
-                        Text(stateText(sv.state) + if (sv.detail.isNotEmpty()) " · " + sv.detail else "",
-                            color = Jx.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(dot(sv.name, stateText(sv.state), if (sv.detail.isEmpty()) null else tr(sv.detail)),
+                            color = Jx.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 RoundIconButton(R.drawable.ic_close, tr("Close"), onDismiss)
@@ -83,7 +83,7 @@ internal fun ServiceQuickSheet(
                 Modifier.fillMaxWidth().background(Jx.inner, jxShape(12)).padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(address, color = Jx.text2, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                Text(ltr(address), color = Jx.text2, fontSize = 14.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 RoundIconButton(R.drawable.ic_copy, tr("Copy"), { onCopy(address) })
             }
@@ -91,7 +91,7 @@ internal fun ServiceQuickSheet(
             Spacer(Modifier.height(14.dp))
             val running = sv.state == 2 || sv.state == 1
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceBetween) {
-                QuickIcon(R.drawable.ic_open_in_browser, "Web UI", Jx.accent) { onAction(QuickAction.WEB) }
+                QuickIcon(R.drawable.ic_open_in_browser, "Web page", Jx.accent) { onAction(QuickAction.WEB) }
                 if (sv.state != 4) {
                     if (running) QuickIcon(R.drawable.ic_stop, "Stop", Jx.bad) { onAction(QuickAction.STOP) }
                     else QuickIcon(R.drawable.ic_play, "Start", Jx.ok) { onAction(QuickAction.START) }
@@ -118,7 +118,7 @@ private fun QuickIcon(res: Int, label: String, tint: Color, onClick: () -> Unit)
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { Glyph(res, tint, 22.dp, text) }
         Spacer(Modifier.height(4.dp))
-        Text(text, color = Jx.muted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(text, color = Jx.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center)
     }
 }

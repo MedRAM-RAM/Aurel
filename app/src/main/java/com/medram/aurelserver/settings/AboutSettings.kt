@@ -1,216 +1,110 @@
 package com.medram.aurelserver.settings
 
-import android.graphics.Typeface
-import android.view.Gravity
+import android.content.Intent
+import android.net.Uri
 import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
-import com.medram.aurelserver.AppTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.TranscodingDiagnostics
 import com.medram.aurelserver.UiKit
-import com.medram.aurelserver.UpdateManager
+import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.services.ServiceVersions
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.Widgets
+import com.medram.aurelserver.ui.design.Jx
+import com.medram.aurelserver.ui.design.ltr
+import com.medram.aurelserver.ui.design.tr
 import com.termux.BuildConfig
 import com.termux.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/**
- * Settings > About (versions, specs, licences) and Settings > Playback & Codecs (codec summary and the
- * transcoding benchmarks). [runtimeStatus] builds the runtime card, which stays in the activity.
- */
-class AboutSettings(private val kit: SettingsKit, private val runtimeStatus: () -> View) {
+/** Settings > About the app: the version, the links, what the app reports about itself, and the licences. */
+class AboutSettings(private val kit: SettingsKit) {
     private val act = kit.act
 
-    private fun dp(v: Int) = kit.dp(v)
+    fun build(): View = LinesPage(act) { Page() }.build()
 
-    private fun specs(box: LinearLayout, vararg rows: Pair<String, String>) = rows.forEach { (k, v) ->
-        box.addView(kit.specRow(k, v))
-        box.addView(kit.divider())
-    }
-
-    fun build(): View = UiKit.column(act).apply {
-        addView(kit.sectionCard().apply {
-            addView(UiKit.title(act, "Aurel Server"))
-            addView(UiKit.text(act, "v${BuildConfig.VERSION_NAME}  ·  ${BuildConfig.VERSION_CODE}",
-                14f, AppTheme.accent(), UiKit.MEDIUM))
-            addView(kit.caption("Local media server for Android", top = 6))
-        })
-        addView(runtimeStatus())
-        addView(details("Service versions") {
-            for (svc in UpdateManager.getInstance(act).universalServiceVersionMatrix) {
-                addView(UiKit.kv(act, svc.displayName, "v" + svc.installedVersion))
+    @Composable
+    private fun Page() {
+        Group {
+            Inside {
+                Text(ltr("Aurel Server"), color = Jx.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(F.tf("Version {0}", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"), color = Jx.text2, fontSize = 14.sp)
+                Text(tr("Your own film and series server, on your phone."), color = Jx.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             }
-        })
-        addView(details("System specifications") {
-            addView(UiKit.kv(act, "Microsoft .NET Runtime", "v10.0.12 Linux Bionic"))
-            addView(UiKit.kv(act, "Hardware Transcoder", "FFmpeg 7.1.4-Jellyfin ARM64"))
-            addView(UiKit.kv(act, "CPU Architecture", "ARM64 (aarch64)"))
-            addView(UiKit.kv(act, "Database Engine", "SQLite3 (Embedded Local)"))
-            addView(UiKit.kv(act, "Security & TLS Stack", "OpenSSL 3.x System Native"))
-            addView(UiKit.kv(act, "Process Isolation", "Android Sandboxed UID (100% Local)"))
-            addView(UiKit.kv(act, "Privacy & Telemetry", "100% Local • Zero Trackers"))
-            addView(kit.divider())
-            addView(kit.caption("Package Scope"))
-            addView(UiKit.body(act, act.packageName).apply { setTextIsSelectable(true) })
-        })
-        addView(details("Open Source Licenses") {
-            addView(UiKit.kv(act, "Aurel Server", "GNU GPL v3.0"))
-            addView(UiKit.kv(act, "Jellyfin Server Core", "GNU GPL v2.0"))
-            addView(UiKit.kv(act, "FFmpeg Transcoder", "LGPL v2.1+ / GPL v2.0+"))
-            addView(UiKit.kv(act, "Microsoft .NET Runtime", "MIT License"))
-            addView(UiKit.kv(act, "Transmission Daemon", "GNU GPL v2.0 / v3.0"))
-            addView(UiKit.kv(act, "qBittorrent-nox", "GNU GPL v2.0+"))
-            addView(UiKit.kv(act, "Termux Android Environment", "Apache License 2.0"))
-            addView(UiKit.kv(act, "Servarr Stack (Radarr/Sonarr/Prowlarr)", "GNU GPL v3.0"))
-            addView(UiKit.kv(act, "FlareSolverr Cloudflare Proxy", "MIT License"))
-            addView(UiKit.outline(act, I18n.tr("VIEW NOTICES")) { showLicenses() },
-                LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
-        })
+        }
+        Group("Links") {
+            OpenLine("Website", WEBSITE.removePrefix("https://"), R.drawable.ic_open_in_browser) { open(WEBSITE) }
+            OpenLine("Source code", "GitHub", R.drawable.ic_puzzle) { open("https://github.com/MedRAM-RAM/Aurel") }
+            OpenLine("Support the work", "Ko-fi", R.drawable.ic_kofi) { open("https://ko-fi.com/medram") }
+        }
+        Group("Versions of the services") {
+            val mgr = MediaServiceManager.getInstance(act)
+            val versions by produceState<Map<String, String>?>(null) { value = withContext(Dispatchers.IO) { ServiceVersions.read(act) } }
+            for (id in SERVICES) {
+                val version = versions?.get(id)
+                when {
+                    version != null -> SpecLine(ServiceLooks.title(id), ServiceLooks.program(id) + " " + version)
+                    mgr.getService(id)?.isInstalled != true -> SpecLine(ServiceLooks.title(id), "Not installed", plain = true)
+                    else -> SpecLine(ServiceLooks.title(id), if (versions == null) "…" else "Off", plain = true)
+                }
+            }
+        }
+        Group("What the app reports") {
+            Inside {
+                Text(tr("The app sends figures about itself so its author knows what to repair. They carry a random number, not your name."),
+                    color = Jx.text2, fontSize = 14.sp)
+                Text(tr("Sent: app and Android version, phone model, memory, storage and screen size, language, look, which services and players are used, and whether Trakt is connected."),
+                    color = Jx.text2, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("Never sent: titles, file names, addresses, accounts, passwords or keys."), color = Jx.text2, fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+        Group("Licences") {
+            FigureLine("Open source parts", "The app and everything in it is free software.", LICENCES.size.toString()) {
+                for ((name, licence) in LICENCES) SpecLine(name, licence)
+            }
+            OpenLine("Read the notices", icon = R.drawable.ic_info) { showText("Licences", LICENSES) }
+            OpenLine("Licence of the typeface", "Readex Pro", R.drawable.ic_info) {
+                showText("Licence of the typeface", runCatching { act.assets.open("licenses/readex_pro_ofl.txt").bufferedReader().use { it.readText() } }.getOrDefault(""))
+            }
+        }
     }
 
-    private fun details(label: String, populate: LinearLayout.() -> Unit): View = kit.sectionCard().apply {
-        setPadding(dp(16), 0, dp(16), 0)
-        val rows = UiKit.column(act).apply {
-            visibility = View.GONE
-            setPadding(0, 0, 0, dp(12))
-        }
-        val toggle = UiKit.outline(act, I18n.tr(label), null).apply {
-            background = UiKit.rowRipple(act)
-            setPadding(0, dp(10), 0, dp(10))
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            isSingleLine = false
-            minimumHeight = dp(48)
-            compoundDrawablePadding = dp(8)
-        }
-        fun update(expanded: Boolean) {
-            rows.visibility = if (expanded) View.VISIBLE else View.GONE
-            val arrow = act.getDrawable(if (expanded) R.drawable.ic_arrow_up else R.drawable.ic_chevron_down)?.mutate()
-            arrow?.setTint(AppTheme.textSecondary())
-            toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
-            androidx.core.view.ViewCompat.setStateDescription(toggle,
-                I18n.tr(if (expanded) "Expanded" else "Collapsed"))
-        }
-        toggle.setOnClickListener {
-            if (rows.childCount == 0) rows.populate()
-            update(rows.visibility != View.VISIBLE)
-        }
-        update(false)
-        addView(toggle, LinearLayout.LayoutParams(-1, -2))
-        addView(rows)
+    private fun open(url: String) = try {
+        act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: RuntimeException) {
+        kit.toast(I18n.tr("Could not open the browser."))
     }
 
-    private fun showLicenses() {
-        val tv = TextView(act).apply {
-            textSize = 13f
+    private fun showText(title: String, text: String) {
+        val tv = UiKit.body(act, text).apply {
             textDirection = View.TEXT_DIRECTION_LTR
-            typeface = Typeface.MONOSPACE
-            setTextColor(AppTheme.text())
-            setLineSpacing(dp(2).toFloat(), 1.15f)
-            text = LICENSES
+            setTextIsSelectable(true)
         }
-        val sc = ScrollView(act).apply {
-            isVerticalScrollBarEnabled = false
-            setPadding(0, dp(4), 0, 0)
-            addView(tv)
-        }
-        Widgets.dialog(act, "Open Source Licenses", "Third-party software components and legal notices", sc, "CLOSE", AppTheme.accent(), null, null, null)
+        Widgets.dialog(act, title, null, ScrollView(act).apply { addView(tv) }, "CLOSE", 0, null, null, null)
     }
 
-    // ---- Playback & Codecs ----------------------------------------------------------------------
+    internal companion object {
+        private const val WEBSITE = "https://aurel.medram.win"
+        private val SERVICES = listOf("jellyfin", "radarr", "sonarr", "transmission", "prowlarr")
 
-    fun buildStreaming(): View {
-        val content = UiKit.column(act)
-        specs(content,
-            "Transcoding Engine" to "Inbuilt Auto (Direct Play / HW Fallback)",
-            "Supported Video Codecs" to "H.264, HEVC, AV1, VP9",
-            "Supported Audio Codecs" to "AAC, Opus, FLAC, MP3, AC3",
-            "Subtitle Renderer" to "Embedded Subtitles (libass)",
-            "Hardware Acceleration" to "MediaCodec / ARM64 NEON")
-        val run = Widgets.button(act, "BENCHMARKS", AppTheme.card(), AppTheme.accent()).apply {
-            textSize = 10f
-            setOnClickListener { showBenchmarks() }
-        }
-        content.addView(kit.actionRow("Engine Diagnostics", "Benchmark hardware codecs and audio transcoding", run, 100))
-        return Widgets.card(act, content)
-    }
+        private val LICENCES = listOf(
+            "Aurel Server" to "GPL 3.0", "Jellyfin" to "GPL 2.0", "FFmpeg" to "LGPL 2.1 / GPL 2.0", ".NET" to "MIT",
+            "Radarr, Sonarr, Prowlarr" to "GPL 3.0", "Transmission" to "GPL 2.0 / 3.0", "qBittorrent" to "GPL 2.0",
+            "FlareSolverr" to "MIT", "Termux" to "Apache 2.0", "Readex Pro" to "OFL 1.1",
+        )
 
-    fun showBenchmarks() {
-        val content = UiKit.column(act)
-        val result = UiKit.text(act, "Tap any benchmark to test hardware and software transcoding capabilities.", 12f, AppTheme.success(), null)
-            .apply { setPadding(0, dp(4), 0, dp(10)) }
-
-        /** A button that runs [test] in the background and shows what [report] makes of it. */
-        fun bench(label: String, busy: String, bg: Int, fg: Int,
-                  test: () -> TranscodingDiagnostics.TranscodeTestResult,
-                  report: (TranscodingDiagnostics.TranscodeTestResult) -> Pair<String, Int>) {
-            val b: Button = Widgets.button(act, label, bg, fg)
-            b.setOnClickListener {
-                b.isEnabled = false
-                b.text = busy
-                Thread {
-                    val r = test()
-                    kit.ui {
-                        b.isEnabled = true
-                        b.text = label
-                        val (text, color) = report(r)
-                        result.text = text
-                        result.setTextColor(color)
-                    }
-                }.start()
-            }
-            if (content.childCount > 0) content.addView(View(act), LinearLayout.LayoutParams(-1, dp(8)))
-            content.addView(b)
-        }
-
-        bench("BENCHMARK SOFTWARE NEON", "BENCHMARKING...", AppTheme.accent(), AppTheme.onAccent(),
-            { TranscodingDiagnostics.runTestTranscode(act, false) }) { r ->
-            ("Software Benchmark: " + (if (r.success) "SUCCESS" else "FAILED") + " | " + r.speed + " (" + r.fps + " fps) | " +
-                r.inputCodec + " -> " + r.outputCodec + " (" + r.durationMs + " ms)") to (if (r.success) AppTheme.success() else AppTheme.danger())
-        }
-        bench("PROBE HARDWARE MEDIACODEC", "PROBING...", AppTheme.card(), AppTheme.text(),
-            { TranscodingDiagnostics.runTestTranscode(act, true) }) { r ->
-            ("Hardware Probe: " + (if (r.success) "SUCCESS" else "DIAGNOSTIC REPORT") + "\n" +
-                (if (!r.details.isNullOrEmpty()) r.details else r.error)) to (if (r.success) AppTheme.success() else AppTheme.warning())
-        }
-        bench("BENCHMARK AUDIO (AC3 -> AAC)", "BENCHMARKING...", AppTheme.card(), AppTheme.accent(),
-            { TranscodingDiagnostics.runAudioBenchmark(act) }) { r ->
-            ("Audio Benchmark: " + (if (r.success) "SUCCESS" else "FAILED") + " | " + r.speed +
-                " | AC3 5.1 -> AAC 2.0 (" + r.durationMs + " ms)") to (if (r.success) AppTheme.success() else AppTheme.danger())
-        }
-        bench("CHECK SUBTITLES ENGINE", "CHECKING...", AppTheme.card(), AppTheme.success(),
-            { TranscodingDiagnostics.runSubtitleCheck(act) }) { r ->
-            (r.details ?: "") to (if (r.success) AppTheme.success() else AppTheme.warning())
-        }
-        content.addView(View(act), LinearLayout.LayoutParams(-1, dp(8)))
-        content.addView(Widgets.button(act, "AUDIT ALL CODECS & SUBTITLES", AppTheme.card(), AppTheme.accent()).apply {
-            setOnClickListener { showCodecAudit() }
-        })
-        content.addView(View(act), LinearLayout.LayoutParams(-1, dp(12)))
-        content.addView(result)
-        Widgets.dialogWithView(act, "Transcoding & Codec Diagnostics", content)
-    }
-
-    private fun showCodecAudit() {
-        val report = TextView(act).apply {
-            text = TranscodingDiagnostics.generateDetailedAuditReport()
-            typeface = Typeface.MONOSPACE
-            textSize = 10.5f
-            setTextColor(AppTheme.text())
-            setPadding(0, dp(4), 0, dp(4))
-        }
-        val scroll = ScrollView(act).apply {
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            addView(report)
-        }
-        Widgets.dialog(act, "Codec Audit Report", "Hardware MediaCodec & Software Capabilities", scroll, "COPY REPORT", AppTheme.accent(), {
-            kit.copyToClipboard("Codec Report", report.text.toString())
-        }, "CLOSE", null)
-    }
-
-    private companion object {
         const val LICENSES = "AUREL SERVER OPEN SOURCE LICENSES & NOTICES\n\n" +
             "1. Aurel Server (GPL-3.0)\n" +
             "Copyright (c) 2026 Aurel Server Contributors\n" +
@@ -233,9 +127,11 @@ class AboutSettings(private val kit: SettingsKit, private val runtimeStatus: () 
             "8. FlareSolverr Proxy (MIT)\n" +
             "Copyright (c) FlareSolverr Contributors\n" +
             "Licensed under the MIT License.\n\n" +
-            "9. Legal & Anti-Piracy Policy\n" +
+            "9. Readex Pro, the typeface of the app (SIL Open Font License 1.1)\n" +
+            "Copyright 2018 The Readex Pro Project Authors (https://github.com/ThomasJockin/readexpro)\n\n" +
+            "10. Legal & Anti-Piracy Policy\n" +
             "Aurel Server is a personal homelab management utility and does not host, index, or distribute copyrighted media. End users are solely responsible for ensuring compliance with all applicable copyright and intellectual property laws.\n\n" +
-            "10. AI-Assisted Development Disclosure\n" +
+            "11. AI-Assisted Development Disclosure\n" +
             "Aurel Server is developed and maintained with the assistance of artificial intelligence systems (Google DeepMind Antigravity and Gemini CLI) and empirically verified on physical hardware.\n"
     }
 }

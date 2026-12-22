@@ -15,7 +15,6 @@ import android.widget.ProgressBar
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinController
-import com.medram.aurelserver.JellyfinServerService
 import com.medram.aurelserver.LibraryTabView
 import com.medram.aurelserver.ProwlarrTabView
 import com.medram.aurelserver.RadarrTabView
@@ -31,6 +30,7 @@ import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.settings.SettingsKit
 import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.settings.SettingsTab
+import com.medram.aurelserver.ui.setup.SetupTasks
 import java.util.Locale
 
 /**
@@ -271,7 +271,9 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         val c = host.content() ?: return
         val sid = serviceId(active)
         val overlay = host.isSetupShowing()
-        val state = if (sid == null || overlay) 0 else gateState(sid)
+        val real = if (sid == null || overlay) 0 else gateState(sid)
+        // The setup installs and starts it already: a second install would write into the same files.
+        val state = if ((real == 1 || real == 2) && SetupTasks.autoRunning) 5 else real
         val tabView = screenView(active)
         if (state == 0) {
             val wasGated = gateView?.visibility == View.VISIBLE
@@ -317,13 +319,14 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
                 1 -> I18n.tr("Not installed. Tap to install it.")
                 2 -> I18n.tr("Not running. Tap to start it.")
                 3 -> I18n.tr("Starting… this screen opens by itself when it is ready.")
+                5 -> I18n.tr("The setup is getting this service ready. The bar at the top shows how far it is.")
                 else -> I18n.tr("This service is not compatible with this phone.")
             }
             val body = UiKit.body(act, msg)
             body.gravity = Gravity.CENTER
             gate.addView(body, LinearLayout.LayoutParams(-2, -2))
 
-            if (state == 3) {
+            if (state == 3 || state == 5) {
                 val pb = ProgressBar(act)
                 pb.isIndeterminate = true
                 pb.indeterminateTintList = ColorStateList.valueOf(AppTheme.accent())

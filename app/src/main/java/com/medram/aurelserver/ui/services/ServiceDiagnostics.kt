@@ -11,11 +11,9 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinController
-import com.medram.aurelserver.MediaStorageManager
 import com.medram.aurelserver.StorageDriveHelper
 import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.services.MediaServiceManager
-import com.termux.shared.termux.TermuxConstants
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -148,57 +146,4 @@ object ServiceDiagnostics {
         sb.append(rule)
         return sb.toString()
     }
-
-
-
-        class Compatibility(@JvmField val isCompatible: Boolean, @JvmField val details: List<String>, @JvmField val failureReason: String?)
-
-        /** ARM64, free space, the port and the runtime a service needs before it is installed. */
-        @JvmStatic
-        fun checkCompatibility(c: Context, svc: ManagedService): Compatibility {
-            val checks = ArrayList<String>()
-            var ok = true
-            var fail: String? = null
-
-            val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
-            if (abi.equals("arm64-v8a", true) || abi.equals("aarch64", true)) {
-                checks.add("[OK] Architecture: $abi (ARM64 Native Supported)")
-            } else {
-                checks.add("[FAIL] Architecture: $abi (Requires 64-bit ARM64-v8a)")
-                ok = false
-                fail = "Incompatible CPU architecture ($abi). Only 64-bit ARM64 devices are supported."
-            }
-
-            val free = try {
-                StatFs(TermuxConstants.TERMUX_HOME_DIR.absolutePath).availableBytes
-            } catch (_: Exception) {
-                0L
-            }
-            val needMb = svc.manifest.storageRequiredMb
-            val need = (needMb + 50L) * 1024L * 1024L
-            if (free >= need) {
-                checks.add("[OK] Internal Storage: " + MediaStorageManager.formatBytes(free) + " free (Requires ~" + needMb + " MB)")
-            } else {
-                checks.add("[FAIL] Internal Storage: " + MediaStorageManager.formatBytes(free) + " free (Requires ~" + needMb + " MB)")
-                ok = false
-                if (fail == null) fail = "Insufficient internal storage. " + MediaStorageManager.formatBytes(need) + " required."
-            }
-
-            val port = svc.manifest.defaultPort
-            if (!MediaServiceManager.getInstance(c).isPortOccupied(port) || svc.isRunning) {
-                checks.add("[OK] Port " + port + ": Available for " + svc.displayName)
-            } else {
-                checks.add("[WARN] Port $port: Currently occupied by another process")
-            }
-
-            val prefix = TermuxConstants.TERMUX_PREFIX_DIR
-            when (svc.id.lowercase(Locale.ROOT)) {
-                "radarr", "sonarr", "prowlarr" -> {
-                    val dotnet = File(prefix, "lib/dotnet/dotnet").takeIf { it.exists() } ?: File(prefix, "bin/dotnet")
-                    checks.add(if (dotnet.exists()) "[OK] Runtime: .NET 10.0 ARM64 CoreCLR Installed" else "[OK] Runtime: CoreCLR Bionic Decoupling Ready")
-                }
-                "transmission" -> checks.add("[OK] Runtime: Native ARM64 Bionic Ready")
-            }
-            return Compatibility(ok, checks, fail)
-        }
 }

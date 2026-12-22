@@ -111,13 +111,23 @@ object UnifiedAccount {
         cb?.onStatus(id, status, msg)
     }
 
+    /** What went wrong at one service, in plain words; the technical text goes to the log. */
+    private fun plain(t: Throwable): String {
+        Log.w(TAG, "account: ${t.message}")
+        return when (t) {
+            is HttpError -> "It refused the account (HTTP ${t.code})"
+            is java.io.IOException -> "It did not answer. Try again."
+            else -> "The account could not be applied. Try again."
+        }
+    }
+
     /** Returns null when the password is acceptable. */
     @JvmStatic
     fun validate(user: String?, pass: String?): String? {
-        if (user == null || user.trim().length < 3) return "Username must be at least 3 characters"
-        if (!user.trim().matches(Regex("[A-Za-z0-9._-]+"))) return "Username may use letters, digits, . _ - only"
-        if (pass == null || pass.length < 6) return "Password must be at least 6 characters"
-        if (pass.startsWith("{")) return "Password must not start with {"
+        if (user == null || user.trim().length < 3) return "The name needs at least 3 letters"
+        if (!user.trim().matches(Regex("[A-Za-z0-9._-]+"))) return "Use English letters and digits only, also . _ -"
+        if (pass == null || pass.length < 6) return "The password needs at least 6 letters or digits"
+        if (pass.startsWith("{")) return "The password cannot start with {"
         return null
     }
 
@@ -232,7 +242,7 @@ object UnifiedAccount {
             }
             val key = mgr.getServiceApiKey(id)
             if (key.isNullOrEmpty()) {
-                setStatus(c, id, "pending", "API key not found yet", cb)
+                setStatus(c, id, "pending", "It has not been started yet", cb)
                 return
             }
             val base = "http://127.0.0.1:$port$api"
@@ -278,7 +288,7 @@ object UnifiedAccount {
             sp(c).edit().putString("sig_$id", signature(user, pass)).apply()
             setStatus(c, id, "ok", "", cb)
         } catch (t: Throwable) {
-            setStatus(c, id, "failed", t.message.toString(), cb)
+            setStatus(c, id, "failed", plain(t), cb)
         }
     }
 
@@ -397,9 +407,9 @@ object UnifiedAccount {
             // Verify: an authenticated call must be accepted (200 or the 409 session challenge).
             val code = rpcProbe(c, true)
             if (code == 200 || code == 409) setStatus(c, "transmission", "ok", "", cb)
-            else setStatus(c, "transmission", "failed", "RPC answered HTTP $code", cb)
+            else setStatus(c, "transmission", "failed", "It refused the account (HTTP $code)", cb)
         } catch (t: Throwable) {
-            setStatus(c, "transmission", "failed", t.message.toString(), cb)
+            setStatus(c, "transmission", "failed", plain(t), cb)
         }
     }
 
@@ -507,7 +517,7 @@ object UnifiedAccount {
             JellyfinAccountManager.storeKnownPassword(c, user, pass)
             setStatus(c, "jellyfin", "ok", "", cb)
         } catch (t: Throwable) {
-            setStatus(c, "jellyfin", "failed", t.message.toString(), cb)
+            setStatus(c, "jellyfin", "failed", plain(t), cb)
         }
     }
 

@@ -1,6 +1,5 @@
 package com.medram.aurelserver.model
 
-import com.termux.shared.termux.TermuxConstants
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -26,7 +25,7 @@ class ManagedService(manifest: ServiceManifest) {
     private var blockedWhy: String? = null
     private var pid = 0L
     private val lines = ArrayList<String>()
-    private val sdf = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val sdf = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     init {
         reconcileInstalledState()

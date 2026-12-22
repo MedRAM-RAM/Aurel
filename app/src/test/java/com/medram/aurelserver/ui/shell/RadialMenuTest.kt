@@ -96,7 +96,7 @@ class RadialMenuTest {
         assertTrue(menu.isOpen)
         assertEquals(View.VISIBLE, overlay().visibility)
         val names = icons().map { it.contentDescription.toString().substringBefore(",") }
-        assertEquals(listOf("Jellyfin Library", "Sonarr", "Radarr", "Prowlarr", "Transmission", "Media", "Activity"), names)
+        assertEquals(listOf("Library · Jellyfin", "Series · Sonarr", "Movies · Radarr", "Search sites · Prowlarr", "Downloads · Transmission", "Media", "Activity"), names)
         // Services say whether they run; plain screens are just their name.
         assertTrue(icons()[1].contentDescription.endsWith("Stopped"))
         assertEquals("Media", icons()[5].contentDescription)
@@ -115,7 +115,7 @@ class RadialMenuTest {
         val (nav, menu) = build()
         nav.menuItem()!!.performClick()
         layout()
-        icons().first { it.contentDescription.startsWith("Radarr") }.performClick()
+        icons().first { it.contentDescription.startsWith("Movies") }.performClick()
         assertEquals(listOf(RadialMenu.TAB_RADARR), selected)
         assertFalse(menu.isOpen)
     }
@@ -126,7 +126,7 @@ class RadialMenuTest {
         val (_, menu) = build()
         menu.open()
         layout()
-        assertEquals(listOf("Jellyfin Library"), icons().map { it.contentDescription.toString().substringBefore(",") })
+        assertEquals(listOf("Library · Jellyfin"), icons().map { it.contentDescription.toString().substringBefore(",") })
     }
 
     @Test

@@ -19,7 +19,6 @@ import com.medram.aurelserver.widget.AurelWidgetProvider
 import com.medram.aurelserver.install.TermuxPackages
 import com.termux.shared.termux.TermuxConstants
 import java.io.BufferedReader
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStreamReader
 import java.util.Collections
@@ -1733,7 +1732,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     autoWireStack(callback, progress)
                 }
             } catch (_: RejectedExecutionException) {
-                postCallback(callback, false, "A sync is already running, try again in a moment")
+                postCallback(callback, false, "The services are being linked already. Try again in a moment.")
             }
             return
         }
@@ -1751,7 +1750,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             }
         } catch (_: RejectedExecutionException) {
             autoWireRunning.set(false)
-            postCallback(callback, false, "Sync deferred: the service worker is busy")
+            postCallback(callback, false, "The phone is busy. Try again in a moment.")
         }
     }
 
@@ -1759,7 +1758,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         val log = StringBuilder()
         try {
             wireStep(progress, "… Preparing storage folders (movies / series / downloads)")
-            MediaStorageManager.getInstance(appContext)?.initializeOnLaunch(appContext)
+            MediaStorageManager.getInstance(appContext)?.initializeOnLaunch()
 
             val wired = ArrayList<String>()
             val failed = ArrayList<String>()
@@ -1778,10 +1777,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     problems.forEach { wireStep(progress, "✗ " + it.removePrefix("[FAIL]").trim()) }
                     if (ok && problems.isEmpty()) {
                         wired.add(name)
-                        wireStep(progress, "✓ $name synchronized")
+                        wireStep(progress, "✓ $name is linked")
                     } else {
                         failed.add(name)
-                        wireStep(progress, "✗ $name not fully synchronized")
+                        wireStep(progress, "✗ $name is not fully linked")
                     }
                 }
             }
@@ -1808,15 +1807,14 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             }
 
             val summary = when {
-                failed.isNotEmpty() -> "Not synchronized: ${failed.joinToString(", ")}" +
-                    (if (wired.isNotEmpty()) " (synchronized: ${wired.joinToString(", ")})" else "")
-                wired.isNotEmpty() -> "Stack synchronized (${wired.joinToString(", ")})"
-                else -> "No active companion services running to sync"
+                failed.isNotEmpty() -> "Not linked: ${failed.joinToString(" · ")}"
+                wired.isNotEmpty() -> "Linked: ${wired.joinToString(" · ")}"
+                else -> "No service is on, so there was nothing to link."
             }
             postCallback(callback, failed.isEmpty(), summary)
         } catch (t: Throwable) {
             Log.e(TAG, "[AutoWire] Error during autoWireStack", t)
-            postCallback(callback, false, "Auto-wire notice: ${t.message}")
+            postCallback(callback, false, "The services could not be linked. Try again.")
         }
     }
 

@@ -159,7 +159,7 @@ abstract class ArrPage<A : Any>(
     // ================================================================== base overrides
 
     override fun errorText(t: Throwable): String =
-        if (isOffline(t)) F.tf("{0} is not running", serviceName) else F.firstLine(t)
+        if (isOffline(t)) F.tf("{0} is off", ServiceLooks.fullName(serviceId)) else F.firstLine(t)
 
     override val tickMs: Long = 5000L
     override fun wantsTick(): Boolean = section == queueSection && !inDetail()
@@ -167,7 +167,7 @@ abstract class ArrPage<A : Any>(
 
     /** Full-screen failure: "not running" with a Start button, or the error with Retry. */
     protected fun failureBlock(t: Throwable, what: String): Block =
-        if (isOffline(t)) offlineBlock(serviceId, serviceName, { isPortOpen() }) else errorBlock(what, errorText(t))
+        if (isOffline(t)) offlineBlock(serviceId, { isPortOpen() }) else errorBlock(what, errorText(t))
 
     protected fun showFailure(t: Throwable, what: String) = show(listOf(failureBlock(t, what)))
 

@@ -3,10 +3,10 @@
     <string name="application_name">Aurel Server</string>
     <string name="aurel_name">Aurel Server</string>
     <string name="shared_user_label">Aurel Server user</string>
-    <string name="aurel_widget_desc">Server status with uptime and address, start / restart / stop buttons and the service logos. Resize it for more or less detail.</string>
-    <string name="aurel_services_widget_name">Aurel Server Services</string>
-    <string name="aurel_downloads_widget_name">Aurel Server Downloads</string>
-    <string name="aurel_downloads_widget_desc">Live download speed and progress from Transmission. Resize it to see more torrents.</string>
-    <string name="aurel_services_widget_desc">One tile per installed service with its state. Tap a tile to start or stop it. Resize it to show names and states.</string>
-    <string name="quick_settings_tile_label">Jellyfin</string>
+    <string name="aurel_widget_desc">Whether the server is on, its address, and buttons to start and stop it. Make it larger for more.</string>
+    <string name="aurel_services_widget_name">Aurel Server services</string>
+    <string name="aurel_downloads_widget_name">Aurel Server downloads</string>
+    <string name="aurel_downloads_widget_desc">Download speed and progress. Make it larger to see more titles.</string>
+    <string name="aurel_services_widget_desc">Every installed service and its state. Tap one to start or stop it.</string>
+    <string name="quick_settings_tile_label">Aurel Server</string>
 </resources>

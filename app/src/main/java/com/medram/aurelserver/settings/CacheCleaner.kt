@@ -3,11 +3,10 @@ package com.medram.aurelserver.settings
 import android.app.Activity
 import android.content.Context
 import android.util.Log
-import android.widget.TextView
 import android.widget.Toast
-import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.UiKit
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ThemedAlert
 import com.medram.aurelserver.ui.Widgets
 import com.termux.shared.termux.TermuxConstants
 import java.io.File
@@ -25,22 +24,28 @@ object CacheCleaner {
     /** Asks first, then clears in the background and runs [onDone] on the UI thread. */
     @JvmStatic
     fun confirm(act: Activity, onDone: Runnable) {
-        val tv = TextView(act).apply {
-            text = "This removes temporary cache and FFmpeg transcode files only.\n\nYour Jellyfin server, libraries, accounts, media, and configurations will not be deleted."
-            textSize = 11.5f
-            setTextColor(AppTheme.textSecondary())
-            setLineSpacing(UiKit.dp(act, 2f).toFloat(), 1.15f)
-        }
-        Widgets.dialog(act, "Clear Temporary Cache?", "Safely reclaim storage space", tv, "CLEAR CACHE", AppTheme.danger(), {
-            Thread {
-                val ok = clear(act)
-                act.runOnUiThread {
-                    onDone.run()
-                    Toast.makeText(act, I18n.tr(if (ok) "Cache cleared successfully." else "Cache partially cleared. Some temporary files could not be removed."),
-                        if (ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
-                }
-            }.start()
-        }, "CANCEL", null)
+        val d = ThemedAlert(act).setTitle(I18n.tr("Clear temporary files?"))
+            .setMessage(I18n.tr("Converted video and saved pictures are removed. Your movies, series, accounts and settings stay."))
+            .setPositiveButton(I18n.tr("Clear")) { _, _ ->
+                Thread {
+                    val before = size(act)
+                    val ok = clear(act)
+                    val freed = maxOf(0L, before - size(act))
+                    act.runOnUiThread {
+                        onDone.run()
+                        val text = F.tf("{0} freed.", F.size(freed)) + if (ok) "" else " " + I18n.tr("Some files are in use; try again when nothing is playing.")
+                        Toast.makeText(act, text, if (ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                    }
+                }.start()
+            }
+            .setNegativeButton(I18n.tr("Cancel"), null)
+        Widgets.safeShow(act, d.create())
+    }
+
+    /** What [clear] would free. */
+    fun size(c: Context): Long {
+        val cache = File(TermuxConstants.TERMUX_HOME_DIR, ".cache/jellyfin")
+        return ALLOWED.sumOf { Widgets.dirSize(File(cache, it)) } + Widgets.dirSize(c.cacheDir)
     }
 
     /** Clears the allowed folders; false when something could not be removed. */

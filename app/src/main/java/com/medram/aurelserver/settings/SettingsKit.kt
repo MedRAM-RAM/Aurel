@@ -1,14 +1,11 @@
 package com.medram.aurelserver.settings
 
-import com.medram.aurelserver.Retheme
 import android.app.Activity
-import androidx.appcompat.app.AlertDialog
 import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.text.InputType
 import android.text.TextUtils
@@ -17,7 +14,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.CompoundButton
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -77,13 +73,34 @@ class SettingsKit(@JvmField val act: Activity) {
 
     fun sectionCard(): LinearLayout = UiKit.card(act)
 
-    fun sectionHeader(title: String): TextView = TextView(act).apply {
-        text = title
-        textSize = 11f
-        typeface = UiKit.BOLD
-        letterSpacing = 0.08f
-        setTextColor(AppTheme.textMuted())
-        setPaddingRelative(dp(4), dp(6), 0, dp(6))
+    /** Heading above a card. The English names are written in capitals in the code; they are shown in title case. */
+    fun sectionHeader(title: String): TextView = UiKit.text(act, buttonLabel(title), 15f, AppTheme.text(), UiKit.BOLD).apply {
+        setPaddingRelative(dp(4), dp(12), 0, dp(8))
+    }
+
+    /**
+     * The parts of a long section as tabs instead of one long page. The open tab is remembered under [key], also when a
+     * theme change rebuilds the screen. Each part is built the first time it is shown.
+     */
+    fun pages(key: String, vararg parts: Pair<String, () -> View>): View {
+        val col = UiKit.column(act)
+        val holder = android.widget.FrameLayout(act)
+        val built = arrayOfNulls<View>(parts.size)
+        val chosen = androidx.compose.runtime.mutableIntStateOf((OPEN_PAGE[key] ?: 0).coerceIn(0, parts.size - 1))
+        fun show(i: Int) {
+            OPEN_PAGE[key] = i
+            chosen.intValue = i
+            holder.removeAllViews()
+            holder.addView(built[i] ?: parts[i].second().also { built[i] = it }, android.widget.FrameLayout.LayoutParams(-1, -2))
+        }
+        col.addView(ComposeView(act).apply {
+            setContent {
+                JxTheme { com.medram.aurelserver.ui.design.SegmentedTabs(parts.map { tr(it.first) }, chosen.intValue, { show(it) }) }
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        col.addView(holder, LinearLayout.LayoutParams(-1, -2))
+        show(chosen.intValue)
+        return col
     }
 
     fun divider(): View = View(act).apply {
@@ -95,7 +112,7 @@ class SettingsKit(@JvmField val act: Activity) {
     }
 
     /** Bold sub-heading inside a card. */
-    fun subtitle(text: String): TextView = UiKit.text(act, I18n.tr(text), 13.5f, AppTheme.text(), UiKit.BOLD)
+    fun subtitle(text: String): TextView = UiKit.text(act, I18n.tr(text), 15f, AppTheme.text(), UiKit.BOLD)
 
     fun caption(text: CharSequence, top: Int = 0, bottom: Int = 0): TextView =
         UiKit.caption(act, text).apply { setPadding(0, dp(top), 0, dp(bottom)) }
@@ -130,11 +147,10 @@ class SettingsKit(@JvmField val act: Activity) {
         multiline: Boolean = false, secret: Boolean = false, savedToast: String = "Saved.",
         tester: ((String) -> String)? = null,
     ) {
-        card.addView(UiKit.text(act, I18n.tr(title), 12.5f, AppTheme.text(), UiKit.MEDIUM).apply { setPadding(0, dp(12), 0, dp(2)) })
-        val input = EditText(act).apply {
+        card.addView(UiKit.text(act, I18n.tr(title), 14.5f, AppTheme.text(), UiKit.MEDIUM).apply { setPadding(0, dp(14), 0, dp(6)) })
+        val input = UiKit.input(act, "").apply {
             setText(getter())
-            setTextColor(AppTheme.text())
-            textSize = 12.5f
+            textSize = 14f
             textDirection = View.TEXT_DIRECTION_LTR
             if (multiline) {
                 isSingleLine = false
@@ -148,15 +164,13 @@ class SettingsKit(@JvmField val act: Activity) {
         }
         card.addView(input, LinearLayout.LayoutParams(-1, -2))
         val save = UiKit.tonal(act, buttonLabel("SAVE"), null).apply {
-            textSize = 11f
-            setPadding(dp(12), 0, dp(12), 0)
+            setPadding(dp(18), 0, dp(18), 0)
         }
         val verdict = UiKit.caption(act, "").apply { visibility = View.GONE }
         val row = UiKit.row(act).apply { gravity = Gravity.END }
         if (tester != null) {
             val test = UiKit.outline(act, buttonLabel("TEST"), null).apply {
-                textSize = 11f
-                setPadding(dp(12), 0, dp(12), 0)
+                setPadding(dp(18), 0, dp(18), 0)
             }
             test.setOnClickListener {
                 val typed = input.text.toString()
@@ -173,10 +187,10 @@ class SettingsKit(@JvmField val act: Activity) {
                     }
                 }
             }
-            row.addView(test, LinearLayout.LayoutParams(-2, dp(34)).apply { marginEnd = dp(6) })
+            row.addView(test, LinearLayout.LayoutParams(-2, dp(UiKit.CONTROL)).apply { marginEnd = dp(8) })
         }
-        row.addView(save, LinearLayout.LayoutParams(-2, dp(34)))
-        card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        row.addView(save, LinearLayout.LayoutParams(-2, dp(UiKit.CONTROL)))
+        card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         card.addView(verdict)
         val dirty = UiStyle.bindDirty(save, input) { getter() ?: "" }
         save.setOnClickListener {
@@ -196,15 +210,10 @@ class SettingsKit(@JvmField val act: Activity) {
         val row = UiKit.row(act)
         row.setPadding(0, dp(2), 0, dp(2))
         if (!label.isNullOrEmpty()) {
-            val b = UiKit.text(act, label, 10.5f, AppTheme.onAccentContainer(), UiKit.BOLD).apply {
-                isAllCaps = true
-                isSingleLine = true
-                setPadding(dp(8), dp(2), dp(8), dp(2))
-                background = UiKit.shape(act, AppTheme.accentContainer(), 0, UiKit.R_PILL)
-            }
+            val b = UiKit.text(act, label, 13f, AppTheme.textMuted(), UiKit.MEDIUM).apply { isSingleLine = true }
             row.addView(b, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
-        val v = UiKit.text(act, value, if (mono) 12.5f else 13f, AppTheme.text(), if (mono) Typeface.MONOSPACE else null).apply {
+        val v = UiKit.text(act, value, 14f, AppTheme.text(), null).apply {
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.MIDDLE
             if (mono) textDirection = View.TEXT_DIRECTION_LTR
@@ -212,13 +221,13 @@ class SettingsKit(@JvmField val act: Activity) {
         row.addView(v, LinearLayout.LayoutParams(0, -2, 1f))
         val copy = ImageView(act).apply {
             setImageResource(R.drawable.ic_copy)
-            Retheme.tint(this) { AppTheme.textSecondary() }
-            setPadding(dp(9), dp(9), dp(9), dp(9))
+            setColorFilter(AppTheme.textSecondary())
+            setPadding(dp(13), dp(13), dp(13), dp(13))
             background = UiKit.rowRipple(act)
             contentDescription = I18n.tr("Copy")
             setOnClickListener { copyToClipboard(copyLabel, copyValue) }
         }
-        row.addView(copy, LinearLayout.LayoutParams(dp(36), dp(36)))
+        row.addView(copy, LinearLayout.LayoutParams(dp(48), dp(48)))
         return row
     }
 
@@ -251,26 +260,35 @@ class SettingsKit(@JvmField val act: Activity) {
         row.gravity = Gravity.CENTER_VERTICAL
         row.setPadding(0, dp(4), 0, dp(2))
         val texts = UiKit.column(act)
-        texts.addView(UiKit.text(act, title, 13f, AppTheme.text(), UiKit.BOLD))
-        texts.addView(UiKit.text(act, hint, 10.5f, AppTheme.textMuted(), null).apply { setPadding(0, dp(1), 0, 0) })
-        row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(action, LinearLayout.LayoutParams(dp(actionWidthDp), dp(32)))
+        texts.addView(UiKit.text(act, title, 15f, AppTheme.text(), UiKit.MEDIUM))
+        texts.addView(UiKit.caption(act, hint).apply { setPadding(0, dp(1), 0, 0) })
+        row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(12) })
+        row.addView(action, LinearLayout.LayoutParams(dp(actionWidthDp), dp(UiKit.CONTROL)))
         return row
     }
 
     companion object {
         private val BG = Executors.newCachedThreadPool()
 
+        /** The open tab of each section made of [pages]; kept while the app runs. */
+        private val OPEN_PAGE = HashMap<String, Int>()
+
+        /** Opens section [key] on tab [index] the next time it is shown. */
+        fun openPage(key: String, index: Int) {
+            OPEN_PAGE[key] = index
+        }
+
         private val ACRONYMS = setOf(
             "OK", "API", "URL", "URLS", "LAN", "IP", "UI", "PIN", "DB", "TV", "USB", "OTG", "OTA", "SHA", "HTTP",
             "CPU", "GPU", "RAM", "ID", "AAC", "NEON", "TXT", "VPN", "TMDB", "JF", "SAF", "POSIX",
             "KB", "MB", "GB", "TB", "SQL", "DNS", "SMB", "NFS", "SSL", "TLS",
         )
-        private val SMALL_WORDS = setOf("a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "vs")
+        private val NAMES = listOf("Jellyfin", "Radarr", "Sonarr", "Prowlarr", "Transmission", "qBittorrent", "Trakt", "Stremio", "Nuvio",
+            "Aurel", "Android", "GitHub", "Termux", "Wi-Fi").associateBy { it.uppercase(Locale.ROOT) }
 
         /**
-         * Button text: the translation when there is one, else an ALL-CAPS label in title case
-         * ("SIGN IN WITH A CODE" -> "Sign in with a Code"), keeping acronyms.
+         * Button text: the translation when there is one, else an ALL-CAPS label as a sentence
+         * ("SIGN IN WITH A CODE" -> "Sign in with a code"), keeping names and acronyms.
          */
         @JvmStatic
         fun buttonLabel(label: String?): String? {
@@ -283,7 +301,8 @@ class SettingsKit(@JvmField val act: Activity) {
                 val lower = w.lowercase(Locale.ROOT)
                 when {
                     core.isEmpty() || core in ACRONYMS || core.any { it.isDigit() } || w.startsWith(".") -> w
-                    i > 0 && lower in SMALL_WORDS -> lower
+                    NAMES[w] != null -> NAMES.getValue(w)
+                    i > 0 -> lower
                     else -> {
                         val k = lower.indexOfFirst { it.isLetter() }.let { if (it < 0) lower.length else it }
                         lower.substring(0, k) + (if (k < lower.length) lower[k].uppercaseChar() + lower.substring(k + 1) else "")

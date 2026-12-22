@@ -51,13 +51,33 @@ object I18n {
     private val TEMPLATES = ArrayList<Template>()
     private val CACHE = HashMap<String, String>()
     private val LATIN = Pattern.compile("[A-Za-z]{2,}")
+    private val DURATION: Pattern = Pattern.compile("(\\{\\d\\}[dhms] ?)+")
+    /** "2h 5m": too few letters for [LATIN], but its units are translated all the same. */
+    private val DURATION_TEXT = Regex("""(\d+[dhms] ?)+""")
     private val PLACEHOLDER = Pattern.compile("\\{(\\d+)\\}")
+    private const val DOT = " · "
 
     private val HIER: MutableMap<View, Boolean> = Collections.synchronizedMap(WeakHashMap())
     private val WATCHED: MutableMap<View, Boolean> = Collections.synchronizedMap(WeakHashMap())
     private var guard = false
 
-    private class Template(val pattern: Pattern, val translated: String, val prefix: String, val groups: Int)
+    /**
+     * [short]: hardly any words of its own ("{0} files", "Start {0}"), so it would match pieces of ordinary sentences.
+     * [labels]: placeholders that follow a label ("Error: {0}"), where any text may stand.
+     */
+    private class Template(val pattern: Pattern, val translated: String, val prefix: String, val labels: BooleanArray, val short: Boolean) {
+        val groups get() = labels.size
+    }
+
+    /** Words that never begin or end a name: a placeholder that does so caught a piece of an English sentence. */
+    private val SENTENCE_WORDS = ("a an the and or of to in on at by for from with without into over about after before between is are was were be " +
+        "been has have had do does did will would can cannot could should may must it its this that these those you your they their " +
+        "them we our not no if when while but so as than then other another every each all any some more most only also again still " +
+        "yet up down off out &").split(" ").toHashSet()
+    private val SENTENCE_BREAK = Regex("""[a-z]{2,}[.!?;] +\p{L}""")
+    private val WORDS = Regex("""\s+""")
+    private val LETTERS = Regex("[A-Za-z]")
+    private val NAMES = setOf("Jellyfin", "Radarr", "Sonarr", "Prowlarr", "Transmission", "Trakt", "Stremio", "Nuvio", "Aurel", "Jellyseerr")
 
     // ---- language choice -----------------------------------------------------------------
 
@@ -148,22 +168,42 @@ object I18n {
         val m = PLACEHOLDER.matcher(en)
         val rx = StringBuilder("^")
         var last = 0
-        var groups = 0
         var prefix: String? = null
+        val labels = ArrayList<Boolean>()
+        val words = StringBuilder()
+        // "{0}m", "{0}h {1}m": durations only, or every English text that ends in m would lose its last letter.
+        val group = if (DURATION.matcher(en).matches()) "(\\d+)" else "(.*?)"
         while (m.find()) {
             val lit = en.substring(last, m.start())
             if (prefix == null) prefix = lit
-            rx.append(Pattern.quote(lit)).append("(.*?)")
+            labels.add(lit.trimEnd().let { it.isNotEmpty() && it.last() in ":(→·" } || lit.endsWith('\n'))
+            words.append(lit)
+            rx.append(Pattern.quote(lit)).append(group)
             last = m.end()
-            groups++
         }
-        if (groups == 0) return null
+        if (labels.isEmpty()) return null
+        words.append(en.substring(last))
         rx.append(Pattern.quote(en.substring(last))).append("$")
         return try {
-            Template(Pattern.compile(rx.toString(), Pattern.DOTALL), translated, prefix ?: "", groups)
+            Template(Pattern.compile(rx.toString(), Pattern.DOTALL), translated, prefix ?: "", labels.toBooleanArray(),
+                LETTERS.findAll(words).count() < 10)
         } catch (_: Throwable) {
             null
         }
+    }
+
+    /** Whether [v] can stand for a placeholder: a number, a name or a title, not a piece of an English sentence. */
+    private fun isValue(v: String, tp: Template): Boolean {
+        if (!LATIN.matcher(v).find()) return true
+        val words = v.trim().split(WORDS)
+        val sentence = words.any { it in SENTENCE_WORDS }
+        fun named(w: String) = w.any { it.isDigit() || it in "/_@~" } || w.drop(1).any { it.isUpperCase() || it == '.' } || w.trim(',', ':', '(', ')') in NAMES
+        if (words.first() in SENTENCE_WORDS || words.last() in SENTENCE_WORDS || SENTENCE_BREAK.containsMatchIn(v)) return false
+        if (sentence && words.none { it[0].isUpperCase() || it[0].isDigit() }) return false
+        if (!tp.short) return true
+        // "{0} files" counts something, "Start {0}" names something
+        return if (tp.prefix.isEmpty()) words.any(::named) && words.all { named(it) || it[0].isUpperCase() || !LATIN.matcher(it).find() }
+        else words.size == 1 || words.all { named(it) || it[0].isUpperCase() || !LATIN.matcher(it).find() }
     }
 
     // ---- translation ---------------------------------------------------------------------
@@ -181,7 +221,8 @@ object I18n {
     @Synchronized
     private fun translate(s: String?, depth: Int): String? {
         if (s == null || s.length < 2 || depth > 3) return null
-        if (!LATIN.matcher(s).find()) return null
+        if (s[0] == '\u2066' && s.indexOf('\u2069') == s.length - 1) return null   // isolated as a whole: a name or a value
+        if (!LATIN.matcher(s).find() && !DURATION_TEXT.matches(s)) return null
         EXACT[s]?.let { return it }
         CACHE[s]?.let { return it.ifEmpty { null } }
         val out = translateUncached(s, depth)
@@ -203,10 +244,15 @@ object I18n {
             if (tp.prefix.isNotEmpty() && !s.startsWith(tp.prefix)) continue
             val m = tp.pattern.matcher(s)
             if (!m.matches()) continue
-            val vals = Array(tp.groups) { i ->
-                val g = m.group(i + 1)
-                (if (g == null) null else translate(g, depth + 1)) ?: g
+            val vals = arrayOfNulls<String>(tp.groups)
+            val fits = vals.indices.all { i ->
+                val g = m.group(i + 1) ?: ""
+                val t = translate(g, depth + 1)
+                vals[i] = t ?: g
+                t != null || tp.labels[i] || isValue(g, tp)
             }
+            // "Films · 5 missing" is two texts, not one number of missing things
+            if (!fits || (tp.prefix.isEmpty() && DOT in m.group(1).orEmpty())) continue
             val pm = PLACEHOLDER.matcher(tp.translated)
             val sb = StringBuffer()
             while (pm.find()) {
@@ -216,13 +262,13 @@ object I18n {
             pm.appendTail(sb)
             return sb.toString()
         }
-        // 3) multi-line text: translate line by line
-        if (s.indexOf('\n') >= 0) {
+        // 3) several texts in one: line by line, then between the dots of "Radarr · running"
+        for (sep in arrayOf("\n", DOT)) if (sep in s) {
             var any = false
-            val out = s.split("\n").joinToString("\n") { line ->
-                val t = translate(line, depth + 1)
+            val out = s.split(sep).joinToString(sep) { part ->
+                val t = translate(part, depth + 1)
                 if (t != null) any = true
-                t ?: line
+                t ?: part
             }
             return if (any) out else null
         }
@@ -322,6 +368,13 @@ object I18n {
         if ('{' in text && PLACEHOLDER.matcher(text).find()) return text
         if (!hasArabic(text) || '\u2066' in text || '\u2067' in text || '\u2068' in text) return text
         return ltrRun.replace(text) { "\u2066${it.value}\u2069" }
+    }
+
+    /** One value of a line in the Arabic UI: a Latin one keeps its own order, an Arabic one flows with the line. */
+    fun isolate(s: String): String = when {
+        hasArabic(s) -> displayText(s)
+        s.isEmpty() || s[0] == '\u2066' && s.indexOf('\u2069') == s.length - 1 -> s
+        else -> "\u2066$s\u2069"
     }
 
     private fun hasArabic(s: String): Boolean = s.any { it in '؀'..'ۿ' }

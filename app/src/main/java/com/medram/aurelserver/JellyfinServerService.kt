@@ -14,13 +14,15 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import android.text.TextUtils
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.medram.aurelserver.model.ServiceState
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.StackRestart
 import com.medram.aurelserver.services.recoveryTargets
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.ui.ServiceLooks
+import com.medram.aurelserver.ui.home.ErrorDiagnosis
 import com.medram.aurelserver.widget.AurelServicesWidgetProvider
 import com.medram.aurelserver.widget.AurelWidgetProvider
 import com.termux.R
@@ -88,15 +90,15 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
         PasswordResetManager.getInstance(applicationContext).startMonitoring()
         com.medram.aurelserver.gateway.AurelGateway.start(applicationContext)
         com.medram.aurelserver.gateway.AurelGateway.warmUp(applicationContext)
-        promoteToForeground(buildNotification("Jellyfin Server", "Starting...", false))
+        promoteToForeground(buildNotification(APP, I18n.tr("Starting the library…")))
     }
 
     /** Marks the stack as wanted: keeps the process alive and shows [text] until the real state arrives. */
-    private fun begin(title: String, text: String) {
+    private fun begin(text: String) {
         stoppingAll = false
         hasStarted = true
         acquireLocks()
-        promoteToForeground(buildNotification(title, text, false))
+        promoteToForeground(buildNotification(APP, I18n.tr(text)))
     }
 
     private fun startEverything() {
@@ -114,7 +116,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             when (val action = intent.action) {
                 ACTION_START_JELLYFIN, ACTION_START -> {
                     Log.i(TAG, "Service received START_JELLYFIN - launching Jellyfin server only")
-                    begin("Jellyfin Server", "Starting...")
+                    begin("Starting the library…")
                     sm?.startService("jellyfin")
                     updateNotificationState()
                 }
@@ -127,7 +129,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
                 ACTION_START_ALL -> {
                     Log.i(TAG, "Service received START_ALL - launching all media stack services")
                     setStackActivePref(true)
-                    begin("Jellyfin Server", "Starting services...")
+                    begin("Starting services…")
                     startEverything()
                     updateNotificationState()
                 }
@@ -145,7 +147,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
                 ACTION_RESTART_ALL -> {
                     Log.i(TAG, "Service received RESTART_ALL - restarting all media stack services")
                     val token = restart.begin()
-                    begin("Aurel Server", I18n.tr("Restarting services…"))
+                    begin("Restarting services…")
                     mainHandler.postDelayed(restartTimeout, 60_000L)
                     sm?.stopAllServices()
                     controller.stopForRestart {
@@ -174,7 +176,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             val targets = recoveryTargets(activeServices, isStackActivePref(), sm?.recoveryCompanions().orEmpty())
             Log.i(TAG, "Android restarted the service. Restoring: $targets")
             if (targets.isNotEmpty()) {
-                begin("Aurel Server", I18n.tr("Recovering…"))
+                begin("Recovering…")
                 if ("jellyfin" in targets) sm?.startService("jellyfin")
                 if (targets.any { it != "jellyfin" }) sm?.autoRevivePersistedServices(applicationContext)
                 updateNotificationState()
@@ -199,7 +201,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
                 sm?.stopService("jellyfin")
             } else {
                 Log.i(TAG, "Starting Jellyfin via service toggle")
-                begin("Jellyfin Server", "Starting...")
+                begin("Starting the library…")
                 sm?.startService("jellyfin")
             }
         } else if (sm != null && serviceId != null) {
@@ -210,7 +212,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
                 sm.stopService(serviceId)
             } else {
                 Log.i(TAG, "Starting companion service via toggle: $serviceId")
-                begin("Aurel Server Services", "Starting ${ms.displayName}...")
+                begin(F.tf("Starting {0}…", I18n.tr(ServiceLooks.title(ms.id))))
                 sm.startService(serviceId, applicationContext)
             }
         }
@@ -275,7 +277,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             val all = serviceManager?.allServices.orEmpty()
             val activeCompanions = all
                 .filter { !it.manifest.isCore && it.isRunning }
-                .map { it.displayName }
+                .map { I18n.tr(ServiceLooks.title(it.id)) }
 
             val isInitializing = jfState == JellyfinController.State.INITIALIZING
             val companionsStarting = serviceManager?.restoringCompanions == true ||
@@ -296,54 +298,33 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
                 acquireLocks()
                 val fullUrl = NetworkUtils.getLanAddress() ?: "http://127.0.0.1:8096"
                 val title: String
-                val shortText: String
-                val expandedText: String
-                val subText: String
+                val text: String
+                var more: String? = null
                 when {
                     isInitializing -> {
-                        val bMsg = controller.bootstrapProgressMessage
-                        val displayPct = maxOf(5, controller.bootstrapProgressPercent)
-                        title = "Jellyfin Setup ($displayPct%)"
-                        shortText = if (!bMsg.isNullOrEmpty()) bMsg else "Configuring server environment..."
-                        expandedText = shortText
-                        subText = "$displayPct%"
+                        val pct = maxOf(5, controller.bootstrapProgressPercent)
+                        title = F.joinDot(I18n.tr("Installing the library"), "$pct%")
+                        text = I18n.tr(controller.bootstrapProgressMessage.orEmpty().ifEmpty { "Getting ready…" })
                     }
                     isStarting && !anyRunning -> {
-                        title = if (companionsStarting) "Aurel Server" else "Jellyfin Server"
-                        shortText = if (companionsStarting) I18n.tr("Starting services…") else "Starting server..."
-                        expandedText = shortText
-                        subText = "Starting"
-                    }
-                    jfRunning -> {
-                        title = "Jellyfin Server"
-                        shortText = fullUrl
-                        if (activeCompanions.isNotEmpty()) {
-                            subText = "Online • ${activeCompanions.size} Active"
-                            expandedText = "$fullUrl\nServices: ${TextUtils.join(", ", activeCompanions)}"
-                        } else {
-                            subText = "Online"
-                            expandedText = fullUrl
-                        }
+                        title = APP
+                        text = I18n.tr(if (companionsStarting) "Starting services…" else "Starting the library…")
                     }
                     else -> {
-                        // only companions are running; Jellyfin is stopped
-                        title = "Aurel Server Services"
-                        shortText = "${activeCompanions.size} active: ${TextUtils.join(", ", activeCompanions)}"
-                        expandedText = "Running services:\n• ${TextUtils.join("\n• ", activeCompanions)}"
-                        subText = "${activeCompanions.size} Active"
+                        title = I18n.tr(if (jfRunning) "The server is on" else "The library is off")
+                        val on = F.joinDot(*activeCompanions.toTypedArray())
+                        text = if (jfRunning) fullUrl else F.tf("On: {0}", on)
+                        if (jfRunning && on.isNotEmpty()) more = fullUrl + "\n" + F.tf("On: {0}", on)
                     }
                 }
-                promoteToForeground(
-                    buildNotification(title, shortText, expandedText, subText, jfRunning, anyRunning, isInitializing, isFailed)
-                )
+                promoteToForeground(buildNotification(title, text, more, jfRunning, anyRunning, isInitializing, isFailed))
                 refreshWidgets()
             } else if (isFailed && hasStarted) {
                 // A failure: report the real error instead of leaving "Starting..." or stopping silently
                 serviceStartTimeMs = 0
                 releaseLocks()
-                val err = controller.lastError ?: "Server stopped unexpectedly"
-                val title = if (jfState == JellyfinController.State.CRASH_LOOP) "Jellyfin: Crash Loop" else "Jellyfin: Server Error"
-                promoteToForeground(buildNotification(title, err, err, "Error", false, false, false, true))
+                val what = ErrorDiagnosis.diagnose(jfState, controller.lastError.orEmpty(), JellyfinController.getAvailableInternalStorageMb()).what
+                promoteToForeground(buildNotification(I18n.tr(what), I18n.tr("Open the app: it says what to do."), null, false, false, false, true))
                 refreshWidgets()
             } else if (hasStarted) {
                 // fully stopped cleanly after having been active
@@ -462,11 +443,11 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
 
     // -- Notification helpers --------------------------------------------------
 
-    private fun buildNotification(title: String, text: String, isRunning: Boolean): Notification =
-        buildNotification(title, text, null, if (isRunning) "Online" else "Starting", isRunning, isRunning, false, false)
+    private fun buildNotification(title: String, text: String): Notification = buildNotification(title, text, null, false, false, false, false)
 
+    /** [text] is shown in one line, [more] when the notification is opened. */
     private fun buildNotification(
-        title: String, shortText: String, expandedText: String?, subText: String?,
+        title: String, text: String, more: String?,
         isJfRunning: Boolean, isAnyRunning: Boolean, isInitializing: Boolean, isFailed: Boolean,
     ): Notification {
         val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -476,15 +457,13 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
-            .setContentText(shortText)
+            .setContentText(text)
             .setSmallIcon(R.drawable.ic_aurel_logo)
             .setContentIntent(openPi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-
-        if (!subText.isNullOrEmpty()) builder.setSubText(subText)
 
         when {
             isAnyRunning -> {
@@ -502,26 +481,24 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             else -> builder.setColor(Color.parseColor("#F59E0B")) // amber for starting
         }
 
-        if (!expandedText.isNullOrEmpty()) {
-            builder.setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(expandedText))
-        }
+        if (more != null) builder.setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(more))
 
         when {
             isJfRunning -> {
                 val web = Intent(this, JellyfinWebActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                builder.addAction(R.drawable.ic_open_in_browser, "Open", PendingIntent.getActivity(this, 2, web, piFlags))
+                builder.addAction(R.drawable.ic_open_in_browser, I18n.tr("Open the library"), PendingIntent.getActivity(this, 2, web, piFlags))
                 builder.addAction(R.drawable.ic_stop, I18n.tr("Stop All"), stopPi)
             }
             isAnyRunning -> { // companions running, Jellyfin stopped
-                builder.addAction(R.drawable.ic_aurel_logo, "Dashboard", openPi)
-                builder.addAction(R.drawable.ic_stop, "Stop All", stopPi)
+                builder.addAction(R.drawable.ic_aurel_logo, I18n.tr("Open the app"), openPi)
+                builder.addAction(R.drawable.ic_stop, I18n.tr("Stop All"), stopPi)
             }
             isFailed -> {
                 val retry = Intent(this, JellyfinServerService::class.java).setAction(ACTION_START)
-                builder.addAction(R.drawable.ic_restart, "Retry", PendingIntent.getService(this, 3, retry, piFlags))
-                builder.addAction(R.drawable.ic_aurel_logo, "Dashboard", openPi)
+                builder.addAction(R.drawable.ic_restart, I18n.tr("Try again"), PendingIntent.getService(this, 3, retry, piFlags))
+                builder.addAction(R.drawable.ic_aurel_logo, I18n.tr("Open the app"), openPi)
             }
-            else -> builder.addAction(R.drawable.ic_stop, "Stop", stopPi)
+            else -> builder.addAction(R.drawable.ic_stop, I18n.tr("Stop"), stopPi)
         }
         return builder.build()
     }
@@ -533,8 +510,8 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             nm?.deleteNotificationChannel("jellyfin_server")
         } catch (_: Throwable) {
         }
-        val channel = NotificationChannel(CHANNEL_ID, "Jellyfin Media Server", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Jellyfin media server and background supervision"
+        val channel = NotificationChannel(CHANNEL_ID, I18n.tr("Server"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = I18n.tr("Shows that the server is on, with a button to stop it.")
             setShowBadge(false)
             enableVibration(false)
             setSound(null, null)
@@ -545,6 +522,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
 
     companion object {
         private const val TAG = "JellyfinServerService"
+        private const val APP = "Aurel Server"
         const val ACTION_START = "com.medram.aurelserver.START"
         const val ACTION_START_JELLYFIN = "com.medram.aurelserver.START_JELLYFIN"
         const val ACTION_STOP_JELLYFIN = "com.medram.aurelserver.STOP_JELLYFIN"

@@ -35,7 +35,7 @@ object JellyfinBootstrapper {
         "jellyfin-bootstrap.tar.xz.part_ab",
         "jellyfin-bootstrap.tar.xz.part_ac"
     )
-    private const val MIN_REQUIRED_BYTES = 1000L * 1024L * 1024L // ~1.0 GB minimum required free space
+    internal const val MIN_REQUIRED_BYTES = 1000L * 1024L * 1024L // ~1.0 GB minimum required free space
 
     /** The runtime archive (.NET + Jellyfin + FFmpeg) is a release asset, not part of the APK. */
     const val RUNTIME_URL = "https://github.com/MedRAM-RAM/Aurel/releases/download/runtime-12.4.0/jellyfin-bootstrap.tar.xz"
@@ -119,7 +119,7 @@ object JellyfinBootstrapper {
             if (callback != null && !(now - lastReport < 500 && done < total)) {
                 lastReport = now
                 val pct = 12 + (26L * done / maxOf(1L, total)).toInt()
-                callback.onProgress("Downloading Jellyfin runtime: ${formatSize(done)} / ${formatSize(total)}", pct)
+                callback.onProgress("Downloading the library: ${formatSize(done)} of ${formatSize(total)}", pct)
             }
         }
         var parallel = true
@@ -212,7 +212,7 @@ object JellyfinBootstrapper {
         synchronized(EXTRACT_LOCK) {
             isInitializedCached = false
             lastError = null
-            callback?.onProgress("Clearing previous runtime...", 0)
+            callback?.onProgress("Removing the old files…", 0)
             com.medram.aurelserver.install.RuntimePackages.setDisabled(context, true)
             deleteMarkers()
             val prefixDir = TermuxConstants.TERMUX_PREFIX_DIR
@@ -396,7 +396,7 @@ object JellyfinBootstrapper {
         patchJellyfin124Version(context)
         if (isInitialized(context)) {
             Log.i(TAG, "Jellyfin environment already initialized.")
-            callback?.onProgress("Runtime verified and ready", 100)
+            callback?.onProgress("Everything is ready", 100)
             return true
         }
 
@@ -429,7 +429,7 @@ object JellyfinBootstrapper {
                 Log.w(TAG, "Unable to inspect available storage: " + e.message)
             }
 
-            callback?.onProgress("Preparing runtime packages...", 10)
+            callback?.onProgress("Getting ready…", 10)
             Log.i(TAG, "Initializing Jellyfin self-contained environment...")
             deleteMarkers()
             val marker = File(TermuxConstants.TERMUX_FILES_DIR, INITIALIZED_MARKER_FILE)
@@ -460,7 +460,7 @@ object JellyfinBootstrapper {
                 Log.i(TAG, "Found bootstrap asset parts: $partFiles")
             } else {
                 archive = File(context.filesDir, "$RUNTIME_DIR/jellyfin-bootstrap.tar.xz")
-                callback?.onProgress("Downloading Jellyfin runtime...", 12)
+                callback?.onProgress("Downloading the library…", 12)
                 try {
                     downloadRuntime(archive, callback)
                 } catch (e: Exception) {
@@ -473,7 +473,7 @@ object JellyfinBootstrapper {
                 }
             }
 
-            callback?.onProgress("Extracting Jellyfin runtime & FFmpeg...", 40)
+            callback?.onProgress("Unpacking the library…", 40)
             Log.i(TAG, "Streaming bootstrap archive parts through XZ + tar (no intermediate cache copy)...")
             val source = if (archive != null) FileInputStream(archive) else openPartsStream(context, partFiles)
             BufferedInputStream(source, 1 shl 16).use { fileIn ->
@@ -488,7 +488,7 @@ object JellyfinBootstrapper {
                 ParallelDownloader.segFile(archive).delete()
             }
 
-            callback?.onProgress("Configuring permissions & binaries...", 90)
+            callback?.onProgress("Setting up the folders…", 90)
             val dotnetBin = File(prefixDir, "lib/dotnet/dotnet")
             if (dotnetBin.exists()) Os.chmod(dotnetBin.absolutePath, MODE_755)
             val ffmpegBin = File(prefixDir, "opt/jellyfin/bin/ffmpeg")
@@ -518,7 +518,7 @@ object JellyfinBootstrapper {
             val skipLatest = com.medram.aurelserver.install.RuntimePackages.isDisabled(context)
             if (skipLatest) com.medram.aurelserver.install.RuntimePackages.setDisabled(context, false) // one-shot, set by a clean reinstall
             if (!skipLatest) {
-                callback?.onProgress("Updating Jellyfin, .NET and FFmpeg to the latest version...", 95)
+                callback?.onProgress("Getting the newest version…", 95)
                 val updated = com.medram.aurelserver.install.RuntimePackages.updateToLatest(
                     context, prefixDir, { false },
                     com.medram.aurelserver.install.RuntimePackages.Progress { m, p -> callback?.onProgress(m, 90 + p / 10) },
@@ -547,7 +547,7 @@ object JellyfinBootstrapper {
             ensureNetworkConfig(context)
             BackupRestoreManager.autoRestoreJellyfinDatabaseIfNeeded(context)
             Log.i(TAG, "Jellyfin self-contained environment initialized successfully!")
-            callback?.onProgress("Runtime installation complete!", 100)
+            callback?.onProgress("Everything is ready", 100)
             return true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize Jellyfin bootstrap environment", e)
@@ -621,7 +621,7 @@ object JellyfinBootstrapper {
             extractedCount++
             if (callback != null && extractedCount % 100 == 0) {
                 val pct = minOf(88, 40 + extractedCount / 50)
-                callback.onProgress("Extracting runtime files ($extractedCount)...", pct)
+                callback.onProgress("Unpacking the library: $extractedCount files", pct)
             }
         }
         Log.i(TAG, "Extracted $extractedCount entries from tar.xz!")

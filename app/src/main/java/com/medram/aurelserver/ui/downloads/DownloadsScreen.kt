@@ -6,7 +6,6 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,21 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -50,24 +39,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medram.aurelserver.I18n
-import com.medram.aurelserver.MediaStorageManager
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.design.Caption
+import com.medram.aurelserver.ui.design.FilterBar
+import com.medram.aurelserver.ui.design.dot
 import com.medram.aurelserver.ui.design.Jx
 import com.medram.aurelserver.ui.design.EmptyCard
-import com.medram.aurelserver.ui.design.Glyph
 import com.medram.aurelserver.ui.design.PillButton
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.design.RoundIconButton
@@ -237,8 +221,8 @@ private fun metaLine(i: DownloadItem): String {
     if (i.size > 0) parts.add(ltr(Fmt.bytes((i.size * i.progress).toLong()) + " / " + Fmt.bytes(i.size)))
     if (i.rateDown > 0) parts.add(ltr("↓ " + F.speed(i.rateDown)))
     if (i.rateUp > 0) parts.add(ltr("↑ " + F.speed(i.rateUp)))
-    if (i.state == DState.ACTIVE && i.eta > 0) parts.add(ltr(F.duration(i.eta)) + " " + tr("left"))
-    return parts.joinToString(" · ")
+    if (i.state == DState.ACTIVE && i.eta > 0) parts.add(F.tf("{0} left", F.duration(i.eta)))
+    return dot(*parts.toTypedArray())
 }
 
 @Composable
@@ -260,11 +244,17 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
     LaunchedEffect(filter, shown.isEmpty()) { collapse.show() }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 6.dp).collapseHost(collapse)) {
-        SummaryCard(R.drawable.ic_downloads, ltr("↓ " + F.speed(totals.down)), ltr("↑ " + F.speed(totals.up)),
-            "${totals.active} " + tr("active") + " · ${totals.queued} " + tr("in queue") + " · ${totals.paused} " + tr("paused"))
-        Spacer(Modifier.height(10.dp))
+        SummaryCard(ltr("↓ " + F.speed(totals.down)), ltr("↑ " + F.speed(totals.up)), dot(
+            if (totals.active > 0) F.tf("{0} active", totals.active) else null,
+            if (totals.queued > 0) F.tf("{0} in queue", totals.queued) else null,
+            if (totals.paused > 0) F.tf("{0} paused", totals.paused) else null))
         val searchShown = searchOpen || query.isNotEmpty()
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (s.items.isNotEmpty() && !selecting) {
+                RoundIconButton(R.drawable.ic_pause, tr("Pause all"), a.pauseAll)
+                RoundIconButton(R.drawable.ic_play, tr("Start all"), a.resumeAll)
+                RoundIconButton(R.drawable.ic_check_all, tr("Select"), { selecting = true })
+            }
             Spacer(Modifier.weight(1f))
             SearchToggle(searchShown) {
                 if (searchShown) { query = ""; searchOpen = false } else searchOpen = true
@@ -285,41 +275,23 @@ internal fun DownloadsScreen(s: DownloadsView.State, sort: DSort, a: DownloadsVi
                 }
             }
             Spacer(Modifier.height(10.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val labels = listOf(tr("All"), tr("Active"), tr("Paused"), tr("Completed"), tr("Failed"))
-                DFilter.values().forEachIndexed { i, f ->
-                    SegmentedButton(
-                        selected = filter == f,
-                        onClick = { filter = f },
-                        shape = SegmentedButtonDefaults.itemShape(i, labels.size),
-                    ) { Text(labels[i], maxLines = 1, fontSize = 12.sp, overflow = TextOverflow.Clip) }
-                }
-            }
+            FilterBar(listOf("All", "Active", "Paused", "Completed", "Failed").map { tr(it) }, filter.ordinal, { filter = DFilter.values()[it] })
         }
-        if (s.loaded && s.items.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+        if (selecting) {
+            Spacer(Modifier.height(12.dp))
             val shownIds = shown.map { it.id }
             val chosen = selected.filter { it in shownIds }
-            if (!selecting) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RoundIconButton(R.drawable.ic_pause, tr("Pause all"), a.pauseAll, selected = true)
-                    RoundIconButton(R.drawable.ic_play, tr("Start all"), a.resumeAll, selected = true)
-                    RoundIconButton(R.drawable.ic_check_all, tr("Select"), { selecting = true }, selected = true)
-                }
-            } else {
-                Caption(tr("Selected") + ": " + ltr("${chosen.size} / ${shownIds.size}"))
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val all = chosen.size == shownIds.size
-                    RoundIconButton(R.drawable.ic_check_all, tr(if (all) "Clear" else "Select all"),
-                        { selected = if (all) emptySet() else shownIds.toSet() }, selected = true)
-                    PillButton(tr("Pause"), { a.pauseIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f),
-                        enabled = chosen.isNotEmpty(), compact = true)
-                    PillButton(tr("Start"), { a.resumeIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f),
-                        style = PillStyle.PRIMARY, enabled = chosen.isNotEmpty(), compact = true)
-                    PillButton(tr("Done"), { selecting = false; selected = emptySet() }, Modifier.weight(1f), style = PillStyle.OUTLINE,
-                        compact = true)
-                }
+            val all = chosen.size == shownIds.size
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(F.tf("{0} selected", chosen.size), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                RoundIconButton(R.drawable.ic_check_all, tr(if (all) "Clear" else "Select all"),
+                    { selected = if (all) emptySet() else shownIds.toSet() }, selected = all)
+                RoundIconButton(R.drawable.ic_close, tr("Done"), { selecting = false; selected = emptySet() })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(tr("Pause"), { a.pauseIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f), enabled = chosen.isNotEmpty())
+                PillButton(tr("Start"), { a.resumeIds(chosen); selecting = false; selected = emptySet() }, Modifier.weight(1f),
+                    style = PillStyle.PRIMARY, enabled = chosen.isNotEmpty())
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -363,18 +335,18 @@ private fun DownloadCard(i: DownloadItem, selecting: Boolean, checked: Boolean, 
                     colors = CheckboxDefaults.colors(checkedColor = Jx.accent, checkmarkColor = Jx.onAccent, uncheckedColor = Jx.lineStrong))
             }
             Column(Modifier.weight(1f)) {
-                Text(i.name, color = Jx.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(ltr(i.name), color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(c)
                     Spacer(Modifier.width(6.dp))
-                    Text(stateLabel(i) + if (i.state == DState.ACTIVE || i.state == DState.PAUSED) " · " + ltr("${(i.progress * 100).toInt()}%") else "",
-                        color = c, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(dot(stateLabel(i), if (i.state == DState.ACTIVE || i.state == DState.PAUSED) ltr("${(i.progress * 100).toInt()}%") else null),
+                        color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
             if (!selecting && (i.state == DState.ACTIVE || i.state == DState.QUEUED || i.state == DState.PAUSED)) {
                 RoundIconButton(if (i.isStopped) R.drawable.ic_play else R.drawable.ic_pause,
-                    tr(if (i.isStopped) "Resume" else "Pause"), onToggle, Jx.accent)
+                    tr(if (i.isStopped) "Resume" else "Pause"), onToggle)
             }
         }
         if (i.state != DState.COMPLETED) {
@@ -384,7 +356,7 @@ private fun DownloadCard(i: DownloadItem, selecting: Boolean, checked: Boolean, 
         val meta = if (i.state == DState.FAILED && i.errorText.isNotBlank()) i.errorText else metaLine(i)
         if (meta.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text(meta, color = Jx.muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tr(meta), color = Jx.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

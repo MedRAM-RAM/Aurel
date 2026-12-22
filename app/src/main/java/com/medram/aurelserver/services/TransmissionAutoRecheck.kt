@@ -58,9 +58,8 @@ object TransmissionAutoRecheck {
             log(msg)
             TransmissionHistory.append(
                 app, TransmissionHistory.AUTO_RECHECK, t.name,
-                "Error: ${t.errorString} -> recheck ${if (verified) "queued" else "failed"}" +
-                    (if (started) ", resumed" else "") +
-                    " (attempt ${a.count}/$MAX_ATTEMPTS)"
+                (if (verified) "Its files are checked again" else "Its files could not be checked") +
+                    " · attempt ${a.count} of $MAX_ATTEMPTS\n${t.errorString}"
             )
         }
 

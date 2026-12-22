@@ -9,7 +9,6 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
-import android.os.Build
 import android.text.Spanned
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
@@ -27,34 +26,31 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
-import android.widget.Toast
 import com.termux.R
 
 /**
- * Shared design system for every screen (Material 3 roles from [AppTheme]).
+ * Shared design system for every View screen (colour roles from [AppTheme], the face from [AppFonts]); the Compose
+ * twin is `ui/design`.
  *
- * Scale: page gutter 16dp, card padding 16dp, gap 12dp; radii 16 (cards / dialogs), 12 (inner boxes,
- * inputs, buttons), full (chips / pills). Type: display 22sp, title 17sp, subtitle 14sp, body 13.5sp,
- * caption 12sp, overline 11sp. Monospace only for paths, keys and URLs.
+ * Scale: page gutter 16dp, card padding 16dp, gap 12dp; radii 22 (cards / dialogs), 14 (inner boxes, inputs), full
+ * (buttons, chips). Type: display 26sp, title 18sp, section 16sp, body 14sp, caption 12.5sp; nothing under 12sp.
+ * Controls are 48dp high. Monospace only for logs, paths and keys.
  */
 object UiKit {
 
-    const val R_CARD = 16
-    const val R_INNER = 12
+    const val R_CARD = 22
+    const val R_INNER = 14
     const val R_PILL = 999
 
     /** Button corner radius: the pill of the Compose screens. */
-    const val BTN_R = 22
+    const val BTN_R = 24
 
-    @JvmField val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    /** Height of a control (button, field, segment): the Android touch-target minimum. */
+    const val CONTROL = 48
 
-    /**
-     * A real bold face. Typeface.create("sans-serif-medium", BOLD) asks for bold on a family that has none, so the
-     * text engine fakes it; with mixed Arabic and Latin text that made the last Latin letter draw as a wrong (Arabic)
-     * glyph ("English" showed as "Englis" plus an Arabic letter). Weight 700 picks the font's own bold files.
-     */
-    @JvmField val BOLD: Typeface =
-        if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, 700, false) else Typeface.create("sans-serif", Typeface.BOLD)
+    @JvmStatic val REGULAR: Typeface get() = AppFonts.regular
+    @JvmStatic val MEDIUM: Typeface get() = AppFonts.medium
+    @JvmStatic val BOLD: Typeface get() = AppFonts.bold
 
     @JvmStatic
     fun dp(c: Context, v: Float): Int =
@@ -66,7 +62,7 @@ object UiKit {
 
     @JvmStatic
     fun shape(c: Context, fill: Int, stroke: Int, radiusDp: Int): GradientDrawable {
-        val g = ThemedGradient()
+        val g = GradientDrawable()
         g.setColor(fill)
         // Corners follow Settings > Appearance > Corners; pills stay pills.
         g.cornerRadius = (if (radiusDp >= R_PILL) dpi(c, 200) else dp(c, AppTheme.radius(radiusDp.toFloat()))).toFloat()
@@ -100,12 +96,20 @@ object UiKit {
         it.gravity = Gravity.CENTER_VERTICAL
     }
 
-    /** Elevated surface card with 16dp padding and a 12dp gap below. */
+    /** The background of a card in the chosen surface style (filled, open, outlined). */
+    @JvmStatic
+    fun cardShape(c: Context): Drawable = shape(c, AppTheme.cardFill(), AppTheme.cardStroke(), R_CARD)
+
+    /** Side padding of a card: an open one has no edge to keep away from. */
+    @JvmStatic
+    fun cardPad(): Int = if (AppTheme.getSurface() == AppTheme.SURFACE_OPEN) 4 else 16
+
+    /** Surface card with 16dp padding and a 12dp gap below. */
     @JvmStatic
     fun card(c: Context): LinearLayout {
         val l = column(c)
-        l.setPadding(dpi(c, 16), dpi(c, 14), dpi(c, 16), dpi(c, 14))
-        l.background = shape(c, AppTheme.card(), AppTheme.outline(), R_CARD)
+        l.setPadding(dpi(c, cardPad()), dpi(c, 14), dpi(c, cardPad()), dpi(c, 14))
+        l.background = cardShape(c)
         l.layoutParams = LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dpi(c, 12) }
         return l
     }
@@ -141,44 +145,40 @@ object UiKit {
         t.text = s
         t.textSize = sp
         t.setTextColor(color)
-        if (tf != null) t.typeface = tf
+        t.typeface = tf ?: AppFonts.regular
         t.includeFontPadding = true
         return t
     }
 
     @JvmStatic
     fun display(c: Context, s: CharSequence?): TextView {
-        val t = text(c, s, 22f, AppTheme.text(), BOLD)
-        if (!I18n.isArabic()) t.letterSpacing = -0.01f
-        return t
+        return text(c, s, 26f, AppTheme.text(), AppFonts.heavy)
     }
 
-    @JvmStatic fun title(c: Context, s: CharSequence?): TextView = text(c, s, 17f, AppTheme.text(), BOLD)
+    @JvmStatic fun title(c: Context, s: CharSequence?): TextView = text(c, s, 18f, AppTheme.text(), BOLD)
 
-    @JvmStatic fun subtitle(c: Context, s: CharSequence?): TextView = text(c, s, 14f, AppTheme.text(), MEDIUM)
+    @JvmStatic fun subtitle(c: Context, s: CharSequence?): TextView = text(c, s, 15f, AppTheme.text(), MEDIUM)
 
     @JvmStatic
     fun body(c: Context, s: CharSequence?): TextView {
-        val t = text(c, s, 13.5f, AppTheme.textSecondary(), null)
+        val t = text(c, s, 14f, AppTheme.textSecondary(), null)
         t.setLineSpacing(0f, 1.15f)
         return t
     }
 
-    @JvmStatic fun caption(c: Context, s: CharSequence?): TextView = text(c, s, 12f, AppTheme.textMuted(), null)
+    @JvmStatic fun caption(c: Context, s: CharSequence?): TextView = text(c, s, 12.5f, AppTheme.textMuted(), null)
 
-    /** Small uppercase section header. */
+    /** The heading of a group of rows or cards. */
     @JvmStatic
     fun overline(c: Context, s: CharSequence?): TextView {
-        val t = text(c, s, 11f, AppTheme.textMuted(), BOLD)
-        if (!I18n.isArabic()) t.letterSpacing = 0.08f // spacing breaks the joining of Arabic letters
-        t.isAllCaps = true
+        val t = text(c, s, 14f, AppTheme.textSecondary(), BOLD)
         t.setPadding(0, dpi(c, 4), 0, dpi(c, 8))
         return t
     }
 
     @JvmStatic
     fun mono(c: Context, s: CharSequence?): TextView {
-        val t = text(c, s, 12f, AppTheme.text(), Typeface.MONOSPACE)
+        val t = text(c, s, 12.5f, AppTheme.text(), Typeface.MONOSPACE)
         t.setTextIsSelectable(true)
         return t
     }
@@ -195,12 +195,12 @@ object UiKit {
     /** Filled primary button (accent). */
     @JvmStatic
     fun primary(c: Context, label: CharSequence?, l: View.OnClickListener?): Button =
-        button(c, label, AppTheme.accent(), AppTheme.onAccent(), 0, l)
+        button(c, label, AppTheme.fill(), AppTheme.onFill(), 0, l)
 
-    /** Tonal button (accent container). */
+    /** Quiet filled button. */
     @JvmStatic
     fun tonal(c: Context, label: CharSequence?, l: View.OnClickListener?): Button =
-        button(c, label, AppTheme.accentContainer(), AppTheme.onAccentContainer(), 0, l)
+        button(c, label, AppTheme.inner(), AppTheme.text(), 0, l)
 
     /** Outlined secondary button. */
     @JvmStatic
@@ -220,7 +220,7 @@ object UiKit {
         val c = b.context
         b.text = label
         b.isAllCaps = false
-        b.textSize = 14f
+        b.textSize = 14.5f
         b.typeface = BOLD
         // Disabled buttons look disabled on their own (callers no longer need to fade them by hand).
         b.setTextColor(
@@ -229,11 +229,11 @@ object UiKit {
                 intArrayOf(AppTheme.withAlpha(fg, 0x70), fg),
             ),
         )
-        b.minHeight = dpi(c, 44)
-        b.minimumHeight = dpi(c, 44)
+        b.minHeight = dpi(c, CONTROL)
+        b.minimumHeight = dpi(c, CONTROL)
         b.minWidth = 0
         b.minimumWidth = 0
-        b.setPadding(dpi(c, 14), 0, dpi(c, 14), 0)
+        b.setPadding(dpi(c, 18), 0, dpi(c, 18), 0)
         b.isSingleLine = true
         b.ellipsize = TextUtils.TruncateAt.END
         val bg = StateListDrawable()
@@ -325,12 +325,12 @@ object UiKit {
     /** Icon-only tonal button. */
     @JvmStatic
     fun iconTonal(c: Context, iconRes: Int, label: CharSequence?, l: View.OnClickListener?): IconButton =
-        icon(c, iconRes, label, false, AppTheme.accentContainer(), AppTheme.onAccentContainer(), 0, false, l)
+        icon(c, iconRes, label, false, AppTheme.inner(), AppTheme.text(), 0, false, l)
 
     /** Filled primary button with an icon and a short label. */
     @JvmStatic
     fun iconPrimary(c: Context, iconRes: Int, label: CharSequence?, l: View.OnClickListener?): IconButton =
-        icon(c, iconRes, label, true, AppTheme.accent(), AppTheme.onAccent(), 0, false, l)
+        icon(c, iconRes, label, true, AppTheme.fill(), AppTheme.onFill(), 0, false, l)
 
     /**
      * Action row: the main button takes the free width, the icon buttons after it are square (48 dp, the Android
@@ -378,7 +378,7 @@ object UiKit {
     fun buttonRow(c: Context, vararg buttons: View): LinearLayout {
         val r = row(c)
         for ((i, b) in buttons.withIndex()) {
-            val lp = LinearLayout.LayoutParams(0, dpi(c, 42), 1f)
+            val lp = LinearLayout.LayoutParams(0, dpi(c, CONTROL), 1f)
             if (i > 0) lp.marginStart = dpi(c, 8)
             r.addView(b, lp)
         }
@@ -397,27 +397,24 @@ object UiKit {
         return b
     }
 
-    /** Chip / segmented pill. */
+    /** Chip: the chosen one is drawn in the inverse colours, so it stands out in every theme. */
     @JvmStatic
     fun chip(c: Context, label: CharSequence?, selected: Boolean): TextView {
-        val t = text(c, label, 12.5f, 0, MEDIUM)
+        val t = text(c, label, 13.5f, 0, MEDIUM)
         t.gravity = Gravity.CENTER
-        t.setPadding(dpi(c, 14), dpi(c, 7), dpi(c, 14), dpi(c, 7))
+        t.minHeight = dpi(c, 40)
+        t.setPadding(dpi(c, 16), dpi(c, 8), dpi(c, 16), dpi(c, 8))
         styleChip(c, t, selected)
         return t
     }
 
     @JvmStatic
-    fun styleChip(c: Context, t: TextView, selected: Boolean) {
-        t.setTextColor(if (selected) AppTheme.onAccentContainer() else AppTheme.textSecondary())
-        t.typeface = if (selected) BOLD else MEDIUM
-        t.background = pressable(c, if (selected) AppTheme.accentContainer() else AppTheme.card(), if (selected) 0 else AppTheme.outline(), R_PILL)
-    }
+    fun styleChip(c: Context, t: TextView, selected: Boolean) = pick(c, t, selected, R_PILL)
 
-    /** One cell of a segmented section bar (equal widths, squared like the Downloads filter). */
+    /** One cell of a segmented section bar (equal widths). */
     @JvmStatic
     fun segment(c: Context, label: CharSequence?, selected: Boolean): TextView {
-        val t = text(c, label, 12.5f, 0, MEDIUM)
+        val t = text(c, label, 13.5f, 0, MEDIUM)
         t.gravity = Gravity.CENTER
         t.isSingleLine = true
         t.ellipsize = TextUtils.TruncateAt.END
@@ -427,11 +424,14 @@ object UiKit {
     }
 
     @JvmStatic
-    fun styleSegment(c: Context, t: TextView, selected: Boolean) {
-        t.setTextColor(if (selected) AppTheme.onAccentContainer() else AppTheme.textSecondary())
+    fun styleSegment(c: Context, t: TextView, selected: Boolean) = pick(c, t, selected, BTN_R)
+
+    private fun pick(c: Context, t: TextView, selected: Boolean, radius: Int) {
+        t.setTextColor(if (selected) AppTheme.bg() else AppTheme.textSecondary())
         t.typeface = if (selected) BOLD else MEDIUM
-        t.background = pressable(c, if (selected) AppTheme.accentContainer() else AppTheme.card(),
-            if (selected) AppTheme.accent() else AppTheme.outline(), R_INNER)
+        val rest = if (AppTheme.cardFill() == 0) AppTheme.card() else AppTheme.cardFill()
+        t.background = pressable(c, if (selected) AppTheme.text() else rest, if (selected) 0 else AppTheme.cardStroke(), radius)
+        t.isSelected = selected
     }
 
     /** Horizontally scrolling row of chips (tag the scroller so swipe gestures leave it alone). */
@@ -451,7 +451,7 @@ object UiKit {
     /** Small status badge (dot + label). */
     @JvmStatic
     fun badge(c: Context, label: CharSequence?, color: Int): TextView {
-        val t = text(c, "●  $label", 11f, color, BOLD)
+        val t = text(c, "●  $label", 12f, color, BOLD)
         t.setPadding(dpi(c, 10), dpi(c, 4), dpi(c, 10), dpi(c, 4))
         t.background = shape(c, AppTheme.withAlpha(color, 0x22), 0, R_PILL)
         return t
@@ -462,11 +462,13 @@ object UiKit {
         val e = EditText(c)
         e.hint = hint
         e.isSingleLine = true
-        e.textSize = 14f
+        e.textSize = 15f
+        e.typeface = AppFonts.regular
+        e.minHeight = dpi(c, CONTROL)
         e.setTextColor(AppTheme.text())
         e.setHintTextColor(AppTheme.textMuted())
-        e.setPadding(dpi(c, 14), dpi(c, 11), dpi(c, 14), dpi(c, 11))
-        e.background = shape(c, AppTheme.inner(), AppTheme.outline(), R_INNER)
+        e.setPadding(dpi(c, 14), dpi(c, 10), dpi(c, 14), dpi(c, 10))
+        e.background = shape(c, AppTheme.inner(), if (AppTheme.cardStroke() == 0) 0 else AppTheme.outline(), R_INNER)
         return e
     }
 
@@ -480,7 +482,7 @@ object UiKit {
         fill.background = shape(c, color, 0, R_PILL)
         track.addView(fill, LinearLayout.LayoutParams(0, -1, maxOf(p.toFloat(), 0.001f)))
         track.addView(View(c), LinearLayout.LayoutParams(0, -1, maxOf((100 - p).toFloat(), 0.001f)))
-        track.layoutParams = LinearLayout.LayoutParams(-1, dpi(c, 5)).also { it.topMargin = dpi(c, 6) }
+        track.layoutParams = LinearLayout.LayoutParams(-1, dpi(c, 6)).also { it.topMargin = dpi(c, 6) }
         return track
     }
 
@@ -524,7 +526,7 @@ object UiKit {
         val l = column(c)
         l.setPadding(dpi(c, 16), dpi(c, 16), dpi(c, 16), dpi(c, 16))
         l.background = shape(c, AppTheme.dangerContainer(), 0, R_CARD)
-        l.addView(text(c, titleText, 14.5f, AppTheme.text(), BOLD))
+        l.addView(text(c, titleText, 15f, AppTheme.text(), BOLD))
         if (!message.isNullOrEmpty()) {
             val m = body(c, message)
             m.setPadding(0, dpi(c, 4), 0, 0)
@@ -532,7 +534,7 @@ object UiKit {
         }
         if (retry != null) {
             val b = outline(c, retryLabel, retry)
-            l.addView(b, LinearLayout.LayoutParams(-2, dpi(c, 40)).also { it.topMargin = dpi(c, 12) })
+            l.addView(b, LinearLayout.LayoutParams(-2, dpi(c, CONTROL)).also { it.topMargin = dpi(c, 12) })
         }
         l.layoutParams = LinearLayout.LayoutParams(-1, -2).also {
             it.topMargin = dpi(c, 8)
@@ -548,7 +550,7 @@ object UiKit {
         r.gravity = Gravity.TOP
         r.setPadding(0, dpi(c, 5), 0, dpi(c, 5))
         r.addView(caption(c, key), LinearLayout.LayoutParams(0, -2, 0.42f))
-        val v = text(c, value, 13f, AppTheme.text(), null)
+        val v = text(c, value, 14f, AppTheme.text(), null)
         v.gravity = Gravity.END
         r.addView(v, LinearLayout.LayoutParams(0, -2, 0.58f))
         return r

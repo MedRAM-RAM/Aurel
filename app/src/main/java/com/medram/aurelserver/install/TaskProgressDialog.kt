@@ -4,18 +4,21 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.UiKit
+import com.medram.aurelserver.ui.F
+import com.termux.R
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** What a long task reports to; the installer talks to this, not to a dialog. Calls come from any thread. */
@@ -40,7 +43,7 @@ class TaskProgressDialog private constructor(
     private val progressBar: ProgressBar,
     private val statsTv: TextView,
     private val pctTv: TextView,
-    private val cancelBtn: TextView?,
+    private val cancelBtn: View?,
     private val track: Boolean = false,
 ) : InstallProgress {
     private val cancelled = AtomicBoolean(false)
@@ -60,7 +63,7 @@ class TaskProgressDialog private constructor(
     fun cancel() {
         if (!cancelled.compareAndSet(false, true)) return
         ui {
-            messageTv.text = I18n.tr("Cancelling...")
+            messageTv.text = F.tr("Cancelling…")
             statsTv.text = ""
             cancelBtn?.isEnabled = false
             cancelBtn?.alpha = 0.3f
@@ -107,20 +110,15 @@ class TaskProgressDialog private constructor(
             val pct = (currentBytes * 100 / totalBytes).coerceIn(0, 100).toInt()
             progressBar.isIndeterminate = false
             progressBar.progress = pct
-            statsTv.text = Downloader.formatBytes(currentBytes) + " / " + Downloader.formatBytes(totalBytes) +
-                " • " + Downloader.formatSpeed(speedKbps)
-            var eta = ""
-            if (speedKbps > 5.0) {
-                val sec = ((totalBytes - currentBytes).coerceAtLeast(0) / 1024.0 / speedKbps).toLong()
-                eta = if (sec < 60) " (${sec}s)" else " (${sec / 60}m ${sec % 60}s)"
-            }
-            pctTv.text = "$pct%$eta"
+            val left = if (speedKbps > 5.0) ((totalBytes - currentBytes).coerceAtLeast(0) / 1024.0 / speedKbps).toLong() else -1L
+            statsTv.text = F.joinDot(F.tf("{0} of {1}", Downloader.formatBytes(currentBytes), Downloader.formatBytes(totalBytes)),
+                Downloader.formatSpeed(speedKbps), if (left > 0) F.tf("{0} left", F.duration(left)) else null)
+            pctTv.text = "$pct%"
             if (track) InstallTracker.update(message = stepDescription, percent = pct)
         } else {
             progressBar.isIndeterminate = true
-            statsTv.text = Downloader.formatBytes(currentBytes) +
-                if (speedKbps > 0) " • " + Downloader.formatSpeed(speedKbps) else ""
-            pctTv.text = I18n.tr("Downloading...")
+            statsTv.text = F.joinDot(Downloader.formatBytes(currentBytes), if (speedKbps > 0) Downloader.formatSpeed(speedKbps) else null)
+            pctTv.text = ""
         }
     }
 
@@ -136,6 +134,16 @@ class TaskProgressDialog private constructor(
     }
 
     companion object {
+        private fun iconButton(act: Activity, icon: Int, label: String) = ImageView(act).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(AppTheme.textSecondary())
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = I18n.tr(label)
+            background = UiKit.rowRipple(act)
+            isClickable = true
+            isFocusable = true
+        }
+
         @JvmStatic
         @JvmOverloads
         fun show(act: Activity, title: String, initialMessage: String, cancellable: Boolean = true, hideable: Boolean = false): TaskProgressDialog {
@@ -151,27 +159,15 @@ class TaskProgressDialog private constructor(
             val titleRow = UiKit.row(act)
             val titleTv = UiKit.title(act, title)
             titleRow.addView(titleTv, LinearLayout.LayoutParams(0, -2, 1f))
-            var cancelBtn: TextView? = null
-            var hideBtn: TextView? = null
+            var cancelBtn: View? = null
+            var hideBtn: View? = null
             if (hideable) {
-                hideBtn = UiKit.text(act, "—", 16f, AppTheme.textSecondary(), UiKit.MEDIUM).apply {
-                    gravity = Gravity.CENTER
-                    contentDescription = I18n.tr("Continue in the background")
-                    background = UiKit.rowRipple(act)
-                    isClickable = true
-                    isFocusable = true
-                }
-                titleRow.addView(hideBtn, LinearLayout.LayoutParams(dp(36), dp(36)))
+                hideBtn = iconButton(act, R.drawable.ic_chevron_down, "Continue in the background")
+                titleRow.addView(hideBtn, LinearLayout.LayoutParams(dp(48), dp(48)))
             }
             if (cancellable) {
-                cancelBtn = UiKit.text(act, "✕", 16f, AppTheme.textSecondary(), UiKit.MEDIUM).apply {
-                    gravity = Gravity.CENTER
-                    contentDescription = I18n.tr("Cancel")
-                    background = UiKit.rowRipple(act)
-                    isClickable = true
-                    isFocusable = true
-                }
-                titleRow.addView(cancelBtn, LinearLayout.LayoutParams(dp(36), dp(36)))
+                cancelBtn = iconButton(act, R.drawable.ic_close, "Cancel")
+                titleRow.addView(cancelBtn, LinearLayout.LayoutParams(dp(48), dp(48)))
             }
             root.addView(titleRow)
 
@@ -190,15 +186,15 @@ class TaskProgressDialog private constructor(
 
             val footer = UiKit.row(act)
             footer.setPadding(0, dp(8), 0, 0)
-            // byte counts / speeds are machine values: monospace keeps the digits from jumping around
-            val statsTv = UiKit.text(act, "", 11f, AppTheme.textMuted(), Typeface.MONOSPACE)
+            // digits of one width, so the byte counts do not jump around
+            val statsTv = UiKit.text(act, "", 13f, AppTheme.textMuted(), null).apply { fontFeatureSettings = "tnum" }
             footer.addView(statsTv, LinearLayout.LayoutParams(0, -2, 1f))
-            val pctTv = UiKit.text(act, "0%", 11f, AppTheme.textSecondary(), UiKit.MEDIUM)
+            val pctTv = UiKit.text(act, "0%", 13f, AppTheme.textSecondary(), UiKit.MEDIUM).apply { fontFeatureSettings = "tnum" }
             pctTv.gravity = Gravity.END
             footer.addView(pctTv, LinearLayout.LayoutParams(-2, -2))
             root.addView(footer)
             if (hideable) {
-                root.addView(UiKit.caption(act, "You can hide this card with the dash: the install goes on in the background and shows at the top.")
+                root.addView(UiKit.caption(act, F.tr("Hide it with the arrow: the install goes on and shows at the top."))
                     .apply { setPadding(0, dp(8), 0, 0) })
             }
 

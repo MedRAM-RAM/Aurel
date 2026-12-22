@@ -1,5 +1,7 @@
 package com.medram.aurelserver.widget
 
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.I18n
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -95,7 +97,7 @@ class AurelServicesWidgetProvider : AppWidgetProvider() {
                 v.setInt(t.icon, "setImageAlpha", if (s.cat == 0) 110 else 255)
                 if (t.id == "transmission") v.setImageViewResource(t.icon, com.medram.aurelserver.ui.ServiceLooks.iconRes("transmission"))
                 if (size != kit.COMPACT) {
-                    v.setTextViewText(t.name, displayName(t.id))
+                    v.setTextViewText(t.name, I18n.tr(if (t.id == "prowlarr") "Search" else com.medram.aurelserver.ui.ServiceLooks.title(t.id)))
                     v.setTextColor(t.name, if (s.cat == 0) p.textSec else p.text)
                 }
                 if (size == kit.LARGE) {
@@ -108,20 +110,12 @@ class AurelServicesWidgetProvider : AppWidgetProvider() {
 
             if (size != kit.COMPACT) {
                 kit.tint(v, R.id.widget_icon, p.accent)
-                v.setTextViewText(R.id.widget_title, kit.tr("خدمات Aurel Server", "Aurel Server services"))
+                v.setTextViewText(R.id.widget_title, I18n.tr("Aurel Server services"))
                 v.setTextColor(R.id.widget_title, p.text)
-                v.setTextViewText(R.id.widget_sub, kit.tr("$online من $installed متصلة", "$online / $installed online"))
+                v.setTextViewText(R.id.widget_sub, F.tf("{0} of {1} are on", online, installed))
                 v.setTextColor(R.id.widget_sub, p.textSec)
             }
             try { mgr.updateAppWidget(appWidgetId, v) } catch (t: Throwable) { Log.w(TAG, "updateAppWidget failed: ${t.message}") }
-        }
-
-        private fun displayName(id: String): String = when (id) {
-            "jellyfin" -> "Jellyfin"
-            "radarr" -> "Radarr"
-            "sonarr" -> "Sonarr"
-            "prowlarr" -> "Prowlarr"
-            else -> if (com.medram.aurelserver.services.QBit.activeSlot()) "qBittorrent" else "Transmission"
         }
 
         /** Refreshes every services widget at once. */

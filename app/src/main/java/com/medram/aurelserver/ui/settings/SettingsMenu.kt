@@ -1,123 +1,118 @@
 package com.medram.aurelserver.ui.settings
 
 import android.app.Activity
-import androidx.compose.foundation.layout.Arrangement
+import android.view.View
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.medram.aurelserver.ui.design.IconTile
+import com.medram.aurelserver.AppTheme
+import com.medram.aurelserver.ui.design.Chevron
+import com.medram.aurelserver.ui.design.Glyph
 import com.medram.aurelserver.ui.design.Jx
-import com.medram.aurelserver.ui.design.JxCard
 import com.medram.aurelserver.ui.design.JxDivider
-import com.medram.aurelserver.ui.design.JxRow
 import com.medram.aurelserver.ui.design.JxTheme
 import com.medram.aurelserver.ui.design.SegmentedTabs
+import com.medram.aurelserver.ui.design.jxSurface
 import com.medram.aurelserver.ui.design.tr
 
 /**
- * The Settings list of the control-center design: four tabs (General, Services, Addons, System), each a card of
- * sections; a tap opens the section (the activity shows it). The tab is remembered while the app runs.
+ * A section of the Settings: where it is listed, how its row reads, and how its page is made.
+ *
+ * @param summary one line under the name with what is set now, read each time the menu is shown
+ * @param attention true while the section holds something the user should put right (its row is marked)
+ * @param fullPage the page brings its own scrolling list
+ * @param onShow runs every time the page is opened
  */
-class SettingsMenu(act: Activity, private val onOpen: (String) -> Unit) {
+internal class SettingsSection(
+    val tab: Int,
+    val name: String,
+    val icon: Int,
+    val summary: () -> String,
+    val attention: () -> Boolean = { false },
+    val fullPage: Boolean = false,
+    val onShow: () -> Unit = {},
+    val build: () -> View,
+)
 
-    /** A section: its name (also the key the activity opens it by), a one-line summary and its icon. */
-    class Entry(@JvmField val tab: Int, @JvmField val name: String, @JvmField val summary: String, @JvmField val icon: Int)
+/** The list of the Settings: four tabs of three sections. The tab is remembered while the app runs. */
+internal class SettingsMenu(act: Activity, private val sections: List<SettingsSection>, private val onOpen: (SettingsSection) -> Unit) {
+    private var version by mutableIntStateOf(0)
 
-    /** A button under the list (GitHub, report a bug). */
-    class Action(@JvmField val label: String, @JvmField val run: Runnable)
+    val view: ComposeView = ComposeView(act).apply { setContent { JxTheme { Menu() } } }
 
-    private var entryList by mutableStateOf(emptyList<Entry>())
-    private var actionList by mutableStateOf(emptyList<Action>())
-    private var tab by mutableIntStateOf(0)
+    /** Reads the summaries again (a setting changed, or the menu came back on screen). */
+    fun refresh() {
+        version++
+    }
 
-    val view: ComposeView = ComposeView(act).apply {
-        setContent {
-            JxTheme { Menu(entryList, actionList, tab, { tab = it }, onOpen) }
+    @Composable
+    private fun Menu() {
+        version   // read here: a new version draws every summary again
+        Column(Modifier.fillMaxWidth()) {
+            Text(tr("Settings"), color = Jx.text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp).semantics { heading() })
+            SegmentedTabs(TABS.map { tr(it) }, tab, { tab = it })
+            Spacer(Modifier.height(16.dp))
+            Column(Modifier.fillMaxWidth().jxSurface(RoundedCornerShape(Jx.R_CARD))) {
+                sections.filter { it.tab == tab }.forEachIndexed { i, s ->
+                    if (i > 0) JxDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                    Line(s)
+                }
+            }
         }
     }
 
-    fun setEntries(list: List<Entry>) {
-        entryList = list
-    }
-
-    fun setActions(list: List<Action>) {
-        actionList = list
-    }
-
-    /** Updates the summary line of one section (Appearance after a change...). */
-    fun setSummary(name: String, summary: String) {
-        entryList = entryList.map { if (it.name == name) Entry(it.tab, it.name, summary, it.icon) else it }
+    @Composable
+    private fun Line(s: SettingsSection) {
+        val warn = s.attention()
+        val side = if (AppTheme.getSurface() == AppTheme.SURFACE_OPEN) 4.dp else 16.dp
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(s) }.heightIn(min = 72.dp).padding(horizontal = side, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Glyph(s.icon, if (warn) Jx.warn else Jx.accent, 24.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr(s.name), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(tr(s.summary()), color = if (warn) Jx.warn else Jx.muted, fontSize = 13.sp, maxLines = 2)
+            }
+            Spacer(Modifier.width(8.dp))
+            Chevron()
+        }
     }
 
     companion object {
-        const val TAB_GENERAL = 0
-        const val TAB_SERVICES = 1
-        const val TAB_ADDONS = 2
-        const val TAB_SYSTEM = 3
-    }
-}
+        const val GENERAL = 0
+        const val SERVICES = 1
+        const val ADDONS = 2
+        const val SYSTEM = 3
+        private val TABS = listOf("General", "Services", "Addons", "System")
 
-@Composable
-private fun Menu(
-    entries: List<SettingsMenu.Entry>,
-    actions: List<SettingsMenu.Action>,
-    tab: Int,
-    onTab: (Int) -> Unit,
-    onOpen: (String) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(tr("Settings"), color = Jx.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-        SegmentedTabs(listOf(tr("General"), tr("Services"), tr("Addons"), tr("System")), tab, onTab)
-        Spacer(Modifier.height(12.dp))
-        val shown = entries.filter { it.tab == tab }
-        if (shown.isNotEmpty()) {
-            JxCard(padding = 4.dp) {
-                shown.forEachIndexed { i, e ->
-                    if (i > 0) JxDivider(Modifier.padding(horizontal = 12.dp))
-                    JxRow(
-                        title = tr(e.name),
-                        subtitle = tr(e.summary),
-                        leading = {
-                            IconTile {
-                                Image(painterResource(e.icon), contentDescription = null, modifier = Modifier.size(20.dp),
-                                    colorFilter = ColorFilter.tint(Jx.onAccentSoft))
-                            }
-                        },
-                        onClick = { onOpen(e.name) },
-                    )
-                }
-            }
+        /** The tab that is open; kept when a theme change rebuilds the screen. */
+        private var tab by mutableIntStateOf(GENERAL)
+
+        /** A section was opened by its name: its tab is the one to come back to. */
+        fun showTab(i: Int) {
+            tab = i
         }
-        if (tab == SettingsMenu.TAB_SYSTEM && actions.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                actions.forEach { a ->
-                    JxCard(Modifier.weight(1f), padding = 14.dp, onClick = { a.run.run() }) {
-                        Text(tr(a.label), color = Jx.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.align(Alignment.CenterHorizontally))
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
     }
 }

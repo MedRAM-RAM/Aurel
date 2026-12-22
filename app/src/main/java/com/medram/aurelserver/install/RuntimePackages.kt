@@ -145,7 +145,7 @@ object RuntimePackages {
         val work = File(prefix.parentFile, ".runtime_update")
         var journal: StagedInstall.Journal? = null
         try {
-            progress.onProgress("Checking the latest Jellyfin, .NET and FFmpeg...", 0)
+            progress.onProgress("Looking for the newest version…", 0)
             val index = fetchIndex() ?: run { Log.w(TAG, "No index, bundled runtime kept"); return false }
             val plan = Planner(index, installedVersions(prefix), CORE, ::versionOk).plan(ROOTS)
             plan.problems.forEach { Log.w(TAG, "Plan: $it") }
@@ -161,18 +161,18 @@ object RuntimePackages {
                 val base = done
                 val cb = object : Downloader.Callback {
                     override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
-                        progress.onProgress("Downloading ${p.name} ${p.version}", (5 + (base + currentBytes) * 70 / total).toInt().coerceAtMost(75))
+                        progress.onProgress("Getting the newest version…", (5 + (base + currentBytes) * 70 / total).toInt().coerceAtMost(75))
                     }
                     override fun isCancelled() = cancelled()
                 }
                 if (!download(p, deb, cb)) { Log.w(TAG, "Could not download ${p.name}"); return false }
                 done += p.size
             }
-            progress.onProgress("Installing the new packages...", 80)
+            progress.onProgress("Installing the newest version…", 80)
             for (p in plan.install) Archives.extractDeb(File(debs, p.filename.substringAfterLast('/')), stage)
             journal = StagedInstall.commit(stage, prefix, backup, REPLACE_DIRS)
             File(prefix, "lib/jellyfin/.version_12_4_0_patched").createNewFile()
-            progress.onProgress("Testing the new runtime...", 90)
+            progress.onProgress("Testing the newest version…", 90)
             val err = validate(context, prefix)
             if (err != null) {
                 Log.w(TAG, "New runtime rejected: $err")

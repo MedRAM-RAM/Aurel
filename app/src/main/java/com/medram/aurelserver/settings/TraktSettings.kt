@@ -1,14 +1,12 @@
 package com.medram.aurelserver.settings
 
 import androidx.appcompat.app.AlertDialog
-import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
-import android.text.format.DateFormat
 import android.view.View
 import android.view.Window
 import android.widget.LinearLayout
@@ -24,121 +22,108 @@ import com.medram.aurelserver.services.ExternalPlayback
 import com.medram.aurelserver.services.TraktScrobble
 import com.medram.aurelserver.services.TraktSync
 import com.medram.aurelserver.settings.SettingsKit.Companion.buttonLabel
+import com.medram.aurelserver.ui.F
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Settings > Trakt: the user's own Trakt API app, sign-in, watched history sync and lists for Radarr / Sonarr. */
+/**
+ * Settings > Trakt, in three pages: the user's own Trakt application and sign-in, the watched history, and the lists
+ * whose titles are added to Radarr / Sonarr.
+ */
 class TraktSettings(private val kit: SettingsKit) {
     private val act = kit.act
-    private var redraw: Runnable? = null
+    /** One per page that was opened: draws its changing parts again. */
+    private val redraws = LinkedHashMap<String, Runnable>()
+    private val redraw = Runnable { redraws.values.forEach { it.run() } }
 
-    /** Redraws the section with fresh values (no-op until it is built). */
-    fun refresh() {
-        redraw?.run()
-    }
+    /** Redraws the pages with fresh values (no-op until they are built). */
+    fun refresh() = redraw.run()
 
     private fun dp(v: Int) = kit.dp(v)
-    private fun stamp(ms: Long) = DateFormat.format("yyyy-MM-dd HH:mm", ms).toString()
-    private fun full(height: Int = 42, top: Int = 0) = LinearLayout.LayoutParams(-1, dp(height)).apply { topMargin = dp(top) }
+    private fun stamp(ms: Long) = F.dateTime(ms)
+    private fun full(top: Int = 8) = LinearLayout.LayoutParams(-1, dp(UiKit.CONTROL)).apply { topMargin = dp(top) }
 
-    fun build(): View {
-        val section = UiKit.column(act)
+    fun build(): View = kit.pages(SettingsPages.TRAKT,
+        "Account" to ::accountPage, "History" to ::historyPage, "Lists" to ::listsPage)
 
-        // ---- 0. what this page does ----
-        section.addView(kit.sectionHeader("HOW TRAKT SYNC WORKS"))
-        val about = kit.sectionCard()
-        section.addView(about)
-        about.addView(kit.caption(I18n.tr(
-            "Trakt keeps a record of every film and episode you watch. Connect your account once and Aurel Server keeps it up to date for you:\n" +
-                "• Watched in Jellyfin, or in Stremio / Nuvio through the Aurel addon: sent to Trakt live, and added to your history when you finish it.\n" +
-                "• Watched in any other player or addon on this phone, even if the title is not in your Jellyfin library: sent to Trakt the same way. This needs notification access (switch below) and can be turned off on its own.\n" +
-                "• Watched elsewhere and already on Trakt: marked as watched in Jellyfin.\n" +
-                "How to use it: 1. Create your Trakt app and connect below. 2. Leave the switches on. 3. Just watch. Open Trakt to see it appear as watching now.",
-        ), 0, 0))
+    private fun open(url: String) = try {
+        act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (t: Throwable) {
+        kit.toast(I18n.tr("Could not open the browser."))
+    }
 
-        // ---- 1. account ----
-        section.addView(kit.sectionHeader("TRAKT ACCOUNT"))
+    // ---- account --------------------------------------------------------------------------------
+
+    private fun accountPage(): View {
+        val page = UiKit.column(act)
         val acc = kit.sectionCard()
-        section.addView(acc)
-        acc.addView(kit.subtitle("Your Trakt API application"))
-        acc.addView(kit.caption(I18n.tr(
-            "1. Open the Trakt developer page and create an app (any name, for example Aurel Server).\n" +
-                "2. In Redirect URIs put the two lines below, one per line.\n" +
-                "3. Create the app, copy its Client ID and save it here.\n" +
-                "4. Press CONNECT TO TRAKT and allow the app.",
-        ), 2, 6))
-        acc.addView(UiKit.tonal(act, buttonLabel("OPEN TRAKT DEVELOPER PAGE")) {
-            try {
-                act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TraktApi.NEW_APP_PAGE)))
-            } catch (t: Throwable) {
-                kit.toast(I18n.tr("Could not open the browser."))
-            }
-        }, full())
-        acc.addView(kit.copyRow("REDIRECT 1", TraktApi.REDIRECT_APP, true, "Redirect URI", TraktApi.REDIRECT_APP))
-        acc.addView(kit.copyRow("REDIRECT 2", TraktApi.REDIRECT_OOB, true, "Redirect URI", TraktApi.REDIRECT_OOB))
-        kit.textSetting(
-            acc, "Client ID", "From your app's page on developer.trakt.tv (Credentials). No secret is needed.",
-            getter = { TraktApi.getClientId(act) },
-            saver = { v ->
-                if (v.trim().length < 20) {
-                    false
-                } else {
-                    TraktApi.setClientId(act, v)
-                    acc.post { redraw?.run() }
-                    true
-                }
-            },
-        )
-        val accStatus = kit.caption("", 8, 6)
+        page.addView(kit.caption(I18n.tr("Trakt keeps a record of every film and episode you watch. Connect it once and the server keeps it up to date."), 4, 12))
+        page.addView(acc)
+        val accStatus = UiKit.text(act, "", 15f, AppTheme.text(), UiKit.MEDIUM)
         acc.addView(accStatus)
         val connect = UiKit.primary(act, buttonLabel("CONNECT TO TRAKT")) { signIn(false) }
         acc.addView(connect, full())
         val manual = UiKit.outline(act, buttonLabel("SIGN IN WITH A CODE INSTEAD")) { signIn(true) }
-        acc.addView(manual, full(top = 6))
+        acc.addView(manual, full())
         val disconnect = UiKit.danger(act, buttonLabel("DISCONNECT ACCOUNT")) {
             TraktApi.disconnect(act)
-            redraw?.run()
+            refresh()
         }
-        acc.addView(disconnect, full(top = 6))
+        acc.addView(disconnect, full())
 
-        // ---- 2. watched history ----
-        section.addView(kit.sectionHeader("WATCHED HISTORY"))
-        val sync = kit.sectionCard()
-        section.addView(sync)
-        sync.addView(kit.caption(I18n.tr(
-            "What you finish in Jellyfin, or in Stremio / Nuvio through the Aurel Server addon, is sent to Trakt within a minute. What you watched elsewhere comes back to Jellyfin (checked every 10 minutes). Jellyfin user: the first administrator, the same one the addon uses.",
-        ), bottom = 6))
-        sync.addView(kit.switchRow("Send to Trakt", "Jellyfin and Stremio / Nuvio plays are added to your Trakt history.",
-            TraktSync.isPushEnabled(act)) { _, on -> TraktSync.setPushEnabled(act, on) })
-        sync.addView(kit.switchRow("Bring back from Trakt", "Titles watched elsewhere are marked as watched in Jellyfin.",
-            TraktSync.isPullEnabled(act)) { _, on -> TraktSync.setPullEnabled(act, on) })
-        sync.addView(kit.switchRow("Live scrobble",
-            "While you watch, in Jellyfin or in Stremio / Nuvio through the addon, Trakt shows it as watching now and keeps your progress (checked every 15 seconds). 80 % or more counts as watched.",
-            TraktScrobble.isEnabled(act)) { _, on -> TraktScrobble.setEnabled(act, on) })
-        sync.addView(kit.switchRow("Watched in other players",
-            "Films and series you watch in other players or addons on this phone (for example Stremio / Nuvio with other addons) are sent to Trakt too, even when they are not in Jellyfin. Works only on phones (not on TVs or TV boxes) and needs notification access.",
-            ExternalPlayback.isEnabled(act)) { _, on ->
-            ExternalPlayback.setEnabled(act, on)
-            redraw?.run()
-        })
-        val externalAccess = UiKit.tonal(act, buttonLabel("ALLOW NOTIFICATION ACCESS")) {
-            try {
-                act.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            } catch (t: Throwable) {
-                kit.toast(I18n.tr("Could not open the settings."))
+        val setup = UiKit.column(act)
+        setup.addView(kit.sectionHeader("Before the first sign-in"))
+        val app = kit.sectionCard()
+        setup.addView(app)
+        app.addView(kit.caption(I18n.tr("Trakt asks everyone to make a free app entry of their own. It takes two minutes."), 0, 8))
+        app.addView(UiKit.body(act, I18n.tr("1. Open the Trakt page and make an app. Any name will do.")))
+        app.addView(UiKit.tonal(act, buttonLabel("OPEN THE TRAKT PAGE")) { open(TraktApi.NEW_APP_PAGE) }, full())
+        app.addView(UiKit.body(act, I18n.tr("2. Copy these two lines into Redirect URIs, one per line.")).apply { setPadding(0, dp(16), 0, 0) })
+        app.addView(kit.copyRow("1", TraktApi.REDIRECT_APP, true, "Redirect URI", TraktApi.REDIRECT_APP))
+        app.addView(kit.copyRow("2", TraktApi.REDIRECT_OOB, true, "Redirect URI", TraktApi.REDIRECT_OOB))
+        app.addView(UiKit.body(act, I18n.tr("3. Save the app, copy its Client ID and paste it here.")).apply { setPadding(0, dp(12), 0, 0) })
+        kit.textSetting(
+            app, "Client ID", "It is on the page of your app on Trakt. The secret is not needed.",
+            getter = { TraktApi.getClientId(act) },
+            saver = { v ->
+                (v.trim().length >= 20).also { ok ->
+                    if (ok) {
+                        TraktApi.setClientId(act, v)
+                        app.post { refresh() }
+                    }
+                }
+            },
+        )
+        page.addView(setup)
+
+        redraws["account"] = Runnable {
+            val hasId = TraktApi.getClientId(act).isNotEmpty()
+            val on = TraktApi.isConnected(act)
+            val user = TraktApi.getUser(act)
+            accStatus.text = when {
+                on -> if (user.isEmpty()) I18n.tr("Connected") else F.tf("Connected as {0}", user)
+                hasId -> I18n.tr("Not connected yet")
+                else -> I18n.tr("Do the three steps below first.")
             }
-        }
-        sync.addView(externalAccess, full())
-        val externalNote = kit.caption(I18n.tr(
-            "In the list that opens, turn on Aurel Server. Aurel Server only reads which title is playing, it never reads your notifications.",
-        ), 2, 4)
-        sync.addView(externalNote)
-        val scrobbleStatus = kit.caption("", top = 2)
-        sync.addView(scrobbleStatus)
-        val syncStatus = kit.caption("", 6, 6)
+            accStatus.setTextColor(if (on) AppTheme.success() else AppTheme.text())
+            connect.visibility = if (hasId && !on) View.VISIBLE else View.GONE
+            manual.visibility = connect.visibility
+            disconnect.visibility = if (on) View.VISIBLE else View.GONE
+            setup.visibility = if (on) View.GONE else View.VISIBLE
+        }.also { it.run() }
+        return page
+    }
+
+    // ---- watched history ------------------------------------------------------------------------
+
+    private fun historyPage(): View {
+        val page = UiKit.column(act)
+        val sync = kit.sectionCard()
+        page.addView(sync)
+        val syncStatus = kit.caption("", 0, 8)
         sync.addView(syncStatus)
         val syncNow = UiKit.tonal(act, buttonLabel("SYNC NOW"), null)
-        sync.addView(syncNow, full())
+        sync.addView(syncNow, full(0))
         syncNow.setOnClickListener {
             syncNow.isEnabled = false
             syncNow.text = buttonLabel("WORKING...")
@@ -148,68 +133,58 @@ class TraktSettings(private val kit: SettingsKit) {
                     syncNow.isEnabled = true
                     syncNow.text = buttonLabel("SYNC NOW")
                     kit.toast(I18n.tr(r))
-                    if (kit.isUiAlive) redraw?.run()
+                    if (kit.isUiAlive) refresh()
                 }
             }
         }
-        sync.addView(buildWatchedBox())
 
-        // ---- 3. lists ----
-        section.addView(kit.sectionHeader("TRAKT LISTS → RADARR / SONARR"))
-        val lists = kit.sectionCard()
-        section.addView(lists)
-        lists.addView(kit.caption(I18n.tr(
-            "Titles in these lists are added to Radarr (movies) and Sonarr (series) by themselves: your watchlist, your public or private lists, lists you liked, any list by its address, or Trakt's trending, popular and other global lists. Each list has its own filters and options.",
-        ), bottom = 6))
-        val listRows = UiKit.column(act)
-        lists.addView(listRows)
-        lists.addView(UiKit.primary(act, buttonLabel("ADD A LIST")) { editList(TraktLists.newList(), true) }, full(top = 8))
-        lists.addView(kit.caption(I18n.tr(
-            "Quick start: create a private Trakt list called Download. Add any movie or series to it on Trakt (website or app) and it is added to your server automatically.",
-        ), 8, 4))
-        lists.addView(UiKit.tonal(act, buttonLabel("CREATE THE DOWNLOAD LIST")) {
-            kit.toast(I18n.tr("Creating the list..."), false)
-            kit.runBg {
-                val msg = try {
-                    if (TraktLists.createDownloadList(act) == "ALREADY") "The Download list already exists." else "The Download list was created on Trakt and added here."
-                } catch (t: Throwable) { t.message ?: "Could not create the list." }
-                kit.ui { if (kit.isUiAlive) { kit.toast(I18n.tr(msg)); redraw?.run() } }
+        page.addView(kit.sectionHeader("What is shared"))
+        val share = kit.sectionCard()
+        page.addView(share)
+        share.addView(kit.switchRow("Send to Trakt", "What you finish in the library, Stremio or Nuvio is added to your history.",
+            TraktSync.isPushEnabled(act)) { _, on -> TraktSync.setPushEnabled(act, on) })
+        share.addView(kit.switchRow("Bring back from Trakt", "What you watched elsewhere is marked as watched in the library.",
+            TraktSync.isPullEnabled(act)) { _, on -> TraktSync.setPullEnabled(act, on) })
+        share.addView(kit.switchRow("Show what I am watching now", "Trakt shows the title while it plays and keeps your place.",
+            TraktScrobble.isEnabled(act)) { _, on -> TraktScrobble.setEnabled(act, on) })
+        val scrobbleStatus = kit.caption("", top = 2)
+        share.addView(scrobbleStatus)
+        share.addView(kit.switchRow("Other players on this phone too", "Any video player or addon, also for titles that are not in your library.",
+            ExternalPlayback.isEnabled(act)) { _, on ->
+            ExternalPlayback.setEnabled(act, on)
+            refresh()
+        })
+        val externalNote = kit.caption(I18n.tr(
+            "For this, Android must let Aurel Server see which title is playing. In the list that opens, turn on Aurel Server. Your notifications are never read."), 4, 0)
+        share.addView(externalNote)
+        val externalAccess = UiKit.tonal(act, buttonLabel("ALLOW ACCESS")) {
+            try {
+                act.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (t: Throwable) {
+                kit.toast(I18n.tr("Could not open the settings."))
             }
-        }, full(top = 4))
+        }
+        share.addView(externalAccess, full())
 
-        redraw = Runnable {
-            val hasId = TraktApi.getClientId(act).isNotEmpty()
+        page.addView(kit.sectionHeader("When a title counts as watched"))
+        val watched = kit.sectionCard()
+        page.addView(watched)
+        fillWatched(watched)
+
+        redraws["history"] = Runnable {
             val on = TraktApi.isConnected(act)
-            val user = TraktApi.getUser(act)
-            when {
-                !hasId -> {
-                    accStatus.text = I18n.tr("Enter the Client ID of your Trakt application first.")
-                    accStatus.setTextColor(AppTheme.textSecondary())
-                }
-                on -> {
-                    accStatus.text = I18n.tr("Connected") + if (user.isEmpty()) "" else " · @$user"
-                    accStatus.setTextColor(AppTheme.success())
-                }
-                else -> {
-                    accStatus.text = I18n.tr("Not connected.")
-                    accStatus.setTextColor(AppTheme.textSecondary())
-                }
-            }
-            connect.visibility = if (hasId && !on) View.VISIBLE else View.GONE
-            manual.visibility = if (hasId && !on) View.VISIBLE else View.GONE
-            disconnect.visibility = if (on) View.VISIBLE else View.GONE
             syncNow.isEnabled = on
             val at = TraktSync.lastSyncAt(act)
             val res = TraktSync.lastResult(act)
             syncStatus.text = when {
-                !on -> I18n.tr("Connect your Trakt account to sync.")
+                !on -> I18n.tr("Connect your Trakt account first.")
                 at == 0L -> I18n.tr("Not synced yet.")
-                else -> I18n.tr("Last sync") + ": " + stamp(at) + "\n" + I18n.tr(res)
+                else -> F.tf("Last sync: {0}", F.relTime(at)) + "\n" + I18n.tr(res)
             }
-            syncStatus.setTextColor(if (res.startsWith("Failed")) AppTheme.danger() else AppTheme.textSecondary())
+            syncStatus.setTextColor(if (on && res.startsWith("Failed")) AppTheme.danger() else AppTheme.textSecondary())
             val needAccess = ExternalPlayback.isEnabled(act) && !ExternalPlayback.hasAccess(act)
             externalAccess.visibility = if (needAccess) View.VISIBLE else View.GONE
-            externalNote.visibility = if (needAccess) View.VISIBLE else View.GONE
+            externalNote.visibility = externalAccess.visibility
             val sc = TraktScrobble.status(act)
             scrobbleStatus.visibility = if (on && sc.isNotEmpty()) View.VISIBLE else View.GONE
             scrobbleStatus.text = I18n.tr(sc)
@@ -220,11 +195,36 @@ class TraktSettings(private val kit: SettingsKit) {
                     else -> AppTheme.textSecondary()
                 },
             )
-            drawLists(listRows)
-        }
-        UiStyle.styleAllSwitches(act, section)
-        redraw?.run()
-        return section
+        }.also { it.run() }
+        return page
+    }
+
+    // ---- lists ----------------------------------------------------------------------------------
+
+    private fun listsPage(): View {
+        val page = UiKit.column(act)
+        page.addView(kit.caption(I18n.tr("Titles in these Trakt lists are added to your server by themselves. Each list has its own filters."), 4, 12))
+        val lists = kit.sectionCard()
+        page.addView(lists)
+        val listRows = UiKit.column(act)
+        lists.addView(listRows)
+        lists.addView(UiKit.primary(act, buttonLabel("ADD A LIST")) { editList(TraktLists.newList(), true) }, full())
+
+        page.addView(kit.sectionHeader("The easy way"))
+        val quick = kit.sectionCard()
+        page.addView(quick)
+        quick.addView(UiKit.body(act, I18n.tr("Make a private list called Download on Trakt. Whatever you add to it, on the website or in any Trakt app, is downloaded to your server.")))
+        quick.addView(UiKit.tonal(act, buttonLabel("MAKE THE DOWNLOAD LIST")) {
+            kit.toast(I18n.tr("Creating the list..."), false)
+            kit.runBg {
+                val msg = try {
+                    if (TraktLists.createDownloadList(act) == "ALREADY") "The Download list already exists." else "The Download list was created on Trakt and added here."
+                } catch (t: Throwable) { t.message ?: "Could not create the list." }
+                kit.ui { if (kit.isUiAlive) { kit.toast(I18n.tr(msg)); refresh() } }
+            }
+        }, full())
+        redraws["lists"] = Runnable { drawLists(listRows) }.also { it.run() }
+        return page
     }
 
     private fun drawLists(listRows: LinearLayout) {
@@ -235,7 +235,7 @@ class TraktSettings(private val kit: SettingsKit) {
             val l = all.optJSONObject(i) ?: continue
             val row = UiKit.inset(act)
             row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
-            row.addView(UiKit.text(act, l.optString("name"), 13f, AppTheme.text(), UiKit.BOLD))
+            row.addView(UiKit.text(act, l.optString("name"), 15f, AppTheme.text(), UiKit.BOLD))
             val sub = listOf(
                 I18n.tr(TraktLists.label(TraktLists.SOURCES, l.optString("source"))),
                 I18n.tr(TraktLists.label(TraktLists.KINDS, l.optString("kind"))),
@@ -253,9 +253,9 @@ class TraktSettings(private val kit: SettingsKit) {
             val edit = UiKit.outline(act, buttonLabel("EDIT")) { runCatching { editList(JSONObject(l.toString()), false) } }
             val runNow = UiKit.tonal(act, buttonLabel("RUN NOW")) { runList(l.optString("id"), false) }
             val log = UiKit.outline(act, buttonLabel("LOG")) { showLog(l.optString("id")) }
-            btns.addView(edit, LinearLayout.LayoutParams(0, dp(38), 1f))
-            btns.addView(runNow, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(6) })
-            btns.addView(log, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(6) })
+            btns.addView(edit, LinearLayout.LayoutParams(0, dp(UiKit.CONTROL), 1f))
+            btns.addView(runNow, LinearLayout.LayoutParams(0, dp(UiKit.CONTROL), 1f).apply { marginStart = dp(6) })
+            btns.addView(log, LinearLayout.LayoutParams(0, dp(UiKit.CONTROL), 1f).apply { marginStart = dp(6) })
             row.addView(btns)
             listRows.addView(row)
         }
@@ -291,7 +291,7 @@ class TraktSettings(private val kit: SettingsKit) {
                     kit.ui {
                         kit.toast(if (err == null) I18n.tr("Trakt connected.") else I18n.tr(err))
                         if (err == null) runCatching { dlg.dismiss() }
-                        if (kit.isUiAlive) redraw?.run()
+                        if (kit.isUiAlive) redraw.run()
                     }
                 }
             }
@@ -303,7 +303,7 @@ class TraktSettings(private val kit: SettingsKit) {
     private fun choiceRow(title: String, choices: Array<Array<String>>, current: String, save: (String) -> Unit): View {
         val row = UiKit.column(act)
         row.setPadding(0, dp(10), 0, dp(4))
-        row.addView(UiKit.text(act, I18n.tr(title), 12.5f, AppTheme.text(), UiKit.MEDIUM))
+        row.addView(UiKit.text(act, I18n.tr(title), 15f, AppTheme.text(), UiKit.MEDIUM))
         val value = UiKit.caption(act, I18n.tr(TraktLists.label(choices, current)))
         value.setTextColor(AppTheme.accent())
         row.addView(value)
@@ -331,7 +331,7 @@ class TraktSettings(private val kit: SettingsKit) {
 
     /** A titled text field bound to [key] of [o] (numbers when [number]). */
     private fun field(box: LinearLayout, title: String, hint: String, o: JSONObject, key: String, number: Boolean) {
-        box.addView(UiKit.text(act, I18n.tr(title), 12.5f, AppTheme.text(), UiKit.MEDIUM).apply { setPadding(0, dp(10), 0, dp(2)) })
+        box.addView(UiKit.text(act, I18n.tr(title), 15f, AppTheme.text(), UiKit.MEDIUM).apply { setPadding(0, dp(10), 0, dp(2)) })
         val e = UiKit.input(act, I18n.tr(hint))
         var s = o.opt(key)?.toString() ?: ""
         if (number && s == "0") s = ""
@@ -448,18 +448,18 @@ class TraktSettings(private val kit: SettingsKit) {
         val save = UiKit.primary(act, buttonLabel("SAVE")) {
             TraktLists.save(act, w)
             d.dismiss()
-            redraw?.run()
+            redraw.run()
         }
-        btns.addView(cancel, LinearLayout.LayoutParams(0, dp(40), 1f))
-        btns.addView(preview, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6) })
-        btns.addView(save, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6) })
+        btns.addView(cancel, LinearLayout.LayoutParams(0, dp(UiKit.CONTROL), 1f))
+        btns.addView(preview, LinearLayout.LayoutParams(0, dp(UiKit.CONTROL), 1f).apply { marginStart = dp(6) })
+        btns.addView(save, LinearLayout.LayoutParams(0, dp(UiKit.CONTROL), 1f).apply { marginStart = dp(6) })
         root.addView(btns)
         if (!isNew) {
             root.addView(UiKit.danger(act, buttonLabel("DELETE THIS LIST")) {
                 TraktLists.delete(act, w.optString("id"))
                 d.dismiss()
-                redraw?.run()
-            }, full(38, 6))
+                redraw.run()
+            }, full())
         }
         d.setContentView(I18n.attach(root))
         kit.applyDialogWindow(d, 0.94f)
@@ -504,7 +504,7 @@ class TraktSettings(private val kit: SettingsKit) {
                 }
             }
         }
-        box.addView(pick, full(40))
+        box.addView(pick, full(0))
     }
 
     /** Quality profile, root folder and tags of Radarr / Sonarr, read from the running service. */
@@ -581,7 +581,7 @@ class TraktSettings(private val kit: SettingsKit) {
             kit.ui {
                 if (!kit.isUiAlive) return@ui
                 kit.showTextDialog(I18n.tr(if (preview) "Preview" else "Result"), rep.joinToString("\n"))
-                redraw?.run()
+                redraw.run()
             }
         }
     }
@@ -592,58 +592,52 @@ class TraktSettings(private val kit: SettingsKit) {
         kit.showTextDialog(I18n.tr("Log"), text.ifEmpty { I18n.tr("Nothing yet.") })
     }
 
-    /** How a title counts as watched: the Stremio addon's switch, share and minimum stretch, and Jellyfin's own share. */
-    private fun buildWatchedBox(): View {
-        val box = UiKit.column(act)
-        box.addView(kit.divider())
-        box.addView(kit.subtitle("When does a title count as watched?"))
+    /** How a title counts as watched: the Stremio addon's switch and shares, and the library's own share. */
+    private fun fillWatched(box: LinearLayout) {
+        val jf = UiKit.column(act)
+        box.addView(jf)
         val addon = AddonManager.get(act).addon(AddonManager.STREMIO)
-        if (addon == null) {
-            box.addView(kit.caption(I18n.tr(
-                "The Stremio & Nuvio addon is not installed. Install it in Settings > Addons & Subtitles so what you watch there reaches Jellyfin and Trakt.",
-            ), 4, 4))
-        } else {
-            box.addView(kit.caption(I18n.tr(
-                "Linked with the Stremio & Nuvio addon: a title played there is marked as watched in Jellyfin, which sends it to Trakt at once.",
-            ), 4, 4))
-            if (addon.getSetting("watched_pct").isNullOrEmpty()) {
-                box.addView(UiKit.caption(act, I18n.tr("Update the Stremio & Nuvio addon (Settings > Addons & Subtitles) to change these.")))
-            } else {
-                box.addView(kit.switchRow("Mark Stremio / Nuvio plays as watched",
-                    "Turn off to keep Stremio from changing your watched list.",
+        when {
+            addon == null -> box.addView(kit.caption(I18n.tr(
+                "For Stremio and Nuvio, install the addon first: Settings, then Watch in other apps."), 4, 0))
+            addon.getSetting("watched_pct").isNullOrEmpty() -> box.addView(kit.caption(I18n.tr(
+                "For Stremio and Nuvio, update the addon first: Settings, then Watch in other apps."), 4, 0))
+            else -> {
+                box.addView(kit.switchRow("Titles played in Stremio or Nuvio count too", null,
                     addon.getSetting("mark_watched") == "true") { _, checked -> addon.setSetting("mark_watched", checked.toString()) })
-                kit.textSetting(box, "Watched after (% of the file played in Stremio / Nuvio)", "50 to 100. Default 90.",
+                kit.textSetting(box, "In Stremio and Nuvio, after (%)", "50 to 100. It is 90 at first.",
                     getter = { addon.getSetting("watched_pct") },
                     saver = { addon.setSetting("watched_pct", it.trim()) == null })
-                kit.textSetting(box, "Smallest stretch that counts (MB)",
-                    "Players also read the end of a file for its index; a read shorter than this never marks a title as watched. Default 4.",
+                kit.textSetting(box, "Ignore short reads (MB)", "Players also read a bit of a file without playing it. It is 4 at first.",
                     getter = { addon.getSetting("watched_min_mb") },
                     saver = { addon.setSetting("watched_min_mb", it.trim()) == null })
             }
         }
-        val jf = UiKit.column(act)
-        box.addView(jf)
         kit.runBg {
             val cur = TraktSync.getJellyfinWatchedPct(act)
             if (cur < 0) return@runBg
             kit.ui {
                 if (!kit.isUiAlive) return@ui
-                kit.textSetting(jf, "Watched after (% of the file played in Jellyfin)",
-                    "50 to 100. Jellyfin's own setting for its players. Default 90.",
+                kit.textSetting(jf, "In the library, after (%)", "50 to 100. It is 90 at first.",
                     getter = { cur.toString() },
                     saver = { v ->
                         val n = v.trim().toIntOrNull()
-                        if (n == null || n < 50 || n > 100) {
+                        if (n == null || n !in 50..100) {
                             false
                         } else {
-                            kit.runBg {
-                                TraktSync.setJellyfinWatchedPct(act, n)?.let { err -> kit.ui { kit.toast(err) } }
-                            }
+                            kit.runBg { TraktSync.setJellyfinWatchedPct(act, n)?.let { err -> kit.ui { kit.toast(err) } } }
                             true
                         }
                     })
             }
         }
-        return box
+    }
+
+    companion object {
+        fun summary(c: android.content.Context): String {
+            if (!TraktApi.isConnected(c)) return F.tr("Not connected yet")
+            val user = TraktApi.getUser(c)
+            return if (user.isEmpty()) F.tr("Connected") else F.tf("Connected as {0}", user)
+        }
     }
 }

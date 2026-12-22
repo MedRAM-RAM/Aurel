@@ -13,9 +13,9 @@ import android.widget.TextView
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinController
-import com.medram.aurelserver.ThemedGradient
 import com.medram.aurelserver.UiKit
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.ui.ServiceLooks
 import com.termux.R
 import kotlin.math.cos
 import kotlin.math.sin
@@ -68,14 +68,14 @@ class RadialMenu(private val act: Activity, private val host: Host) {
     fun rebuildItems() {
         val o = overlay ?: return
         val stack = host.isMediaStackEnabled()
-        val jellyfin = Item(5, R.drawable.logo_jellyfin, "Jellyfin Library", true, "jellyfin")
+        val jellyfin = Item(5, R.drawable.logo_jellyfin, ServiceLooks.fullName("jellyfin"), true, "jellyfin")
         if (stack) {
             outer = listOf(
                 jellyfin,
-                Item(6, R.drawable.logo_sonarr, "Sonarr", true, "sonarr"),
-                Item(TAB_RADARR, R.drawable.logo_radarr, "Radarr", true, "radarr"),
-                Item(TAB_PROWLARR, R.drawable.logo_prowlarr, "Prowlarr", true, "prowlarr"),
-                Item(TAB_TRANSMISSION, com.medram.aurelserver.ui.ServiceLooks.iconRes("transmission"), com.medram.aurelserver.services.QBit.name(act), true, "transmission"),
+                Item(6, R.drawable.logo_sonarr, ServiceLooks.fullName("sonarr"), true, "sonarr"),
+                Item(TAB_RADARR, R.drawable.logo_radarr, ServiceLooks.fullName("radarr"), true, "radarr"),
+                Item(TAB_PROWLARR, R.drawable.logo_prowlarr, ServiceLooks.fullName("prowlarr"), true, "prowlarr"),
+                Item(TAB_TRANSMISSION, ServiceLooks.iconRes("transmission"), ServiceLooks.fullName("transmission"), true, "transmission"),
             )
             inner = listOf(
                 Item(1, R.drawable.ic_services, "Media", false, null),
@@ -135,7 +135,7 @@ class RadialMenu(private val act: Activity, private val host: Host) {
         f.isClickable = true
         f.isFocusable = true
         f.contentDescription = I18n.tr("Close")
-        f.background = ThemedGradient().apply {
+        f.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(AppTheme.accent())
         }
@@ -153,15 +153,15 @@ class RadialMenu(private val act: Activity, private val host: Host) {
         val active = host.activeTab()
         for ((item, v) in itemViews) {
             val sel = item.tab == active
-            v.background = ThemedGradient().apply {
+            v.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(if (sel) AppTheme.accentContainer() else AppTheme.card())
+                setColor(if (sel) AppTheme.inner() else AppTheme.card())
                 setStroke(dp(1), if (sel) AppTheme.accent() else AppTheme.outlineStrong())
             }
             val icon = v.findViewWithTag<ImageView>("icon")
-            if (!item.logo) icon.setColorFilter(if (sel) AppTheme.onAccentContainer() else AppTheme.textSecondary())
+            if (!item.logo) icon.setColorFilter(if (sel) AppTheme.accent() else AppTheme.textSecondary())
             val running = item.serviceId?.let { isRunning(it) }
-            v.findViewWithTag<View>("dot")?.background = ThemedGradient().apply {
+            v.findViewWithTag<View>("dot")?.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (running == true) AppTheme.success() else AppTheme.textMuted())
                 setStroke(dp(2), AppTheme.bg())

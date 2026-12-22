@@ -1,5 +1,7 @@
 package com.medram.aurelserver.widget
 
+import com.medram.aurelserver.ui.F
+import com.medram.aurelserver.I18n
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -54,13 +56,13 @@ class AurelDownloadsWidgetProvider : AppWidgetProvider() {
             val active = tr.cat == 2 && snap.active
             val client = com.medram.aurelserver.services.QBit.name(context)
             val sub = when {
-                !tr.installed -> kit.tr("$client غير مثبّت", "$client is not installed")
-                tr.cat != 2 -> kit.tr("$client متوقف", "$client is off")
-                snap.active -> kit.tr("${snap.count} قيد التنزيل", "${snap.count} downloading")
-                else -> kit.tr("لا تنزيلات الآن", "Nothing downloading")
+                !tr.installed -> F.tf("{0} is not installed", client)
+                tr.cat != 2 -> F.tf("{0} is off", client)
+                snap.active -> F.tf("{0} downloading", snap.count)
+                else -> I18n.tr("Nothing downloading")
             }
             kit.tint(v, R.id.dl_icon, if (active) p.accent else p.textMuted)
-            v.setTextViewText(R.id.dl_title, kit.tr("التنزيلات", "Downloads"))
+            v.setTextViewText(R.id.dl_title, I18n.tr("Downloads"))
             v.setTextColor(R.id.dl_title, p.text)
             v.setTextViewText(R.id.dl_sub, sub)
             v.setTextColor(R.id.dl_sub, p.textSec)
@@ -88,13 +90,13 @@ class AurelDownloadsWidgetProvider : AppWidgetProvider() {
                     }
                 }
                 v.setViewVisibility(R.id.dl_empty, if (active) View.GONE else View.VISIBLE)
-                v.setTextViewText(R.id.dl_empty, if (tr.cat == 2) kit.tr("لا تنزيلات نشطة", "No active downloads") else sub)
+                v.setTextViewText(R.id.dl_empty, if (tr.cat == 2) I18n.tr("No active downloads") else sub)
                 v.setTextColor(R.id.dl_empty, p.textSec)
                 if (size == kit.LARGE) {
                     val more = snap.count - snap.items.size
                     v.setTextViewText(
                         R.id.dl_footer,
-                        if (active && more > 0) kit.tr("و$more أخرى", "+$more more") else client,
+                        if (active && more > 0) F.tf("+{0} more", more) else client,
                     )
                     v.setTextColor(R.id.dl_footer, p.textMuted)
                 }

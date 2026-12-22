@@ -12,11 +12,11 @@ object ServiceTiles {
     const val LAYOUT_BALANCED = 0
     /** Three equal columns; a short last row keeps the tile size. */
     const val LAYOUT_GRID = 1
-    /** Two columns of short tiles. */
+    /** Two columns; an odd last tile fills the width. The shipped layout: it has room for a title and a state. */
     const val LAYOUT_COMPACT = 2
     /** One service per row, with its state and uptime. */
     const val LAYOUT_LIST = 3
-    @JvmField val LAYOUT_NAMES = arrayOf("Balanced", "Grid", "Compact", "List")
+    @JvmField val LAYOUT_NAMES = arrayOf("Balanced", "Grid", "Two columns", "List")
 
     const val ORDER_DEFAULT = 0
     const val ORDER_RUNNING = 1
@@ -24,11 +24,8 @@ object ServiceTiles {
     const val ORDER_CUSTOM = 3
     @JvmField val ORDER_NAMES = arrayOf("Default", "Running first", "A–Z", "Custom")
 
-    /** Every tile Home can show, in the default order, with its name. */
-    @JvmField val KNOWN = listOf(
-        "jellyfin" to "Jellyfin", "sonarr" to "Sonarr", "radarr" to "Radarr", "prowlarr" to "Prowlarr",
-        "transmission" to "Transmission", "stremio" to "Stremio",
-    )
+    /** Every tile Home can show, in the default order. */
+    @JvmField val KNOWN = listOf("jellyfin", "radarr", "sonarr", "transmission", "prowlarr", "stremio")
 
     private const val PREFS = "fishbowl_settings"
     private const val KEY_LAYOUT = "home_tiles_layout"
@@ -85,13 +82,12 @@ object ServiceTiles {
     /** The saved custom order, completed with any tile it does not name yet. */
     @JvmStatic
     fun completeOrder(saved: List<String>): List<String> {
-        val known = KNOWN.map { it.first }
-        return saved.filter { it in known }.distinct() + known.filter { it !in saved }
+        return saved.filter { it in KNOWN }.distinct() + KNOWN.filter { it !in saved }
     }
 
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    @JvmStatic fun layout(c: Context): Int = sp(c).getInt(KEY_LAYOUT, LAYOUT_BALANCED).coerceIn(LAYOUT_BALANCED, LAYOUT_LIST)
+    @JvmStatic fun layout(c: Context): Int = sp(c).getInt(KEY_LAYOUT, LAYOUT_COMPACT).coerceIn(LAYOUT_BALANCED, LAYOUT_LIST)
     @JvmStatic fun setLayout(c: Context, v: Int) = sp(c).edit().putInt(KEY_LAYOUT, v).apply()
     @JvmStatic fun orderMode(c: Context): Int = sp(c).getInt(KEY_ORDER, ORDER_DEFAULT).coerceIn(ORDER_DEFAULT, ORDER_CUSTOM)
     @JvmStatic fun setOrderMode(c: Context, v: Int) = sp(c).edit().putInt(KEY_ORDER, v).apply()

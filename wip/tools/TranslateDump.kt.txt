@@ -1,0 +1,25 @@
+package com.medram.aurelserver.tmp
+
+import com.medram.aurelserver.I18n
+import org.json.JSONObject
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class TranslateDump {
+    @Test fun dump() {
+        val dir = File(System.getenv("AUREL_SHOTS") ?: return)
+        val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val lang = System.getenv("DUMP_LANG") ?: "ar"
+        I18n.setLanguage(act, lang)
+        val inp = JSONObject(File(dir, "in.json").readText())
+        val out = JSONObject()
+        for (k in inp.keys()) out.put(k, I18n.tr(inp.getString(k)))
+        File(dir, "out.json").writeText(out.toString())
+    }
+}

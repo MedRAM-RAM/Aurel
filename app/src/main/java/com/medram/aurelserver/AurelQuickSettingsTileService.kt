@@ -96,11 +96,11 @@ class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener
         when (action) {
             DesiredAction.STOP -> {
                 // immediate transitional feedback, then stop through the foreground service
-                if (tile != null) applyTransitionalState(tile, "Stopping...", "Jellyfin server stopping.")
+                if (tile != null) applyTransitionalState(tile, "Stopping", "The server is stopping.")
                 startService(Intent(this, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_STOP_JELLYFIN))
             }
             DesiredAction.START -> {
-                if (tile != null) applyTransitionalState(tile, "Starting...", "Jellyfin server starting.")
+                if (tile != null) applyTransitionalState(tile, "Starting", "The server is starting.")
                 // started through the foreground service so it holds the wake locks and shows its notification
                 val start = Intent(this, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_START_JELLYFIN)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(start) else startService(start)
@@ -119,10 +119,10 @@ class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener
     private fun applyTransitionalState(tile: Tile, subtitle: String, contentDescription: String) {
         tile.state = Tile.STATE_UNAVAILABLE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = subtitle
-            tile.contentDescription = contentDescription
+            tile.subtitle = I18n.tr(subtitle)
+            tile.contentDescription = I18n.tr(contentDescription)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = contentDescription
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = I18n.tr(contentDescription)
         try {
             tile.updateTile()
         } catch (t: Throwable) {
@@ -137,10 +137,10 @@ class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener
         tile.label = p.label
         tile.icon = Icon.createWithResource(this, R.drawable.ic_aurel_logo)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = p.subtitle
-            tile.contentDescription = p.contentDescription
+            tile.subtitle = I18n.tr(p.subtitle)
+            tile.contentDescription = I18n.tr(p.contentDescription)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = p.contentDescription
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = I18n.tr(p.contentDescription)
         try {
             tile.updateTile()
         } catch (t: Throwable) {
@@ -162,17 +162,17 @@ class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener
 
         @JvmStatic
         fun computePresentation(state: JellyfinController.State?): TilePresentation {
-            val label = "Jellyfin"
-            val stopped = TilePresentation(STATE_INACTIVE, label, "Stopped", "Jellyfin server stopped. Tap to start.")
+            val label = "Aurel Server"
+            val stopped = TilePresentation(STATE_INACTIVE, label, "Off", "The server is off. Tap to start it.")
             return when (state) {
                 JellyfinController.State.RUNNING ->
-                    TilePresentation(STATE_ACTIVE, label, "Running", "Jellyfin server running. Tap to stop.")
+                    TilePresentation(STATE_ACTIVE, label, "On", "The server is on. Tap to stop it.")
                 JellyfinController.State.STARTING, JellyfinController.State.INITIALIZING ->
-                    TilePresentation(STATE_UNAVAILABLE, label, "Starting...", "Jellyfin server starting.")
+                    TilePresentation(STATE_UNAVAILABLE, label, "Starting", "The server is starting.")
                 JellyfinController.State.STOPPING ->
-                    TilePresentation(STATE_UNAVAILABLE, label, "Stopping...", "Jellyfin server stopping.")
+                    TilePresentation(STATE_UNAVAILABLE, label, "Stopping", "The server is stopping.")
                 JellyfinController.State.FAILED, JellyfinController.State.CRASHED, JellyfinController.State.CRASH_LOOP ->
-                    TilePresentation(STATE_INACTIVE, label, "Error", "Jellyfin server error. Tap to restart.")
+                    TilePresentation(STATE_INACTIVE, label, "Failed", "The server stopped with an error. Tap to start it again.")
                 else -> stopped
             }
         }
@@ -218,7 +218,7 @@ class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener
                     if (sbm != null) {
                         sbm.requestAddTileService(
                             ComponentName(context, AurelQuickSettingsTileService::class.java),
-                            "Jellyfin",
+                            "Aurel Server",
                             Icon.createWithResource(context, R.drawable.ic_aurel_logo),
                             context.mainExecutor,
                         ) { resultCode ->
