@@ -3,6 +3,7 @@ package com.medram.aurelserver.ui
 import android.app.Activity
 import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
+import com.medram.aurelserver.services.ArrMessages
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.design.dot
@@ -249,10 +250,10 @@ abstract class ArrPage<A : Any>(
     }
 
     private fun firstStatusMessage(r: JSONObject): String {
-        str(r, "errorMessage").takeIf { it.isNotEmpty() }?.let { return it }
+        str(r, "errorMessage").takeIf { it.isNotEmpty() }?.let { return ArrMessages.plain(it) }
         for (m0 in objects(r.optJSONArray("statusMessages"))) {
             val mm = m0.optJSONArray("messages")
-            if (mm != null && mm.length() > 0 && mm.optString(0, "").isNotEmpty()) return mm.optString(0, "")
+            if (mm != null && mm.length() > 0 && mm.optString(0, "").isNotEmpty()) return ArrMessages.plain(mm.optString(0, ""))
             if (str(m0, "title").isNotEmpty()) return str(m0, "title")
         }
         return ""
@@ -269,7 +270,7 @@ abstract class ArrPage<A : Any>(
         val eta = F.timeSpan(str(r, "timeleft").ifEmpty { str(r, "timeLeft") })
         val meta = dot(num(String.format(Locale.US, "%.0f%%", pct)),
             if (size > 0) num(F.size((size - left).toLong()) + " / " + F.size(size.toLong())) else "",
-            if (eta.isNotEmpty() && str(r, "status").equals("downloading", true)) F.tf("{0} left", num(eta)) else "",
+            if (eta.isNotEmpty() && str(r, "status").equals("downloading", true)) F.tf("{0} left", eta) else "",
             str(r, "downloadClient"), F.capitalize(str(r, "protocol")))
         val sub = dot(queueSubtitle(r), str(r, "title").takeIf { it != title })
         return Block.Item(
@@ -531,7 +532,7 @@ abstract class ArrPage<A : Any>(
         val d = Sheet("Release details", str(r, "indexer"))
         val url = pageUrl(r)
         fun fill(l: com.medram.aurelserver.services.ReleaseLanguages, reading: Boolean) {
-            val rows = arrayListOf<Block>(Block.Body(r.optString("title", "?")))
+            val rows = arrayListOf<Block>(Block.Body(r.optString("title", "?"), raw = true))
             val kv = arrayListOf<Block>()
             qualityName(r).ifEmpty { resolution(r).takeIf { it != OTHER } ?: "" }.takeIf { it.isNotEmpty() }?.let { kv.add(Block.KV("Quality", it)) }
             kv.add(Block.KV("Size", num(F.size(r.optLong("size")))))
@@ -551,7 +552,7 @@ abstract class ArrPage<A : Any>(
             rows.add(Block.Panel(null, kv))
             if (fromService) rejections(r).takeIf { it.isNotEmpty() }?.let { rows.add(Block.Panel("Automatic downloads skip it because", it.map { x -> Block.Body(x, small = true) })) }
             if (reading) rows.add(Block.Loading("Reading the release's page…"))
-            else if (url == null) rows.add(Block.Body("This site gives no page for the release; the title is all there is.", small = true, translate = true))
+            else if (url == null) rows.add(Block.Body("This site gives no page for the release; the title is all there is.", small = true))
             d.blocks = rows
         }
         val base = com.medram.aurelserver.services.ReleaseLanguages.fromTitle(str(r, "title"))
@@ -583,8 +584,8 @@ abstract class ArrPage<A : Any>(
         return (0 until rej.length()).mapNotNull { k ->
             val o = rej.opt(k)
             val reason = if (o is JSONObject) o.optString("reason", "") else o.toString()
-            reason.takeIf { it.isNotEmpty() && it != "null" }
-        }
+            reason.takeIf { it.isNotEmpty() && it != "null" }?.let { ArrMessages.plain(it) }
+        }.distinct()
     }
 
     // ================================================================== system section
@@ -637,7 +638,7 @@ abstract class ArrPage<A : Any>(
 
         val roots = objects(o.optJSONArray("roots"))
         val rootRows = ArrayList<Block>()
-        if (roots.isEmpty()) rootRows.add(Block.Body("No root folder yet. Nothing can be added until you add one.", small = true, translate = true))
+        if (roots.isEmpty()) rootRows.add(Block.Body("No root folder yet. Nothing can be added until you add one.", small = true))
         roots.forEach { rf ->
             val ok = rf.optBoolean("accessible", true)
             val rid = rf.optInt("id")
@@ -655,7 +656,7 @@ abstract class ArrPage<A : Any>(
 
         val profs = objects(o.optJSONArray("profiles"))
         blocks.add(Block.Panel("Quality profiles",
-            if (profs.isEmpty()) listOf(Block.Body("None configured.", small = true, translate = true))
+            if (profs.isEmpty()) listOf(Block.Body("None configured.", small = true))
             else profs.map { p -> Block.KV(p.optString("name", "?"), F.tr(if (p.optBoolean("upgradeAllowed")) "Upgrades allowed" else "No upgrades")) }))
 
         blocks.add(providerPanel("Indexers", o.optJSONArray("indexers"), "indexer", "Indexers are synced from Prowlarr."))
@@ -671,7 +672,7 @@ abstract class ArrPage<A : Any>(
     private fun providerPanel(title: String, arr: JSONArray?, kind: String, note: String?): Block.Panel {
         val list = objects(arr)
         val rows = ArrayList<Block>()
-        if (list.isEmpty()) rows.add(Block.Body("None configured.", small = true, translate = true))
+        if (list.isEmpty()) rows.add(Block.Body("None configured.", small = true))
         list.forEach { o ->
             val on = if (kind == "indexer")
                 o.optBoolean("enableRss") || o.optBoolean("enableAutomaticSearch") || o.optBoolean("enableInteractiveSearch")
@@ -680,7 +681,7 @@ abstract class ArrPage<A : Any>(
                 subtitle = dot(o.optString("implementationName", o.optString("implementation", "")), F.capitalize(str(o, "protocol"))),
                 tag = Tag(if (on) "Enabled" else "Disabled", if (on) AppTheme.success() else AppTheme.textMuted())))
         }
-        if (note != null) rows.add(Block.Body(note, small = true, translate = true))
+        if (note != null) rows.add(Block.Body(note, small = true))
         val key = "test-$serviceId-$kind"
         return Block.Panel(title, rows, if (list.isEmpty()) null else Act("Test all", PillStyle.TONAL, key = key) { runTestAll(key, kind, list) })
     }
@@ -696,7 +697,7 @@ abstract class ArrPage<A : Any>(
             val failed = objects(res).filter { !it.optBoolean("isValid", true) }.map { r ->
                 val name = providers.firstOrNull { it.optInt("id") == r.optInt("id") }?.optString("name") ?: "#${r.optInt("id")}"
                 val f0 = r.optJSONArray("validationFailures")?.optJSONObject(0)
-                name + (f0?.let { ": " + it.optString("errorMessage", "") } ?: "")
+                name + (f0?.let { ": " + ArrMessages.plain(it.optString("errorMessage", "")) } ?: "")
             }
             if (failed.isEmpty()) toast(F.tf("All {0} passed the test", maxOf(res.length(), providers.size)))
             else info(F.tf("{0} of {1} failed", failed.size, res.length()), failed.joinToString("\n\n"))

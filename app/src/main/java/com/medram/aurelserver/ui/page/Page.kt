@@ -88,8 +88,9 @@ sealed class Block {
 
     class KV(val label: String, val value: String, val mono: Boolean = false) : Block()
 
+    /** [raw]: text from outside (a title, a description, a path), shown as it is. */
     class Body(val text: String, val color: Int? = null, val maxLines: Int = Int.MAX_VALUE, val mono: Boolean = false,
-               val small: Boolean = false, val translate: Boolean = false) : Block()
+               val small: Boolean = false, val raw: Boolean = mono) : Block()
 
     class Buttons(val acts: List<Act>) : Block()
 

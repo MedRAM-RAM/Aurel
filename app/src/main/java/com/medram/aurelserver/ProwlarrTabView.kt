@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import com.medram.aurelserver.services.ArrMessages
 import com.medram.aurelserver.services.ProwlarrApi
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
@@ -209,9 +210,9 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
         val f = query.trim().lowercase(Locale.ROOT)
         val off = all.count { !it.optBoolean("enable") }
         val summary = if (all.isEmpty()) null else Block.Summary(R.drawable.ic_service_prowlarr,
-            num(all.size - failing.size - off) + " / " + num(all.size),
+            F.tf("{0} of {1} are on", all.size - failing.size - off, all.size),
             if (failing.isNotEmpty()) F.tf("{0} failing", num(failing.size)) else null,
-            F.joinDot(F.tf("{0} indexers", all.size), if (off > 0) F.tf("{0} disabled", off) else "", version?.let { "v$it" }))
+            F.joinDot(if (off > 0) F.tf("{0} disabled", off) else "", version?.let { "v$it" }))
         val list = all.filter { ix ->
             val id = ix.optInt("id")
             val enabled = ix.optBoolean("enable")
@@ -328,7 +329,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
             setBusy("px-testall", false)
             val failed = objects(res).filter { !it.optBoolean("isValid", true) }.map { r ->
                 val f0 = r.optJSONArray("validationFailures")?.optJSONObject(0)
-                (names[r.optInt("id")] ?: "#${r.optInt("id")}") + (f0?.let { ": " + it.optString("errorMessage", "") } ?: "")
+                (names[r.optInt("id")] ?: "#${r.optInt("id")}") + (f0?.let { ": " + ArrMessages.plain(it.optString("errorMessage", "")) } ?: "")
             }
             if (failed.isEmpty()) toast(F.tf("All {0} passed the test", res.length()))
             else info(F.tf("{0} of {1} failed", failed.size, res.length()), failed.joinToString("\n\n"))
@@ -434,7 +435,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
         base.add(FormField(Block.Field("Priority", priority, "25", number = true)) {
             priority.value.trim().toIntOrNull()?.let { put(ix, "priority", it) }
         })
-        base.add(FormField(Block.Body("1 is used first, 50 last. Default 25.", small = true, translate = true)) {})
+        base.add(FormField(Block.Body("1 is used first, 50 last. Default 25.", small = true)) {})
         if (profs.isNotEmpty()) {
             base.add(FormField(Block.Choice("Sync profile", profs.map { it.optString("name") }, profile)) {
                 put(ix, "appProfileId", profs[profile.intValue].optInt("id"))
@@ -499,7 +500,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
             base.forEach { out.addAll(it.blocks) }
             all.forEach { out.addAll(it.blocks) }
             if (showAdv) adv.forEach { out.addAll(it.blocks) }
-            if (skipped) out.add(Block.Body("Some settings of this indexer can only be changed in Prowlarr's web interface.", small = true, translate = true))
+            if (skipped) out.add(Block.Body("Some settings of this indexer can only be changed in Prowlarr's web interface.", small = true))
             if (adv.isNotEmpty()) out.add(Block.Buttons(listOf(Act(if (showAdv) "Hide advanced settings" else "Show advanced settings", PillStyle.OUTLINE) {
                 showAdv = !showAdv
                 render()
@@ -663,7 +664,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
     private fun showGrabSheet(r: JSONObject) {
         val sheet = Sheet("Send to download client?")
         val rows = ArrayList<Block>()
-        rows.add(Block.Body(r.optString("title")))
+        rows.add(Block.Body(r.optString("title"), raw = true))
         rows.add(Block.KV("Indexer", s(r, "indexer")))
         rows.add(Block.KV("Size", ltr(F.size(r.optLong("size")))))
         F.ageMinutes(ageMinutes(r)).takeIf { it.isNotEmpty() }?.let { rows.add(Block.KV("Age", it)) }
@@ -875,7 +876,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
 
         val clients = objects(o.optJSONArray("clients"))
         blocks.add(Block.Panel("Download clients", if (clients.isEmpty())
-            listOf(Block.Body("None configured. Releases you grab here need a download client in Prowlarr.", translate = true))
+            listOf(Block.Body("None configured. Releases you grab here need a download client in Prowlarr."))
         else clients.map { cl ->
             val on = cl.optBoolean("enable", true)
             Block.Item(cl.optString("name"),
@@ -884,7 +885,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
         }))
 
         val tags = objects(o.optJSONArray("tags"))
-        if (tags.isNotEmpty()) blocks.add(Block.Panel("Tags", listOf(Block.Body(tags.joinToString(" · ") { it.optString("label") }))))
+        if (tags.isNotEmpty()) blocks.add(Block.Panel("Tags", listOf(Block.Body(tags.joinToString(" · ") { it.optString("label") }, raw = true))))
 
         val tasks = objects(o.optJSONArray("tasks"))
         if (tasks.isNotEmpty()) blocks.add(Block.Panel("Scheduled tasks", tasks.map { tk ->
@@ -905,7 +906,7 @@ class ProwlarrTabView(activity: Activity) : PageScreen<ProwlarrApi>(
                 Act(label, PillStyle.OUTLINE, key = "px-cmd-$cmd") { action("px-cmd-$cmd", msg) { api -> api.simpleCommand(cmd) } }
             })
         }))
-        blocks.add(Block.Body("Advanced settings are in Prowlarr's own web interface.", small = true, translate = true))
+        blocks.add(Block.Body("Advanced settings are in Prowlarr's own web interface.", small = true))
         show(blocks)
     }
 

@@ -228,7 +228,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
             if (s.optBoolean("monitored")) missing += missingCount(s)
         }
         val summary = if (all.isEmpty()) null else Block.Summary(R.drawable.ic_service_sonarr,
-            num("$files / $eps"), if (size > 0) num(F.size(size)) else null,
+            F.tf("{0} of {1} episodes", files, eps), if (size > 0) num(F.size(size)) else null,
             dot(if (all.size == 1) F.tr("1 series") else F.tf("{0} series", all.size), F.tf("{0} missing", missing),
                 version.takeIf { it.isNotEmpty() }?.let { "v$it" }))
 
@@ -299,7 +299,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
             s.optString("title", "?"), poster = poster(s), posterW = 44, tag = seriesTag(s),
             subtitle = dot(if (s.optInt("year") > 0) s.optInt("year").toString() else "", str(s, "network"),
                 if (next > 0) F.tf("Next {0}", F.relTime(next)) else F.tr(F.capitalize(str(s, "status")))),
-            meta = dot(seasonsText(s), num("$files / $eps"), if (size > 0) num(F.size(size)) else ""),
+            meta = dot(seasonsText(s), F.tf("{0} of {1} episodes", files, eps), if (size > 0) num(F.size(size)) else ""),
             progress = if (eps > 0) files.toFloat() / eps else null,
             progressColor = if (!monitored) AppTheme.textMuted() else if (files >= eps) AppTheme.success() else AppTheme.accent(),
             onClick = { openSeries(id) }, key = "s$id",
@@ -458,7 +458,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
         val (text, color) = episodeStatus(e)
         val blocks = arrayListOf<Block>(Block.Body(text, color))
         val ov = str(e, "overview")
-        if (ov.isNotEmpty()) blocks.add(Block.Body(ov))
+        if (ov.isNotEmpty()) blocks.add(Block.Body(ov, raw = true))
         blocks.add(monitorToggle("Monitored", null, e.optBoolean("monitored"), { api, on -> api.monitorEpisodes(intArrayOf(epId), on) }) { on ->
             e.put("monitored", on)
             renderDetail()
@@ -493,7 +493,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
         val sheet = Sheet("Delete series", s.optString("title", ""))
         val files = mutableStateOf(false)
         sheet.blocks = listOf(
-            Block.Body("The series is removed from Sonarr. Its files stay on disk unless you choose to delete them.", translate = true),
+            Block.Body("The series is removed from Sonarr. Its files stay on disk unless you choose to delete them."),
             Block.Toggle("Also delete the files on disk", null, files),
         )
         sheet.confirmButtons("Delete", destructive = true) {
@@ -744,7 +744,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
                 )),
             )),
             Block.Body("Only monitored episodes are searched. Keep Prowlarr and Transmission running. Very short intervals can get you rate-limited by indexers.",
-                small = true, translate = true),
+                small = true),
         ))
     }
 

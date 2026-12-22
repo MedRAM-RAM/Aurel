@@ -242,7 +242,7 @@ internal fun BlockView(b: Block, top: Boolean = false) {
         is Block.Panel -> PanelView(b)
         is Block.KV -> KVView(b)
         is Block.Body -> Text(
-            if (b.translate) tr(b.text) else b.text, color = b.color?.let { Color(it) } ?: if (b.small) Jx.muted else Jx.text2,
+            if (b.raw) b.text else tr(b.text), color = b.color?.let { Color(it) } ?: if (b.small) Jx.muted else Jx.text2,
             fontSize = if (b.small) 13.sp else 14.sp,
             fontFamily = if (b.mono) FontFamily.Monospace else null, maxLines = b.maxLines, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Start,

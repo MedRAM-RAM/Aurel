@@ -16,8 +16,11 @@ object F {
     fun tf(template: String, vararg args: Any?): String {
         var s = I18n.tr(template)
         args.forEachIndexed { i, a -> s = s.replace("{$i}", a.toString()) }
-        return I18n.displayText(s)
+        return I18n.displayText(if (I18n.isArabic()) com.medram.aurelserver.ArabicCounts.fix(SPLIT.replace(s, "$1")) else s)
     }
+
+    /** "11" and "23" of "11/23" isolated one by one would swap sides. */
+    private val SPLIT = Regex("""\u2069( ?[/:–-] ?)\u2066""")
 
     /**
      * "Radarr · running · 2 GB". In Arabic the Latin parts are isolated, so a name at the start does not turn the order

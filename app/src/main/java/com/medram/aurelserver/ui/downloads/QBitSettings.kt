@@ -150,7 +150,7 @@ internal class QBitSettings(info: JSONObject) {
             Block.Choice("Disk access", DISK_IO, diskIo),
             Block.Field("Memory limit (MiB)", memory, number = true),
             Block.Body("POSIX disk access uses less memory on phones. Changes to disk access apply after qBittorrent restarts.",
-                small = true, translate = true),
+                small = true),
         )),
     )
 

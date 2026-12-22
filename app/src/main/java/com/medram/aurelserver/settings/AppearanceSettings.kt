@@ -358,7 +358,7 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         const val PAGE = SettingsPages.APPEARANCE
         private const val SWATCHES_PER_ROW = 6
         private const val LOOKS_PER_ROW = 3
-        private val MODE_LABELS = arrayOf("System", "Light", "Dark", "AMOLED")
+        private val MODE_LABELS = arrayOf("System", "Light", "Dark", "Black")
         private val MODE_VALUES = intArrayOf(AppTheme.MODE_SYSTEM, AppTheme.MODE_LIGHT, AppTheme.MODE_DARK, AppTheme.MODE_AMOLED)
 
         private fun accentName(): String {

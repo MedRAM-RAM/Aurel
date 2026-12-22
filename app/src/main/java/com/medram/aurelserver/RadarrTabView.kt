@@ -210,8 +210,8 @@ class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
             size += sizeOf(m)
         }
         val summary = if (all.isEmpty()) null else Block.Summary(R.drawable.ic_service_radarr,
-            num("$have / ${all.size}"), if (size > 0) num(F.size(size)) else null,
-            dot(F.tf("{0} movies", all.size), F.tf("{0} missing", missing), version?.let { "v$it" }))
+            F.tf("{0} of {1} movies", have, all.size), if (size > 0) num(F.size(size)) else null,
+            dot(F.tf("{0} missing", missing), version?.let { "v$it" }))
 
         val toolbar = Toolbar("Search your movies", query, { query = it; renderMovies() },
             icons = listOf(
@@ -381,7 +381,7 @@ class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
             })))
         } else {
             fileRows.add(Block.Body(if (movie.optBoolean("isAvailable", true)) "No file yet. Use Search to look for a release."
-            else "No file yet. The movie is not available for download yet.", translate = true))
+            else "No file yet. The movie is not available for download yet."))
         }
         blocks.add(Block.Panel("File", fileRows))
 
@@ -409,7 +409,7 @@ class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
         val files = mutableStateOf(false)
         val excl = mutableStateOf(false)
         s.blocks = listOf(
-            Block.Body("The movie is removed from Radarr.", translate = true),
+            Block.Body("The movie is removed from Radarr."),
             Block.Toggle("Also delete the files", "Removes the movie folder from disk.", files),
             Block.Toggle("Don't add it again", "Adds an import list exclusion so lists cannot re-add it.", excl),
         )

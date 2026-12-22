@@ -25,7 +25,7 @@ class ReleasePushTest {
     }
 
     @Test fun rejectionsAreReported() {
-        assertEquals("Unknown Series; Not wanted",
+        assertEquals("Unknown Series\nNot wanted",
             ReleasePush.refusal("[{\"approved\":false,\"rejections\":[\"Unknown Series\",{\"reason\":\"Not wanted\"}]}]"))
         assertEquals("Not accepted", ReleasePush.refusal("{\"approved\":false}"))
     }

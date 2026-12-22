@@ -48,6 +48,7 @@ object Shots {
     fun view(act: AppCompatActivity, name: String, v: View, height: Int = 1800) {
         val root = FrameLayout(act)
         root.setBackgroundColor(AppTheme.bg())
+        root.layoutDirection = if (I18n.isArabic()) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR   // the test phone is Arabic
         I18n.attach(root)   // as in the app, where the whole screen is attached
         root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         act.setContentView(root)

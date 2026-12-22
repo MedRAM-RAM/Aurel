@@ -138,9 +138,9 @@ private fun Address(address: String?, ink: Color, onCopy: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(tr(if (address != null) "For your other devices, on the same Wi-Fi" else "Not on Wi-Fi"), color = ink.copy(alpha = 0.82f), fontSize = 12.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(if (address != null) ltr(address) else tr("Other devices cannot reach the server"), color = ink, fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                fontWeight = FontWeight.SemiBold, maxLines = if (address != null) 1 else 2, overflow = TextOverflow.Ellipsis)
         }
         if (address != null) {
             Spacer(Modifier.width(12.dp))

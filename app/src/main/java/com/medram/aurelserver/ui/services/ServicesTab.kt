@@ -207,8 +207,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         val blocks = ArrayList<Block>()
         if (!host.isMediaStackEnabled()) {
             blocks.add(Block.Panel("Only the library is in use", listOf(
-                Block.Body("The services for movies, series, downloads and search sites were removed from this phone. Your films and settings are still here.",
-                    translate = true),
+                Block.Body("The services for movies, series, downloads and search sites were removed from this phone. Your films and settings are still here."),
                 Block.Buttons(listOf(Act("Install them again", PillStyle.PRIMARY) { host.setMediaStackEnabled(true) })),
             )))
             show(blocks, Block.Summary(0, "—", null, "Services"))
@@ -244,7 +243,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
                 Act("Keep only the library", PillStyle.OUTLINE) { confirmLibraryOnly() },
             )))
         }
-        show(blocks, Block.Summary(0, "$running / ${installed.size}", null, "Services that are on"))
+        show(blocks, Block.Summary(0, F.tf("{0} of {1} are on", running, installed.size), null, ""))
     }
 
     /** Lists what is removed when only the library stays, and asks. */
@@ -382,7 +381,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }
         val local = localUrl(svc)
         urls.add(urlRow("On this phone", local, svc.displayName + " Local URL"))
-        if (running) urls.add(Block.Body("A browser asks you to sign in once for each address.", small = true, translate = true))
+        if (running) urls.add(Block.Body("A browser asks you to sign in once for each address.", small = true))
         out.add(Block.Panel("Its address", urls))
 
         // credentials: the unified account login (when set) and the service's API key
@@ -392,19 +391,19 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         if (unified) cred.add(Block.Item(F.tr("The account of every service"), meta = user ?: "",
             trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(svc.displayName + " Username", user ?: "") }, titleLines = 1))
         when (id) {
-            "jellyfin" -> if (!unified) cred.add(Block.Body("The account you made in the setup.", small = true, translate = true))
+            "jellyfin" -> if (!unified) cred.add(Block.Body("The account you made in the setup.", small = true))
             "transmission" -> if (!unified && svc.displayName == "qBittorrent") {
                 cred.add(Block.Item("admin", meta = F.tr("The app signs in for you; copy the password to sign in from another device."),
                     trailing = IconAct(R.drawable.ic_copy, "Copy password") {
                     copy("qBittorrent password", com.medram.aurelserver.services.QBit.password(act))
                 }))
             } else if (!unified) cred.add(Block.Body(
-                "It opens without a password. Create the account in Settings, Account & linking, to protect it.", small = true, translate = true))
+                "It opens without a password. Create the account in Settings, Account & linking, to protect it.", small = true))
             else -> {
                 val key = mgr.getServiceApiKey(id)
                 if (!key.isNullOrEmpty()) cred.add(Block.Item(F.tr("Key for other apps"), meta = key,
                     trailing = IconAct(R.drawable.ic_copy, "Copy") { copy(svc.displayName + " API Key", key) }, titleLines = 1))
-                else if (!unified) cred.add(Block.Body("It opens without a password. Its key is made the first time it starts.", small = true, translate = true))
+                else if (!unified) cred.add(Block.Body("It opens without a password. Its key is made the first time it starts.", small = true))
             }
         }
         out.add(Block.Panel("Signing in", cred))

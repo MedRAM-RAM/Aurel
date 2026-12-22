@@ -1,5 +1,7 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.settings.SettingsPages
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -21,7 +23,7 @@ class ScreenTextsTranslatedTest {
     /** The calls whose first texts are shown: translation helpers, settings lines, blocks of the service pages, dialogs. */
     private val shown = Regex(
         """\b(?:tr|tf|buttonLabel|toast|Group|SwitchLine|OpenLine|FoldLine|StateLine|PickLine|CheckLine|FigureLine|ResultLine|CopyLine|EditLine|SpecLine|""" +
-            """Act|IconAct|HeaderAction|Tag|Sheet|Toolbar|errorBlock|Block\.(?:KV|Panel|Toggle|Field|Body|Empty|Loading|Choice|Label|Failure|Option|Summary)|""" +
+            """Act|IconAct|HeaderAction|Tag|Sheet|Rule|Toolbar|errorBlock|Block\.(?:KV|Panel|Toggle|Field|Body|Empty|Loading|Choice|Label|Failure|Option|Summary)|""" +
             """sectionHeader|switchRow|subtitle|textSetting|choiceRow|showEmpty|showLoading|actionButton|monitorToggle)\(\s*$LITERAL(?:\s*,\s*$LITERAL)?""",
     )
 
@@ -44,6 +46,17 @@ class ScreenTextsTranslatedTest {
         }
         assertTrue("only $checked texts were found: the pattern no longer fits the sources", checked > 1200)
         assertTrue("${missing.size} texts without a translation:\n${missing.joinToString("\n")}", missing.isEmpty())
+    }
+
+    /** Texts that reach the screen by another way: the names of the settings sections, and the notes of the presets file. */
+    @Test fun namesAndPresetsHaveAnArabicOne() {
+        val sections = SettingsPages::class.java.declaredFields.filter { it.type == String::class.java }.map { it.get(null) as String }
+        assertTrue(sections.size >= 12)
+        val presets = JSONObject(File("src/main/assets/stack_presets.json").readText())
+        val notes = listOf("indexers" to "note", "qualityProfiles" to "summary", "customFormats" to "name", "customFormats" to "description")
+            .flatMap { (list, field) -> presets.getJSONArray(list).let { a -> (0 until a.length()).map { a.getJSONObject(it).optString(field) } } }
+        val missing = (sections + notes).filter { hasWords(it) && !translated(it) }
+        assertTrue("no translation for $missing", missing.isEmpty())
     }
 
     private fun translated(s: String) = I18n.tr(s) != s

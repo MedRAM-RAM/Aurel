@@ -115,8 +115,7 @@ object UiStyle {
             } catch (t: Throwable) {
                 true
             }
-            save.isEnabled = dirty
-            save.alpha = if (dirty) 1f else 0.38f
+            save.isEnabled = dirty   // UiKit's buttons have their own disabled colours
         }
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}

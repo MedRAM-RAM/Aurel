@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.viewinterop.AndroidView
+import com.medram.aurelserver.services.ArrMessages
 import com.medram.aurelserver.DownloadQualityView
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.MediaLibrariesView
@@ -250,7 +251,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
             Block.Body(
                 if (mode == "move") "Move: the file leaves the download folder, and the download is no longer shared with others."
                 else "Copy: the download stays where it is, and is removed by itself once it is in the library.",
-                small = true, translate = true,
+                small = true,
             ),
         )))
 
@@ -280,7 +281,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
 
     private fun reasons(c: Candidate): List<String> {
         val w = if (c.downloadId.isNotEmpty()) waiting[c.downloadId.uppercase(Locale.ROOT)] else null
-        return (c.rejections.map { it.reason } + (w?.messages ?: emptyList())).distinct()
+        return (c.rejections.map { it.reason } + (w?.messages ?: emptyList())).map { ArrMessages.plain(it) }.distinct()
     }
 
     private fun item(c: Candidate): Block {
@@ -412,7 +413,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
                 val q = norm(query.value)
                 val shown = ranked.filter { q.isEmpty() || norm(it.title).contains(q) }.take(60)
                 Column {
-                    if (shown.isEmpty()) BlockView(Block.Body("No match in the library.", small = true, translate = true))
+                    if (shown.isEmpty()) BlockView(Block.Body("No match in the library.", small = true))
                     shown.forEach { t ->
                         BlockView(Block.Item(
                             title = if (t.year > 0) "${t.title} (${t.year})" else t.title,
@@ -485,7 +486,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         s.blocks = listOf(
             Block.Field("Folder", path, hint = "/storage/emulated/0/...", mono = true),
             Block.Body("A folder on this phone or its memory card.",
-                small = true, translate = true),
+                small = true),
         )
         s.confirmButtons("Scan") {
             val p = path.value.trim()

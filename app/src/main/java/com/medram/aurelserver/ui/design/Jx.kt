@@ -275,8 +275,8 @@ fun JxDivider(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Caption(text: String, color: Color = Jx.muted, size: TextUnit = 13.sp, modifier: Modifier = Modifier) {
-    Text(text, color = color, fontSize = size, modifier = modifier, maxLines = 2, overflow = TextOverflow.Ellipsis)
+fun Caption(text: String, color: Color = Jx.muted, size: TextUnit = 13.sp, modifier: Modifier = Modifier, maxLines: Int = 2) {
+    Text(text, color = color, fontSize = size, modifier = modifier, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 /** Tabs of a screen: one bar, the chosen tab in the inverse colours. */
