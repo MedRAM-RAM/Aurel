@@ -232,8 +232,8 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         blocks.add(Block.Item(t.optString("name", "?"), meta = sizeLine(t, p), tag = Tag(statusLabel(t), color), progress = p.toFloat(),
             progressColor = color, titleLines = 4,
             note = errorNote(t) ?: F.joinDot("↓ " + ltr(F.speed(t.optLong("rateDownload"))), "↑ " + ltr(F.speed(t.optLong("rateUpload"))),
-                F.tr("ETA") + " " + ltr(eta(t.optLong("eta", -1))), F.tf("Ratio {0}", ltr(ratio(t.optDouble("uploadRatio", -1.0)))),
-                F.tf("Peers {0}/{1}", num(t.optInt("peersSendingToUs") + t.optInt("peersGettingFromUs")), num(t.optInt("peersConnected")))),
+                t.optLong("eta", -1).takeIf { it >= 0 }?.let { F.tf("{0} left", F.duration(it)) }, F.tf("Ratio {0}", ltr(ratio(t.optDouble("uploadRatio", -1.0)))),
+                F.tf("Peers {0}/{1}", t.optInt("peersSendingToUs") + t.optInt("peersGettingFromUs"), t.optInt("peersConnected"))),
             noteColor = if (errorNote(t) != null) errorColor(t) else AppTheme.textSecondary(),
             acts = listOf(
                 Act(if (stopped) "Resume" else "Pause", PillStyle.PRIMARY, if (stopped) R.drawable.ic_play else R.drawable.ic_pause, key = "tr-toggle") {
@@ -376,8 +376,8 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         val rows = ArrayList<Block>()
         rows.add(Block.KV("Location", t.optString("downloadDir", ""), mono = true))
         rows.add(Block.KV("Hash", t.optString("hashString", ""), mono = true))
-        rows.add(Block.KV("Added", ltr(date(t.optLong("addedDate")))))
-        rows.add(Block.KV("Completed", ltr(date(t.optLong("doneDate")))))
+        rows.add(Block.KV("Added", date(t.optLong("addedDate"))))
+        rows.add(Block.KV("Completed", date(t.optLong("doneDate"))))
         rows.add(Block.KV("Total size", ltr(F.size(t.optLong("totalSize")))))
         rows.add(Block.KV("Downloaded", ltr(F.size(t.optLong("downloadedEver")))))
         rows.add(Block.KV("Uploaded", ltr(F.size(t.optLong("uploadedEver")))))
@@ -455,7 +455,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     private fun showRemoveDialog(id: Int, name: String) {
         if (debounce()) return
         val s = Sheet("Remove torrent", name)
-        s.blocks = listOf(Block.Body("Remove only the torrent and keep its files, or delete the downloaded files too.", translate = true))
+        s.blocks = listOf(Block.Body("Remove only the torrent and keep its files, or delete the downloaded files too."))
         s.buttons = listOf(
             Act("Cancel", PillStyle.OUTLINE) { s.dismiss() },
             Act("Keep Files", PillStyle.OUTLINE) {
@@ -544,7 +544,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
 
     private fun drawAdd() {
         val rows = ArrayList<Block>()
-        rows.add(Block.Body("Paste magnet links, .torrent URLs or info hashes, one per line.", translate = true))
+        rows.add(Block.Body("Paste magnet links, .torrent URLs or info hashes, one per line."))
         rows.add(Block.Field("Links", addLinks, "magnet:?xt=urn:btih:…", mono = true, lines = 4))
         rows.add(Block.Field("Download folder (optional)", addDir, addHint, mono = true))
         // Folders Radarr / Sonarr watch (their Transmission category): a torrent saved there is picked up, renamed
@@ -573,7 +573,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
         show(listOf(
             Block.Panel("Add torrent", rows),
             Block.Body("Saved in the Radarr / Sonarr folder, a finished torrent is imported by Radarr / Sonarr (renamed and moved into the library Jellyfin reads) when the movie or series is in their library. Other folders are not imported.",
-                small = true, translate = true),
+                small = true),
         ), key = "add")
     }
 
@@ -708,7 +708,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
     }
 
     private fun statsPanel(title: String, cs: JSONObject?): Block.Panel {
-        if (cs == null) return Block.Panel(title, listOf(Block.Body("No statistics yet.", small = true, translate = true)))
+        if (cs == null) return Block.Panel(title, listOf(Block.Body("No statistics yet.", small = true)))
         val dl = cs.optLong("downloadedBytes")
         val ul = cs.optLong("uploadedBytes")
         val rows = arrayListOf<Block>(
@@ -814,7 +814,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                 action("tr-save", "Settings saved.", after = { loadQbitSettings() }) { api -> api.rpc("qbit-prefs-set", changes) }
             })),
             Block.Body("Aurel Server keeps the download folders of Radarr and Sonarr in place when qBittorrent restarts.",
-                small = true, translate = true),
+                small = true),
         ), key = "settings")
     }
 
@@ -884,7 +884,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
             )),
             Block.Buttons(listOf(Act("Save Settings", PillStyle.PRIMARY, key = "tr-save") { saveSession("Settings saved.") { f.commit(it) } })),
             Block.Body("Aurel Server re-applies some of these (for example the seeding ratio and folders) when Transmission restarts.",
-                small = true, translate = true),
+                small = true),
         ), key = "settings")
     }
 
@@ -955,7 +955,7 @@ class TransmissionTabView(activity: Activity) : PageScreen<TransmissionApi>(acti
                         else -> AppTheme.textMuted()
                     }
                     blocks.add(Block.Item(e.name, subtitle = e.detail.takeIf { !it.isNullOrEmpty() },
-                        meta = ltr(F.dateTime(e.timeMs)), tag = Tag(F.capitalize(e.event.lowercase(Locale.ROOT).replace('-', ' ')), color),
+                        meta = F.dateTime(e.timeMs), tag = Tag(F.capitalize(e.event.lowercase(Locale.ROOT).replace('-', ' ')), color),
                         titleLines = 3, key = "e$i"))
                 }
             }

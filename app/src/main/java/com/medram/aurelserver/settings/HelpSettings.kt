@@ -96,7 +96,7 @@ class HelpSettings(private val kit: SettingsKit, private val host: Host) {
     private fun scan(): List<Check> {
         val out = ArrayList<Check>()
         val cpu = SetupChecks.cpuSupported()
-        out += Check("Phone", if (cpu) "It can run the server." else SetupChecks.CPU_ERROR, cpu)
+        out += Check("Phone", if (cpu) "It can run the server." else SetupChecks.explain(SetupChecks.CPU_ERROR), cpu)
 
         val missing = StartupSettings.missing(act)
         out += Check("Permissions", when (missing) {

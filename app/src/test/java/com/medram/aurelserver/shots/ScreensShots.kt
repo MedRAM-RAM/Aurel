@@ -68,7 +68,25 @@ class ScreensShots {
 
     @Test fun libraries() {
         val act = Shots.activity()
-        Shots.view(act, "libraries", padded(act, MediaLibrariesView(act).view), 1800)
+        val screen = MediaLibrariesView(act)
+        fun make(name: String, vararg args: Any): Any = Class.forName("com.medram.aurelserver.MediaLibrariesView$$name").declaredConstructors
+            .first { it.parameterCount == args.size }.run { isAccessible = true; newInstance(*args) }
+        fun set(o: Any, field: String, v: Any?) = o.javaClass.getDeclaredField(field).run { isAccessible = true; set(o, v) }
+        @Suppress("UNCHECKED_CAST") fun list(o: Any, field: String) = o.javaClass.getDeclaredField(field).run { isAccessible = true; get(o) } as ArrayList<Any>
+        val gb = 1L shl 30
+        val phone = make("Drive", "Internal storage", "/storage/emulated/0", 256 * gb, 44 * gb, false)
+        val card = make("Drive", "SD card", "/storage/1A2B-3C4D", 512 * gb, 20 * gb, true)
+        val movies = make("Lib", "Movies", "movies")
+        list(movies, "locs").add(make("Loc", "Movies", "movies", "/storage/emulated/0/AurelServerMedia/Movies").also {
+            set(it, "bytes", 38 * gb); set(it, "files", 12L); set(it, "drive", phone); set(it, "radarr", true)
+        })
+        list(movies, "locs").add(make("Loc", "Movies", "movies", "/storage/1A2B-3C4D/أفلام").also { set(it, "missing", true); set(it, "drive", card) })
+        val snap = make("Snapshot")
+        list(snap, "drives").addAll(listOf(phone, card))
+        list(snap, "libs").add(movies)
+        list(snap, "orphans").add(make("Orphan", "sonarr", "tvshows", "/storage/emulated/0/AurelServerMedia/Series"))
+        screen.javaClass.getDeclaredMethod("setSnap", snap.javaClass).run { isAccessible = true; invoke(screen, snap) }
+        Shots.view(act, "libraries", padded(act, screen.view), 1800)
     }
 
     @Test fun notifications() {

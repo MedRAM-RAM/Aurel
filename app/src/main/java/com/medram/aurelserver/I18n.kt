@@ -260,7 +260,7 @@ object I18n {
                 pm.appendReplacement(sb, Matcher.quoteReplacement(vals.getOrNull(idx) ?: ""))
             }
             pm.appendTail(sb)
-            return sb.toString()
+            return if (isArabic()) ArabicCounts.fix(sb.toString()) else sb.toString()
         }
         // 3) several texts in one: line by line, then between the dots of "Radarr · running"
         for (sep in arrayOf("\n", DOT)) if (sep in s) {
@@ -374,8 +374,11 @@ object I18n {
     fun isolate(s: String): String = when {
         hasArabic(s) -> displayText(s)
         s.isEmpty() || s[0] == '\u2066' && s.indexOf('\u2069') == s.length - 1 -> s
-        else -> "\u2066$s\u2069"
+        else -> "\u2066" + unmarked(s) + "\u2069"   // one level: Android draws isolates inside isolates in the wrong order
     }
+
+    /** [s] without the isolates it carries. */
+    private fun unmarked(s: String): String = if ('\u2066' in s) s.replace("\u2066", "").replace("\u2069", "") else s
 
     private fun hasArabic(s: String): Boolean = s.any { it in '؀'..'ۿ' }
 }

@@ -98,7 +98,7 @@ class SettingsShots {
     @Test fun backup() = section("settings_backup", "Backup & Restore")
     @Test fun services() = section("settings_services", SettingsPages.SERVICES)
     @Test fun account() = section("settings_account", "Security & Identity") { com.medram.aurelserver.UnifiedAccount.save(it, "ali", "secret123") }
-    @Test fun downloads() = section("settings_downloads", SettingsPages.DOWNLOADS)
+    @Test fun downloads() = section("settings_downloads", "Trackers")
     @Test fun indexers() = section("settings_indexers", "Indexers")
     @Test fun languages() = section("settings_languages", SettingsPages.SUBTITLES, prepare = ::subtitlePrefs)
     @Test fun stremio() = section("settings_stremio", "Stremio & Nuvio", 1)

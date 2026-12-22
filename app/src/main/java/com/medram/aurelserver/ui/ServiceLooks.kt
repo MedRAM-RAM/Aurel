@@ -21,7 +21,7 @@ object ServiceLooks {
         "sonarr" -> "Series"
         "prowlarr" -> "Search sites"
         "transmission", "qbittorrent", "transmission-daemon" -> "Downloads"
-        "stremio" -> "Stremio & Nuvio"
+        "stremio" -> "Other apps"
         else -> "Library"
     }
 

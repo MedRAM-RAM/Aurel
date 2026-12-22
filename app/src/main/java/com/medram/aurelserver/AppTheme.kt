@@ -31,7 +31,7 @@ object AppTheme {
     const val MODE_LIGHT = 1
     const val MODE_DARK = 2
     const val MODE_AMOLED = 3
-    @JvmField val MODE_NAMES = arrayOf("System", "Light", "Dark", "AMOLED")
+    @JvmField val MODE_NAMES = arrayOf("System", "Light", "Dark", "Black")
 
     /** Accent index meaning "use the wallpaper colours" (Android 12+). */
     const val ACCENT_DYNAMIC = -1

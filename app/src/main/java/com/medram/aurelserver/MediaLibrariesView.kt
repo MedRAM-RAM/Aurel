@@ -317,7 +317,7 @@ class MediaLibrariesView(private val act: Activity) {
             if (o.type != type) continue
             val target = libs.firstOrNull()
             Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(jxShape(12)).background(Jx.inner).padding(12.dp)) {
-                Caption(tf("{0} saves into {1}, but no library shows this folder.", ServiceLooks.title(o.service), ltr(o.path)), Jx.warn)
+                Caption(tf("{0} saves into {1}, but no library shows this folder.", tr(ServiceLooks.title(o.service)), ltr(o.path)), Jx.warn, maxLines = 6)
                 PillButton(
                     if (target == null) tr(if (MOVIES == type) "Create a movies library" else "Create a series library") else tf("Add to {0}", target.name),
                     {
@@ -327,7 +327,7 @@ class MediaLibrariesView(private val act: Activity) {
                             JellyfinLibraryClient.refreshLibraries(act)
                         }
                     },
-                    Modifier.padding(top = 8.dp), compact = true,
+                    Modifier.padding(top = 8.dp), style = PillStyle.OUTLINE, compact = true,
                 )
             }
         }

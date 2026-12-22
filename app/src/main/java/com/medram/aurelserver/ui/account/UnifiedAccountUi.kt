@@ -257,7 +257,7 @@ class UnifiedAccountUi(private val act: Activity, private val host: Host) {
                 render()
                 if (announce && alive()) {
                     val ok = UnifiedAccount.SERVICES.count { "ok" == UnifiedAccount.getStatus(app, it) }
-                    Toast.makeText(act, "$ok / ${UnifiedAccount.SERVICES.size} " + I18n.tr("services updated"), Toast.LENGTH_LONG).show()
+                    Toast.makeText(act, F.tf("Updated in {0} of {1} services.", ok, UnifiedAccount.SERVICES.size), Toast.LENGTH_LONG).show()
                 }
                 if (rerun && alive()) {
                     val again = rerunAnnounce

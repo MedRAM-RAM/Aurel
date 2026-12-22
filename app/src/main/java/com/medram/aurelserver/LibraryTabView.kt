@@ -141,7 +141,7 @@ class LibraryTabView(activity: Activity) : PageScreen<Context>(
         val rows = listOf(
             Block.Body(if (refused)
                 "Jellyfin did not accept the app account. Sign in once with a Jellyfin administrator account; the password stays on this device."
-            else "Sign in once with a Jellyfin administrator account. The password stays on this device.", translate = true),
+            else "Sign in once with a Jellyfin administrator account. The password stays on this device."),
             Block.Field("Username", signUser),
             Block.Field("Password (leave empty if none)", signPass, password = true, error = lastError?.let { F.tr(it) }),
             Block.Buttons(listOf(Act("Sign in", PillStyle.PRIMARY, key = "jf-signin") { signIn(err) })),
@@ -406,7 +406,7 @@ class LibraryTabView(activity: Activity) : PageScreen<Context>(
                 )),
             )),
             Block.Body("Time is counted from the most recent watch by any Jellyfin user, so an item another user has not seen yet can still be deleted. Radarr or Sonarr may download it again unless it is unmonitored there.",
-                small = true, translate = true),
+                small = true),
         ))
     }
 

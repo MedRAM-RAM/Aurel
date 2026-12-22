@@ -38,7 +38,7 @@ internal object ReleasePush {
             val x = rej!!.opt(i)
             (if (x is JSONObject) x.optString("reason") else x?.toString())?.takeIf { it.isNotBlank() && it != "null" }
         }
-        if (reasons.isNotEmpty()) return reasons.joinToString("; ")
+        if (reasons.isNotEmpty()) return reasons.map { ArrMessages.plain(it) }.distinct().joinToString("\n")
         return if (o.has("approved") && !o.optBoolean("approved")) "Not accepted" else null
     }
 }

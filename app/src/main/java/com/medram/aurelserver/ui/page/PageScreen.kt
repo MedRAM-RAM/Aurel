@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import com.medram.aurelserver.services.ArrMessages
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.ui.F
@@ -251,7 +252,7 @@ abstract class PageScreen<A : Any>(
                 "warning" -> "Warning" to AppTheme.warning()
                 else -> "Notice" to AppTheme.accent()
             }
-            rows.add(Block.Item(h.optString("message", ""), tag = Tag(label, color), titleLines = 4))
+            rows.add(Block.Item(ArrMessages.plain(h.optString("message", "")), tag = Tag(label, color), titleLines = 4))
         }
         return Block.Panel("Health", rows)
     }
