@@ -1,23 +1,23 @@
 # Graph Report - Aurel  (2026-12-22)
 
 ## Corpus Check
-- 741 files · ~1,363,518 words
+- 741 files · ~1,363,405 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 211 file(s) not represented in the graph (top: .xml 119, .csv 38, .upstream 26)
 - WARNING: 211 of 989 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 12926 nodes · 36229 edges · 528 communities (343 shown, 185 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 2139 edges (avg confidence: 0.85)
+- 12926 nodes · 36226 edges · 528 communities (343 shown, 185 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 2136 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `86c99717`
+- Built from commit: `9635fd32`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Logger
+- androidx.annotation.NonNull
 - LocalSocketManager
 - ExecutionCommand
 - main.aurel.bundle.js
@@ -29,7 +29,7 @@
 - AppTheme.kt
 - sys
 - UiKit
-- .tr
+- SettingsKit
 - DiscoverScreen.kt
 - SetupChecks
 - DesignSystemGenerator
@@ -61,37 +61,37 @@
 - SubtitleTiming
 - JellyfinLibraryClient.kt
 - design_system.py
-- .renderActiveTab
+- .buildMainPixelShell
 - .updateSize
 - TaskProgressDialog
 - ProwlarrTabView
 - UnifiedAccount
 - RadarrTabView
-- Working here
+- tr
 - JSONObject
 - AurelActivity
 - SetupOverlay.kt
-- Jx.kt
+- HomeDashboard.kt
 - SettingsShots
 - .install
 - ProwlarrApi
-- CopyPinReceiver.kt
+- ErrorDiagnosis.kt
 - JellyfinController
 - StackFolderSync
 - ArrPage
 - Host
-- tr
+- PageUi.kt
 - TranscodingDiagnostics
 - TransmissionApi
 - JellyfinWebActivity.kt
-- MediaLibrariesView
+- .tr
 - NativeFlareSolver.kt
 - android.view.View
 - TextIOInfo
 - NotificationCenter
 - ParallelDownloaderTest
 - PageScreen
-- .setChar
+- TerminalBuffer
 - 2. Component Licensing & Copyright Notices
 - HomeShots.kt
 - ExtraKeysView
@@ -107,9 +107,9 @@
 - FileAttributes
 - TraktSync
 - Act
-- JSONObject
+- .get
 - MockProcess
-- JvmStatic
+- BackupRestoreManager
 - steps
 - AutoSubtitles
 - detect.js
@@ -121,7 +121,7 @@
 - ArrApi
 - .setLanguage
 - ExternalPlayback
-- ServiceLooks
+- ServiceState
 - e
 - Widgets
 - ConsoleTab
@@ -160,7 +160,7 @@
 - IntArray
 - .assertArrayEquals
 - NavReserve.kt
-- Throws
+- RadarrApi
 - .tf
 - .isNullOrEmpty
 - StorageDriveHelper.kt
@@ -218,10 +218,10 @@
 - TermuxPackages
 - DiscoverStore
 - DiscoverQuality
-- TermuxBootstrap
-- HomeDashboard.kt
-- HttpHead
-- AurelWidgetProvider.kt
+- .onCreate
+- F
+- GatewayHttpTest
+- WidgetKit
 - ServiceLooks
 - DownloadsModelTest
 - Best practices
@@ -273,7 +273,7 @@
 - Test
 - UpdateNotifier
 - ApkAssetsTest
-- RegistrationListener
+- .Page
 - I18n
 - compose-component-design/SKILL.md
 - Common situations using `Modifier.Node`
@@ -288,7 +288,7 @@
 - ArgumentTokenizer
 - analyze
 - ServiceChecksums
-- ProcessControl.kt
+- ProcessTools
 - ServiceHealthState
 - AurelWidgetProvider.kt
 - TextIOActivity.java
@@ -357,7 +357,7 @@
 - Plugin.cs
 - worker.js
 - ByteQueue
-- OperatingSystemControlTest
+- MockTerminalOutput
 - with
 - si
 - ServiceLifecycleCallback
@@ -450,7 +450,7 @@
 - DownloadFeed
 - .extractDeb
 - ScanPlayerActivity.kt
-- .show
+- .showWhatsNew
 - Notes for Claude Code (Aurel Server)
 - .restoreFromInputStream
 - DialogChromeTest.kt
@@ -522,21 +522,21 @@
 ## Surprising Connections (you probably didn't know these)
 - `Tokens` --references--> `TextStyle`  [INFERRED]
   .claude/skills/unslop-anything/reference/styles/monochrome.md → terminal-emulator/src/main/java/com/termux/terminal/TextStyle.java
+- `Colour roles` --references--> `AppThemeAppearanceTest`  [INFERRED]
+  design-system/aurel/MASTER.md → app/src/test/java/com/medram/aurelserver/AppThemeAppearanceTest.kt
+- `Step 1: List candidates in the file` --references--> `Service`  [INFERRED]
+  .claude/skills/anr-audit-and-fix/references/risk_analysis_guide.md → app/src/main/java/com/medram/aurelserver/ui/home/HomeDashboard.kt
 - `3. Minimizing layout tree depth and wrapper nodes` --references--> `Box`  [INFERRED]
   .claude/skills/jetpack-compose-performance/references/layouts.md → app/src/main/java/com/medram/aurelserver/widget/WidgetKit.kt
 - `2. Layouts and measurement optimization ([references/layouts.md](references/layouts.md))` --references--> `Box`  [INFERRED]
   .claude/skills/jetpack-compose-performance/SKILL.md → app/src/main/java/com/medram/aurelserver/widget/WidgetKit.kt
-- `3. Lazy layouts optimization ([references/lazy-layouts.md](references/lazy-layouts.md))` --references--> `Box`  [INFERRED]
-  .claude/skills/jetpack-compose-performance/SKILL.md → app/src/main/java/com/medram/aurelserver/widget/WidgetKit.kt
-- `Mandatory rules` --references--> `Box`  [INFERRED]
-  .claude/skills/optimizing-lazy-layouts/SKILL.md → app/src/main/java/com/medram/aurelserver/widget/WidgetKit.kt
 
 ## Import Cycles
 - None detected.
 
 ## Communities (528 total, 185 thin omitted)
 
-### Community 0 - "Logger"
+### Community 0 - "androidx.annotation.NonNull"
 Cohesion: 0.02
 Nodes (31): ProcessUtils, DataUtils, Error, FunctionErrno, FileTypes, FileUtilsErrno, Logger, MarkdownUtils (+23 more)
 
@@ -580,7 +580,7 @@ Nodes (18): analyze(), describe_rule(), main(), rule_origin(), read_ambient_rows
 Cohesion: 0.09
 Nodes (4): showProfiles(), UiKit, CenteredIconSpan, IconButton
 
-### Community 12 - ".tr"
+### Community 12 - "SettingsKit"
 Cohesion: 0.10
 Nodes (3): Addon, SettingsKit, StremioSettings
 
@@ -704,7 +704,7 @@ Nodes (5): Downloader, Callback, InstallProgress, TaskProgressDialog, InstallPro
 Cohesion: 0.11
 Nodes (3): UnifiedAccount, HttpError, Progress
 
-### Community 51 - "Working here"
+### Community 51 - "tr"
 Cohesion: 0.05
 Nodes (32): TraktListsSetting(), AurelMediaListener, LegacyCleanup, checkColors(), CheckLine(), CopyLine(), EditLine(), FigureLine() (+24 more)
 
@@ -720,7 +720,7 @@ Nodes (3): AurelActivity, BroadcastReceiver, LogListener
 Cohesion: 0.05
 Nodes (56): AppPermissionManager, openStorageSettings(), SetupFrame(), SetupSign, Tone, DARK, FAILED, LIT (+48 more)
 
-### Community 55 - "Jx.kt"
+### Community 55 - "HomeDashboard.kt"
 Cohesion: 0.09
 Nodes (19): InfoBanner(), Caption(), Chevron(), JxCard(), jxColorScheme(), JxRow(), jxShapes(), jxSurface() (+11 more)
 
@@ -740,7 +740,7 @@ Nodes (16): JellyfinController, KillEvent, Listener, ServerHealth, State, CRASH_
 Cohesion: 0.08
 Nodes (4): Host, Host, Host, Host
 
-### Community 65 - "tr"
+### Community 65 - "PageUi.kt"
 Cohesion: 0.06
 Nodes (67): HeroSkeleton(), ShelfSkeleton(), rememberCollapseState(), JxDivider(), jxShape(), StatusDot(), Badge(), dotted() (+59 more)
 
@@ -752,7 +752,7 @@ Nodes (5): JellyfinEncodingConfig, EncodingOptions, TranscodingDiagnostics, Code
 Cohesion: 0.05
 Nodes (5): JellyfinWebActivity, AurelWebBridge, ServiceReadyCallback, WebChromeClient, WebViewClient
 
-### Community 69 - "MediaLibrariesView"
+### Community 69 - ".tr"
 Cohesion: 0.14
 Nodes (7): JellyfinStorageActivity, MediaLibrariesView, Drive, Lib, Loc, Orphan, Snapshot
 
@@ -768,7 +768,7 @@ Nodes (3): NotificationCenter, NotificationsView, Host
 Cohesion: 0.09
 Nodes (3): PageScreen, PageHost(), PageOverlays()
 
-### Community 76 - ".setChar"
+### Community 76 - "TerminalBuffer"
 Cohesion: 0.07
 Nodes (5): TerminalBuffer, TerminalRow, WcWidth, TerminalRowTest, LineWrapper
 
@@ -816,7 +816,7 @@ Nodes (7): StackPresets, Format, Indexer, Log, Profile, Selection, SiteLog
 Cohesion: 0.10
 Nodes (10): LibraryTabView, Act, Hero, Item, Cell, IconAct, Page, Poster (+2 more)
 
-### Community 92 - "JSONObject"
+### Community 92 - ".get"
 Cohesion: 0.12
 Nodes (4): Arr, Field, RadarrArr, SonarrArr
 
@@ -856,7 +856,7 @@ Nodes (8): AurelQuickSettingsTileService, DesiredAction, NONE, START, STOP, Tile
 Cohesion: 0.17
 Nodes (5): ExternalPlayback, Resolved, Snap, Title, ExternalPlaybackTest
 
-### Community 106 - "ServiceLooks"
+### Community 106 - "ServiceState"
 Cohesion: 0.10
 Nodes (20): ServiceState, API_READY, BLOCKED, CRASH_LOOP_PROTECTION, DISABLED, ERROR, FAILED, INSTALLED (+12 more)
 
@@ -1120,15 +1120,15 @@ Nodes (4): TermuxPackages, Callback, OpenSslLibsTest, TermuxPackagesTest
 Cohesion: 0.22
 Nodes (5): DiscoverQuality, Loaded, Profile, Answer, DiscoverQualityTest
 
-### Community 205 - "TermuxBootstrap"
+### Community 205 - ".onCreate"
 Cohesion: 0.07
 Nodes (8): AurelApplication, TermuxApplication, TermuxBootstrap, PackageManager, APT, PackageVariant, APT_ANDROID_5, APT_ANDROID_7
 
-### Community 206 - "HomeDashboard.kt"
+### Community 206 - "F"
 Cohesion: 0.09
 Nodes (13): MediaServiceManager, build(), ChipRow(), Jx, PillStyle, DANGER, OUTLINE, PRIMARY (+5 more)
 
-### Community 208 - "AurelWidgetProvider.kt"
+### Community 208 - "WidgetKit"
 Cohesion: 0.08
 Nodes (6): AurelServicesWidgetProvider, Tile, WidgetKit, Pal, Svc, WidgetLayoutsTest
 
@@ -1909,23 +1909,23 @@ Cohesion: 0.15
 Nodes (4): MediaLanguages, Lang, SubtitlesSettings, Host
 
 ## Knowledge Gaps
-- **258 isolated node(s):** `NONE`, `WANTED`, `AVAILABLE`, `UNKNOWN_TITLE`, `NO_FOLDER` (+253 more)
+- **258 isolated node(s):** `AddSlash`, `Api`, `Asset`, `Proxy`, `Body` (+253 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2914 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **185 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Working here` connect `Working here` to `main.aurel.bundle.js`, `GatewayApiTest`, `AppTheme.kt`, `.tr`, `SetupChecks`, `BottomNav`, `SettingsTab`, `SubtitleTiming`, `AurelActivity`, `SetupOverlay.kt`, `Jx.kt`, `tr`, `ParallelDownloaderTest`, `AurelGateway`, `JellyfinServerService`, `SetupTasks.kt`, `ExternalPlayback`, `Widgets`, `SetupChecksTest.kt`, `TraktApi`, `BackupSettings`, `MediaRootMigration`, `SetupTapTest.kt`, `.toClient`, `QBit`, `AppThemeAppearanceTest`, `.pick`, `DialogButtonsTest.kt`, `AppearanceSettings`, `DiscoverPrefs`, `GatewayLinks`, `AurelGatewayTest`, `HomeDashboard.kt`, `HttpHead`, `DownloadQuality`, `ScreenTextsTranslatedTest`, `RegistrationListener`, `I18n`, `.ui`, `SignInAskTest`, `ArabicCounts`, `.ofAccount`, `Notes for Claude Code (Aurel Server)`, `.download`, `ArrManualImportTest`, `DiscoverRepository`, `chooseAccount`, `JellyfinMediaSetupTest`, `I18nDictionariesTest.kt`?**
-  _High betweenness centrality (0.058) - this node is a cross-community bridge._
+- **Why does `Working here` connect `tr` to `main.aurel.bundle.js`, `GatewayApiTest`, `AppTheme.kt`, `SettingsKit`, `SetupChecks`, `BottomNav`, `SettingsTab`, `SubtitleTiming`, `AurelActivity`, `SetupOverlay.kt`, `HomeDashboard.kt`, `PageUi.kt`, `ParallelDownloaderTest`, `AurelGateway`, `JellyfinServerService`, `SetupTasks.kt`, `ExternalPlayback`, `Widgets`, `SetupChecksTest.kt`, `TraktApi`, `BackupSettings`, `MediaRootMigration`, `SetupTapTest.kt`, `.toClient`, `QBit`, `AppThemeAppearanceTest`, `.pick`, `DialogButtonsTest.kt`, `AppearanceSettings`, `DiscoverPrefs`, `GatewayLinks`, `AurelGatewayTest`, `F`, `GatewayHttpTest`, `DownloadQuality`, `ScreenTextsTranslatedTest`, `.Page`, `I18n`, `.ui`, `SignInAskTest`, `ArabicCounts`, `.ofAccount`, `Notes for Claude Code (Aurel Server)`, `.download`, `ArrManualImportTest`, `DiscoverRepository`, `chooseAccount`, `JellyfinMediaSetupTest`, `I18nDictionariesTest.kt`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `AurelActivity` (e.g. with `Working here` and `Submit Code Changes`) actually correct?**
   _`AurelActivity` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `NONE`, `WANTED`, `AVAILABLE` to the rest of the system?**
+- **What connects `AddSlash`, `Api`, `Asset` to the rest of the system?**
   _258 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Logger` be split into smaller, more focused modules?**
+- **Should `androidx.annotation.NonNull` be split into smaller, more focused modules?**
   _Cohesion score 0.01806340624231998 - nodes in this community are weakly interconnected._
-- **Why does `TerminalEmulator` connect `TerminalEmulator` to `Logger`, `.withTerminalSized`, `TerminalSession`, `.updateSize`, `.setChar`, `file`, `TerminalColors`, `TerminalView`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+- **Why does `Box` connect `PageUi.kt` to `tr`, `SetupOverlay.kt`, `HomeDashboard.kt`, `HomeShots.kt`, `file`, `DiscoverScreen`, `NavReserve.kt`, `WidgetKit`, `Optimizing Lazy Layouts — Keys, contentType, and animateItem`, `layouts.md`, `1. Lazy layout directives`, `jetpack-compose-performance/SKILL.md`?**
+  _High betweenness centrality (0.042) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `tr()` (e.g. with `SearchField()` and `SearchToggle()`) actually correct?**
   _`tr()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `LocalSocketManager` be split into smaller, more focused modules?**

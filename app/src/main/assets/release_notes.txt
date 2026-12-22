@@ -1,8 +1,3 @@
-What's new in 5.3.02
+What's new in 5.3.03
 
-- With Aurel Player 2.7.0, titles outside the library can be found, asked for and followed on the phone and the TV until they can be watched.
-- Series can be asked for in parts from the player: all seasons, the latest, the first, only new episodes, or the ones you pick.
-- Every watch link has a new switch, "Can request movies and series". It is on for links you already have. Turn it off and the link only plays the library.
-- Administrators can look for another copy, cancel a download, take a request back and start a stopped service from the player.
-- When a TV or another phone on your network signs in to Aurel Player with a code, this phone shows a notification. Tap it, compare the number and choose who watches there.
-- "Open in Aurel Player" in the library opens a title in the player on this phone.
+- Signing in to Aurel Player on this phone works with Aurel Player 2.11.0 and newer, which has a new signature. Older versions of the player are no longer given the sign-in: uninstall the old one and install the new one.

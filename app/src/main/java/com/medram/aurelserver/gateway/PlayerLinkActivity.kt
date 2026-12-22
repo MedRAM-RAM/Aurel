@@ -58,8 +58,8 @@ class PlayerLinkActivity : Activity() {
         private const val TAG = "PlayerLink"
         const val PLAYER_PACKAGE = "com.medram.aurelplayer"
 
-        /** SHA-256 of Aurel Player's signing certificate (app/aurel-debug.keystore in MedRAM-RAM/AurelPlayer). */
-        const val PLAYER_CERT_SHA256 = "91df9d83399b75244ef2619435a20e99681a122340ffd2aa7a14be55e8babe96"
+        /** SHA-256 of Aurel Player's signing certificate: the owner's release key, the one Aurel Server has (2.11.0 on). */
+        const val PLAYER_CERT_SHA256 = "345506c510e3e7c88c16c550b813d9f6265d1b300c556d5b4714ea14c20c5d69"
     }
 }
 

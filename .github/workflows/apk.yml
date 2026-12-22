@@ -27,8 +27,8 @@ jobs:
     timeout-minutes: 45
     env:
       REQUIRE_RELEASE_SIGNING: 'true'
-      AUREL_VERSION_CODE: '120096'
-      AUREL_VERSION_NAME: '5.3.02'
+      AUREL_VERSION_CODE: '120097'
+      AUREL_VERSION_NAME: '5.3.03'
 
     steps:
       - name: Checkout
