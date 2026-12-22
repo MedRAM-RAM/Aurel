@@ -141,11 +141,11 @@ class SettingsShots {
         val v = s.build()
         s.preview(listOf(
             "… Preparing storage folders (movies / series / downloads)",
-            "✓ Transmission synchronized",
-            "✓ Radarr synchronized",
+            "✓ Transmission is linked",
+            "✓ Radarr is linked",
             "✗ Could not link Transmission into Sonarr: HTTP 400: Cannot use Category and Directory",
-            "✗ Sonarr not fully synchronized",
-        ), false, "Not synchronized: Sonarr (synchronized: Transmission, Radarr)")
+            "✗ Sonarr is not fully linked",
+        ), false, "Not linked: Sonarr")
         page(a, "settings_linking", v)
         SettingsKit.openPage(SettingsPages.ACCOUNT, 0)
     }

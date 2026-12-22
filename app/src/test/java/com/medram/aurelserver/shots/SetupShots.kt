@@ -88,7 +88,7 @@ class SetupShots {
         shot("setup_1_unsupported", SetupStep.WELCOME) { it.cpuSupported = { false } }
         shot("setup_backup", SetupStep.BACKUP, backups = sampleBackups())
         shot("setup_backup_none", SetupStep.BACKUP, backups = emptyList())
-        shot("setup_repair", SetupStep.RUNTIME, percent = 52, message = "Extracting Jellyfin runtime...")
+        shot("setup_repair", SetupStep.RUNTIME, percent = 52, message = "Unpacking the library…")
         shot("setup_2_keyboard", SetupStep.ACCOUNT, height = 1000)   // what is left above an open keyboard
         RuntimeEnvironment.setQualifiers("ar-ldrtl-w320dp-h640dp-xhdpi")
         steps("_small", 1180)   // less the bars of the system

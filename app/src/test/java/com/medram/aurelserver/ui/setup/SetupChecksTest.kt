@@ -35,7 +35,8 @@ class SetupChecksTest {
             "Service binary not found after extraction: Radarr" to Problem.OTHER,
         )
         for ((error, problem) in cases) assertEquals(error, problem, SetupChecks.classify(error))
-        assertEquals("an unknown error is shown as it is", "Not installed", SetupChecks.explain("Not installed"))
+        assertEquals("an unknown error says what to do next",
+            "It did not finish. Try again. If it happens again, tell us in Settings > Check & help.", SetupChecks.explain("Not installed"))
     }
 
     private var pauses = 0
