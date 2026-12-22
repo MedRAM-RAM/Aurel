@@ -72,6 +72,7 @@ class PairCodeActivity : Activity() {
         chooseAccount(this, code) { result ->
             val message = if (result.hasExtra("approved")) "Approved. The other app signs in now."
                 else "Jellyfin refused this code. Check it, or get a new code in the other app."
+            SignInAsk.clear(this)
             android.widget.Toast.makeText(this, I18n.tr(message), android.widget.Toast.LENGTH_LONG).show()
             finish()
         }

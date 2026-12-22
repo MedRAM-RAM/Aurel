@@ -22,7 +22,7 @@ import java.net.URLEncoder
  * All failures are thrown as [ApiException], which tells "Radarr is not running" (no connection)
  * apart from HTTP errors and carries the server's own validation message when there is one.
  */
-class RadarrApi private constructor(private val key: String) {
+class RadarrApi internal constructor(private val key: String, private val base: String = BASE) {
 
     /** Error of one Radarr call. [status] is the HTTP status, 0 when Radarr could not be reached. */
     class ApiException(message: String, @JvmField val status: Int, @JvmField val offline: Boolean) : Exception(message)
@@ -35,7 +35,7 @@ class RadarrApi private constructor(private val key: String) {
     private fun exchange(method: String, path: String, body: String?, timeoutMs: Int): Raw {
         var conn: HttpURLConnection? = null
         try {
-            conn = URL(BASE + path).openConnection() as HttpURLConnection
+            conn = URL(base + path).openConnection() as HttpURLConnection
             conn.connectTimeout = 5000
             conn.readTimeout = timeoutMs
             conn.requestMethod = method

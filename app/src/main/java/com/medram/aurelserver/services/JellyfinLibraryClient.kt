@@ -730,6 +730,20 @@ object JellyfinLibraryClient {
         )
     }
 
+    /** The Jellyfin id of every film and series, by IMDb id. */
+    @Throws(ApiException::class)
+    fun byImdb(ctx: Context): Map<String, String> = guarded {
+        val all = JSONObject(
+            get(
+                ctx, "/Items?userId=" + enc(queryUserId(ctx)) + "&IncludeItemTypes=Movie,Series&Recursive=true&Fields=ProviderIds" +
+                    "&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false"
+            )
+        ).optJSONArray("Items") ?: JSONArray()
+        (0 until all.length()).mapNotNull { all.optJSONObject(it) }.mapNotNull { o ->
+            o.optJSONObject("ProviderIds")?.optString("Imdb")?.takeIf { it.startsWith("tt") }?.let { it to o.optString("Id") }
+        }.toMap()
+    }
+
     /** Real seasons of a series (isMissing=false hides Jellyfin's virtual "missing" placeholders). */
     @JvmStatic
     @Throws(ApiException::class)

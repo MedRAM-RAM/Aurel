@@ -27,7 +27,7 @@ import java.util.TimeZone
  * Errors are [ApiException]s with readable messages: "not running" for a refused connection,
  * and the server's own validation `errorMessage` / `message` for 4xx answers.
  */
-class SonarrApi private constructor(private val key: String) {
+class SonarrApi internal constructor(private val key: String, private val base: String = BASE) {
 
     /** Readable failure with a coarse kind so the screen can show a "not running" state. */
     class ApiException(@JvmField val kind: Int, @JvmField val httpCode: Int, message: String) : Exception(message) {
@@ -46,7 +46,7 @@ class SonarrApi private constructor(private val key: String) {
     private fun call(method: String, path: String, body: String?, timeoutMs: Int): String {
         var conn: HttpURLConnection? = null
         try {
-            conn = URL(BASE + path).openConnection() as HttpURLConnection
+            conn = URL(base + path).openConnection() as HttpURLConnection
             conn.connectTimeout = 6000
             conn.readTimeout = timeoutMs
             conn.useCaches = false

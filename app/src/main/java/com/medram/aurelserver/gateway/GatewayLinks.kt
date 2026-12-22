@@ -46,6 +46,17 @@ object GatewayLinks {
     fun enabled(ctx: Context): Boolean = sp(ctx).getBoolean("enabled", true)
     fun setEnabled(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean("enabled", on).apply() }
 
+    /** Whether [userId] may ask for films and series, on the watch page and in Aurel Player. Everybody may until it is taken away. */
+    fun mayAsk(ctx: Context, userId: String): Boolean = plain(userId) !in sp(ctx).getStringSet("no_requests", emptySet()).orEmpty()
+
+    fun setMayAsk(ctx: Context, userId: String, on: Boolean) {
+        val without = sp(ctx).getStringSet("no_requests", emptySet()).orEmpty()
+        sp(ctx).edit().putStringSet("no_requests", if (on) without - plain(userId) else without + plain(userId)).apply()
+    }
+
+    /** Jellyfin writes the same id with and without dashes. */
+    private fun plain(userId: String) = userId.replace("-", "").lowercase(java.util.Locale.ROOT)
+
     fun all(ctx: Context): List<Link> {
         cache?.let { return it }
         val out = ArrayList<Link>()

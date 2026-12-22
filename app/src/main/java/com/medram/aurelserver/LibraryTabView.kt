@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import com.medram.aurelserver.gateway.PlayerApp
 import com.medram.aurelserver.services.JellyfinLibraryClient
 import com.medram.aurelserver.services.JellyfinLibraryClient.LibItem
 import com.medram.aurelserver.services.LibraryAutoDelete
@@ -350,7 +351,10 @@ class LibraryTabView(activity: Activity) : PageScreen<Context>(
 
     private fun rowMenu(item: LibItem) {
         if (debounce()) return
-        actions(item.displayTitle(), null, listOf(Triple("Delete from disk…", true) { confirmDelete(item) }))
+        val choices = ArrayList<Triple<String, Boolean, () -> Unit>>()
+        if (PlayerApp.canOpen(act)) choices += Triple("Open in Aurel Player", false) { async({ c -> PlayerApp.open(c, item.id.orEmpty()) }) {} }
+        choices += Triple("Delete from disk…", true) { confirmDelete(item) }
+        actions(item.displayTitle(), null, choices)
     }
 
     private fun confirmDelete(item: LibItem) {

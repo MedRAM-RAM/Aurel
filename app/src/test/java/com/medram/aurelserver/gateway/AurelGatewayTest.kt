@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.net.HttpURLConnection
@@ -92,6 +93,7 @@ class AurelGatewayTest {
         for (name in listOf("token", "adminKey")) JellyfinLibraryClient::class.java.getDeclaredField(name).apply { isAccessible = true }.set(null, null)
         GatewayLinks::class.java.getDeclaredField("cache").apply { isAccessible = true }.set(null, null)
         (GatewayLinks::class.java.getDeclaredField("tokens").apply { isAccessible = true }.get(null) as MutableMap<*, *>).clear()
+        GatewayCallers.forget()
     }
 
     private fun field(head: HttpHead, name: String) = Regex("$name=\"([^\"]*)\"").find(head.header("Authorization").orEmpty())?.groupValues?.get(1).orEmpty()
@@ -111,11 +113,13 @@ class AurelGatewayTest {
             "/Sessions/Logout" -> 204 to "".also { gone += token; valid -= token }
             "/System/Info/Public" -> 200 to "{\"Id\":\"srv\",\"ServerName\":\"Home\"}"
             "/Devices" -> 200 to devices
+            "/Users/Me" -> if (token == "ADMIN" || valid.containsKey(token)) 200 to me else 401 to "{}"
             else -> if (token == "ADMIN" || valid.containsKey(token)) 200 to "{\"ok\":true,\"got\":${body.toByteArray().size}}" else 401 to "{}"
         }
     }
 
     private var devices = "{}"
+    private var me = "{\"ok\":true}"
 
     /** The header an app signs its requests with, the way Jellyfin's own SDK writes it. */
     private fun app(id: String, device: String = "Phone") =
@@ -292,6 +296,68 @@ class AurelGatewayTest {
         assertEquals("tv", JSONObject(String(body)).getString("DeviceId"))
         assertEquals(200, call("/k/$key/Users/AuthenticateWithQuickConnect", "POST", "{\"Secret\":\"x\"}", app("tv")).first)
         assertEquals("tv", field(reached("/Users/Me").single(), "DeviceId"))
+    }
+
+    private fun account(token: String) = mapOf("Authorization" to "MediaBrowser Client=\"Aurel%20Player\", Version=\"2.7.0\", DeviceId=\"tv\", Device=\"TV\", Token=\"$token\"")
+
+    @Test
+    fun anAccountUsesTheApiWithItsOwnToken() {
+        me = "{\"Id\":\"u9\",\"Name\":\"Sara\",\"Policy\":{\"IsAdministrator\":true}}"
+        valid["ACCOUNT"] = "tv"
+        val (code, body) = call("/aurel/api/info", headers = account("ACCOUNT"))
+        assertEquals(200, code)
+        val info = JSONObject(String(body))
+        assertEquals("Sara", info.getString("userName"))
+        assertTrue(info.getBoolean("manage"))
+        assertEquals("ACCOUNT", field(reached("/Users/Me").single(), "Token"))
+        // Jellyfin is asked again only after some minutes.
+        call("/aurel/api/info", headers = account("ACCOUNT"))
+        assertEquals(1, reached("/Users/Me").size)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+        valid -= "ACCOUNT"
+        assertEquals(401, call("/aurel/api/info", headers = account("ACCOUNT")).first)
+    }
+
+    @Test
+    fun nobodyElseUsesTheApi() {
+        assertEquals(401, call("/aurel/api/info").first)
+        assertEquals(401, call("/aurel/api/info", headers = account("WRONG")).first)
+        assertEquals(401, call("/aurel/api/downloads", headers = account("aurel-link")).first)
+        assertEquals(404, call("/k/ffffffffffffffffffffffff/aurel/api/info").first)
+    }
+
+    @Test
+    fun theRightToAskBelongsToThePerson() {
+        me = "{\"Id\":\"u1\",\"Name\":\"Ali\"}"
+        fun info() = JSONObject(String(call("/k/$key/aurel/api/info", headers = app("phone")).second))
+        assertTrue(info().getBoolean("request"))
+        assertFalse(info().getBoolean("manage"))
+        GatewayLinks.setMayAsk(ctx, "U-1", false)
+        assertFalse(info().getBoolean("request"))
+        assertEquals(403, call("/k/$key/aurel/api/discover?type=movie").first)
+        GatewayLinks.setMayAsk(ctx, "u1", true)
+        assertTrue(info().getBoolean("request"))
+    }
+
+    @Test
+    fun aPlayerAsksForItsSignInOnThisPhone() {
+        shadowOf(ctx as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val shown = shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        fun ask(body: String) = String(call("/aurel/pair", "POST", body).second)
+        assertEquals("{\"shown\":false}", ask("{\"code\":\"12345\",\"device\":\"TV\"}"))
+        assertEquals("{\"shown\":false}", String(call("/aurel/pair").second))
+        assertEquals(0, shown.allNotifications.size)
+        assertEquals("{\"shown\":true}", ask("{\"code\":\"123456\",\"device\":\"Living room\"}"))
+        val note = shown.allNotifications.single()
+        assertEquals("Living room wants to sign in", note.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
+        assertTrue(note.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().contains("123 456"))
+        val open = shadowOf(note.contentIntent).savedIntent
+        assertEquals("aurel://pair/123456?server=srv", open.dataString)
+        assertEquals(PairCodeActivity::class.java.name, open.component!!.className)
+        // The same number once more is no second notification; a flood of others is turned away.
+        assertEquals("{\"shown\":true}", ask("{\"code\":\"123456\",\"device\":\"Living room\"}"))
+        assertEquals("{\"shown\":false}", ask("{\"code\":\"654321\",\"device\":\"Other\"}"))
+        assertEquals(1, shown.allNotifications.size)
     }
 
     @Test

@@ -26,6 +26,7 @@ object AurelGateway {
     @Volatile private var server: ServerSocket? = null
     @Volatile private var pool: ThreadPoolExecutor? = null
     private lateinit var app: Context
+    private val api by lazy { GatewayApi(app) }
 
     val isRunning: Boolean get() = server?.isClosed == false
 
@@ -102,10 +103,19 @@ object AurelGateway {
                     asset(out, r.file, head.method)
                 }
                 is GatewayHttp.Route.Api -> {
-                    val link = GatewayLinks.byKey(app, r.key) ?: return plain(out, 404, "{}", "application/json")
+                    val link = r.key?.let { GatewayLinks.byKey(app, it) ?: return plain(out, 404, "{}", "application/json") }
                     val body = readBody(head, rest, input)
-                    val res = GatewayApi.handle(app, link, head.method, r.name, r.query, body)
+                    val who = if (link != null) GatewayCallers.ofLink(app, link, GatewayHttp.who(head)) else GatewayCallers.ofAccount(app, head)
+                        ?: return plain(out, 401, "{\"reason\":\"signed_out\"}", "application/json")
+                    val res = api.handle(who, head.method, r.name, r.query, body)
                     plain(out, res.first, res.second, "application/json; charset=utf-8")
+                }
+                is GatewayHttp.Route.Pair -> {
+                    val near = client.inetAddress.let { it.isSiteLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress }
+                    // JSON only: a web page opened on the network cannot send that here without being asked for leave first.
+                    val json = head.header("Content-Type").orEmpty().startsWith("application/json")
+                    val shown = head.method == "POST" && near && json && SignInAsk.show(app, readBody(head, rest, input))
+                    plain(out, 200, "{\"shown\":$shown}", "application/json")
                 }
                 is GatewayHttp.Route.Proxy -> {
                     val link = GatewayLinks.byKey(app, r.key) ?: return plain(out, 404, BARE_PAGE, "text/html; charset=utf-8")
