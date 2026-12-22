@@ -2,7 +2,6 @@ package com.medram.aurelserver.ui.setup
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
@@ -55,6 +54,7 @@ import com.medram.aurelserver.JellyfinBootstrapper
 import com.medram.aurelserver.JellyfinController
 import com.medram.aurelserver.JellyfinServerService
 import com.medram.aurelserver.UnifiedAccount
+import com.medram.aurelserver.install.PlayerInstall
 import com.medram.aurelserver.permissions.AppPermissionManager
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.NetworkRecovery
@@ -62,10 +62,8 @@ import com.medram.aurelserver.settings.FeedbackSettings
 import com.medram.aurelserver.settings.Group
 import com.medram.aurelserver.settings.Inside
 import com.medram.aurelserver.settings.LocalSide
-import com.medram.aurelserver.settings.WatchLinksSettings
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
-import com.medram.aurelserver.ui.Widgets
 import com.medram.aurelserver.ui.design.Badge
 import com.medram.aurelserver.ui.design.Caption
 import com.medram.aurelserver.ui.design.Glyph
@@ -527,10 +525,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         SetupFrame(SetupSign(tr("This device cannot run Aurel Server"), tr(SetupChecks.explain(SetupChecks.CPU_ERROR)), SetupSign.Tone.DARK),
             top, bottom, page = SetupStep.WELCOME, centered = true,
             buttons = {
-                Primary("Get Aurel Player") {
-                    val page = WatchLinksSettings.PLAYER_DOWNLOAD
-                    try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) } catch (_: Throwable) { Widgets.copy(act, "Aurel Player", page) }
-                }
+                Primary("Get Aurel Player") { PlayerInstall.start(act) }
                 Link("Close") { act.moveTaskToBack(true) }
             }) {
             Text(tr("You can still watch on it: install Aurel Server on another Android phone (most phones since 2017 work), and Aurel Player on this one."),

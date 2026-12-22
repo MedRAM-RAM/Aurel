@@ -18,6 +18,15 @@ class ApkAssetsTest {
 
     @Test fun emulatorGetsX86_64() = assertEquals("AurelServer-v$v-x86_64.apk", apk("x86_64", "arm64-v8a"))
 
+    @Test fun aurelPlayerComesInTheVersionOfTheDevice() {
+        val names = all.map { it.replace("AurelServer-v$v", "AurelPlayer-2.11.0") }
+        val pick = { abis: List<String> -> ApkAssets.pick(names, abis)!! }
+        assertEquals("AurelPlayer-2.11.0-arm64-v8a.apk", pick(listOf("arm64-v8a", "armeabi-v7a", "armeabi")).apk)
+        assertEquals("AurelPlayer-2.11.0-armeabi-v7a.apk", pick(listOf("armeabi-v7a", "armeabi")).apk) // most TV boxes
+        assertEquals("AurelPlayer-2.11.0-universal.apk", pick(listOf("x86")).apk)
+        assertEquals("AurelPlayer-2.11.0-armeabi-v7a.apk.sha256", pick(listOf("armeabi-v7a", "armeabi")).sha256)
+    }
+
     @Test fun checksumIsTheChosenFiles() =
         assertEquals("AurelServer-v$v-armeabi-v7a.apk.sha256", ApkAssets.pick(all, listOf("armeabi-v7a"))?.sha256)
 

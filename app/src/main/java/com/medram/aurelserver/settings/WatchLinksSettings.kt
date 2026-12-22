@@ -1,7 +1,6 @@
 package com.medram.aurelserver.settings
 
 import android.content.Intent
-import android.net.Uri
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,6 +19,7 @@ import com.medram.aurelserver.gateway.AurelGateway
 import com.medram.aurelserver.gateway.GatewayLinks
 import com.medram.aurelserver.gateway.PlayerLinkActivity
 import com.medram.aurelserver.gateway.ScanPlayerActivity
+import com.medram.aurelserver.install.PlayerInstall
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ThemedAlert
 import com.medram.aurelserver.ui.design.Jx
@@ -143,7 +143,7 @@ class WatchLinksSettings(private val kit: SettingsKit) {
             }.setNegativeButton(I18n.tr("Cancel"), null).create())
     }
 
-    /** Opens Aurel Player, which signs itself in on this phone (the link is copied too); without it, its download page. */
+    /** Opens Aurel Player, which signs itself in on this phone (the link is copied too); without it, the version for this device is downloaded. */
     private fun openInPlayer(url: String) {
         kit.copyToClipboard("Watch link", url)
         val launch = act.packageManager.getLaunchIntentForPackage(PlayerLinkActivity.PLAYER_PACKAGE)
@@ -152,16 +152,9 @@ class WatchLinksSettings(private val kit: SettingsKit) {
             kit.toast(I18n.tr("Opening Aurel Player. It signs in by itself; the link is copied too."))
             return
         }
-        kit.toast(I18n.tr("Link copied. Aurel Player is not installed: opening its download page."))
-        try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAYER_DOWNLOAD))) } catch (_: Throwable) {
-            kit.toast(I18n.tr("Could not open the browser."))
-        }
+        PlayerInstall.start(act)
     }
 
     private fun pair(userId: String, name: String, scan: Boolean) = act.startActivity(Intent(act, ScanPlayerActivity::class.java)
         .putExtra("userId", userId).putExtra("name", name).putExtra("scan", scan))
-
-    companion object {
-        const val PLAYER_DOWNLOAD = "https://github.com/MedRAM-RAM/AurelPlayer/releases/latest"
-    }
 }
