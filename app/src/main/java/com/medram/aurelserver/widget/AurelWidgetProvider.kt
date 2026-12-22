@@ -157,9 +157,7 @@ class AurelWidgetProvider : AppWidgetProvider() {
             button(R.id.btn_start_bg, R.id.btn_start_ic, R.id.btn_start, !running && !starting, p.accent, startPi)
             button(R.id.btn_restart_bg, R.id.btn_restart_ic, R.id.btn_restart, running, p.warning, restartPi)
             button(R.id.btn_stop_bg, R.id.btn_stop_ic, R.id.btn_stop, running || starting, p.danger, stopPi)
-            val web = Intent(context, JellyfinWebActivity::class.java)
-                .putExtra(JellyfinWebActivity.EXTRA_URL, "http://127.0.0.1:8096")
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val web = Intent(context, JellyfinWebActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             button(
                 R.id.btn_web_bg, R.id.btn_web_ic, R.id.btn_web, running, p.accent,
                 PendingIntent.getActivity(context, 101, web, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),

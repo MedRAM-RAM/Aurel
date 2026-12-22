@@ -160,6 +160,21 @@ class ScreensShots {
         dialog(act, "dialog_install_all")
     }
 
+    @Test fun reportDialog() {
+        val act = Shots.activity()
+        com.medram.aurelserver.diagnostics.BugReportHelper.openBugReportFlow(act, null, "Unhandled exception: address already in use")
+        dialog(act, "dialog_report")
+        val f = com.medram.aurelserver.ui.F
+        com.medram.aurelserver.settings.SettingsKit(act).showTextDialog(f.tr("Preview"), listOf(
+            f.tr("Preview: 12 in the list · 4 would be added · 3 filtered"),
+            f.tf("+ {0}: {1}", "Dune (2021)", "Radarr"),
+            f.tf("= {0}: {1}", "Severance", f.tr("already there")),
+            f.tf("– {0}: {1}", "Heat (1995)", f.tr("older than 2000")),
+            f.tf("! {0}: {1}", "Kin (2021)", com.medram.aurelserver.services.ArrMessages.plain("Sonarr did not find it")),
+        ).joinToString("\n"))
+        dialog(act, "dialog_list_report")
+    }
+
     @Test fun dialogs() {
         val act = Shots.activity()
         ThemedAlert(act).setTitle("Delete file?").setMessage("Delete the downloaded file of this episode from disk? This cannot be undone.")

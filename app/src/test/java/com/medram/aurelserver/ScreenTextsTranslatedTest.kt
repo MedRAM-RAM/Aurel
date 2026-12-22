@@ -48,6 +48,17 @@ class ScreenTextsTranslatedTest {
         assertTrue("${missing.size} texts without a translation:\n${missing.joinToString("\n")}", missing.isEmpty())
     }
 
+    /** A literal put straight into a view, a toast or a Compose text never passes the dictionary, even when that has it. */
+    @Test fun noTextSkipsTheDictionary() {
+        val any = "\"((?:[^\"\\\\\\n]|\\\\.)+)\"" // with a value inside too
+        val raw = Regex("""(?:\.(?:text|hint|title)|contentDescription)\s*=\s*$any|\b(?:Text|setText|setTitle|setMessage)\(\s*$any|Toast\.makeText\([^,"]+,\s*$any""")
+        val value = Regex("""\$\{[^}]*\}?\S*|\$\w+""")
+        val found = sources().flatMap { (file, text) ->
+            raw.findAll(text).flatMap { m -> m.groupValues.drop(1).filter { hasWords(it.replace(value, " ")) } }.map { "$file: $it" }.toList()
+        }
+        assertTrue("shown as they are, in English:\n${found.joinToString("\n")}", found.isEmpty())
+    }
+
     /** Texts that reach the screen by another way: the names of the settings sections, and the notes of the presets file. */
     @Test fun namesAndPresetsHaveAnArabicOne() {
         val sections = SettingsPages::class.java.declaredFields.filter { it.type == String::class.java }.map { it.get(null) as String }

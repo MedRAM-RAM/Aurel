@@ -38,7 +38,8 @@ internal fun DialogChrome(
         if (!subtitle.isNullOrEmpty()) Text(tr(subtitle), color = Jx.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         if (content != null) {
             Spacer(Modifier.height(12.dp))
-            AndroidView(factory = { content }, modifier = Modifier.fillMaxWidth())
+            // measured last, in the room that is left: a long text scrolls and never pushes the buttons off the screen
+            AndroidView(factory = { content }, modifier = Modifier.fillMaxWidth().weight(1f, fill = false))
         }
         if (negText != null || posText != null) {
             Spacer(Modifier.height(20.dp))

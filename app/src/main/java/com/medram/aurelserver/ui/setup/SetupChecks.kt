@@ -64,6 +64,7 @@ object SetupChecks {
     fun explainService(error: String): String = when {
         "MISSING_LIBRARY" in error -> "Some of its files could not be downloaded. Check the internet, then start it again."
         "NOT_INSTALLED" in error -> "Some of its files are missing. Install it again."
+        "Wi-Fi only" in error -> "It is set to run only on Wi-Fi, and the phone is not on Wi-Fi now. You can change that in Settings > Startup & permissions."
         "CRASH_LOOP" in error -> "It stopped several times in a row, so it stays off. Start it again. If that does not help, install it again: its settings can stay."
         "RECOVERING" in error -> "It stopped and is starting again by itself."
         "TIMEOUT" in error -> "It took too long to start. Start it again."
