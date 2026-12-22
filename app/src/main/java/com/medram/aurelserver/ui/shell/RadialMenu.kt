@@ -169,8 +169,8 @@ class RadialMenu(private val act: Activity, private val host: Host) {
             val name = I18n.tr(item.label)
             v.contentDescription = when (running) {
                 null -> name
-                true -> name + ", " + I18n.tr("Running")
-                false -> name + ", " + I18n.tr("Stopped")
+                true -> name + ", " + I18n.tr("On")
+                false -> name + ", " + I18n.tr("Off")
             }
         }
     }

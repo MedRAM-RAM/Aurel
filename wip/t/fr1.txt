@@ -1,0 +1,405 @@
+0|Version {0}
+1|Votre propre serveur de films et de séries, sur votre téléphone.
+2|Site web
+3|Code source
+4|Soutenir le projet
+5|Versions des services
+6|Ce que l'application transmet
+7|L'application envoie des chiffres sur elle-même pour que son auteur sache quoi réparer. Ils portent un numéro aléatoire, pas votre nom.
+8|Envoyé : version de l'application et d'Android, modèle du téléphone, mémoire, stockage et taille de l'écran, langue, apparence, services et lecteurs utilisés, et si Trakt est connecté.
+9|Jamais envoyé : titres, noms de fichiers, adresses, comptes, mots de passe ou clés.
+10|Licences
+11|Parties open source
+12|L'application et tout ce qu'elle contient sont des logiciels libres.
+13|Lire les mentions
+14|Licence de la police
+15|Liaison
+16|Qui peut regarder
+17|Chaque personne se connecte à la bibliothèque avec son nom et son mot de passe.
+18|Personne pour l'instant. Créez d'abord le compte ci-dessus.
+19|A un mot de passe
+20|Pas de mot de passe
+21|Définir un nouveau mot de passe
+22|Supprimer le mot de passe
+23|C'est le compte de tous les services : le nouveau mot de passe s'applique partout.
+24|Nouveau mot de passe
+25|Saisissez d'abord un mot de passe.
+26|Le nouveau mot de passe est enregistré.
+27|Toute personne sur votre Wi-Fi pourra alors se connecter à ce compte sans mot de passe.
+28|Les autres services gardent le mot de passe enregistré.
+29|Supprimer le mot de passe ?
+30|Le mot de passe est supprimé.
+31|Rien n'a changé : la bibliothèque est occupée. Réessayez dans un instant.
+32|Seuls les services allumés participent. La configuration et les nouvelles installations le font toutes seules.
+33|Ils partagent les mêmes dossiers, sites de recherche et identifiants : un titre demandé arrive dans la bibliothèque.
+34|Aucun autre service n'est installé.
+35|Liaison…
+36|Relier maintenant
+37|Certaines liaisons manquent
+38|Automatique
+39|Relier à nouveau quand un service démarre ou s'arrête
+40|En arrière-plan, sans demander.
+41|Connecter les services avec le compte
+42|Un service pas encore connecté reçoit le compte tout seul.
+43|Détails techniques
+44|Pas encore de compte
+45|L'extension demande une version plus récente d'Aurel Server. Mettez d'abord l'application à jour.
+46|L'extension n'a pas pu être chargée. Vérifiez Internet, puis réessayez.
+47|Sans cartes
+48|Prune
+49|Accent
+50|Neutre
+51|Par section
+52|Une seule couleur
+53|Lavande
+54|Or
+55|Citron vert
+56|Rose
+57|Argent
+58|Fond prune, enseigne dorée, une couleur par section
+59|Lumière du jour
+60|Clair et calme, boutons violets
+61|Les couleurs du logo sur fond sombre
+62|Enseigne lumineuse
+63|Sans cartes, une seule couleur or
+64|Noir
+65|Noir pur pour écrans OLED, contours fins
+66|Graphite neutre, angles vifs
+67|Apparence
+68|Apparences prêtes
+69|Votre propre mélange. Choisissez une apparence pour repartir de là.
+70|Cartes
+71|Couleur du fond
+72|Couleurs des icônes
+73|Barre du bas
+74|Installez d'abord le service des films ou des séries.
+75|Choisir le fichier de sauvegarde
+76|Ce téléphone n'a pas d'application pour choisir un fichier.
+77|{0} n'est pas installé
+78|Aucun téléchargement en cours
+79|Aucun téléchargement actif
+80|+{0} autres
+81|Services d'Aurel Server
+82|Arrêt des services…
+83|Vérification de l'espace libre…
+84|Enregistrement des paramètres…
+85|Enregistrement des services…
+86|Enregistrement de la bibliothèque…
+87|Compression de la sauvegarde…
+88|Vérification de la sauvegarde…
+89|Il n'y a pas assez d'espace libre.
+90|{0} libres, il en faut au moins {1}.
+91|Le fichier de sauvegarde est endommagé.
+92|Ce fichier n'est pas une sauvegarde d'Aurel Server.
+93|Le fichier choisi n'a pas pu être lu.
+94|Décompression de la sauvegarde…
+95|Copie de ce qui est ici maintenant…
+96|Restauration des paramètres…
+97|Restauration des services…
+98|Restauration de la bibliothèque…
+99|Vérification de la bibliothèque…
+100|Tout est comme avant.
+101|Sauvegarde d'Aurel Server
+102|Enregistrer ou envoyer la sauvegarde
+103|Dernière sauvegarde : {0}
+104|Il n'y a pas encore de sauvegarde
+105|Une sauvegarde garde vos paramètres, comptes, bibliothèques et services. Les films et séries n'y sont pas.
+106|Faire une sauvegarde
+107|Restaurer une sauvegarde
+108|Ce qui est sur ce téléphone est remplacé par ce que vous choisissez dans la sauvegarde.
+109|Choisir un fichier
+110|Depuis les téléchargements, un disque ou le cloud
+111|Partager
+112|Laissez de côté ce dont vous n'avez pas besoin.
+113|Création de la sauvegarde
+114|La sauvegarde est prête
+115|Elle pèse {0} et se trouve dans {1}. Gardez aussi une copie hors de ce téléphone.
+116|La sauvegarde n'a pas été faite
+117|Le fichier choisi
+118|Lecture de la sauvegarde
+119|Ce que vous laissez de côté reste tel quel sur ce téléphone.
+120|Ceci est remplacé par la copie de la sauvegarde :
+121|Tout le reste demeure tel quel. L'application redémarre à la fin.
+122|Restaurer maintenant ?
+123|Restauration de la sauvegarde
+124|La sauvegarde est restaurée
+125|L'application redémarre maintenant pour que chaque service utilise les paramètres et comptes restaurés.
+126|Redémarrer l'application
+127|La sauvegarde n'a pas été restaurée
+128|Pas encore de sauvegarde
+129|Effacer les fichiers temporaires ?
+130|Les vidéos converties et les images enregistrées sont supprimées. Vos films, séries, comptes et paramètres restent.
+131|Certains fichiers sont utilisés ; réessayez quand rien n'est en lecture.
+132|Rester à la dernière ligne
+133|Journaux copiés
+134|Journaux effacés
+135|Le serveur de la bibliothèque n'est pas encore installé
+136|Le profil de qualité choisi n'existe plus. Choisissez-en un autre dans Qualité de téléchargement.
+137|Sonarr n'a pas ajouté la série.
+138|Allumer
+139|Vérifiez l'orthographe ou cherchez le titre en anglais.
+140|Les listes ne se sont pas chargées
+141|Vérifiez la connexion Internet, puis réessayez.
+142|Plus de listes avec Trakt
+143|Connectez-vous à Trakt pour des suggestions faites pour vous, la distribution et des titres similaires. Ce que vous mettez dans une liste Trakt nommée Download s'ajoute tout seul à votre serveur.
+144|Le service des films est éteint, rien n'a été ajouté.
+145|Le service des séries est éteint, rien n'a été ajouté.
+146|Ouvrir sa page
+147|Il se télécharge tout seul dans la qualité choisie, puis arrive dans votre bibliothèque.
+148|Les épisodes choisis se téléchargent tout seuls, puis arrivent dans votre bibliothèque.
+149|Ce que vous y mettez sur Trakt s'ajoute tout seul à votre serveur.
+150|Comme dans la liste
+151|Qualité et dossier
+152|Commencer à le chercher
+153|Maintenant
+154|Dès sa sortie au cinéma
+155|Quand il sort pour la maison
+156|Épisodes d'une nouvelle série
+157|Recharger les listes
+158|Les téléchargements utilisent maintenant {0}. Installez-le dans Paramètres > Démarrer et arrêter les services.
+159|Utilisé maintenant
+160|Nouveaux téléchargements
+161|Plus petit
+162|Plus grand
+163|Jusqu'à {0} pour un film et {1} pour un épisode
+164|Utiliser pour
+165|Filtres, mises à niveau et tailles exactes
+166|Il n'a pas de profil de qualité.
+167|Il n'est pas encore configuré.
+168|Il a refusé sa clé API. Redémarrez-le, puis réessayez.
+169|Il ne répond pas. Il est peut-être éteint ou encore en train de démarrer.
+170|La réponse a pris trop de temps.
+171|Ses profils de qualité n'ont pas pu être lus.
+172|{0} dans la bibliothèque
+173|Les versions bloquées ne sont jamais téléchargées. Les préférées sont choisies d'abord quand il y en a plusieurs.
+174|Options
+175|Limites de taille
+176|En Mo, pour une vidéo de cette durée ; une plus longue peut être plus grosse. Une nouvelle résolution ou taille les redéfinit.
+177|Profils supplémentaires
+178|La plus petite, puis la préférée, puis la plus grande : chacune au moins égale à la précédente.
+179|Choisissez films, séries ou les deux.
+180|Les limites de taille ne sont pas correctes.
+181|{0} n'a pas accepté la commande.
+182|{0} ne répond pas
+183|Sites de recherche
+184|Quel programme télécharge
+185|Vous pouvez en changer quand rien ne se télécharge ni n'attend d'entrer dans la bibliothèque. Ne partagez que ce que vous avez le droit de partager.
+186|Léger et simple
+187|Plus d'options, avec sa propre page web
+188|Résolution, taille et filtres des nouveaux titres
+189|Téléchargements abîmés
+190|Les réparer automatiquement
+191|Vérifie ce qui est déjà là et continue, jusqu'à 5 fois.
+192|{0} trackers publics aident à trouver plus de personnes qui partagent le même fichier. La liste est renouvelée chaque jour.
+193|Renouveler la liste maintenant
+194|Impossible d'atteindre la liste. Celle de ce téléphone reste utilisée.
+195|Renouvelée et ajoutée à {0} téléchargements.
+196|La liste est renouvelée.
+197|qualité et sites de recherche
+198|{0} n'est pas disponible : {1}
+199|Filtre {0} : {1}
+200|Filtres : {0}
+201|Limites de taille : {0}
+202|C'est fait. Ce que vous ajoutez à partir de maintenant l'utilise.
+203|Tout n'a pas été enregistré. Démarrez le service éteint, puis touchez encore Appliquer.
+204|L'écran et le stockage de ce téléphone n'ont pas pu être lus.
+205|Regardez la suggestion ci-dessus, puis touchez Appliquer.
+206|Copier le rapport
+207|Le stockage du téléphone est plein
+208|Le serveur a besoin d'espace libre, il s'est donc arrêté. Libérez au moins 500 Mo, puis redémarrez-le.
+209|Une autre application utilise le port du serveur (8096)
+210|Redémarrez le serveur. Si cela recommence, fermez les autres serveurs multimédias de ce téléphone.
+211|Le serveur s'est arrêté plusieurs fois de suite
+212|Il reste éteint pour protéger votre bibliothèque. Réinitialisez-le avec le bouton ci-dessus. S'il s'arrête encore, envoyez-nous le rapport.
+213|Les fichiers du serveur sont incomplets
+214|L'installation a été interrompue. Vérifiez qu'il y a au moins 1 Go libre, puis touchez Réinstaller ci-dessus.
+215|Android a fermé le serveur
+216|Le téléphone manquait de mémoire. Redémarrez-le et autorisez l'application à fonctionner en arrière-plan dans Paramètres > Démarrage et autorisations.
+217|Le serveur s'est arrêté de façon inattendue
+218|Redémarrez-le. S'il continue de s'arrêter, copiez le rapport et envoyez-le-nous depuis Paramètres > Vérification et aide.
+219|Téléphone
+220|Il peut faire tourner le serveur.
+221|Tout ce dont le serveur a besoin est autorisé.
+222|1 autorisation manque
+223|{0} autorisations manquent
+224|Les autres appareils peuvent atteindre le serveur.
+225|Le téléphone n'est pas en Wi-Fi : les autres appareils ne peuvent pas atteindre le serveur.
+226|Internet
+227|Il fonctionne.
+228|Il n'y en a pas : rien de nouveau ne peut être cherché ou téléchargé.
+229|Espace
+230|Libérer de l'espace
+231|Le téléphone manque de mémoire. Fermez d'autres applications.
+232|Base de données de la bibliothèque
+233|Elle est en ordre.
+234|Elle est endommagée.
+235|Rien ne les empêche de démarrer.
+236|Une autre application utilise son port {0}. Fermez-la ou redémarrez le téléphone.
+237|Réparation de la base de données…
+238|La base de données est réparée. Le serveur redémarre.
+239|La base de données n'a pas pu être réparée. Restaurez une sauvegarde.
+240|Vérifier encore
+241|Ça ne marche toujours pas ?
+242|Prévenir le développeur
+243|Écrivez ce qui s'est passé. L'application ajoute le modèle et la version de votre téléphone.
+244|Le signaler sur GitHub
+245|Pour ceux qui y ont un compte.
+246|Ce que le serveur et les services notent.
+247|Son
+248|La puce vidéo du téléphone
+249|Elle aide à convertir.
+250|Elle n'est pas utilisée : le processeur convertit à sa place.
+251|Ils peuvent être dessinés dans l'image.
+252|Aucune police trouvée : certaines lettres peuvent manquer.
+253|La conversion a échoué. Réinstallez les fichiers du serveur sur la page Réparation.
+254|Trop lent pour une lecture fluide ({0}). Choisissez une qualité plus basse dans le lecteur.
+255|Assez rapide ({0} fois la vitesse de lecture).
+256|Test de lecture
+257|La plupart des films sont lus tels quels. Ils ne sont convertis que si l'appareil sur lequel vous regardez ne lit pas le format.
+258|Convertit un court film sur ce téléphone et vous dit si c'est assez rapide.
+259|Tester maintenant
+260|Rapport technique complet
+261|Tous les formats que ce téléphone et le serveur savent traiter.
+262|Fichiers du serveur
+263|Les réinstaller garde votre bibliothèque, vos comptes et vos paramètres.
+264|Préparation du serveur. Gardez l'application ouverte.
+265|En ordre
+266|Tous les fichiers du serveur sont là.
+267|Incomplet
+268|Certains fichiers du serveur manquent.
+269|Préparation du serveur
+270|Réinstaller les fichiers du serveur
+271|La configuration et son journal
+272|Ce que la première configuration a fait, étape par étape.
+273|Les programmes de la bibliothèque et le convertisseur vidéo sont décompressés à nouveau. Votre bibliothèque, vos comptes et vos paramètres ne sont pas touchés.
+274|Réinstaller les fichiers du serveur ?
+275|Réinstaller
+276|Paramètres de stockage
+277|Réinitialisation du mot de passe
+278|Ouvrir la page de réinitialisation
+279|Copier le code
+280|Téléchargement de {0}
+281|En attente d'une source
+282|Terminé, mais pas encore dans votre bibliothèque
+283|Touchez pour choisir leur destination.
+284|La batterie est chaude : {0}
+285|Mémoire utilisée
+286|Stockage utilisé
+287|Réparer la base de données et démarrer
+288|Réinitialiser et redémarrer
+289|{0} sites ajoutés.
+290|Rien n'a été ajouté. Vérifiez que la recherche est allumée, puis réessayez.
+291|{0} sites ajoutés, {1} n'ont pas répondu.
+292|La recherche est éteinte
+293|Allumez-la pour ajouter des sites.
+294|Sites où chercher
+295|Films et Séries cherchent chaque nouveau titre sur ces sites. Pour en retirer un, ouvrez Sites de recherche dans le menu.
+296|Test des sites…
+297|Ajouter {0} sites
+298|Chaque site est d'abord testé. Celui qui ne répond pas est laissé de côté.
+299|Pas de réponse. Réessayez plus tard.
+300|Utilisé
+301|Il faut {0} d'espace libre, et il reste {1}. Supprimez quelque chose du téléphone, puis réessayez.
+302|{0} ne peut pas être installé
+303|Installer {0} ?
+304|Sur le téléphone
+305|Libre maintenant
+306|Une autre application utilise le port {0}. Si ce service ne démarre pas, redémarrez le téléphone.
+307|Le serveur de la bibliothèque ne peut pas être supprimé : tout le reste fonctionne avec lui.
+308|Supprimer {0} ?
+309|Garder ses paramètres
+310|Libère {0}. Le réinstaller fait tout revenir.
+311|Supprimer aussi ses paramètres
+312|Libère {0}. Sa liste de titres et ses paramètres sont perdus pour de bon.
+313|Vos fichiers de films et de séries ne sont jamais supprimés.
+314|Suppression de {0}
+315|Arrêt et suppression de ses fichiers…
+316|{0} a été supprimé.
+317|Tout est déjà installé.
+318|Il n'y a rien à supprimer.
+319|Supprimer aussi leurs paramètres
+320|Leurs listes de titres et leurs paramètres sont perdus pour de bon. Vos fichiers de films et de séries ne sont jamais supprimés.
+321|Téléchargement de la bibliothèque : {0} sur {1}
+322|Suppression des anciens fichiers…
+323|Tout est prêt
+324|Téléchargement de la bibliothèque…
+325|Décompression de la bibliothèque…
+326|Préparation des dossiers…
+327|Récupération de la dernière version…
+328|Décompression de la bibliothèque : {0} fichiers
+329|Recherche de la dernière version…
+330|Installation de la dernière version…
+331|Test de la dernière version…
+332|Le serveur de la bibliothèque est éteint. Démarrez-le, puis réessayez.
+333|Suppression impossible : {0}
+334|{0} films et {1} épisodes supprimés.
+335|{0} films et {1} épisodes supprimés, {2} en échec.
+336|Pour vos autres appareils, sur le même Wi-Fi
+337|Pas en Wi-Fi
+338|Les autres appareils ne peuvent pas atteindre le serveur
+339|Le site n'a envoyé aucun téléchargement.
+340|Le site a répondu HTTP {0}.
+341|Trop de redirections.
+342|Bibliothèques et dossiers
+343|Le serveur de la bibliothèque est éteint. Démarrez-le pour voir ses dossiers.
+344|Pas encore de bibliothèque de ce type.
+345|Créer une bibliothèque de films
+346|Créer une bibliothèque de séries
+347|{0} enregistre dans {1}, mais aucune bibliothèque ne montre ce dossier.
+348|Les nouveaux téléchargements arrivent ici
+349|Créer la bibliothèque « {0} » pour :⏎{1}
+350|Utiliser le nouveau dossier pour la bibliothèque et les nouveaux téléchargements
+351|Impossible de créer {0}
+352|Impossible de lire {0}
+353|Impossible de supprimer {0}
+354|Copié, mais impossible de supprimer {0}
+355|Films et Séries ne sont pas installés
+356|Ils rangent les téléchargements terminés dans la bibliothèque. Ce qu'ils n'ont pas pu déplacer apparaît ici, à vous de le trier.
+357|Les installer
+358|Déplacer : le fichier quitte le dossier des téléchargements et n'est plus partagé avec d'autres.
+359|Copier : le téléchargement reste à sa place et s'efface tout seul une fois dans la bibliothèque.
+360|Pourquoi ce n'est pas importé
+361|Les épisodes de cette série ne sont pas encore connus. Ouvrez-la dans Séries, actualisez-la et réessayez.
+362|Un dossier de ce téléphone ou de sa carte mémoire.
+363|{0} fichiers seront ajoutés à la bibliothèque.
+364|L'importation a commencé. Les fichiers apparaissent dans la bibliothèque quand elle est finie.
+365|Rien à configurer pour l'instant
+366|Une fois Films ou Séries installé, c'est ici que vous choisissez le nom de ses fichiers.
+367|Nécessaire pour les cartes mémoire et les disques USB
+368|Démarrez-le pour choisir le nom de ses fichiers.
+369|Comment les nouveaux fichiers sont nommés et rangés
+370|Renommage des fichiers de {0} titres.
+371|Les services ont été vérifiés
+372|Tout est lu
+373|Les téléchargements terminés, les services arrêtés et les nouvelles versions apparaissent ici.
+374|Démarrez-le ici. Cette page s'ouvre dès qu'il répond.
+375|{0} n'a pas encore démarré. Son état est dans Paramètres > Démarrer et arrêter les services.
+376|{0} est éteint
+377|qBittorrent n'a pas accepté le fichier.
+378|Ce téléchargement n'est plus dans la liste.
+379|Pour changer : ouvrez Paramètres > Démarrer et arrêter les services, installez qBittorrent, puis touchez Utiliser.
+380|Ne changez que si le programme actuel n'a aucun téléchargement. Un téléchargement en cours, ou terminé mais pas encore dans la bibliothèque, serait perdu. Attendez la fin ou retirez-les d'abord dans Téléchargements.
+381|Seul le programme choisi tourne, et Films et Séries le suivent tout seuls. Vous pouvez revenir à Transmission de la même façon.
+382|Allumez-le pour voir votre bibliothèque sur tous les écrans de la maison.
+383|Votre bibliothèque est prête.
+384|Allumé depuis {0}
+385|Démarrage du serveur de la bibliothèque
+386|En attente de la réponse du serveur
+387|Ouverture de votre bibliothèque
+388|Fermeture de votre bibliothèque en sécurité
+389|Un problème est survenu. La raison est ci-dessous.
+390|Le plugin n'a pas pu être installé. Vérifiez Internet, puis réessayez.
+391|Le plugin n'a pas pu être supprimé. Réessayez.
+392|Recherche du dernier {0}…
+393|Téléchargement de {0}…
+394|Vérification de {0}…
+395|Décompression de {0}…
+396|Installation de {0}
+397|{0} est installé.
+398|L'installation a été annulée.
+399|Pas installé. {0}
+400|Installation des services
+401|Installation {0} sur {1} : {2}
+402|Pas installé : {0}. Vérifiez Internet et l'espace libre, puis réessayez.
+403|Tout est installé.
+404|L'installation a été annulée. Le reste est dans Paramètres > Démarrer et arrêter les services.

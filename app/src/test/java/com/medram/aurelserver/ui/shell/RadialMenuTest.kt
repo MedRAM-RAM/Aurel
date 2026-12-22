@@ -98,7 +98,7 @@ class RadialMenuTest {
         val names = icons().map { it.contentDescription.toString().substringBefore(",") }
         assertEquals(listOf("Library · Jellyfin", "Series · Sonarr", "Movies · Radarr", "Search sites · Prowlarr", "Downloads · Transmission", "Media", "Activity"), names)
         // Services say whether they run; plain screens are just their name.
-        assertTrue(icons()[1].contentDescription.endsWith("Stopped"))
+        assertTrue(icons()[1].contentDescription.endsWith("Off"))
         assertEquals("Media", icons()[5].contentDescription)
         // Every icon is inside the screen and above the bottom edge.
         for (v in icons()) {

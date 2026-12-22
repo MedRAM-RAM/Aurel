@@ -279,11 +279,11 @@ internal fun stateColor(state: Int): Color = when (state) {
 
 internal fun stateText(state: Int): String = tr(
     when (state) {
-        2 -> "Running"
+        2 -> "On"
         1 -> "Starting"
         3 -> "Failed"
         4 -> "Stopping"
-        else -> "Stopped"
+        else -> "Off"
     },
 )
 

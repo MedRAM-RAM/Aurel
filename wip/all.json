@@ -803,5 +803,9 @@
 "One or more episodes expected in this release were not imported or missing",
 "{0} active",
 "{0} paused",
-"{0}s"
+"{0}s",
+"Sign in a player",
+"Code for a new password: {0}",
+"For {0}. It works for 5 minutes.",
+"Unlock the phone to see the code."
 ]

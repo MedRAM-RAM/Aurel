@@ -233,7 +233,7 @@ class MediaToolsView(private val act: Activity) {
             JxCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(ServiceLooks.fullName(arr.id()), color = Jx.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Caption(tr(if (running) "Running" else "Off"), if (running) Jx.ok else Jx.muted)
+                    Caption(tr(if (running) "On" else "Off"), if (running) Jx.ok else Jx.muted)
                 }
                 when (phase) {
                     Phase.STOPPED -> Column(Modifier.padding(top = 4.dp)) {

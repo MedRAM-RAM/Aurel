@@ -163,10 +163,10 @@ class AurelQuickSettingsTileService : TileService(), JellyfinController.Listener
         @JvmStatic
         fun computePresentation(state: JellyfinController.State?): TilePresentation {
             val label = "Aurel Server"
-            val stopped = TilePresentation(STATE_INACTIVE, label, "Off", "The server is off. Tap to start it.")
+            val stopped = TilePresentation(STATE_INACTIVE, label, "Stopped", "The server is off. Tap to start it.")
             return when (state) {
                 JellyfinController.State.RUNNING ->
-                    TilePresentation(STATE_ACTIVE, label, "On", "The server is on. Tap to stop it.")
+                    TilePresentation(STATE_ACTIVE, label, "Running", "The server is on. Tap to stop it.")
                 JellyfinController.State.STARTING, JellyfinController.State.INITIALIZING ->
                     TilePresentation(STATE_UNAVAILABLE, label, "Starting", "The server is starting.")
                 JellyfinController.State.STOPPING ->
