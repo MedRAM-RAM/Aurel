@@ -46,7 +46,7 @@ class GatewayApi(
         if (name in RULING && !who.admin) throw Refused(403, "not_admin", "Only an administrator may do this.")
         val answer = when (if (name == "info") name else "$method $name") {
             "info" -> JSONObject().put("userId", who.userId).put("userName", who.userName).put("version", AurelGateway.VERSION)
-                .put("api", LEVEL).put("request", who.mayAsk).put("manage", who.admin)
+                .put("api", LEVEL).put("request", who.mayAsk).put("manage", who.admin).put("people", GatewayPeople.open(ctx)).put("guest", GatewayPeople.isMade(ctx, who.userId))
             "GET discover" -> discover(q)
             "GET title" -> title(q)
             "GET item" -> JSONObject().put("item", itemOf(imdb(q["imdb"]), true))
@@ -59,6 +59,7 @@ class GatewayApi(
             "POST forget" -> forget(b)
             "GET status" -> status()
             "POST start" -> start(b)
+            "POST person" -> person(who, b)
             else -> throw Refused(404, "unknown_call", "unknown call")
         }
         200 to answer.toString()
@@ -291,6 +292,19 @@ class GatewayApi(
         return done()
     }
 
+    // ---- People ----
+
+    /** Somebody who came in as another person goes on as one of their own, with a history of their own. */
+    private fun person(who: Caller, b: JSONObject): JSONObject {
+        if (!GatewayPeople.open(ctx)) throw Refused(403, "not_allowed", "The owner adds people.")
+        val link = try {
+            GatewayPeople.add(ctx, b.optString("name"), who.userId)
+        } catch (e: GatewayPeople.Failed) {
+            throw Refused(if (e.reason == "off") 503 else 400, e.reason)
+        }
+        return JSONObject().put("key", link.key).put("user", link.userName).put("port", AurelGateway.PORT)
+    }
+
     // ---- The library ----
 
     @Volatile private var items: Map<String, String> = emptyMap()
@@ -317,8 +331,8 @@ class GatewayApi(
     private fun <T> Future<T>.within(seconds: Long): T? = runCatching { get(seconds, TimeUnit.SECONDS) }.getOrElse { cancel(true); null }
 
     companion object {
-        /** Rises when calls are added. The first level (5.1.01) had info, discover, request and downloads. */
-        const val LEVEL = 2
+        /** Rises when calls are added. The first level (5.1.01) had info, discover, request and downloads; the third added person. */
+        const val LEVEL = 3
 
         private val IMDB = Regex("tt\\d{4,10}")
         private val ASKING = setOf("discover", "title", "request", "search", "wanted")

@@ -17,8 +17,10 @@ import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinAccountManager
 import com.medram.aurelserver.gateway.AurelGateway
 import com.medram.aurelserver.gateway.GatewayLinks
+import com.medram.aurelserver.gateway.GatewayPeople
 import com.medram.aurelserver.gateway.PlayerLinkActivity
 import com.medram.aurelserver.gateway.ScanPlayerActivity
+import com.medram.aurelserver.gateway.askName
 import com.medram.aurelserver.install.PlayerInstall
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ThemedAlert
@@ -65,6 +67,12 @@ class WatchLinksSettings(private val kit: SettingsKit) {
                 GatewayLinks.setEnabled(act, it)
                 if (it) AurelGateway.start(act) else AurelGateway.stop()
             }
+            var own by remember { mutableStateOf(GatewayPeople.open(act)) }
+            SwitchLine("Guests keep a watch history of their own", "Aurel Player asks who is watching. A guest gets a separate profile, so nobody sees what the other one watched.", own) {
+                own = it
+                GatewayPeople.setOpen(act, it)
+            }
+            OpenLine("Add a person", "With a link and a watch history of their own", R.drawable.ic_add) { askName(act, ::add) }
             OpenLine("Players that are signed in", "See them and sign one out", R.drawable.ic_tv) { showPlayers() }
         }
         val list = people
@@ -106,8 +114,28 @@ class WatchLinksSettings(private val kit: SettingsKit) {
             Inside {
                 PillButton(tr("Open in Aurel Player"), { openInPlayer(url ?: here) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play)
                 PillButton(tr("Change or remove the link"), { change(id, name) }, Modifier.fillMaxWidth().padding(top = 8.dp), style = PillStyle.OUTLINE)
+                if (GatewayPeople.isMade(act, id)) PillButton(tr("Remove this person"), { askRemove(id, name) }, Modifier.fillMaxWidth().padding(top = 8.dp), style = PillStyle.OUTLINE)
             }
         }
+    }
+
+    private fun add(name: String) = kit.runBg {
+        val admin = JellyfinAccountManager.getRegisteredUsers(act).let { all -> all.firstOrNull { it.isAdmin } ?: all.firstOrNull() }
+        val made = admin != null && runCatching { GatewayPeople.add(act, name, admin.id) }.isSuccess
+        kit.ui { kit.toast(I18n.tr(if (made) "Added. Send this person their own link." else "The person was not added. Start the server and try again.")) }
+        refresh()
+    }
+
+    private fun askRemove(id: String, name: String) {
+        kit.safeShow(ThemedAlert(act).setTitle(F.tf("Remove {0}?", name))
+            .setMessage(I18n.tr("Their link stops working and their watch history is deleted. Films and series stay."))
+            .setPositiveButton(I18n.tr("Remove")) { _, _ ->
+                kit.runBg {
+                    val ok = GatewayPeople.remove(act, id)
+                    kit.ui { if (!ok) kit.toast(I18n.tr("The person was not removed. Start the server and try again.")) }
+                    refresh()
+                }
+            }.setNegativeButton(I18n.tr("Cancel"), null).create())
     }
 
     private fun change(id: String, name: String) {
@@ -146,7 +174,7 @@ class WatchLinksSettings(private val kit: SettingsKit) {
     /** Opens Aurel Player, which signs itself in on this phone (the link is copied too); without it, the version for this device is downloaded. */
     private fun openInPlayer(url: String) {
         kit.copyToClipboard("Watch link", url)
-        val launch = act.packageManager.getLaunchIntentForPackage(PlayerLinkActivity.PLAYER_PACKAGE)
+        val launch = act.packageManager.getLaunchIntentForPackage(PlayerLinkActivity.PLAYER_PACKAGE)?.putExtra("link_here", true)
         if (launch != null) {
             act.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             kit.toast(I18n.tr("Opening Aurel Player. It signs in by itself; the link is copied too."))
