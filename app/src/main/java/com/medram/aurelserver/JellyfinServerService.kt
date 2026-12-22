@@ -80,7 +80,9 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
 
     override fun onCreate() {
         super.onCreate()
+        // First of all: Android ends the app when a slow phone takes longer than a few seconds to get to this line.
         createNotificationChannel()
+        promoteToForeground(buildNotification(APP, I18n.tr("Starting the library…")))
         controller = JellyfinController.getInstance()
         controller.setContext(applicationContext)
         controller.addListener(this)
@@ -90,7 +92,6 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
         PasswordResetManager.getInstance(applicationContext).startMonitoring()
         com.medram.aurelserver.gateway.AurelGateway.start(applicationContext)
         com.medram.aurelserver.gateway.AurelGateway.warmUp(applicationContext)
-        promoteToForeground(buildNotification(APP, I18n.tr("Starting the library…")))
     }
 
     /** Marks the stack as wanted: keeps the process alive and shows [text] until the real state arrives. */
