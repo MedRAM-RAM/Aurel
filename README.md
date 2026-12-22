@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.3.02](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Aurel Player 2.7.0 can find films and series outside the library, ask for them and follow them until they can be watched.
+**Latest release: [5.3.03](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Signing in on the same phone works with Aurel Player 2.11.0 and its new signature.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
