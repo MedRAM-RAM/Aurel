@@ -106,10 +106,10 @@ class AurelWidgetProvider : AppWidgetProvider() {
                 else -> 0
             }
             val stateText = when {
-                running -> I18n.tr("On")
+                running -> I18n.tr("Running")
                 starting -> I18n.tr("Starting")
                 stopping -> I18n.tr("Stopping")
-                else -> I18n.tr("Off")
+                else -> I18n.tr("Stopped")
             }
             val stateColor = if (cat == 2) p.success else if (cat == 1) p.warning else p.textMuted
             val pillBg = if (cat == 2) p.successBg else if (cat == 1) p.warningBg else p.inner

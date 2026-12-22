@@ -1,0 +1,404 @@
+405|Suppression des services
+406|Suppression {0} sur {1} : {2}
+407|Les services ont été supprimés.
+408|Certains services n'ont pas pu être supprimés. Réessayez.
+409|Page web
+410|Deux colonnes
+411|Ne fonctionne pas ici
+412|S'arrête sans cesse
+413|Nouvel essai
+414|Seule la bibliothèque est utilisée
+415|{0} sur {1} sont allumés
+416|Les services des films, séries, téléchargements et sites de recherche ont été supprimés de ce téléphone. Vos films et paramètres sont toujours là.
+417|Les réinstaller
+418|Pas encore installé
+419|En installer plusieurs à la fois
+420|L'autre programme de téléchargement
+421|Faire de la place
+422|Ne garder que la bibliothèque
+423|Services allumés
+424|Ceux-ci sont arrêtés et supprimés de ce téléphone :
+425|Vos films, séries et paramètres restent. Vous pouvez les réinstaller ici.
+426|Ne garder que la bibliothèque ?
+427|Nécessite Android 8
+428|Ne fonctionne pas sur ce téléphone
+429|Essayer maintenant
+430|Ouvrir sa page web
+431|Ce qui n'a pas marché
+432|Un navigateur demande de se connecter une fois pour chaque adresse.
+433|Son adresse
+434|Le compte de tous les services
+435|Copier le mot de passe
+436|Mot de passe de qBittorrent
+437|Le compte créé pendant la configuration.
+438|Il s'ouvre sans mot de passe. Pour le protéger, créez le compte dans Paramètres > Compte et liaison.
+439|Clé pour d'autres applications
+440|Il s'ouvre sans mot de passe. Sa clé est créée au premier démarrage.
+441|Connexion
+442|Occupe
+443|Occupe après l'installation
+444|À télécharger
+445|Espace et dossier
+446|{0} ne fonctionne pas sur ce téléphone : {1}
+447|Le processeur de ce téléphone ({0}) n'est pas pris en charge : les services demandent un téléphone ARM 64 bits (arm64-v8a).
+448|Démarrage de la bibliothèque…
+449|Démarrage de {0}…
+450|La page de {0} n'a pas pu s'ouvrir
+451|Aucune erreur n'a été notée.
+452|Tout
+453|Enregistrer dans un fichier
+454|Bon état
+455|À regarder
+456|Apparence et langue
+457|Démarrage et autorisations
+458|Stockage et sauvegarde
+459|Démarrer et arrêter les services
+460|Compte et liaison
+461|Téléchargements et sites de recherche
+462|Langues et sous-titres
+463|Regarder dans d'autres applications
+464|Vérification et aide
+465|À propos de l'application
+466|Liens, Aurel Player, Stremio et Nuvio
+467|Vérification, test de lecture, réparation, journaux
+468|liens et licences
+469|Cela ne s'est pas terminé. Réessayez. Si cela recommence, dites-le-nous dans Paramètres > Vérification et aide.
+470|Certains de ses fichiers n'ont pas pu être téléchargés. Vérifiez Internet, puis redémarrez-le.
+471|Certains de ses fichiers manquent. Réinstallez-le.
+472|Il s'est arrêté plusieurs fois de suite, il reste donc éteint. Redémarrez-le. Si cela n'aide pas, réinstallez-le : ses paramètres peuvent rester.
+473|Il s'est arrêté et redémarre tout seul.
+474|Il a mis trop de temps à démarrer. Redémarrez-le.
+475|Le téléphone est occupé. Réessayez dans un instant.
+476|Il s'est arrêté de façon inattendue. Redémarrez-le.
+477|Étape {0} sur {1}
+478|Les fichiers doivent être autorisés : les films et séries y sont gardés.
+479|Fait revenir vos paramètres, vos identifiants et votre bibliothèque, même depuis l'ancienne application Jellyarr.
+480|Choisissez un nom et un mot de passe
+481|Ils servent à se connecter sur la télé et les autres appareils de la maison.
+482|Touchez Commencer : Android demande ce qui manque encore, puis tout continue tout seul.
+483|Vos paramètres sont revenus, et vos identifiants aussi : {0}. Ce dont ce téléphone a encore besoin s'installe maintenant.
+484|Vos paramètres sont revenus. Ce dont ce téléphone a encore besoin s'installe maintenant.
+485|Transformez votre téléphone en serveur de films
+486|Choisissez un film ou une série : il se télécharge et se lit sur tous les écrans de la maison.
+487|Commencer
+488|{0} libres. Mieux : 2 Go, et plus pour les films.
+489|Libérer
+490|Pas d'Internet
+491|La configuration attend son retour.
+492|Les services s'arrêtent, la sauvegarde est mise en place et l'application se rouvre. La configuration continue ensuite toute seule.
+493|Aucun compte de ce nom n'est revenu avec la sauvegarde.
+494|La bibliothèque est prête
+495|Installation de la bibliothèque
+496|Démarrage…
+497|La réinstaller depuis le début
+498|Décompresser
+499|Préparer les dossiers
+500|Vérifier les fichiers
+501|Installer la bibliothèque
+502|Configuration en cours
+503|Presque prêt
+504|Ce qui l'a arrêtée est marqué ci-dessous. Tout ce qui est déjà fait est gardé.
+505|Ce qui demande votre attention est marqué ci-dessous.
+506|Utiliser l'application en attendant
+507|Gardez le téléphone en Wi-Fi et, si possible, en charge.
+508|Ceux-ci sont installés et reliés pour vous
+509|Environ {0}, de préférence en Wi-Fi
+510|Lettres anglaises et chiffres, au moins 3
+511|Au moins 6 lettres ou chiffres
+512|Les films et séries y sont gardés.
+513|Fonctionner en arrière-plan
+514|Le serveur reste allumé quand l'écran est éteint.
+515|Elles montrent que le serveur est allumé.
+516|Démarrer tout seul
+517|Choisissez Aurel Server dans la liste qui s'ouvre.
+518|La connexion n'a pas marché.
+519|Il n'a pas démarré.
+520|La qualité n'a pas pu être réglée. Choisissez-la dans Médias > Qualité de téléchargement.
+521|Il n'a pas encore été démarré
+522|Il a refusé le compte (HTTP {0})
+523|Il n'a pas répondu. Réessayez.
+524|Le compte n'a pas pu être appliqué. Réessayez.
+525|Le nom doit avoir au moins 3 lettres
+526|Lettres anglaises et chiffres seulement, et aussi . _ -
+527|Le mot de passe doit avoir au moins 6 lettres ou chiffres
+528|Le mot de passe ne peut pas commencer par {
+529|Non reliés : {0}
+530|Reliés : {0}
+531|Aucun service n'est allumé, il n'y avait rien à relier.
+532|Les services sont déjà en cours de liaison. Réessayez dans un instant.
+533|Les services n'ont pas pu être reliés. Réessayez.
+534|Sonarr a refusé la clé API (HTTP 401). Redémarrez-le dans Paramètres > Démarrer et arrêter les services, puis réessayez.
+535|Le service des séries est éteint. Démarrez-le, puis réessayez.
+536|{0} : introuvable.
+537|{0} : erreur interne. Regardez les journaux de Sonarr.
+538|Démarrez d'abord une fois le service des séries.
+539|Ignoré : le service des séries n'a pas encore été démarré.
+540|À l'ouverture de l'application
+541|Démarrer le serveur tout seul
+542|Désactivé : il ne démarre que si vous touchez Démarrer le serveur.
+543|Démarrer les autres services avec lui
+544|Films, séries, téléchargements et sites de recherche démarrent avec la bibliothèque.
+545|Raccourci
+546|Ajouter un bouton aux réglages rapides
+547|Allume et éteint le serveur depuis le haut de l'écran.
+548|Android garde ces choix. Le serveur fonctionne au mieux quand tout est autorisé.
+549|Seulement en Wi-Fi
+550|Un service activé ici s'arrête quand le téléphone utilise les données mobiles et redémarre au retour du Wi-Fi.
+551|Le bouton a été ajouté.
+552|Le bouton n'a pas été ajouté, ou il est déjà là.
+553|Balayez deux fois depuis le haut de l'écran, touchez le crayon, puis faites glisser Aurel Server vers le haut.
+554|Démarre tout seul
+555|Démarre quand vous touchez Démarrer le serveur
+556|Démarrage
+557|Données mobiles
+558|Programmes
+559|La bibliothèque et les services
+560|Conversion vidéo
+561|Parties communes
+562|Données de la bibliothèque
+563|Titres, affiches, comptes et paramètres
+564|Titres, comptes et ce qui a été vu
+565|Affiches et images
+566|Plugins
+567|Paramètres des services
+568|L'application elle-même
+569|L'espace n'a pas pu être mesuré.
+570|Mesure…
+571|Les nouveaux téléchargements peuvent s'arrêter. Supprimez ce qui ne sert plus ou déplacez les films sur un disque.
+572|Films, séries et téléchargements
+573|Dossiers et disques
+574|Où ils sont, la place qu'ils prennent et comment les déplacer
+575|Utilisé par Aurel Server
+576|Fichiers temporaires
+577|Vidéos converties et images enregistrées. Elles reviennent quand on en a besoin.
+578|Effacer les fichiers temporaires
+579|Supprimer l'ancienne copie de Radarr ({0})
+580|Lecture seule : rien ne peut y être enregistré
+581|Préparer le débranchement
+582|Tout est écrit sur le disque. Arrêtez la lecture et les téléchargements, puis débranchez-le.
+583|Le disque n'a pas répondu. Éteignez le serveur avant de le débrancher.
+584|Ouvre votre bibliothèque dans Stremio et Nuvio, et ajoute des sous-titres à tout ce que vous y regardez.
+585|La version {0} est prête
+586|La mettre à jour automatiquement
+587|Une nouvelle version se télécharge en arrière-plan et sert au prochain démarrage de l'application.
+588|La durée de chaque étape. Si quelque chose est lent, c'est ici que cela se voit.
+589|Langues
+590|La piste d'origine de la vidéo
+591|Titres et son
+592|Une nouvelle langue pour les titres change aussi ceux déjà dans la bibliothèque. Cela prend un moment.
+593|Titres, descriptions et affiches
+594|Enregistré. La bibliothèque passe à la nouvelle langue.
+595|Son, quand une vidéo a plusieurs pistes
+596|La première s'affiche toute seule quand une vidéo l'a. Les sous-titres sont cherchés dans chaque langue de la liste.
+597|Première
+598|Mettre {0} en premier
+599|Retirer {0}
+600|Ajouter une langue
+601|Enregistré. La bibliothèque prendra les langues au prochain démarrage du serveur.
+602|Sous-titres automatiques
+603|Chercher les sous-titres automatiquement
+604|Pour chaque film et épisode : jusqu'à 5 par langue, les mieux synchronisés d'abord.
+605|Des sous-titres attendent
+606|Les premiers sous-titres apparaissent quand un titre arrive dans la bibliothèque.
+607|{0} sous-titres ajoutés pour {1} titres
+608|Dernier : {0}
+609|Chercher encore maintenant
+610|Génériques
+611|Afficher un bouton pour passer le générique
+612|Trouve le générique de chaque épisode ajouté. Marche dans les applications de Jellyfin.
+613|Pas encore prêt
+614|Ajoute les mêmes sous-titres à la recherche de Jellyfin. L'extension Stremio et Nuvio doit être allumée.
+615|Indisponible
+616|Cette version de l'application ne le contient pas.
+617|Redémarrez Jellyfin pour l'utiliser
+618|Une version plus récente est prête
+619|Jellyfin n'a pas pu le démarrer
+620|L'installer et le mettre à jour automatiquement
+621|À chaque démarrage du serveur.
+622|Pas choisi
+623|Annulation…
+624|Masquez-la avec la flèche : l'installation continue et s'affiche en haut.
+625|Trakt a refusé la connexion (HTTP {0}){1}
+626|Trakt n'a pas répondu.
+627|Créateur
+628|À voir
+629|Ce n'est pas l'adresse d'une liste Trakt.
+630|Choisissez une liste.
+631|plus ancien que {0}
+632|plus récent que {0}
+633|noté {0}% (< {1}%)
+634|genre non voulu
+635|genre {0} exclu
+636|déjà vu
+637|Trakt n'a pas renvoyé la nouvelle liste.
+638|Radarr ne l'a pas trouvé
+639|Sonarr ne l'a pas trouvé
+640|{0} dans la liste
+641|Aperçu : {0} dans la liste
+642|{0} seraient ajoutés
+643|{0} filtrés
+644|{0} retirés
+645|Autre lecteur
+646|Listes
+647|Lecture
+648|Réparation
+649|Trakt garde la trace de chaque film et épisode que vous regardez. Connectez-le une fois et le serveur le tient à jour.
+650|Avant la première connexion
+651|Trakt demande à chacun de créer sa propre fiche d'application gratuite. Cela prend deux minutes.
+652|1. Ouvrez la page Trakt et créez une application. N'importe quel nom convient.
+653|OUVRIR LA PAGE TRAKT
+654|2. Copiez ces deux lignes dans Redirect URIs, une par ligne.
+655|3. Enregistrez l'application, copiez son Client ID et collez-le ici.
+656|Il est sur la page de votre application Trakt. Le secret n'est pas nécessaire.
+657|Connecté en tant que {0}
+658|Pas encore connecté
+659|Faites d'abord les trois étapes ci-dessous.
+660|Ce qui est partagé
+661|Ce que vous finissez dans la bibliothèque, Stremio ou Nuvio s'ajoute à votre historique.
+662|Ce que vous avez vu ailleurs est marqué comme vu dans la bibliothèque.
+663|Montrer ce que je regarde
+664|Trakt affiche le titre pendant la lecture et retient votre position.
+665|Les autres lecteurs de ce téléphone aussi
+666|N'importe quel lecteur vidéo ou extension, même pour des titres absents de votre bibliothèque.
+667|Pour cela, Android doit laisser Aurel Server voir quel titre est lu. Dans la liste qui s'ouvre, activez Aurel Server. Vos notifications ne sont jamais lues.
+668|AUTORISER L'ACCÈS
+669|Quand un titre compte comme vu
+670|Dernière synchro : {0}
+671|Les titres de ces listes Trakt s'ajoutent tout seuls à votre serveur. Chaque liste a ses propres filtres.
+672|Le plus simple
+673|Créez sur Trakt une liste privée nommée Download. Ce que vous y ajoutez, sur le site ou dans une application Trakt, se télécharge sur votre serveur.
+674|CRÉER LA LISTE DOWNLOAD
+675|Pour Stremio et Nuvio, installez d'abord l'extension : Paramètres > Regarder dans d'autres applications.
+676|Pour Stremio et Nuvio, mettez d'abord l'extension à jour : Paramètres > Regarder dans d'autres applications.
+677|Les titres lus dans Stremio ou Nuvio comptent aussi
+678|Dans Stremio et Nuvio, après (%)
+679|50 à 100. C'est 90 au départ.
+680|Ignorer les lectures courtes (Mo)
+681|Les lecteurs lisent parfois un bout du fichier sans le jouer. C'est 4 au départ.
+682|Dans la bibliothèque, après (%)
+683|Le service de téléchargement est éteint. Démarrez-le, puis réessayez.
+684|Le service de téléchargement a refusé la connexion. Vérifiez le compte dans Paramètres > Compte et liaison.
+685|par vous
+686|fichiers supprimés
+687|fichiers gardés
+688|Il fonctionne à nouveau
+689|Déjà complet à l'ajout
+690|Retiré une fois terminé
+691|Terminé et rangé dans la bibliothèque
+692|Retiré à {0}%
+693|Ses fichiers sont vérifiés à nouveau
+694|Ses fichiers n'ont pas pu être vérifiés
+695|essai {0} sur {1}
+696|Téléchargement {0}
+697|La connexion a été refusée
+698|{0} événements · les plus récents d'abord
+699|Le même nom et le même mot de passe ouvrent la bibliothèque et chaque service.
+700|Un seul compte pour tout
+701|Se connecter ou créer le compte
+702|Appliquer à nouveau
+703|Oublier le compte
+704|Se connecter à la main
+705|Seule la copie de cette application est supprimée. La bibliothèque et les services gardent leur nom et mot de passe actuels ; les téléchargements s'ouvrent sans eux après le prochain démarrage.
+706|Oublier le compte ?
+707|Oublier
+708|La version {0} est prête à installer.
+709|La version {0} est disponible. Touchez pour voir les nouveautés.
+710|Téléchargement de la version {0} : {1}%
+711|Vérification du téléchargement…
+712|La version {0} attend l'installation du service
+713|La version {0} est prête à installer
+714|Le téléchargement de la version {0} est en pause
+715|La version {0} est disponible
+716|La version {0} est là, prête à installer.
+717|Recherche d'une nouvelle version…
+718|Vous avez la dernière version.
+719|Chercher encore
+720|La version {0} est prête à télécharger.
+721|Téléchargement de la version {0}
+722|Le téléchargement est abîmé. Téléchargez-le à nouveau.
+723|Android doit d'abord autoriser Aurel Server à installer ses propres mises à jour.
+724|Le téléchargement s'est arrêté. Vérifiez Internet, puis continuez.
+725|Continuer
+726|GitHub ne répond pas. Vérifiez Internet et réessayez.
+727|Il n'y a pas de nouvelle version pour l'instant.
+728|Les nouvelles versions sont cherchées automatiquement.
+729|Chercher maintenant
+730|La recherche de nouvelles versions est désactivée.
+731|{0} sont déjà là. Le téléchargement reprend à partir de là.
+732|Nouveautés
+733|Nouvelles versions
+734|Une nouvelle version se télécharge en arrière-plan et attend que vous l'installiez.
+735|Chercher de nouvelles versions
+736|Désactivé : pas de nouvelles versions ni d'avis à leur sujet.
+737|Toutes les {0} heures
+738|Télécharger en Wi-Fi seulement
+739|Les données mobiles ne servent pas aux nouvelles versions.
+740|Versions de test aussi
+741|Elles arrivent plus tôt et peuvent encore avoir des erreurs.
+742|Nouveautés de cette version
+743|Télécharger à nouveau cette version
+744|Utile quand l'application se comporte bizarrement après une mise à jour.
+745|pas de nouvelle version
+746|La version {0} est nouvelle
+747|Un lien ouvre votre bibliothèque sur un autre téléphone, sur la télé ou dans un navigateur, déjà connecté. Donnez à chacun seulement son propre lien.
+748|Les liens fonctionnent
+749|Désactivé : aucun lien ne s'ouvre.
+750|Lecteurs connectés
+751|Les voir et en déconnecter un
+752|Personne pour l'instant. Démarrez le serveur et créez d'abord le compte.
+753|Connecter un lecteur avec son code image
+754|Pointez ce téléphone vers le code carré du lecteur.
+755|Connecter un lecteur avec son numéro
+756|Saisissez le numéro que le lecteur affiche.
+757|Créer un lien
+758|Lien sur ce téléphone
+759|Lien pour le même Wi-Fi
+760|Ouvrir dans Aurel Player
+761|Changer ou supprimer le lien
+762|Lien de {0}
+763|Le lien actuel cesse aussitôt de fonctionner.
+764|Nouveau lien
+765|Supprimer le lien
+766|La bibliothèque n'a pas répondu. Démarrez le serveur et réessayez.
+767|Aucun lecteur n'est connecté.
+768|Déconnecter ce lecteur ?
+769|Déconnecter
+770|Le lecteur est déconnecté.
+771|Le lecteur n'a pas été déconnecté. Réessayez.
+772|Pas accepté
+773|Tous les services
+774|Le serveur est allumé
+775|La bibliothèque est éteinte
+776|Allumés : {0}
+777|Ouvrez l'application : elle dit quoi faire.
+778|Ouvrir la bibliothèque
+779|Ouvrir l'application
+780|Serveur
+781|Montre que le serveur est allumé, avec un bouton pour l'arrêter.
+782|Le code pour un nouveau mot de passe de la bibliothèque.
+783|Le serveur est éteint
+784|Touchez démarrer pour l'allumer
+785|Le serveur s'arrête.
+786|Le serveur démarre.
+787|Le serveur est allumé. Touchez pour l'arrêter.
+788|Le serveur est éteint. Touchez pour le démarrer.
+789|Le serveur s'est arrêté sur une erreur. Touchez pour le redémarrer.
+790|{0} en téléchargement
+791|Le téléchargement est abîmé ; réessayez
+792|La bibliothèque s'arrête.
+793|Aperçu : {0} dans la liste · {1}
+794|Non installé
+795|{0} films et {1} épisodes supprimés{2}.
+796|Téléchargement privé
+797|Ethernet
+798|Pas mieux que le fichier de film existant
+799|Pas mieux que le fichier d'épisode existant
+800|Un ou plusieurs films attendus dans cette version n'ont pas été importés ou manquent
+801|Un ou plusieurs épisodes attendus dans cette version n'ont pas été importés ou manquent
+802|{0} actifs
+803|{0} en pause
+804|{0} s
+805|Connecter un lecteur
+806|Code pour un nouveau mot de passe : {0}
+807|Pour {0}. Il est valable 5 minutes.
+808|Déverrouillez le téléphone pour voir le code.

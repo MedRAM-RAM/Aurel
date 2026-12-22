@@ -10,7 +10,6 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -49,7 +48,7 @@ class ScanPlayerActivity : Activity() {
         }
         body.addView(UiKit.overline(this, intent.getStringExtra("name")).apply { setTextColor(AppTheme.accent()) })
         body.addView(UiKit.space(this, 6))
-        body.addView(UiKit.display(this, "Quick Connect"))
+        body.addView(UiKit.display(this, I18n.tr("Sign in a player")))
         body.addView(UiKit.space(this, 16))
         val card = UiKit.card(this)
         body.addView(card)

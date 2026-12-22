@@ -1,5 +1,6 @@
 package com.medram.aurelserver.gateway
 
+import com.medram.aurelserver.ui.F
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -139,7 +140,7 @@ private fun Activity.showProfiles(
     }
     body.addView(UiKit.overline(ctx, "Aurel Player"))
     body.addView(UiKit.space(ctx, 10))
-    body.addView(UiKit.display(ctx, if (code == null) I18n.tr("Choose a profile") else "Quick Connect · " + code.digits))
+    body.addView(UiKit.display(ctx, if (code == null) I18n.tr("Choose a profile") else F.joinDot(I18n.tr("Sign in a player"), code.digits)))
     if (code != null) body.addView(UiKit.body(ctx, I18n.tr("Only approve if this code matches your player.")))
     body.addView(UiKit.space(ctx, 20))
     val columns = if (resources.configuration.screenWidthDp >= 520) 3 else 2

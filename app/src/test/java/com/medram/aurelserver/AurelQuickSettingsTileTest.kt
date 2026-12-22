@@ -33,7 +33,7 @@ class AurelQuickSettingsTileTest {
         val p = presentation(JellyfinController.State.RUNNING)
         assertEquals(AurelQuickSettingsTileService.STATE_ACTIVE, p.state)
         assertEquals("Aurel Server", p.label)
-        assertEquals("On", p.subtitle)
+        assertEquals("Running", p.subtitle)
         assertTrue(p.contentDescription.contains("is on"))
     }
 
@@ -42,7 +42,7 @@ class AurelQuickSettingsTileTest {
         val p = presentation(JellyfinController.State.STOPPED)
         assertEquals(AurelQuickSettingsTileService.STATE_INACTIVE, p.state)
         assertEquals("Aurel Server", p.label)
-        assertEquals("Off", p.subtitle)
+        assertEquals("Stopped", p.subtitle)
         assertTrue(p.contentDescription.contains("is off"))
     }
 
@@ -70,8 +70,8 @@ class AurelQuickSettingsTileTest {
 
     @Test
     fun presentationUninitializedAndNull() {
-        assertTile(JellyfinController.State.UNINITIALIZED, AurelQuickSettingsTileService.STATE_INACTIVE, "Off")
-        assertTile(null, AurelQuickSettingsTileService.STATE_INACTIVE, "Off")
+        assertTile(JellyfinController.State.UNINITIALIZED, AurelQuickSettingsTileService.STATE_INACTIVE, "Stopped")
+        assertTile(null, AurelQuickSettingsTileService.STATE_INACTIVE, "Stopped")
     }
 
     @Test

@@ -1,0 +1,404 @@
+405|Quitando los servicios
+406|Quitando {0} de {1}: {2}
+407|Se quitaron los servicios.
+408|No se pudieron quitar algunos servicios. Inténtelo de nuevo.
+409|Página web
+410|Dos columnas
+411|No funciona aquí
+412|Se detiene una y otra vez
+413|Intentándolo de nuevo
+414|Solo se usa la biblioteca
+415|{0} de {1} encendidos
+416|Los servicios de películas, series, descargas y sitios de búsqueda se quitaron de este teléfono. Sus películas y ajustes siguen aquí.
+417|Instalarlos de nuevo
+418|Aún no instalado
+419|Instalar varios a la vez
+420|El otro programa de descargas
+421|Hacer sitio
+422|Quedarse solo con la biblioteca
+423|Servicios encendidos
+424|Estos se detienen y se quitan de este teléfono:
+425|Sus películas, series y ajustes se quedan. Puede volver a instalarlos aquí.
+426|¿Quedarse solo con la biblioteca?
+427|Necesita Android 8
+428|No funciona en este teléfono
+429|Intentar ahora
+430|Abrir su página web
+431|Qué salió mal
+432|Un navegador le pide iniciar sesión una vez por cada dirección.
+433|Su dirección
+434|La cuenta de todos los servicios
+435|Copiar la contraseña
+436|Contraseña de qBittorrent
+437|La cuenta que creó en la configuración.
+438|Se abre sin contraseña. Para protegerlo, cree la cuenta en Ajustes > Cuenta y enlace.
+439|Clave para otras aplicaciones
+440|Se abre sin contraseña. Su clave se crea la primera vez que arranca.
+441|Inicio de sesión
+442|Ocupa
+443|Ocupa tras instalarse
+444|A descargar
+445|Espacio y carpeta
+446|{0} no funciona en este teléfono: {1}
+447|El procesador de este teléfono ({0}) no es compatible: los servicios necesitan un teléfono ARM de 64 bits (arm64-v8a).
+448|Iniciando la biblioteca…
+449|Iniciando {0}…
+450|No se pudo abrir la página de {0}
+451|No se anotó ningún error.
+452|Todo
+453|Guardar como archivo
+454|Bien
+455|Requiere atención
+456|Aspecto e idioma
+457|Inicio y permisos
+458|Almacenamiento y copias
+459|Iniciar y detener servicios
+460|Cuenta y enlace
+461|Descargas y sitios de búsqueda
+462|Idiomas y subtítulos
+463|Ver en otras aplicaciones
+464|Comprobación y ayuda
+465|Acerca de la aplicación
+466|Enlaces, Aurel Player, Stremio y Nuvio
+467|Comprobación, prueba de reproducción, reparación, registros
+468|enlaces y licencias
+469|No terminó. Inténtelo de nuevo. Si vuelve a pasar, díganoslo en Ajustes > Comprobación y ayuda.
+470|No se pudieron descargar algunos de sus archivos. Compruebe Internet e inícielo de nuevo.
+471|Faltan algunos de sus archivos. Instálelo de nuevo.
+472|Se detuvo varias veces seguidas y se queda apagado. Inícielo de nuevo. Si no ayuda, instálelo otra vez: sus ajustes pueden quedarse.
+473|Se detuvo y arranca de nuevo por sí solo.
+474|Tardó demasiado en arrancar. Inícielo de nuevo.
+475|El teléfono está ocupado. Inténtelo de nuevo en un momento.
+476|Se detuvo de forma inesperada. Inícielo de nuevo.
+477|Paso {0} de {1}
+478|Hay que permitir los archivos: ahí se guardan las películas y series.
+479|Recupera sus ajustes, su inicio de sesión y su biblioteca, también desde la antigua aplicación Jellyarr.
+480|Elija un nombre y una contraseña
+481|Con ellos entra en la tele y en los demás dispositivos de casa.
+482|Toque Empezar: Android pregunta por lo que falta y luego todo sigue solo.
+483|Han vuelto sus ajustes y su inicio de sesión: {0}. Ahora se instala lo que este teléfono aún necesita.
+484|Han vuelto sus ajustes. Ahora se instala lo que este teléfono aún necesita.
+485|Convierta su teléfono en un servidor de películas
+486|Elija una película o una serie: se descarga y se ve en todas las pantallas de casa.
+487|Empezar
+488|{0} libres. Mejor: 2 GB, y más para las películas.
+489|Liberar
+490|Sin Internet
+491|La configuración espera a que vuelva.
+492|Los servicios se detienen, la copia se coloca en su sitio y la aplicación se abre otra vez. Después la configuración sigue sola.
+493|Con la copia no volvió ninguna cuenta con ese nombre.
+494|La biblioteca está lista
+495|Instalando la biblioteca
+496|Iniciándose…
+497|Instalarla de nuevo desde el principio
+498|Descomprimir
+499|Preparar las carpetas
+500|Comprobar los archivos
+501|Instalar la biblioteca
+502|Configurando
+503|Casi listo
+504|Lo que la detuvo está marcado abajo. Todo lo ya hecho se conserva.
+505|Lo que requiere atención está marcado abajo.
+506|Usar la aplicación mientras tanto
+507|Deje el teléfono en Wi-Fi y, si puede, cargando.
+508|Estos se instalan y se enlazan por usted
+509|Unos {0}, mejor con Wi-Fi
+510|Letras inglesas y números, al menos 3
+511|Al menos 6 letras o números
+512|Ahí se guardan las películas y series.
+513|Funcionar en segundo plano
+514|El servidor sigue encendido con la pantalla apagada.
+515|Muestran que el servidor está encendido.
+516|Arrancar solo
+517|Elija Aurel Server en la lista que se abre.
+518|El inicio de sesión no funcionó.
+519|No arrancó.
+520|No se pudo fijar la calidad. Elíjala en Multimedia > Calidad de descarga.
+521|Aún no se ha iniciado
+522|Rechazó la cuenta (HTTP {0})
+523|No respondió. Inténtelo de nuevo.
+524|No se pudo aplicar la cuenta. Inténtelo de nuevo.
+525|El nombre necesita al menos 3 letras
+526|Solo letras inglesas y números, y también . _ -
+527|La contraseña necesita al menos 6 letras o números
+528|La contraseña no puede empezar por {
+529|Sin enlazar: {0}
+530|Enlazados: {0}
+531|No hay ningún servicio encendido, no había nada que enlazar.
+532|Los servicios ya se están enlazando. Inténtelo de nuevo en un momento.
+533|No se pudieron enlazar los servicios. Inténtelo de nuevo.
+534|Sonarr rechazó la clave de API (HTTP 401). Reinícielo en Ajustes > Iniciar y detener servicios e inténtelo de nuevo.
+535|El servicio de series está apagado. Inícielo e inténtelo de nuevo.
+536|{0}: no encontrado.
+537|{0}: error interno. Mire los registros de Sonarr.
+538|Inicie primero una vez el servicio de series.
+539|Omitido: el servicio de series aún no se ha iniciado.
+540|Al abrir la aplicación
+541|Iniciar el servidor solo
+542|Desactivado: solo arranca si toca Iniciar servidor.
+543|Iniciar con él los demás servicios
+544|Películas, series, descargas y sitios de búsqueda arrancan con la biblioteca.
+545|Acceso directo
+546|Añadir un botón a los ajustes rápidos
+547|Enciende y apaga el servidor desde lo alto de la pantalla.
+548|Android guarda estas opciones. El servidor funciona mejor si están todas permitidas.
+549|Solo con Wi-Fi
+550|Un servicio activado aquí se detiene mientras el teléfono usa datos móviles y arranca de nuevo al volver el Wi-Fi.
+551|Se añadió el botón.
+552|No se añadió el botón, o ya estaba.
+553|Deslice dos veces desde lo alto de la pantalla, toque el lápiz y arrastre Aurel Server hacia arriba.
+554|Arranca solo
+555|Arranca cuando toca Iniciar servidor
+556|Inicio
+557|Datos móviles
+558|Programas
+559|La biblioteca y los servicios
+560|Conversión de vídeo
+561|Partes que comparten
+562|Datos de la biblioteca
+563|Títulos, carteles, cuentas y ajustes
+564|Títulos, cuentas y lo ya visto
+565|Carteles e imágenes
+566|Complementos
+567|Ajustes de los servicios
+568|La propia aplicación
+569|No se pudo medir el espacio.
+570|Midiendo…
+571|Las descargas nuevas pueden detenerse. Borre lo que ya no necesite o pase las películas a una unidad.
+572|Películas, series y descargas
+573|Carpetas y unidades
+574|Dónde están, cuánto ocupan y cómo moverlas
+575|Usado por Aurel Server
+576|Archivos temporales
+577|Vídeos convertidos e imágenes guardadas. Vuelven cuando hacen falta.
+578|Borrar los archivos temporales
+579|Borrar la copia antigua de Radarr ({0})
+580|Solo lectura: no se puede guardar nada
+581|Preparar para desconectar
+582|Todo está escrito en la unidad. Detenga la reproducción y las descargas, y desconéctela.
+583|La unidad no respondió. Apague el servidor antes de desconectarla.
+584|Abre su biblioteca en Stremio y Nuvio, y añade subtítulos a todo lo que vea allí.
+585|La versión {0} está lista
+586|Actualizarla automáticamente
+587|Una versión nueva se descarga en segundo plano y se usa la próxima vez que se abra la aplicación.
+588|Cuánto tardó cada paso. Si algo va lento, aquí se ve dónde.
+589|Idiomas
+590|La pista propia del vídeo
+591|Títulos y sonido
+592|Un idioma nuevo para los títulos cambia también los que ya están en la biblioteca. Tarda un rato.
+593|Títulos, descripciones y carteles
+594|Guardado. La biblioteca cambia al idioma nuevo.
+595|Sonido, cuando un vídeo tiene varias pistas
+596|El primero se muestra solo cuando un vídeo lo tiene. Los subtítulos se buscan en todos los idiomas de la lista.
+597|Primero
+598|Poner {0} primero
+599|Quitar {0}
+600|Añadir un idioma
+601|Guardado. La biblioteca tomará los idiomas la próxima vez que el servidor esté encendido.
+602|Subtítulos automáticos
+603|Buscar subtítulos automáticamente
+604|Para cada película y episodio: hasta 5 por idioma, primero los mejor sincronizados.
+605|Hay subtítulos esperando
+606|Los primeros subtítulos aparecen cuando un título llega a la biblioteca.
+607|{0} subtítulos añadidos para {1} títulos
+608|Último: {0}
+609|Buscar de nuevo ahora
+610|Introducciones
+611|Mostrar un botón que salta la introducción
+612|Encuentra la introducción de cada episodio que se añade. Funciona en las aplicaciones de Jellyfin.
+613|Aún no está listo
+614|Añade los mismos subtítulos a la búsqueda de Jellyfin. La extensión de Stremio y Nuvio debe estar encendida.
+615|No disponible
+616|Esta versión de la aplicación no lo incluye.
+617|Reinicie Jellyfin para usarlo
+618|Hay lista una versión más nueva
+619|Jellyfin no pudo iniciarlo
+620|Instalarlo y actualizarlo automáticamente
+621|Cada vez que arranca el servidor.
+622|Sin elegir
+623|Cancelando…
+624|Ocúltela con la flecha: la instalación sigue y se ve arriba.
+625|Trakt rechazó el inicio de sesión (HTTP {0}){1}
+626|Trakt no respondió.
+627|Creador
+628|Pendientes
+629|Esa no es la dirección de una lista de Trakt.
+630|Elija una lista.
+631|más antiguo que {0}
+632|más nuevo que {0}
+633|valorado con {0}% (< {1}%)
+634|género no deseado
+635|género {0} excluido
+636|ya visto
+637|Trakt no devolvió la lista nueva.
+638|Radarr no lo encontró
+639|Sonarr no lo encontró
+640|{0} en la lista
+641|Vista previa: {0} en la lista
+642|se añadirían {0}
+643|{0} filtrados
+644|{0} quitados
+645|Otro reproductor
+646|Listas
+647|Reproducción
+648|Reparación
+649|Trakt guarda un registro de cada película y episodio que ve. Conéctelo una vez y el servidor lo mantiene al día.
+650|Antes del primer inicio de sesión
+651|Trakt pide a cada uno que cree su propia ficha de aplicación gratuita. Se tarda dos minutos.
+652|1. Abra la página de Trakt y cree una aplicación. Vale cualquier nombre.
+653|ABRIR LA PÁGINA DE TRAKT
+654|2. Copie estas dos líneas en Redirect URIs, una por línea.
+655|3. Guarde la aplicación, copie su Client ID y péguelo aquí.
+656|Está en la página de su aplicación en Trakt. El secreto no hace falta.
+657|Conectado como {0}
+658|Aún no conectado
+659|Haga primero los tres pasos de abajo.
+660|Qué se comparte
+661|Lo que termina de ver en la biblioteca, Stremio o Nuvio se añade a su historial.
+662|Lo que vio en otro sitio se marca como visto en la biblioteca.
+663|Mostrar lo que estoy viendo
+664|Trakt muestra el título mientras se reproduce y recuerda por dónde iba.
+665|También otros reproductores de este teléfono
+666|Cualquier reproductor de vídeo o extensión, también para títulos que no están en su biblioteca.
+667|Para esto, Android debe dejar que Aurel Server vea qué título se reproduce. En la lista que se abre, active Aurel Server. Sus notificaciones nunca se leen.
+668|PERMITIR EL ACCESO
+669|Cuándo cuenta un título como visto
+670|Última sincronización: {0}
+671|Los títulos de estas listas de Trakt se añaden solos a su servidor. Cada lista tiene sus propios filtros.
+672|La forma fácil
+673|Cree en Trakt una lista privada llamada Download. Lo que añada a ella, en la web o en cualquier aplicación de Trakt, se descarga en su servidor.
+674|CREAR LA LISTA DOWNLOAD
+675|Para Stremio y Nuvio, instale primero la extensión: Ajustes > Ver en otras aplicaciones.
+676|Para Stremio y Nuvio, actualice primero la extensión: Ajustes > Ver en otras aplicaciones.
+677|También cuentan los títulos vistos en Stremio o Nuvio
+678|En Stremio y Nuvio, después de (%)
+679|De 50 a 100. Al principio es 90.
+680|Ignorar lecturas cortas (MB)
+681|Los reproductores a veces leen un trozo del archivo sin reproducirlo. Al principio es 4.
+682|En la biblioteca, después de (%)
+683|El servicio de descargas está apagado. Inícielo e inténtelo de nuevo.
+684|El servicio de descargas rechazó el inicio de sesión. Compruebe la cuenta en Ajustes > Cuenta y enlace.
+685|por usted
+686|archivos borrados
+687|archivos conservados
+688|Vuelve a funcionar
+689|Ya estaba completo al añadirlo
+690|Quitado al terminar
+691|Terminado y puesto en la biblioteca
+692|Quitado al {0}%
+693|Se comprueban sus archivos de nuevo
+694|No se pudieron comprobar sus archivos
+695|intento {0} de {1}
+696|Descarga {0}
+697|Se rechazó el inicio de sesión
+698|{0} eventos · primero los más nuevos
+699|El mismo nombre y contraseña abren la biblioteca y todos los servicios.
+700|Una cuenta para todo
+701|Iniciar sesión o crear la cuenta
+702|Aplicar de nuevo
+703|Olvidar la cuenta
+704|Iniciar sesión a mano
+705|Solo se quita la copia de esta aplicación. La biblioteca y los servicios conservan el nombre y la contraseña que tienen; las descargas se abren sin ellos tras el próximo inicio.
+706|¿Olvidar la cuenta?
+707|Olvidar
+708|La versión {0} está lista para instalarse.
+709|La versión {0} está disponible. Toque para ver las novedades.
+710|Descargando la versión {0}: {1}%
+711|Comprobando la descarga…
+712|La versión {0} espera a que se instale el servicio
+713|La versión {0} está lista para instalarse
+714|La descarga de la versión {0} está en pausa
+715|La versión {0} está disponible
+716|La versión {0} ya está aquí, lista para instalarse.
+717|Buscando una versión nueva…
+718|Tiene la versión más nueva.
+719|Buscar de nuevo
+720|La versión {0} está lista para descargarse.
+721|Descargando la versión {0}
+722|La descarga está dañada. Descárguela de nuevo.
+723|Android debe permitir primero que Aurel Server instale sus propias actualizaciones.
+724|La descarga se detuvo. Compruebe Internet y continúe.
+725|Continuar
+726|GitHub no responde. Compruebe Internet e inténtelo de nuevo.
+727|Ahora no hay ninguna versión nueva.
+728|Las versiones nuevas se buscan solas.
+729|Buscar ahora
+730|La búsqueda de versiones nuevas está desactivada.
+731|Ya hay {0}. La descarga sigue desde ahí.
+732|Novedades
+733|Versiones nuevas
+734|Una versión nueva se descarga en segundo plano y espera a que la instale.
+735|Buscar versiones nuevas
+736|Desactivado: ni versiones nuevas ni avisos sobre ellas.
+737|Cada {0} horas
+738|Descargar solo con Wi-Fi
+739|No se usan datos móviles para las versiones nuevas.
+740|También versiones de prueba
+741|Llegan antes y pueden tener errores todavía.
+742|Novedades de esta versión
+743|Descargar esta versión de nuevo
+744|Ayuda cuando la aplicación se comporta de forma rara tras una actualización.
+745|sin versiones nuevas
+746|La versión {0} es nueva
+747|Un enlace abre su biblioteca en otro teléfono, en la tele o en un navegador, con la sesión ya iniciada. Dé a cada persona solo su propio enlace.
+748|Los enlaces funcionan
+749|Desactivado: no se abre ningún enlace.
+750|Reproductores con sesión iniciada
+751|Verlos y cerrar la sesión de uno
+752|Nadie todavía. Inicie el servidor y cree primero la cuenta.
+753|Iniciar sesión en un reproductor con su código de imagen
+754|Apunte este teléfono al código cuadrado del reproductor.
+755|Iniciar sesión en un reproductor con su número
+756|Escriba el número que muestra el reproductor.
+757|Crear un enlace
+758|Enlace en este teléfono
+759|Enlace para el mismo Wi-Fi
+760|Abrir en Aurel Player
+761|Cambiar o quitar el enlace
+762|Enlace de {0}
+763|El enlace actual deja de funcionar al momento.
+764|Enlace nuevo
+765|Quitar el enlace
+766|La biblioteca no respondió. Inicie el servidor e inténtelo de nuevo.
+767|Ningún reproductor tiene la sesión iniciada.
+768|¿Cerrar la sesión de este reproductor?
+769|Cerrar sesión
+770|Se cerró la sesión del reproductor.
+771|No se cerró la sesión del reproductor. Inténtelo de nuevo.
+772|No aceptado
+773|Todos los servicios
+774|El servidor está encendido
+775|La biblioteca está apagada
+776|Encendidos: {0}
+777|Abra la aplicación: le dice qué hacer.
+778|Abrir la biblioteca
+779|Abrir la aplicación
+780|Servidor
+781|Muestra que el servidor está encendido, con un botón para detenerlo.
+782|El código para una contraseña nueva de la biblioteca.
+783|El servidor está apagado
+784|Toque iniciar para encenderlo
+785|El servidor se está deteniendo.
+786|El servidor está arrancando.
+787|El servidor está encendido. Toque para detenerlo.
+788|El servidor está apagado. Toque para iniciarlo.
+789|El servidor se detuvo con un error. Toque para iniciarlo de nuevo.
+790|{0} descargándose
+791|La descarga está dañada; inténtelo de nuevo
+792|La biblioteca se está deteniendo.
+793|Vista previa: {0} en la lista · {1}
+794|No instalado
+795|Se borraron {0} películas y {1} episodios{2}.
+796|Descarga privada
+797|Ethernet
+798|No mejora el archivo de película que ya hay
+799|No mejora el archivo de episodio que ya hay
+800|Una o más películas esperadas en esta versión no se importaron o faltan
+801|Uno o más episodios esperados en esta versión no se importaron o faltan
+802|{0} activas
+803|{0} en pausa
+804|{0} s
+805|Iniciar sesión en un reproductor
+806|Código para una contraseña nueva: {0}
+807|Para {0}. Vale 5 minutos.
+808|Desbloquee el teléfono para ver el código.

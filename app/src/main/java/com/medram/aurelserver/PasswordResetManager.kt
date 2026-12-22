@@ -1,5 +1,6 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.ui.F
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -288,18 +289,10 @@ class PasswordResetManager private constructor(context: Context) {
             }
             val activityPendingIntent = PendingIntent.getActivity(appContext, 102, activityIntent, pFlags)
 
-            val title = "Jellyfin Password Reset PIN: $pin"
-            val shortText = "User: $userName | PIN: $pin (Expires in 5 min)"
-            val detailedText = "Username: $userName\n" +
-                "Reset PIN: $pin\n" +
-                "Saved in: /sdcard/AurelServerMedia/password/\n" +
-                "Expires in 5 minutes. Tap 'COPY PIN' below."
-
             val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_aurel_logo)
-                .setContentTitle(I18n.tr(title))
-                .setContentText(I18n.tr(shortText))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(I18n.tr(detailedText)))
+                .setContentTitle(F.tf("Code for a new password: {0}", pin))
+                .setContentText(F.tf("For {0}. It works for 5 minutes.", userName))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 // The PIN resets the Jellyfin admin password: hidden on the lock screen.
@@ -307,14 +300,14 @@ class PasswordResetManager private constructor(context: Context) {
                 .setPublicVersion(
                     NotificationCompat.Builder(appContext, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_aurel_logo)
-                        .setContentTitle(I18n.tr("Jellyfin password reset"))
-                        .setContentText(I18n.tr("Unlock the phone to see the PIN"))
+                        .setContentTitle(I18n.tr("Password reset"))
+                        .setContentText(I18n.tr("Unlock the phone to see the code."))
                         .build()
                 )
                 .setAutoCancel(true)
                 .setTimeoutAfter(EXPIRATION_DURATION_MS)
                 .setContentIntent(activityPendingIntent)
-                .addAction(android.R.drawable.ic_menu_save, I18n.tr("COPY PIN"), copyPendingIntent)
+                .addAction(android.R.drawable.ic_menu_save, I18n.tr("Copy the code"), copyPendingIntent)
 
             NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, builder.build())
             Log.i(TAG, "Dedicated Password Reset PIN system notification posted successfully!")

@@ -1,0 +1,405 @@
+0|Versão {0}
+1|Seu próprio servidor de filmes e séries, no seu celular.
+2|Site
+3|Código-fonte
+4|Apoiar o projeto
+5|Versões dos serviços
+6|O que o app envia
+7|O app envia números sobre si mesmo para que o autor saiba o que consertar. Eles levam um número aleatório, não o seu nome.
+8|Enviado: versão do app e do Android, modelo do celular, memória, armazenamento e tamanho da tela, idioma, aparência, quais serviços e players são usados e se o Trakt está conectado.
+9|Nunca enviado: títulos, nomes de arquivos, endereços, contas, senhas ou chaves.
+10|Licenças
+11|Partes de código aberto
+12|O app e tudo o que há nele é software livre.
+13|Ler os avisos
+14|Licença da fonte
+15|Vinculação
+16|Quem pode assistir
+17|Cada pessoa entra na biblioteca com o próprio nome e senha.
+18|Ninguém ainda. Crie primeiro a conta acima.
+19|Tem senha
+20|Sem senha
+21|Definir uma nova senha
+22|Remover a senha
+23|Esta é a conta de todos os serviços: a nova senha vale para todos.
+24|Nova senha
+25|Digite uma senha primeiro.
+26|A nova senha foi salva.
+27|Qualquer pessoa no seu Wi-Fi poderá entrar como esta pessoa sem senha.
+28|Os outros serviços mantêm a senha salva.
+29|Remover a senha?
+30|A senha foi removida.
+31|Nada mudou: a biblioteca está ocupada. Tente de novo em instantes.
+32|Só participam os serviços ligados. A configuração e as novas instalações fazem isso sozinhas.
+33|Eles compartilham pastas, sites de busca e login, então um título pedido chega à biblioteca.
+34|Nenhum outro serviço está instalado.
+35|Vinculando…
+36|Vincular agora
+37|Faltam alguns vínculos
+38|Automático
+39|Vincular de novo quando um serviço inicia ou para
+40|Em segundo plano, sem perguntar.
+41|Entrar nos serviços com a conta
+42|Um serviço ainda sem login recebe a conta sozinho.
+43|Detalhes técnicos
+44|Ainda não há conta
+45|A extensão precisa de um Aurel Server mais novo. Atualize o app primeiro.
+46|Não foi possível carregar a extensão. Verifique a internet e tente de novo.
+47|Sem cartões
+48|Ameixa
+49|Destaque
+50|Neutro
+51|Por seção
+52|Uma cor só
+53|Lavanda
+54|Dourado
+55|Limão
+56|Rosa
+57|Prata
+58|Fundo ameixa, letreiro dourado, uma cor para cada seção
+59|Luz do dia
+60|Claro e calmo, botões violeta
+61|As cores do logotipo sobre fundo escuro
+62|Letreiro aceso
+63|Sem cartões, uma só cor dourada
+64|Preto
+65|Preto puro para telas OLED, contornos finos
+66|Grafite neutro, cantos retos
+67|Aparência
+68|Aparências prontas
+69|Sua própria mistura. Escolha uma aparência para recomeçar dela.
+70|Cartões
+71|Cor de fundo
+72|Cores dos ícones
+73|Barra inferior
+74|Instale primeiro o serviço de filmes ou de séries.
+75|Escolher o arquivo de backup
+76|Este celular não tem um app para escolher arquivos.
+77|{0} não está instalado
+78|Nada sendo baixado
+79|Nenhum download ativo
+80|+{0} outros
+81|Serviços do Aurel Server
+82|Parando os serviços…
+83|Verificando o espaço livre…
+84|Salvando as configurações…
+85|Salvando os serviços…
+86|Salvando a biblioteca…
+87|Compactando o backup…
+88|Verificando o backup…
+89|Não há espaço livre suficiente.
+90|{0} livres, são necessários pelo menos {1}.
+91|O arquivo de backup está danificado.
+92|Este arquivo não é um backup do Aurel Server.
+93|Não foi possível ler o arquivo escolhido.
+94|Descompactando o backup…
+95|Guardando uma cópia do que há aqui agora…
+96|Recuperando as configurações…
+97|Recuperando os serviços…
+98|Recuperando a biblioteca…
+99|Verificando a biblioteca…
+100|Tudo está como antes.
+101|Backup do Aurel Server
+102|Salvar ou enviar o backup
+103|Último backup: {0}
+104|Ainda não há backup
+105|Um backup guarda suas configurações, contas, bibliotecas e serviços. Filmes e séries não vão nele.
+106|Fazer um backup
+107|Restaurar um backup
+108|O que está neste celular agora é substituído pelo que você escolher do backup.
+109|Escolher um arquivo
+110|De Downloads, de uma unidade ou da nuvem
+111|Compartilhar
+112|Deixe de fora o que você não precisa.
+113|Fazendo o backup
+114|O backup está pronto
+115|Ele tem {0} e está em {1}. Guarde também uma cópia fora deste celular.
+116|O backup não foi feito
+117|O arquivo escolhido
+118|Lendo o backup
+119|O que você deixar de fora fica como está neste celular.
+120|Isto é substituído pela cópia do backup:
+121|Todo o resto fica como está. O app reinicia no final.
+122|Restaurar agora?
+123|Restaurando o backup
+124|O backup foi restaurado
+125|O app reinicia agora, para que cada serviço use as configurações e contas restauradas.
+126|Reiniciar o app
+127|O backup não foi restaurado
+128|Ainda sem backup
+129|Limpar os arquivos temporários?
+130|Vídeos convertidos e imagens salvas são removidos. Seus filmes, séries, contas e configurações ficam.
+131|Alguns arquivos estão em uso; tente de novo quando nada estiver tocando.
+132|Ficar na última linha
+133|Registros copiados
+134|Registros apagados
+135|O servidor da biblioteca ainda não está instalado
+136|O perfil de qualidade escolhido não existe mais. Escolha outro em Qualidade de download.
+137|O Sonarr não adicionou a série.
+138|Ligar
+139|Confira a ortografia ou procure o título em inglês.
+140|As listas não carregaram
+141|Verifique a conexão com a internet e tente de novo.
+142|Mais listas com o Trakt
+143|Entre no Trakt para ver sugestões para você, o elenco e títulos parecidos. O que você puser numa lista do Trakt chamada Download entra sozinho no seu servidor.
+144|O serviço de filmes está desligado, então nada foi adicionado.
+145|O serviço de séries está desligado, então nada foi adicionado.
+146|Abrir a página dele
+147|Ele é baixado sozinho na qualidade que você escolheu e depois fica na sua biblioteca.
+148|Os episódios escolhidos são baixados sozinhos e depois ficam na sua biblioteca.
+149|O que você puser nela no Trakt entra sozinho no seu servidor.
+150|Como na lista
+151|Qualidade e pasta
+152|Começar a procurar
+153|Agora
+154|Desde o dia no cinema
+155|Quando sair para ver em casa
+156|Episódios de uma série nova
+157|Carregar as listas de novo
+158|Os downloads agora usam {0}. Instale em Configurações > Iniciar e parar serviços.
+159|Em uso agora
+160|Novos downloads
+161|Menor
+162|Maior
+163|Até {0} para um filme e {1} para um episódio
+164|Usar para
+165|Filtros, melhorias e tamanhos exatos
+166|Ele não tem perfis de qualidade.
+167|Ele ainda não está configurado.
+168|Ele recusou a própria chave de API. Reinicie-o e tente de novo.
+169|Ele não responde. Pode estar desligado ou ainda iniciando.
+170|Demorou demais para responder.
+171|Não foi possível ler os perfis de qualidade dele.
+172|{0} na biblioteca
+173|Versões bloqueadas nunca são baixadas. As preferidas são escolhidas primeiro quando há várias.
+174|Opções
+175|Limites de tamanho
+176|Em MB, para um vídeo dessa duração; um mais longo pode ser maior. Uma nova resolução ou tamanho os redefine.
+177|Perfis extras
+178|Menor, depois preferido, depois maior: cada um pelo menos igual ao anterior.
+179|Escolha filmes, séries ou ambos.
+180|Os limites de tamanho não estão certos.
+181|{0} não aceitou o comando.
+182|{0} não responde
+183|Sites de busca
+184|Qual programa baixa
+185|Você pode trocar quando nada estiver baixando nem esperando para entrar na biblioteca. Compartilhe só o que você tem permissão para compartilhar.
+186|Leve e simples
+187|Mais opções, com página web própria
+188|Resolução, tamanho e filtros para novos títulos
+189|Downloads com defeito
+190|Consertar automaticamente
+191|Confere o que já existe e continua, até 5 vezes.
+192|{0} rastreadores públicos ajudam a achar mais pessoas que compartilham o mesmo arquivo. A lista é renovada todo dia.
+193|Renovar a lista agora
+194|Não foi possível acessar a lista. A deste celular continua em uso.
+195|Renovada e adicionada a {0} downloads.
+196|A lista foi renovada.
+197|qualidade e sites de busca
+198|{0} não está disponível: {1}
+199|Filtro {0}: {1}
+200|Filtros: {0}
+201|Limites de tamanho: {0}
+202|Pronto. O que você adicionar a partir de agora usa isso.
+203|Nem tudo foi salvo. Inicie o serviço que está desligado e toque em Aplicar de novo.
+204|Não foi possível ler a tela e o armazenamento deste celular.
+205|Veja a sugestão acima e toque em Aplicar.
+206|Copiar o relatório
+207|O armazenamento do celular está cheio
+208|O servidor precisa de espaço livre para funcionar, por isso parou. Libere pelo menos 500 MB e inicie-o de novo.
+209|Outro app está usando a porta do servidor (8096)
+210|Inicie o servidor de novo. Se acontecer outra vez, feche outros servidores de mídia neste celular.
+211|O servidor parou várias vezes seguidas
+212|Ele ficou desligado para proteger sua biblioteca. Redefina-o com o botão acima. Se parar de novo, envie-nos o relatório.
+213|Os arquivos do servidor não estão completos
+214|A instalação foi interrompida. Garanta pelo menos 1 GB livre e toque em Reinstalar acima.
+215|O Android fechou o servidor
+216|O celular estava com pouca memória. Inicie-o de novo e permita que o app rode em segundo plano em Configurações > Inicialização e permissões.
+217|O servidor parou de repente
+218|Inicie-o de novo. Se continuar parando, copie o relatório e envie para nós em Configurações > Verificação e ajuda.
+219|Celular
+220|Ele consegue rodar o servidor.
+221|Tudo o que o servidor precisa está permitido.
+222|Falta 1 permissão
+223|Faltam {0} permissões
+224|Outros aparelhos conseguem acessar o servidor.
+225|O celular não está no Wi-Fi: outros aparelhos não conseguem acessar o servidor.
+226|Internet
+227|Funciona.
+228|Não há: nada novo pode ser procurado ou baixado.
+229|Espaço
+230|Liberar espaço
+231|O celular está com pouca memória. Feche outros apps.
+232|Banco de dados da biblioteca
+233|Está em ordem.
+234|Está danificado.
+235|Nada impede que eles iniciem.
+236|Outro app usa a porta {0} dele. Feche esse app ou reinicie o celular.
+237|Consertando o banco de dados da biblioteca…
+238|O banco de dados foi consertado. O servidor está iniciando de novo.
+239|Não foi possível consertar o banco de dados. Restaure um backup.
+240|Verificar de novo
+241|Ainda não funciona?
+242|Avisar o desenvolvedor
+243|Escreva o que aconteceu. O app acrescenta o modelo e a versão do celular.
+244|Relatar no GitHub
+245|Para quem tem conta lá.
+246|O que o servidor e os serviços anotam.
+247|Som
+248|O chip de vídeo do celular
+249|Ele ajuda na conversão.
+250|Não é usado: o processador converte no lugar dele.
+251|Elas podem ser desenhadas na imagem.
+252|Nenhuma fonte encontrada: algumas letras podem faltar.
+253|A conversão falhou. Instale os arquivos do servidor de novo na página Reparo.
+254|Lento demais para uma reprodução suave ({0}). Escolha uma qualidade menor no player.
+255|Rápido o bastante ({0} a velocidade de reprodução).
+256|Teste de reprodução
+257|A maioria dos filmes toca como está. Eles só são convertidos quando o aparelho em que você assiste não reproduz o formato.
+258|Converte um vídeo curto neste celular e diz se é rápido o bastante.
+259|Testar agora
+260|Relatório técnico completo
+261|Todos os formatos que este celular e o servidor entendem.
+262|Arquivos do servidor
+263|Instalar de novo mantém sua biblioteca, contas e configurações.
+264|Preparando o servidor. Deixe o app aberto.
+265|Em ordem
+266|Todos os arquivos do servidor estão aqui.
+267|Incompleto
+268|Faltam alguns arquivos do servidor.
+269|Preparando o servidor
+270|Instalar os arquivos do servidor de novo
+271|A configuração e seu registro
+272|O que a primeira configuração fez, passo a passo.
+273|Os programas da biblioteca e o conversor de vídeo são descompactados de novo. Sua biblioteca, contas e configurações não são tocadas.
+274|Instalar os arquivos do servidor de novo?
+275|Instalar de novo
+276|Configurações de armazenamento
+277|Redefinição de senha
+278|Abrir a página de redefinição
+279|Copiar o código
+280|Baixando {0}
+281|Esperando uma fonte
+282|Terminado, mas ainda não está na sua biblioteca
+283|Toque para escolher para onde vão.
+284|A bateria está quente: {0}
+285|Memória em uso
+286|Armazenamento em uso
+287|Consertar o banco de dados e iniciar
+288|Redefinir e iniciar de novo
+289|{0} sites foram adicionados.
+290|Nada foi adicionado. Veja se a busca está ligada e tente de novo.
+291|{0} sites foram adicionados, {1} não responderam.
+292|A busca está desligada
+293|Ligue-a para adicionar sites.
+294|Sites para buscar
+295|Filmes e Séries procuram cada novo título nesses sites. Para remover um, abra Sites de busca no menu.
+296|Testando os sites…
+297|Adicionar {0} sites
+298|Cada site é testado antes. O que não responde fica de fora.
+299|Não respondeu. Tente mais tarde.
+300|Em uso
+301|Precisa de {0} de espaço livre, e há {1}. Apague algo do celular e tente de novo.
+302|{0} não pode ser instalado
+303|Instalar {0}?
+304|No celular
+305|Livre agora
+306|Outro app usa a porta {0}. Se este serviço não iniciar, reinicie o celular.
+307|O servidor da biblioteca não pode ser removido: todo o resto funciona com ele.
+308|Remover {0}?
+309|Manter as configurações
+310|Libera {0}. Ao instalar de novo, tudo volta.
+311|Apagar também as configurações
+312|Libera {0}. A lista de títulos e as configurações se perdem de vez.
+313|Os arquivos dos seus filmes e séries nunca são apagados.
+314|Removendo {0}
+315|Parando e apagando os arquivos…
+316|{0} foi removido.
+317|Tudo já está instalado.
+318|Não há nada para remover.
+319|Apagar também as configurações deles
+320|As listas de títulos e configurações deles se perdem de vez. Os arquivos dos seus filmes e séries nunca são apagados.
+321|Baixando a biblioteca: {0} de {1}
+322|Removendo os arquivos antigos…
+323|Tudo pronto
+324|Baixando a biblioteca…
+325|Descompactando a biblioteca…
+326|Preparando as pastas…
+327|Obtendo a versão mais nova…
+328|Descompactando a biblioteca: {0} arquivos
+329|Procurando a versão mais nova…
+330|Instalando a versão mais nova…
+331|Testando a versão mais nova…
+332|O servidor da biblioteca está desligado. Inicie-o e tente de novo.
+333|Não foi possível remover: {0}
+334|{0} filmes e {1} episódios apagados.
+335|{0} filmes e {1} episódios apagados, {2} falharam.
+336|Para seus outros aparelhos, no mesmo Wi-Fi
+337|Fora do Wi-Fi
+338|Outros aparelhos não conseguem acessar o servidor
+339|O site não enviou nenhum download.
+340|O site respondeu HTTP {0}.
+341|Redirecionamentos demais.
+342|Bibliotecas e pastas
+343|O servidor da biblioteca está desligado. Inicie-o para ver as pastas.
+344|Ainda não há biblioteca desse tipo.
+345|Criar uma biblioteca de filmes
+346|Criar uma biblioteca de séries
+347|{0} salva em {1}, mas nenhuma biblioteca mostra essa pasta.
+348|Os novos downloads chegam aqui
+349|Criar a biblioteca “{0}” para:⏎{1}
+350|Usar a nova pasta para a biblioteca e os novos downloads
+351|Não é possível criar {0}
+352|Não é possível ler {0}
+353|Não é possível apagar {0}
+354|Copiado, mas não foi possível apagar {0}
+355|Filmes e Séries não estão instalados
+356|Eles levam os downloads prontos para a biblioteca. O que não conseguiram mover aparece aqui para você organizar.
+357|Instalar
+358|Mover: o arquivo sai da pasta de downloads e deixa de ser compartilhado com outros.
+359|Copiar: o download fica onde está e é removido sozinho quando já estiver na biblioteca.
+360|Por que não foi importado
+361|Os episódios desta série ainda não são conhecidos. Abra-a em Séries, atualize e tente de novo.
+362|Uma pasta deste celular ou do cartão de memória.
+363|{0} arquivos serão adicionados à biblioteca.
+364|A importação começou. Os arquivos aparecem na biblioteca quando ela terminar.
+365|Nada para configurar ainda
+366|Quando Filmes ou Séries estiver instalado, é aqui que você escolhe o nome dos arquivos.
+367|Necessário para cartões de memória e unidades USB
+368|Inicie-o para escolher o nome dos arquivos.
+369|Como os novos arquivos são nomeados e organizados
+370|Renomeando os arquivos de {0} títulos.
+371|Os serviços foram verificados
+372|Tudo lido
+373|Downloads prontos, serviços parados e novas versões aparecem aqui.
+374|Inicie-o aqui. Esta página abre assim que ele responder.
+375|{0} ainda não iniciou. O estado está em Configurações > Iniciar e parar serviços.
+376|{0} está desligado
+377|O qBittorrent não aceitou o arquivo.
+378|Este download não está mais na lista.
+379|Para trocar: abra Configurações > Iniciar e parar serviços, instale o qBittorrent e toque em Usar.
+380|Troque só quando o programa atual não tiver downloads. Um em andamento, ou um pronto que ainda não está na biblioteca, se perderia. Espere terminarem ou remova-os antes em Downloads.
+381|Só o programa escolhido roda, e Filmes e Séries o seguem sozinhos. Você pode voltar ao Transmission do mesmo jeito.
+382|Ligue-o para ver sua biblioteca em todas as telas da casa.
+383|Sua biblioteca está pronta.
+384|Ligado há {0}
+385|Iniciando o servidor da biblioteca
+386|Esperando a resposta do servidor
+387|Abrindo sua biblioteca
+388|Fechando sua biblioteca com segurança
+389|Algo deu errado. O motivo está abaixo.
+390|Não foi possível instalar o plugin. Verifique a internet e tente de novo.
+391|Não foi possível remover o plugin. Tente de novo.
+392|Procurando o {0} mais novo…
+393|Baixando {0}…
+394|Verificando {0}…
+395|Descompactando {0}…
+396|Instalando {0}
+397|{0} está instalado.
+398|A instalação foi cancelada.
+399|Não instalado. {0}
+400|Instalando os serviços
+401|Instalando {0} de {1}: {2}
+402|Não instalado: {0}. Verifique a internet e o espaço livre e tente de novo.
+403|Tudo está instalado.
+404|A instalação foi cancelada. O resto está em Configurações > Iniciar e parar serviços.
