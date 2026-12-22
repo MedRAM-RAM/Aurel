@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.3.0 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · A new look with ready-made styles, a three-step setup that fits the screen, and Settings in 12 clear sections.
+**Latest release: [5.3.01](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Every app on a watch link is a device of its own, so the phone and the TV can play on each other in Aurel Player.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

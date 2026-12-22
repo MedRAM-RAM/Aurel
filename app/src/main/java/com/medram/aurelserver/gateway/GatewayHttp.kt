@@ -133,11 +133,34 @@ object GatewayHttp {
         return if (kept.isEmpty()) path else path + "?" + kept.joinToString("&")
     }
 
-    /** The Authorization value Jellyfin gets for a link: fixed client fields (one device per link) and the user's token. */
-    fun authHeader(deviceId: String, deviceName: String, version: String, token: String?): String {
-        fun clean(s: String) = s.replace("\"", "").replace("\r", "").replace("\n", "")
-        val sb = StringBuilder("MediaBrowser Client=\"Aurel Web\", Device=\"").append(clean(deviceName))
-            .append("\", DeviceId=\"").append(clean(deviceId)).append("\", Version=\"").append(clean(version)).append('"')
+    /** The app behind a request, in the words of its own sign-in header. The values stay encoded as they came. */
+    data class Who(val id: String, val device: String, val client: String, val version: String)
+
+    private val AUTH_FIELD = Regex("(\\w+)=(?:\"([^\"]*)\"|([^,\"\\s]+))")
+
+    /** Who asks: every app names its device in the Authorization header. Null when it does not (the watch page). */
+    fun who(client: HttpHead): Who? {
+        val raw = client.header("Authorization") ?: client.header("X-Emby-Authorization") ?: return null
+        val header = String(raw.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
+        val said = AUTH_FIELD.findAll(header).associate { it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues[2].ifEmpty { it.groupValues[3] } }
+        // A cut id would be the id of another device.
+        val id = said["deviceid"]?.takeIf { it.isNotBlank() && it.length <= 512 } ?: return null
+        fun name(field: String, other: String) = said[field]?.take(120)?.ifBlank { null } ?: other
+        return Who(id, name("device", "Player"), name("client", "Jellyfin app"), name("version", "1.0"))
+    }
+
+    /** The Authorization value Jellyfin gets: the app as it named itself, with the link user's token in place of its own. */
+    fun authHeader(who: Who, token: String?): String {
+        fun clean(s: String) = buildString {
+            for (b in s.toByteArray(Charsets.UTF_8)) {
+                val c = b.toInt() and 0xFF
+                if (c == '"'.code || c < 0x20 || c == 0x7F) continue
+                // Jellyfin decodes these values, and a header holds plain characters only.
+                if (c < 0x7F) append(c.toChar()) else append("%%%02X".format(Locale.ROOT, c))
+            }
+        }
+        val sb = StringBuilder("MediaBrowser Client=\"").append(clean(who.client)).append("\", Device=\"").append(clean(who.device))
+            .append("\", DeviceId=\"").append(clean(who.id)).append("\", Version=\"").append(clean(who.version)).append('"')
         if (token != null) sb.append(", Token=\"").append(clean(token)).append('"')
         return sb.toString()
     }

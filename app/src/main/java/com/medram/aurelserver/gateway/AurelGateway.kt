@@ -112,7 +112,7 @@ object AurelGateway {
                     val local = GatewayHttp.localCall(head.method, r.pathAndQuery)
                     if (local != GatewayHttp.Local.NONE) {
                         readBody(head, rest, input)
-                        val res = GatewayInfo.answer(app, link, local, r.pathAndQuery)
+                        val res = GatewayInfo.answer(app, link, GatewayHttp.who(head) ?: link.own, local, r.pathAndQuery)
                         return plain(out, res.first, res.second, "application/json; charset=utf-8")
                     }
                     when (GatewayHttp.guard(head.method, r.pathAndQuery)) {
@@ -135,7 +135,8 @@ object AurelGateway {
     private fun proxy(client: Socket, head: HttpHead, early: ByteArray, link: GatewayLinks.Link, pathAndQuery: String) {
         val cOut = client.getOutputStream()
         val publicCall = pathAndQuery.substringBefore('?').let { it.equals("/System/Info/Public", true) || it.equals("/System/Ping", true) }
-        var token = GatewayLinks.token(app, link)
+        val who = GatewayHttp.who(head)
+        val (device, token) = GatewayLinks.enter(app, link, who)
         if (token == null && !publicCall) {
             return plain(cOut, 503, "{\"error\":\"Jellyfin is not running, or this user could not be signed in.\"}", "application/json")
         }
@@ -149,8 +150,7 @@ object AurelGateway {
         try {
             up.tcpNoDelay = true
             up.soTimeout = 120_000 // a first transcode can take a while to answer
-            val auth = GatewayHttp.authHeader(link.deviceId, "Aurel Web (" + link.userName + ")", VERSION, token)
-            val req = GatewayHttp.upstreamRequest(head, pathAndQuery, auth, "127.0.0.1:$UPSTREAM_PORT")
+            val req = GatewayHttp.upstreamRequest(head, pathAndQuery, GatewayHttp.authHeader(device, token), "127.0.0.1:$UPSTREAM_PORT")
             val uOut = up.getOutputStream()
             uOut.write(req.encode())
             if (head.isUpgrade) {
@@ -168,29 +168,25 @@ object AurelGateway {
             }
 
             val uIn = up.getInputStream()
-            var (resHead, resRest) = HttpHead.read(uIn) ?: return
+            val (resHead, resRest) = HttpHead.read(uIn) ?: return
             if (resHead.status == 401 && token != null) {
-                GatewayLinks.invalidate(app, link, token)
+                GatewayLinks.invalidate(app, link, device, token)
                 // Jellyfin dropped this user's token: sign in again and replay the request, so the player never sees
                 // the 401 (it would show the link as expired and ask for it again). Only requests without a body.
                 val bodiless = !head.isUpgrade && early.isEmpty() && (head.header("Content-Length")?.toLongOrNull() ?: 0L) == 0L &&
                     head.header("Transfer-Encoding") == null
-                val fresh = if (bodiless) GatewayLinks.token(app, link) else null
+                val (again, fresh) = if (bodiless) GatewayLinks.enter(app, link, who) else device to null
                 if (fresh != null && fresh != token) {
                     val up2 = Socket()
                     try {
                         up2.connect(InetSocketAddress("127.0.0.1", UPSTREAM_PORT), 3000)
                         up2.tcpNoDelay = true
                         up2.soTimeout = 120_000
-                        val auth2 = GatewayHttp.authHeader(link.deviceId, "Aurel Web (" + link.userName + ")", VERSION, fresh)
-                        up2.getOutputStream().apply { write(GatewayHttp.upstreamRequest(head, pathAndQuery, auth2, "127.0.0.1:$UPSTREAM_PORT").encode()); flush() }
-                        val again = HttpHead.read(up2.getInputStream())
-                        if (again != null) {
+                        val req2 = GatewayHttp.upstreamRequest(head, pathAndQuery, GatewayHttp.authHeader(again, fresh), "127.0.0.1:$UPSTREAM_PORT")
+                        up2.getOutputStream().apply { write(req2.encode()); flush() }
+                        HttpHead.read(up2.getInputStream())?.let { (answer, rest) ->
                             closeQuietly(up)
-                            token = fresh
-                            resHead = again.first
-                            resRest = again.second
-                            return finish(client, up2, resHead, resRest, link)
+                            return finish(client, up2, answer, rest, link)
                         }
                     } catch (_: Throwable) {
                     }

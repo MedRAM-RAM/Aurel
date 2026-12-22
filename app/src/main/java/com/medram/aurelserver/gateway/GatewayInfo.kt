@@ -46,19 +46,21 @@ object GatewayInfo {
             .put("Version", AurelGateway.VERSION)
             .put("GatewayPort", AurelGateway.PORT)
             .put("JellyfinPort", 8096)
+            // Every app on a link is a device of its own, so they can find and steer each other (5.3.01).
+            .put("Devices", true)
             .toString()
     }
 
-    /** Status and JSON body for a sign-in call made through [link] (see [GatewayHttp.localCall]). */
-    fun answer(ctx: Context, link: GatewayLinks.Link, call: GatewayHttp.Local, pathAndQuery: String): Pair<Int, String> = when (call) {
+    /** Status and JSON body for a sign-in call [who] made through [link] (see [GatewayHttp.localCall]). */
+    fun answer(ctx: Context, link: GatewayLinks.Link, who: GatewayHttp.Who, call: GatewayHttp.Local, pathAndQuery: String): Pair<Int, String> = when (call) {
         GatewayHttp.Local.QC_ENABLED -> 200 to "true"
-        GatewayHttp.Local.QC_INITIATE -> 200 to quickConnect(link, randomSecret()).toString()
+        GatewayHttp.Local.QC_INITIATE -> 200 to quickConnect(who, randomSecret()).toString()
         GatewayHttp.Local.QC_STATE -> {
             val secret = query(pathAndQuery, "secret").ifEmpty { randomSecret() }
-            200 to quickConnect(link, secret).toString()
+            200 to quickConnect(who, secret).toString()
         }
         GatewayHttp.Local.SIGN_IN -> {
-            val me = GatewayLinks.me(ctx, link)
+            val me = GatewayLinks.me(ctx, link, who)
             if (me == null) 503 to "{\"error\":\"Jellyfin is not running, or this user could not be signed in.\"}"
             else 200 to JSONObject()
                 .put("User", JSONObject(me))
@@ -70,13 +72,13 @@ object GatewayInfo {
     }
 
     /** A Quick Connect request that is already approved: the link stands for the user. */
-    private fun quickConnect(link: GatewayLinks.Link, secret: String): JSONObject {
+    private fun quickConnect(who: GatewayHttp.Who, secret: String): JSONObject {
         val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
         return JSONObject()
             .put("Authenticated", true)
             .put("Secret", secret)
             .put("Code", "000000")
-            .put("DeviceId", link.deviceId)
+            .put("DeviceId", who.id)
             .put("DeviceName", "Aurel link")
             .put("AppName", "Aurel Web")
             .put("AppVersion", AurelGateway.VERSION)

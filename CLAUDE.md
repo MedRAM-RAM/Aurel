@@ -184,6 +184,11 @@ The owner wants every app build published as a GitHub **release**, not left as a
   (`assets/aurel-web/`, plain JS; the bundle must stay named `main.*.bundle.js`, the Jellyfin Android app waits for it and
   then adds its NativeShell). Every other path is proxied to Jellyfin with `/k/<key>` removed and the link user's token
   added as a header (`GatewayHttp.upstreamRequest`); the page and its URLs only carry the placeholder token `aurel-link`.
+  5.3.01: every app on a link is a Jellyfin device of its own. `GatewayHttp.who` reads the device an app names in its own
+  `Authorization` header, `GatewayLinks.enter` signs it in once with a token of its own (`apps_<key>`, at most 24 per link,
+  the one unused for longest is signed out). Requests that name no device (the watch page) and apps Jellyfin turned away
+  share the link's own device (`Link.own`, token `tok_<key>`). `/aurel/hello` says so with `"Devices": true`, which Aurel
+  Player needs before it offers "play on another device" on a link.
   Tokens come from a known password or a Quick Connect code the admin key approves (`GatewayLinks.signIn`); logout and
   server administration are refused (`GatewayHttp.guard`). `/aurel/api/` serves info, Cinemeta lists + requests
   (`DiscoverRepository`) and the Radarr / Sonarr queue. Links are made per user in Settings > Watch in other apps > Links

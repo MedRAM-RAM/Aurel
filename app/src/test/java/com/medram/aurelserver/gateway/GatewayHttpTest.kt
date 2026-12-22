@@ -44,7 +44,7 @@ class GatewayHttpTest {
                 "Authorization: MediaBrowser Client=\"Jellyfin Android\", Token=\"aurel-link\"\r\n" +
                 "X-Emby-Token: aurel-link\r\nConnection: keep-alive\r\nAccept: application/json",
         )!!
-        val auth = GatewayHttp.authHeader("aurel-web-1", "Aurel Web (Ali)", "5.1.1", "REAL")
+        val auth = GatewayHttp.authHeader(GatewayHttp.Who("aurel-web-1", "Aurel Web (Ali)", "Aurel Web", "5.1.1"), "REAL")
         val up = GatewayHttp.upstreamRequest(client, "/Items?api_key=placeholder", auth, "127.0.0.1:8096")
         assertEquals("GET /Items HTTP/1.1", up.startLine)
         assertEquals("127.0.0.1:8096", up.header("Host"))
@@ -122,8 +122,39 @@ class GatewayHttpTest {
 
     @Test
     fun cleansHeaderValues() {
-        val a = GatewayHttp.authHeader("id\"\r\nX: y", "name", "1", null)
+        val a = GatewayHttp.authHeader(GatewayHttp.Who("id\"\r\nX: y", "هاتف", "app", "1"), null)
         assertFalse(a.contains("\r") || a.contains("\n"))
         assertFalse(a.contains("Token="))
+        assertEquals("MediaBrowser Client=\"app\", Device=\"%D9%87%D8%A7%D8%AA%D9%81\", DeviceId=\"idX: y\", Version=\"1\"", a)
+    }
+
+    private fun who(vararg header: String) = GatewayHttp.who(HttpHead.parse("GET /Items HTTP/1.1\r\n" + header.joinToString("\r\n"))!!)
+
+    @Test
+    fun readsWhichAppAsks() {
+        assertEquals(
+            GatewayHttp.Who("ab%2Bc", "Ram%27s%20TV", "Aurel%20Player", "2.5.0"),
+            who("Authorization: MediaBrowser Client=\"Aurel%20Player\", Version=\"2.5.0\", DeviceId=\"ab%2Bc\", Device=\"Ram%27s%20TV\", Token=\"aurel-link\""),
+        )
+        // Older apps: another header, another scheme name, no quotation marks, a comma inside a value.
+        assertEquals(
+            GatewayHttp.Who("tv", "TV, upstairs", "Kodi", "1.0"),
+            who("X-Emby-Authorization: Emby client=Kodi, device=\"TV, upstairs\", deviceid=tv"),
+        )
+        assertEquals("Player", who("Authorization: MediaBrowser DeviceId=\"x\", Device=\"\"")!!.device)
+    }
+
+    @Test
+    fun withoutADeviceIdNobodyIsNamed() {
+        assertNull(who("Accept: */*"))
+        assertNull(who("Authorization: MediaBrowser Client=\"x\", Token=\"aurel-link\""))
+        assertNull(who("Authorization: Basic abc"))
+        assertNull(who("Authorization: MediaBrowser DeviceId=\"${"x".repeat(600)}\""))
+    }
+
+    @Test
+    fun aDeviceNameInArabicIsRead() {
+        val raw = "GET /Items HTTP/1.1\r\nAuthorization: MediaBrowser DeviceId=\"x\", Device=\"هاتف\"\r\n\r\n".toByteArray()
+        assertEquals("هاتف", GatewayHttp.who(HttpHead.read(ByteArrayInputStream(raw))!!.first)!!.device)
     }
 }
