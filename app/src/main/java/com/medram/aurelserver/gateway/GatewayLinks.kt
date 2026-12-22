@@ -2,36 +2,46 @@ package com.medram.aurelserver.gateway
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
 import android.util.Log
 import com.medram.aurelserver.JellyfinAccountManager
 import com.medram.aurelserver.NetworkUtils
+import com.medram.aurelserver.gateway.GatewayHttp.Who
 import com.medram.aurelserver.services.JellyfinLibraryClient
-import org.json.JSONArray
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.SecureRandom
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Watch links: one secret link per Jellyfin user. Whoever opens the link is that user (no password), so a link is
- * shown only in the app and can be replaced at any time. The user's Jellyfin token stays in this app: the gateway adds
- * it to each request, it never goes to the page or into a URL.
+ * shown only in the app and can be replaced at any time. The user's Jellyfin tokens stay in this app: the gateway adds
+ * one to each request, they never go to the page or into a URL. Every app on a link is signed in as the device it says it
+ * is, with a token of its own, so Jellyfin keeps their playback apart and lets one play on the other.
  */
 object GatewayLinks {
     private const val TAG = "GatewayLinks"
     private const val PREFS = "aurel_gateway"
     private const val JELLYFIN = "http://127.0.0.1:8096"
 
+    /** At most this many apps are kept signed in on a link; the one unused for longest makes way. */
+    private const val MOST_APPS = 24
+
     data class Link(val key: String, val userId: String, val userName: String) {
-        val deviceId: String get() = "aurel-web-" + key.take(10)
+        /** The device of those that do not name themselves: the watch page in a browser. */
+        val own: Who get() = Who("aurel-web-" + key.take(10), "Aurel Web ($userName)", "Aurel Web", AurelGateway.VERSION)
     }
 
     private fun sp(ctx: Context): SharedPreferences = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     @Volatile private var cache: List<Link>? = null
-    private val tokens = HashMap<String, String>()
-    private val failedAt = HashMap<String, Long>()
+
+    /** The Jellyfin token of every device on a link, by the link's key; the one used last stands last. */
+    private val tokens = HashMap<String, LinkedHashMap<String, String>>()
+    private val waits = HashMap<String, Long>()
+    private val signing = Any()
 
     fun enabled(ctx: Context): Boolean = sp(ctx).getBoolean("enabled", true)
     fun setEnabled(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean("enabled", on).apply() }
@@ -63,7 +73,7 @@ object GatewayLinks {
         val link = Link(key, userId, userName)
         val list = all(ctx).filter { it.userId != userId } + link
         save(ctx, list)
-        if (current != null) forget(ctx, current, logout = true)
+        if (current != null) forget(ctx, current)
         return link
     }
 
@@ -71,7 +81,7 @@ object GatewayLinks {
     fun remove(ctx: Context, userId: String) {
         val current = forUser(ctx, userId) ?: return
         save(ctx, all(ctx).filter { it.userId != userId })
-        forget(ctx, current, logout = true)
+        forget(ctx, current)
     }
 
     private fun save(ctx: Context, list: List<Link>) {
@@ -94,47 +104,86 @@ object GatewayLinks {
         return ensure(ctx, u.id, u.username)
     }
 
-    // ------------------------------------------------------------------ the user's Jellyfin token
+    // ------------------------------------------------------------------ the user's Jellyfin tokens
 
-    /** The link user's token: cached, else a new sign-in. Null when Jellyfin cannot sign the user in. */
-    fun token(ctx: Context, link: Link): String? {
-        synchronized(tokens) { tokens[link.key]?.let { return it } }
-        sp(ctx).getString("tok_" + link.key, null)?.let { t ->
-            synchronized(tokens) { tokens[link.key] = t }
-            return t
+    /** Call it with [tokens] locked: looking something up changes the order too. */
+    private fun known(ctx: Context, link: Link): LinkedHashMap<String, String> = tokens.getOrPut(link.key) {
+        val map = LinkedHashMap<String, String>(16, 0.75f, true)
+        runCatching {
+            val apps = JSONObject(sp(ctx).getString("apps_" + link.key, null) ?: "{}")
+            apps.keys().forEach { map[it] = apps.getString(it) }
         }
-        synchronized(this) {
-            synchronized(tokens) { tokens[link.key]?.let { return it } }
-            // a failed sign-in is not retried on every request (each page asks for dozens of images)
-            val failed = failedAt[link.key] ?: 0L
-            if (System.currentTimeMillis() - failed < 5_000) return null
-            val t = signIn(ctx, link)
+        sp(ctx).getString("tok_" + link.key, null)?.let { map[link.own.id] = it }
+        map
+    }
+
+    private fun keep(ctx: Context, link: Link, map: Map<String, String>) {
+        val apps = JSONObject()
+        map.entries.filter { it.key != link.own.id }.forEach { apps.put(it.key, it.value) }
+        sp(ctx).edit().putString("tok_" + link.key, map[link.own.id]).putString("apps_" + link.key, apps.toString()).apply()
+    }
+
+    /**
+     * The device a request goes to Jellyfin as, with its token: [who] itself, else the device all unnamed ones share.
+     * No token: Jellyfin cannot sign the user in.
+     */
+    fun enter(ctx: Context, link: Link, who: Who?): Pair<Who, String?> {
+        if (who != null) token(ctx, link, who)?.let { return who to it }
+        return link.own to token(ctx, link, link.own)
+    }
+
+    private fun token(ctx: Context, link: Link, who: Who): String? {
+        synchronized(tokens) { known(ctx, link)[who.id]?.let { return it } }
+        synchronized(signing) {
+            synchronized(tokens) { known(ctx, link)[who.id]?.let { return it } }
+            // A failed sign-in is not tried again on every request: each page asks for dozens of images.
+            val slot = link.key + " " + who.id
+            if (SystemClock.elapsedRealtime() < (waits[slot] ?: 0L)) return null
+            val t = signIn(ctx, link, who)
             if (t == null) {
-                failedAt[link.key] = System.currentTimeMillis()
+                // An app that Jellyfin turned away shares the link's own device meanwhile, so it can wait longer.
+                val refused = who.id != link.own.id && GatewayInfo.publicInfo(refresh = true) != null
+                waits[slot] = SystemClock.elapsedRealtime() + if (refused) 60_000 else 5_000
                 return null
             }
-            failedAt.remove(link.key)
-            sp(ctx).edit().putString("tok_" + link.key, t).apply()
-            synchronized(tokens) { tokens[link.key] = t }
+            waits.remove(slot)
+            synchronized(tokens) {
+                // The link can be renewed or removed while Jellyfin answers.
+                if (byKey(ctx, link.key) == null) {
+                    logout(listOf(t))
+                    return null
+                }
+                val map = known(ctx, link)
+                map[who.id] = t
+                logout(map.keys.filter { it != link.own.id }.dropLast(MOST_APPS).mapNotNull { map.remove(it) })
+                keep(ctx, link, map)
+            }
             return t
         }
     }
 
     /** Drops a token Jellyfin refused (HTTP 401) so the next request signs in again. */
-    fun invalidate(ctx: Context, link: Link, used: String) {
-        synchronized(tokens) { if (tokens[link.key] == used) tokens.remove(link.key) }
-        if (sp(ctx).getString("tok_" + link.key, null) == used) sp(ctx).edit().remove("tok_" + link.key).apply()
+    fun invalidate(ctx: Context, link: Link, who: Who, used: String): Unit = synchronized(tokens) {
+        val map = known(ctx, link)
+        if (map[who.id] == used) {
+            map.remove(who.id)
+            keep(ctx, link, map)
+        }
     }
 
     /** The link user's Jellyfin account (`/Users/Me`), signing in again once when the token was dropped. */
-    fun me(ctx: Context, link: Link): String? {
+    fun me(ctx: Context, link: Link, who: Who?): String? {
         repeat(2) {
-            val t = token(ctx, link) ?: return null
-            get("/Users/Me", auth(link, t))?.let { return it }
-            invalidate(ctx, link, t)
+            val (device, t) = enter(ctx, link, who)
+            if (t == null) return null
+            get("/Users/Me", GatewayHttp.authHeader(device, t))?.let { return it }
+            invalidate(ctx, link, device, t)
         }
         return null
     }
+
+    /** The devices that come in through links. Signing one out would not last: its link lets it in again. */
+    private fun onLinks(ctx: Context): Set<String> = synchronized(tokens) { all(ctx).flatMapTo(HashSet()) { known(ctx, it).keys.toList() } }
 
     private fun adminAuth(ctx: Context): String {
         val admin = JellyfinLibraryClient.adminToken(ctx)
@@ -170,10 +219,11 @@ object GatewayLinks {
 
     fun playerDevices(ctx: Context): List<PlayerDevice>? = runCatching {
         val items = JSONObject(get("/Devices", adminAuth(ctx)) ?: return null).getJSONArray("Items")
+        val onLinks = onLinks(ctx)
         (0 until items.length()).mapNotNull { index ->
             val device = items.getJSONObject(index)
             val id = device.optString("Id")
-            if (id.isBlank() || device.optString("AppName") != "Aurel Player") null
+            if (id.isBlank() || id in onLinks || device.optString("AppName") != "Aurel Player") null
             else PlayerDevice(id, device.optString("Name") + " · " + device.optString("LastUserName") + " · " + id.takeLast(6))
         }
     }.getOrNull()
@@ -183,49 +233,51 @@ object GatewayLinks {
             call("DELETE", "/Devices?id=" + enc(device.id), null, adminAuth(ctx)) != null
     }.getOrDefault(false)
 
-    private fun forget(ctx: Context, link: Link, logout: Boolean) {
-        val t = synchronized(tokens) { tokens.remove(link.key) } ?: sp(ctx).getString("tok_" + link.key, null)
-        sp(ctx).edit().remove("tok_" + link.key).apply()
-        if (logout && t != null) Thread {
-            try { post("/Sessions/Logout", null, auth(link, t)) } catch (_: Throwable) {}
-        }.start()
+    private fun forget(ctx: Context, link: Link) {
+        val gone = synchronized(tokens) { known(ctx, link).values.toList().also { tokens.remove(link.key) } }
+        sp(ctx).edit().remove("tok_" + link.key).remove("apps_" + link.key).apply()
+        logout(gone)
     }
 
-    private fun auth(link: Link, token: String?) =
-        GatewayHttp.authHeader(link.deviceId, "Aurel Web (" + link.userName + ")", AurelGateway.VERSION, token)
+    private fun logout(gone: List<String>) {
+        if (gone.isNotEmpty()) Thread({
+            gone.forEach { t -> runCatching { post("/Sessions/Logout", null, "MediaBrowser Token=\"$t\"") } }
+        }, "aurel-gateway-logout").start()
+    }
 
     /**
      * Signs the link's user in without asking anyone: with the password the app already knows (or none), else by a
      * Quick Connect code that the app's administrator key approves for that user.
      */
-    private fun signIn(ctx: Context, link: Link): String? {
+    private fun signIn(ctx: Context, link: Link, who: Who): String? {
+        val auth = GatewayHttp.authHeader(who, null)
         try {
             val u = JellyfinAccountManager.getRegisteredUsers(ctx).firstOrNull { it.id.equals(link.userId, true) }
             if (u != null && (!u.hasPassword || u.knownPlaintextPassword.isNotEmpty())) {
                 val body = JSONObject().put("Username", u.username).put("Pw", if (u.hasPassword) u.knownPlaintextPassword else "")
-                post("/Users/AuthenticateByName", body.toString(), auth(link, null))?.let { r ->
+                post("/Users/AuthenticateByName", body.toString(), auth)?.let { r ->
                     JSONObject(r).optString("AccessToken").takeIf { it.isNotEmpty() }?.let { return it }
                 }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "password sign-in: " + t.javaClass.simpleName)
         }
-        return try { quickConnect(ctx, link) } catch (t: Throwable) {
+        return try { quickConnect(ctx, link, auth) } catch (t: Throwable) {
             Log.w(TAG, "Quick Connect sign-in: " + t.javaClass.simpleName)
             null
         }
     }
 
-    private fun quickConnect(ctx: Context, link: Link): String? {
+    private fun quickConnect(ctx: Context, link: Link, auth: String): String? {
         val adminAuth = adminAuth(ctx)
         if (!ensureQuickConnect(ctx)) return null
-        val init = JSONObject(post("/QuickConnect/Initiate", null, auth(link, null)) ?: return null)
+        val init = JSONObject(post("/QuickConnect/Initiate", null, auth) ?: return null)
         val secret = init.optString("Secret")
         val code = init.optString("Code")
         if (secret.isEmpty() || code.isEmpty()) return null
         val ok = post("/QuickConnect/Authorize?code=" + enc(code) + "&userId=" + enc(link.userId), null, adminAuth)
         if (ok?.trim() != "true") return null
-        val res = post("/Users/AuthenticateWithQuickConnect", JSONObject().put("Secret", secret).toString(), auth(link, null)) ?: return null
+        val res = post("/Users/AuthenticateWithQuickConnect", JSONObject().put("Secret", secret).toString(), auth) ?: return null
         return JSONObject(res).optString("AccessToken").ifEmpty { null }
     }
 
