@@ -55,7 +55,7 @@ object GatewayLinks {
     }
 
     /** Jellyfin writes the same id with and without dashes. */
-    private fun plain(userId: String) = userId.replace("-", "").lowercase(java.util.Locale.ROOT)
+    internal fun plain(userId: String) = userId.replace("-", "").lowercase(java.util.Locale.ROOT)
 
     fun all(ctx: Context): List<Link> {
         cache?.let { return it }
@@ -72,7 +72,7 @@ object GatewayLinks {
 
     fun byKey(ctx: Context, key: String): Link? = all(ctx).firstOrNull { java.security.MessageDigest.isEqual(it.key.toByteArray(), key.toByteArray()) }
 
-    fun forUser(ctx: Context, userId: String): Link? = all(ctx).firstOrNull { it.userId == userId }
+    fun forUser(ctx: Context, userId: String): Link? = all(ctx).firstOrNull { plain(it.userId) == plain(userId) }
 
     /** The link of [userId], made on first use. [renew] replaces it: the old link stops working at once. */
     @Synchronized
@@ -82,7 +82,7 @@ object GatewayLinks {
         val raw = ByteArray(20).also { SecureRandom().nextBytes(it) }
         val key = raw.joinToString("") { "%02x".format(it) }
         val link = Link(key, userId, userName)
-        val list = all(ctx).filter { it.userId != userId } + link
+        val list = all(ctx).filter { plain(it.userId) != plain(userId) } + link
         save(ctx, list)
         if (current != null) forget(ctx, current)
         return link
@@ -91,7 +91,7 @@ object GatewayLinks {
     @Synchronized
     fun remove(ctx: Context, userId: String) {
         val current = forUser(ctx, userId) ?: return
-        save(ctx, all(ctx).filter { it.userId != userId })
+        save(ctx, all(ctx).filter { plain(it.userId) != plain(userId) })
         forget(ctx, current)
     }
 
@@ -201,6 +201,10 @@ object GatewayLinks {
         return "MediaBrowser Client=\"Aurel Server\", Device=\"Android\", DeviceId=\"aurel-gateway\", Version=\"1.0\", Token=\"$admin\""
     }
 
+    /** One call with the administrator's right. Null when Jellyfin refused it or is not there. */
+    internal fun asAdmin(ctx: Context, method: String, path: String, json: JSONObject? = null): String? =
+        runCatching { call(method, path, json?.toString(), adminAuth(ctx)) }.getOrNull()
+
     /** Turns Jellyfin's Quick Connect on when it is off, so any app can sign in with a code. True when it is on. */
     fun ensureQuickConnect(ctx: Context): Boolean {
         try {
@@ -263,7 +267,7 @@ object GatewayLinks {
     private fun signIn(ctx: Context, link: Link, who: Who): String? {
         val auth = GatewayHttp.authHeader(who, null)
         try {
-            val u = JellyfinAccountManager.getRegisteredUsers(ctx).firstOrNull { it.id.equals(link.userId, true) }
+            val u = JellyfinAccountManager.getRegisteredUsers(ctx).firstOrNull { plain(it.id) == plain(link.userId) }
             if (u != null && (!u.hasPassword || u.knownPlaintextPassword.isNotEmpty())) {
                 val body = JSONObject().put("Username", u.username).put("Pw", if (u.hasPassword) u.knownPlaintextPassword else "")
                 post("/Users/AuthenticateByName", body.toString(), auth)?.let { r ->

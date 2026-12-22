@@ -113,12 +113,19 @@ class AurelGatewayTest {
             "/Sessions/Logout" -> 204 to "".also { gone += token; valid -= token }
             "/System/Info/Public" -> 200 to "{\"Id\":\"srv\",\"ServerName\":\"Home\"}"
             "/Devices" -> 200 to devices
+            "/Users" -> if (token == "ADMIN") 200 to users.toString() else 401 to "{}"
+            "/Users/New" -> {
+                val id = "%032x".format(users.length() + 160)
+                users.put(JSONObject(body).put("Id", id).put("Policy", JSONObject()))
+                200 to JSONObject().put("Id", id).toString()
+            }
             "/Users/Me" -> if (token == "ADMIN" || valid.containsKey(token)) 200 to me else 401 to "{}"
             else -> if (token == "ADMIN" || valid.containsKey(token)) 200 to "{\"ok\":true,\"got\":${body.toByteArray().size}}" else 401 to "{}"
         }
     }
 
     private var devices = "{}"
+    private val users = org.json.JSONArray("""[{"Id":"u1","Name":"Ali","Policy":{"IsAdministrator":true,"EnableAllFolders":false,"EnabledFolders":["f1"],"EnableContentDeletion":true}}]""")
     private var me = "{\"ok\":true}"
 
     /** The header an app signs its requests with, the way Jellyfin's own SDK writes it. */
@@ -162,6 +169,51 @@ class AurelGatewayTest {
         assertEquals(404, call("/k/ffffffffffffffffffffffff/").first)
         assertEquals(404, call("/k/ffffffffffffffffffffffff/Items").first)
         assertTrue(seen.isEmpty())
+    }
+
+    /** An app waits a few seconds for this answer, and a phone can need longer to sign somebody in. */
+    @Test
+    fun saysWhoItIsWithoutSigningAnyoneIn() {
+        GatewayLinks.invalidate(ctx, GatewayLinks.byKey(ctx, key)!!, GatewayLinks.byKey(ctx, key)!!.own, "REALTOKEN")
+        val (code, body) = call("/k/$key/System/Info/Public", headers = app("tv"))
+        assertEquals(200, code)
+        assertTrue(String(body).contains("\"Id\":\"srv\""))
+        assertEquals(listOf("/System/Info/Public"), seen.map { it.first.target })
+    }
+
+    @Test
+    fun aGuestGetsAProfileOfTheirOwnWithTheSameLibrariesAndNoPower() {
+        val (code, body) = call("/k/$key/aurel/api/person", "POST", "{\"name\":\" Sara \"}", app("tv"))
+        assertEquals(200, code)
+        val answer = JSONObject(String(body))
+        assertEquals("Sara", answer.getString("user"))
+        val link = GatewayLinks.byKey(ctx, answer.getString("key"))!!
+        assertFalse(link.userId == "u1")
+        val policy = JSONObject(seen.single { it.first.target == "/Users/${link.userId}/Policy" }.second)
+        assertFalse(policy.getBoolean("IsAdministrator"))
+        assertFalse(policy.getBoolean("EnableContentDeletion"))
+        assertEquals("[\"f1\"]", policy.getJSONArray("EnabledFolders").toString())
+        // The same name again is another person.
+        assertEquals("Sara 2", JSONObject(String(call("/k/$key/aurel/api/person", "POST", "{\"name\":\"sara\"}", app("tv")).second)).getString("user").replaceFirstChar { it.uppercase() })
+    }
+
+    @Test
+    fun theOwnerCanKeepGuestsFromAddingThemselves() {
+        GatewayPeople.setOpen(ctx, false)
+        assertEquals(403, call("/k/$key/aurel/api/person", "POST", "{\"name\":\"Sara\"}", app("tv")).first)
+        GatewayPeople.setOpen(ctx, true)
+        assertEquals(400, call("/k/$key/aurel/api/person", "POST", "{\"name\":\" /\"}", app("tv")).first)
+        assertTrue(seen.none { it.first.target == "/Users/New" })
+    }
+
+    @Test
+    fun onlyAPersonMadeHereCanBeRemovedHere() {
+        assertFalse(GatewayPeople.remove(ctx, "u1"))
+        val link = GatewayPeople.add(ctx, "سارة", "u1")
+        assertEquals("سارة", link.userName)
+        assertTrue(GatewayPeople.remove(ctx, link.userId))
+        assertEquals(null, GatewayLinks.byKey(ctx, link.key))
+        assertTrue(seen.any { it.first.method == "DELETE" && it.first.target == "/Users/${link.userId}" })
     }
 
     @Test

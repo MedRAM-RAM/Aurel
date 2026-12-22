@@ -1,23 +1,6 @@
-What's new in 5.4.0
+What's new in 5.4.01
 
-Aurel Player
-- Aurel Server downloads Aurel Player itself, in the version that fits the processor of this phone or TV, checks the file and opens the installer.
-- Signing in to Aurel Player on this phone needs Aurel Player 2.11.0 or newer, which has a new signature. If an older player is installed, uninstall it first.
-- Titles outside the library can be found, asked for and followed from Aurel Player. Each watch link has a switch for it.
-- When a TV or another phone signs in to Aurel Player with a code, this phone shows a notification to allow it.
-- Every app on a watch link is a device of its own, so the phone, the TV and the browser no longer share one playback.
-- "Open in Aurel Player" in the library opens a title in the player on this phone.
-
-The app
-- New look: six ready-made styles in Settings > Appearance & language, and you can mix your own.
-- First setup in three screens. The rest runs by itself, waits when the internet drops, and says in plain words what went wrong.
-- Settings are in order: four tabs with 12 sections, and every setting is in one place only.
-- Arabic is complete, and the most used buttons read better in the ten other languages.
-- The app opens faster with a large library.
-
-Fixed
-- A new install set the download quality for movies only. If you set the app up with 5.1.68 to 5.1.73, open Media > Download quality and tap Apply once.
-- The app took the files permission as given when Android allowed only reading videos, so nothing could be saved.
-- After the library had stopped several times in a row, Start in the widget, the quick tile and the notification did nothing.
-- A window with a long text could push its buttons off the screen.
-- A sign-in request from a player could stop the app on Android 5.
+- Aurel Player on this phone signs in without a link. Open the player and tap your name; Aurel Server starts the library when it is off. This needs Aurel Player 2.13.0.
+- Guests keep a watch history of their own. When somebody comes in through your link, Aurel Player asks who is watching and can make them a profile with the same library, so nobody sees what the other one watched. The switch is in Settings > Watch in other apps > Links.
+- Add a person in the same place. They get a link of their own at once, and can be removed there with everything they watched.
+- A finer logo, the same house as in Aurel Player.

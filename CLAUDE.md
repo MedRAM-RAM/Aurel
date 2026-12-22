@@ -208,6 +208,12 @@ The owner wants every app build published as a GitHub **release**, not left as a
   asks for titles only while its switch is on (`GatewayLinks.mayAsk`). `POST /aurel/pair` (`SignInAsk`) shows a sign-in code of a
   device in the home network, and never lets anyone in by itself. Titles open in the player with `gateway/PlayerApp`. Keep
   `GatewayApiTest` and `SignInAskTest` green.
+  5.4.01: level 3 (`people`, `guest`, `POST person`). Aurel Player on the same phone asks `PlayerLinkProvider` (authority
+  `com.medram.aurelserver.player`, `call` only; `PlayerTrust` checks package and certificate): `people` lists the accounts, `link` gives one
+  person's link on 127.0.0.1, and Jellyfin is started when it is off (`LocalLink`). `PlayerLinkActivity` stays for players before 2.13.0.
+  Guests with a history of their own: `GatewayPeople` makes a Jellyfin account that sees the same libraries as the link's owner, without
+  any right over the server (switch `own_people`, at most 30; only people made here can be removed here). Keep `PlayerLinkProviderTest` and
+  `GatewayPeopleTest` green.
 
 ## Android skills (permanent)
 - On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It fixes the stack

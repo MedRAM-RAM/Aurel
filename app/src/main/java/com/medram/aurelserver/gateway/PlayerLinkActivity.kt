@@ -3,10 +3,7 @@ package com.medram.aurelserver.gateway
 import com.medram.aurelserver.ui.F
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import java.security.MessageDigest
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -18,6 +15,7 @@ import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.JellyfinAccountManager
 import com.medram.aurelserver.UiKit
+import com.medram.aurelserver.ui.ThemedAlert
 
 /** Only the signed companion can request a local link. */
 class PlayerLinkActivity : Activity() {
@@ -35,27 +33,9 @@ class PlayerLinkActivity : Activity() {
         finish()
     }
 
-    private fun trustedCaller(): Boolean {
-        val pkg = callingActivity?.packageName ?: callingPackage ?: return false
-        if (pkg != PLAYER_PACKAGE) return false
-        return certificates(pkg).any { it.equals(PLAYER_CERT_SHA256, ignoreCase = true) }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun certificates(pkg: String): List<String> = try {
-        val sigs = if (Build.VERSION.SDK_INT >= 28) {
-            val info = packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
-            if (info == null) emptyArray() else if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
-        } else {
-            packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures
-        }
-        sigs.orEmpty().map { s -> MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }
-    } catch (_: Throwable) {
-        emptyList()
-    }
+    private fun trustedCaller() = PlayerTrust.isPlayer(this, callingActivity?.packageName ?: callingPackage)
 
     companion object {
-        private const val TAG = "PlayerLink"
         const val PLAYER_PACKAGE = "com.medram.aurelplayer"
 
         /** SHA-256 of Aurel Player's signing certificate: the owner's release key, the one Aurel Server has (2.11.0 on). */
@@ -111,26 +91,42 @@ private fun chooseAccount(activity: Activity, code: PairingCode?, complete: (Int
                 select(users.single())
                 return@runOnUiThread
             }
-            activity.showProfiles(users, code, ::select)
+            activity.showProfiles(users, code, ::select) { name ->
+                if (connecting) return@showProfiles
+                connecting = true
+                kotlin.concurrent.thread(name = "pair-person") {
+                    val person = runCatching {
+                        GatewayPeople.add(app, name, (users.firstOrNull { it.isAdmin } ?: users.first()).id)
+                    }.getOrNull()
+                    val approved = person != null && code != null && code.matches(GatewayInfo.publicInfo()?.optString("Id").orEmpty()) &&
+                        GatewayLinks.approveQuickConnect(app, code.digits, person.userId)
+                    activity.runOnUiThread {
+                        if (!activity.isFinishing && !activity.isDestroyed)
+                            complete(if (approved) Intent().putExtra("approved", true) else Intent().putExtra("error", "failed"))
+                    }
+                }
+            }
         }
     }
 }
 
+/** Players before 2.12.0 ask only once, so this waits for a library that has to start first. */
 private fun localLink(app: android.content.Context, user: JellyfinAccountManager.JellyfinUser): Intent {
-    if (!GatewayLinks.enabled(app)) return Intent().putExtra("error", "off")
-    AurelGateway.start(app)
-    val id = GatewayInfo.publicInfo(refresh = true)?.optString("Id")
-    if (!AurelGateway.isRunning || !GatewayLinks.enabled(app)) return Intent().putExtra("error", "gateway")
-    if (id.isNullOrBlank()) return Intent().putExtra("error", "down")
-    val link = GatewayLinks.ensure(app, user.id, user.username)
-    return Intent().putExtra("key", link.key).putExtra("user", link.userName)
-        .putExtra("port", AurelGateway.PORT).putExtra("serverId", id)
+    var got = LocalLink.of(app, user)
+    val until = android.os.SystemClock.elapsedRealtime() + 60_000
+    while (got.getString(LocalLink.ERROR) == LocalLink.STARTING && android.os.SystemClock.elapsedRealtime() < until) {
+        Thread.sleep(1_000)
+        got = LocalLink.of(app, user)
+    }
+    if (got.getString(LocalLink.ERROR) == LocalLink.STARTING) return Intent().putExtra("error", "down")
+    return Intent().putExtras(got)
 }
 
 private fun Activity.showProfiles(
     users: List<JellyfinAccountManager.JellyfinUser>,
     code: PairingCode?,
     select: (JellyfinAccountManager.JellyfinUser) -> Unit,
+    addPerson: (String) -> Unit,
 ) {
     val ctx = this
     fun dp(n: Int) = UiKit.dp(ctx, n.toFloat())
@@ -175,6 +171,12 @@ private fun Activity.showProfiles(
         }
         body.addView(row, minOf(dp(460), resources.displayMetrics.widthPixels - dp(44)), -2)
     }
+    if (code != null) {
+        body.addView(UiKit.space(ctx, 14))
+        body.addView(UiKit.body(ctx, I18n.tr("Someone else gets a watch history of their own. Nobody sees what the other one watched.")).apply { gravity = Gravity.CENTER })
+        body.addView(UiKit.space(ctx, 10))
+        body.addView(UiKit.outline(ctx, I18n.tr("Someone else")) { askName(ctx, addPerson) }, -2, dp(48))
+    }
     body.addView(UiKit.space(ctx, 14))
     body.addView(UiKit.outline(ctx, I18n.tr("Cancel")) { finish() }, -2, dp(48))
     setContentView(ScrollView(ctx).apply {
@@ -182,4 +184,20 @@ private fun Activity.showProfiles(
         isFillViewport = true
         addView(body, -1, -2)
     })
+}
+
+/** Asks for the name of a new person; an empty one is not taken. */
+internal fun askName(from: android.content.Context, done: (String) -> Unit) {
+    // The sign-in page has the platform's own theme, which this dialog cannot be drawn with.
+    val ctx = androidx.appcompat.view.ContextThemeWrapper(from, com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar)
+    val field = UiKit.input(ctx, I18n.tr("Name"))
+    val card = FrameLayout(ctx).apply {
+        val side = UiKit.dp(ctx, 22f)
+        setPadding(side, side / 2, side, 0)
+        addView(field, -1, -2)
+    }
+    val dialog = ThemedAlert(ctx).setTitle(I18n.tr("Who is it?")).setView(card)
+        .setPositiveButton(I18n.tr("Add")) { _, _ -> GatewayPeople.name(field.text.toString())?.let(done) }
+        .setNegativeButton(I18n.tr("Cancel"), null).create()
+    dialog.show()
 }

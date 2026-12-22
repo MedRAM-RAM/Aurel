@@ -146,7 +146,8 @@ object AurelGateway {
         val cOut = client.getOutputStream()
         val publicCall = pathAndQuery.substringBefore('?').let { it.equals("/System/Info/Public", true) || it.equals("/System/Ping", true) }
         val who = GatewayHttp.who(head)
-        val (device, token) = GatewayLinks.enter(app, link, who)
+        // The first look at a server needs nobody signed in. Signing in can take a phone longer than an app waits for that answer.
+        val (device, token) = if (publicCall) (who ?: link.own) to null else GatewayLinks.enter(app, link, who)
         if (token == null && !publicCall) {
             return plain(cOut, 503, "{\"error\":\"Jellyfin is not running, or this user could not be signed in.\"}", "application/json")
         }

@@ -105,6 +105,12 @@
             </intent-filter>
         </activity>
 
+        <!-- The same without a window of its own. Everyone may knock; PlayerLinkProvider answers the real player only. -->
+        <provider
+            android:name="com.medram.aurelserver.gateway.PlayerLinkProvider"
+            android:authorities="com.medram.aurelserver.player"
+            android:exported="true" />
+
         <activity
             android:name="com.medram.aurelserver.TraktCallbackActivity"
             android:exported="true"
