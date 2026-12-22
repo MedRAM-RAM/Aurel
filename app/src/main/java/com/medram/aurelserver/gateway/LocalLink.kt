@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import com.medram.aurelserver.JellyfinAccountManager
 import com.medram.aurelserver.JellyfinController
 import com.medram.aurelserver.JellyfinServerService
@@ -43,11 +45,20 @@ internal object LocalLink {
         java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", 8096), 1_000) }
     }.isSuccess
 
-    private fun start(ctx: Context) {
-        val state = JellyfinController.getInstance().state
-        if (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING) return
-        val i = Intent(ctx, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_START_JELLYFIN)
-        runCatching { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) }
+    private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * The player's question can be what starts this app. The start waits in the main thread's queue until the app is up: the
+     * service has only a few seconds to show its notification, and a slow phone spent them before the service had its turn.
+     */
+    fun start(ctx: Context) {
+        main.removeCallbacksAndMessages(null)
+        main.post {
+            val state = JellyfinController.getInstance().state
+            if (state == JellyfinController.State.INITIALIZING || state == JellyfinController.State.STARTING) return@post
+            val i = Intent(ctx, JellyfinServerService::class.java).setAction(JellyfinServerService.ACTION_START_JELLYFIN)
+            runCatching { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) }
+        }
     }
 
     /** The link of [user], signed in already, so the player's first page does not wait for that. */

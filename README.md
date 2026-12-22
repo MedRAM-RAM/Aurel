@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.4.01](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Aurel Player on the same phone signs in without a link, and guests keep a watch history of their own.<br>
+**Latest release: [5.4.02](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Aurel Player on the same phone signs in without a link, on slow phones too, and guests keep a watch history of their own.<br>
 **Latest stable: [5.4.0](https://github.com/MedRAM-RAM/Aurel/releases/latest)** · A new look and a shorter setup, films and series on request from Aurel Player, and Aurel Player downloaded in the version that fits the device.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
