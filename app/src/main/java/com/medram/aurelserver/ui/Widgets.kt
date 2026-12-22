@@ -221,11 +221,15 @@ object Widgets {
         val d = Dialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         (content?.parent as? ViewGroup)?.removeView(content)
+        val body = if (content == null || content is ScrollView) content else ScrollView(act).apply {
+            isVerticalScrollBarEnabled = false
+            addView(content)
+        }
         val cv = androidx.compose.ui.platform.ComposeView(act)
         cv.setContent {
             com.medram.aurelserver.ui.design.JxTheme {
                 com.medram.aurelserver.ui.DialogChrome(
-                    title, subtitle, content,
+                    title, subtitle, body,
                     negText?.let { SettingsKit.buttonLabel(it) ?: it }, posText?.let { SettingsKit.buttonLabel(it) ?: it },
                     if (posColor == 0) null else posColor,
                     onNeg = { d.dismiss(); onNeg?.run() }, onPos = { d.dismiss(); onPos?.run() })

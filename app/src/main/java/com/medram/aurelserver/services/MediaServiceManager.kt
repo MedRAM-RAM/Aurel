@@ -37,6 +37,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Centralized service management engine coordinating lifecycle, health checks, port binding verification and
@@ -706,6 +707,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 callback?.onResult(ServiceLifecycleResult.Skipped(id, "Service is already running or starting"))
                 return
             }
+            // It had stopped for good after repeated crashes, and only a person starts it from there: its tries start over.
+            if (ms.state == ServiceState.CRASH_LOOP_PROTECTION) ms.resetCrashCount()
             ms.isUserStopped = false
             ms.state = ServiceState.STARTING
         }
@@ -1438,14 +1441,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         dedupScheduler.shutdown()
     }
 
-    fun resetCrashLoop(id: String) {
-        val ms = services[id] ?: return
-        ms.resetCrashCount()
-        ms.lastError = null
-        ms.state = if (ms.isInstalled) ServiceState.STOPPED else ServiceState.NOT_INSTALLED
-        notifyListeners(id, ms.state)
-    }
-
     private fun destroyProcess(id: String) {
         val p = activeProcesses.remove(id)
         if (p != null) {
@@ -1518,27 +1513,15 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
     fun ensureServiceReadyAndGetUrl(serviceId: String, timeoutMs: Long, callback: ServiceReadyCallback) {
         serviceExecutor.execute run@{
-            if ("jellyfin".equals(serviceId, ignoreCase = true)) {
-                val jc = JellyfinController.getInstance()
-                if (jc.state != JellyfinController.State.RUNNING) jc.start(appContext)
-                val deadline = System.currentTimeMillis() + timeoutMs
-                while (System.currentTimeMillis() < deadline) {
-                    if (jc.state == JellyfinController.State.RUNNING && isPortOccupied(8096)) {
-                        mainHandler.post { callback.onReady("http://127.0.0.1:8096/web/") }
-                        return@run
-                    }
-                    try { Thread.sleep(300) } catch (_: InterruptedException) { break }
-                }
-                mainHandler.post { callback.onError("SOCKET_TIMEOUT: Jellyfin port 8096 did not respond within ${timeoutMs / 1000}s") }
-                return@run
-            }
-
             val ms = services[serviceId]
             if (ms == null) {
                 mainHandler.post { callback.onError("SERVICE_NOT_FOUND: Unknown service ID '$serviceId'") }
                 return@run
             }
-            if (!ms.isRunning && !ms.isStarting) startService(serviceId)
+            val refused = AtomicReference<String?>() // not installed, waiting for Wi-Fi...: no point in waiting for it
+            if (!ms.isRunning && !ms.isStarting) startService(serviceId) { r ->
+                if (r is ServiceLifecycleResult.Failure) refused.set(r.reason)
+            }
 
             fun urlFor(port: Int): String {
                 val webPath = ms.manifest.webPath ?: "/"
@@ -1561,6 +1544,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         mainHandler.post { callback.onReady(u) }
                         return@run
                     }
+                }
+                refused.get()?.let { why ->
+                    mainHandler.post { callback.onError(why) }
+                    return@run
                 }
                 if (ms.state == ServiceState.ERROR || ms.state == ServiceState.FAILED || ms.state == ServiceState.CRASH_LOOP_PROTECTION) {
                     val err = ms.lastError ?: "PROCESS_START_FAILED"

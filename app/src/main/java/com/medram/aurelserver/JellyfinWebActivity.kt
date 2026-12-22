@@ -85,8 +85,11 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         super.onNewIntent(intent)
         setIntent(intent)
         // Another service was asked for (a notification, a widget): its name, its sign-in and its page start over.
-        if (intent.getStringExtra(EXTRA_URL) != customUrl) recreate()
+        if (pageOf(intent) != customUrl) recreate()
     }
+
+    /** The page that was asked for. Null is the library's own, which follows the server ([checkServerState]). */
+    private fun pageOf(i: Intent?): String? = i?.getStringExtra(EXTRA_URL)?.takeUnless { it.isEmpty() || it.contains(":8096") }
 
     @SuppressLint("SetJavaScriptEnabled")
     public override fun onCreate(state: Bundle?) {
@@ -104,7 +107,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         window.statusBarColor = AppTheme.bg()
         window.navigationBarColor = AppTheme.bg()
 
-        customUrl = intent?.getStringExtra(EXTRA_URL)
+        customUrl = pageOf(intent)
 
         rootLayout = FrameLayout(this)
         rootLayout.setBackgroundColor(AppTheme.bg())

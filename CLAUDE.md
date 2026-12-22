@@ -97,7 +97,8 @@ The owner wants every app build published as a GitHub **release**, not left as a
   main button of a screen, `accent()` is for text and progress, `section(MOVIES...)` the fixed colour of a section. A theme
   change always rebuilds the activity behind a cross-fade (`ThemeSwitch`); do not go back to recolouring views in place.
   Compose screens use `jxColorScheme()` (every M3 role set, or Material's purple leaks in) and the kit in `ui/design/`;
-  dialogs use `ui/ThemedAlert` instead of `AlertDialog.Builder`. Keep `AppThemeAppearanceTest` green (contrast of every mix).
+  dialogs use `ui/ThemedAlert` instead of `AlertDialog.Builder`, or `Widgets.dialog`, whose content scrolls so its
+  buttons never leave the screen (`DialogButtonsTest`; no Compose `verticalScroll` inside its content). Keep `AppThemeAppearanceTest` green (contrast of every mix).
 - Services are named by what they do (`ui/ServiceLooks`: `title` = Movies, `program` = Radarr, small under it) everywhere, the
   notification, tile and widgets included.
 - Look at a change without a phone: `AUREL_SHOTS=<folder> ./gradlew :app:testDebugUnitTest --tests '*shots*'` draws the

@@ -6,7 +6,9 @@ What's new in 5.3.0
 - Settings are in order: four tabs with 12 sections, and every setting is in one place only.
 - Services are named by what they do (Library, Movies, Series, Downloads, Search sites), with the program's name small under it. Notifications, widgets and the quick tile use the same names.
 - Arabic is complete: the texts that were still in English are translated, mixed lines read in the right order, and counted words have their right form. The most used buttons read better in the ten other languages.
-- What Radarr, Sonarr and Prowlarr report is explained in plain words.
+- What Radarr, Sonarr and Prowlarr report is explained in plain words, and the page of a service that does not open says why and offers to start it.
 - The app opens faster with a large library.
 - Fixed: a new install set the download quality for movies only. If you set the app up with 5.1.68 to 5.1.73, open Media > Download quality and tap Apply once.
 - Fixed: the app took the files permission as given when Android allowed only reading videos, so nothing could be saved.
+- Fixed: after the library had stopped several times in a row, Start in the widget, the quick tile and the notification did nothing.
+- Fixed: a window with a long text could push its buttons off the screen.

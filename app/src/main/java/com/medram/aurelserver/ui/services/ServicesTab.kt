@@ -153,11 +153,7 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
     }, 500)
 
     private fun start(svc: ManagedService) {
-        if (isJellyfin(svc)) host.triggerServerAction(JellyfinServerService.ACTION_START)
-        else {
-            if (svc.state == ServiceState.CRASH_LOOP_PROTECTION) mgr.resetCrashLoop(svc.id) // its tries start over
-            mgr.startService(svc.id)
-        }
+        if (isJellyfin(svc)) host.triggerServerAction(JellyfinServerService.ACTION_START) else mgr.startService(svc.id)
         afterAction()
     }
 
