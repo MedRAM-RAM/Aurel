@@ -30,6 +30,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,8 +79,9 @@ internal class SetupSign(
 
 /**
  * Every screen of the setup: the sign says what it is about, [body] holds what it needs, [buttons] stay in sight below.
- * Nothing has to be scrolled on a phone; the body only scrolls when it cannot fit (very large text, a keyboard over a
- * small screen). A wide screen has the sign beside the rest. [page]: a new one starts at its top.
+ * Nothing has to be scrolled on a phone: when the body does not fit, the sign first gives up its own room, and only then
+ * does the body scroll (very large text, a keyboard over a small screen). A wide screen has the sign beside the rest.
+ * [page]: a new one starts at its top.
  */
 @Composable
 internal fun SetupFrame(
@@ -94,6 +99,8 @@ internal fun SetupFrame(
         val buttonsFit = room >= 300.dp
         val scroll = rememberScrollState()
         LaunchedEffect(page) { scroll.scrollTo(0) }
+        var squeeze by remember(page) { mutableIntStateOf(0) }
+        LaunchedEffect(page, scroll.maxValue) { if (scroll.maxValue in 1 until Int.MAX_VALUE && squeeze < 2) squeeze++ }
         val rest: @Composable ColumnScope.() -> Unit = {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 16.dp),
                 verticalArrangement = if (centered) Arrangement.Center else Arrangement.Top) {
@@ -108,7 +115,8 @@ internal fun SetupFrame(
             Sign(sign, SignSize.TALL, Modifier.weight(0.42f).fillMaxHeight())
             Column(Modifier.weight(0.58f).fillMaxHeight(), content = rest)
         } else Column(Modifier.widthIn(max = 600.dp).fillMaxHeight().padding(start = sides, end = sides, top = top + 12.dp, bottom = low)) {
-            Sign(sign, if (room < 500.dp) SignSize.BAR else if (room < 640.dp) SignSize.SMALL else SignSize.FULL, Modifier.fillMaxWidth())
+            val size = if (room < 500.dp) SignSize.BAR else if (room < 640.dp) SignSize.SMALL else SignSize.FULL
+            Sign(sign, SignSize.entries[minOf(size.ordinal + squeeze, SignSize.BAR.ordinal)], Modifier.fillMaxWidth())
             rest()
         }
     }
@@ -118,8 +126,8 @@ internal fun SetupFrame(
 private fun Buttons(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
-/** BAR: one line, while the keyboard is open. TALL: the whole height, beside the rest. */
-private enum class SignSize { BAR, SMALL, FULL, TALL }
+/** From large to one line (BAR: while the keyboard is open). TALL: the whole height, beside the rest. */
+private enum class SignSize { FULL, SMALL, BAR, TALL }
 
 @Composable
 private fun Sign(s: SetupSign, size: SignSize, modifier: Modifier) {

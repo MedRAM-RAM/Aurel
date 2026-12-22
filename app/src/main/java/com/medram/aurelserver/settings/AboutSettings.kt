@@ -55,8 +55,9 @@ class AboutSettings(private val kit: SettingsKit) {
                 val version = versions?.get(id)
                 when {
                     version != null -> SpecLine(ServiceLooks.title(id), ServiceLooks.program(id) + " " + version)
-                    mgr.getService(id)?.isInstalled != true -> SpecLine(ServiceLooks.title(id), "Not installed", plain = true)
-                    else -> SpecLine(ServiceLooks.title(id), if (versions == null) "…" else "Off", plain = true)
+                    versions == null -> SpecLine(ServiceLooks.title(id), ServiceLooks.program(id))
+                    else -> SpecLine(ServiceLooks.title(id), F.joinDot(ServiceLooks.program(id),
+                        I18n.tr(if (mgr.getService(id)?.isInstalled == true) "Off" else "Not installed")), plain = true)
                 }
             }
         }
@@ -84,7 +85,7 @@ class AboutSettings(private val kit: SettingsKit) {
     private fun open(url: String) = try {
         act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: RuntimeException) {
-        kit.toast(I18n.tr("Could not open the browser."))
+        kit.toast(I18n.tr("Could not open the browser.") + "\n" + I18n.isolate(url))
     }
 
     private fun showText(title: String, text: String) {

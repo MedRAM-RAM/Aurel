@@ -323,7 +323,7 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             try {
                 act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             } catch (_: RuntimeException) {
-                Toast.makeText(act, I18n.tr("Could not open the browser."), Toast.LENGTH_LONG).show()
+                Toast.makeText(act, I18n.tr("Could not open the browser.") + "\n" + I18n.isolate(url), Toast.LENGTH_LONG).show()
             }
         }
     }

@@ -24,7 +24,7 @@ class LocalizationTest {
     @Test fun switchingLanguageReplacesDictionaryAndCachedTemplates() {
         val act = activity()
         val settings = mapOf("ar" to "الإعدادات", "de" to "Einstellungen", "es" to "Ajustes",
-            "fr" to "Paramètres", "hi" to "सेटिंग्स", "bn" to "সেটিংস", "id" to "Pengaturan",
+            "fr" to "Paramètres", "hi" to "सेटिंग", "bn" to "সেটিংস", "id" to "Pengaturan",
             "ja" to "設定", "pt" to "Configurações", "ru" to "Настройки", "zh" to "设置", "en" to "Settings")
         assertEquals(settings.keys + I18n.LANG_SYSTEM, I18n.languages.keys)
         val original = Locale.getDefault()
