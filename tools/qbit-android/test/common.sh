@@ -28,7 +28,7 @@ Accepted=true
 
 [BitTorrent]
 Session\\DiskIOType=SimplePreadPwrite
-Session\\SaveResumeDataInterval=5""")
+Session\\SaveResumeDataInterval=1""")
 PY
 }
 api() { curl -fsS --max-time 20 -b "$CJ" -H "Referer: http://127.0.0.1:9092/" "$@"; }

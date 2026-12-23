@@ -75,13 +75,23 @@ def make(root, url):
     torrent(root, "small", {"one.bin": 3 << 20, "folder/two.bin": 2 << 20}, url)
     # Names a phone's own storage takes and an SD card (FAT, exFAT) does not, Arabic, and one as long as it may be.
     torrent(root, "names", {'Who? "You": 1*2|3 <x>.bin': 1 << 20, "فيلم عربي: الجزء 2.mkv": 1 << 20,
-                            "trailing dots...": 1 << 20, "ل" * 100 + ".srt": 1 << 20, "end space /a.bin": 1 << 20}, url)
+                            "trailing dots...": 1 << 20, "ل" * 100 + ".srt": 1 << 20}, url)
+    torrent(root, "space", {"end space /a.bin": 1 << 20}, url)  # FAT takes no name that ends with a space
     json.dump([{"name": "small", "path": "/small.torrent", "size": "5 MB"}, {"name": "big", "path": "/big-bin.torrent", "size": "512 MB"}],
               open(f"{root}/search.json", "w"))
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def translate_path(self, path):
+        """libtorrent asks a web seed for the name it gave the file on the phone, without what FAT refuses: any file with
+        the same letters and digits is meant."""
+        at = os.getcwd(); plain = lambda name: re.sub(r"[\W_]+", "", name)
+        for part in filter(None, urllib.parse.unquote(path.split("?")[0]).split("/")):
+            names = os.listdir(at) if os.path.isdir(at) else []
+            at = os.path.join(at, part if part in names else next((n for n in names if plain(n) == plain(part)), "?"))
+        return at
 
     def do_GET(self):
         path = self.translate_path(self.path)
