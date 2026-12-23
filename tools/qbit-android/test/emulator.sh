@@ -176,6 +176,14 @@ for h in $(api "$Q/torrents/info" | j 'print(" ".join(t["hash"] for t in d))'); 
 if [ "$N" -ge 2 ]; then pass "$N torrents download from the internet"; else fail "torrents from the internet: $N of 3"; fi
 OK=$(api "$Q/torrents/info" | j 'print(" ".join(t["hash"] for t in d if t["tracker"].startswith("https")))' | wc -w)
 if [ "$OK" -ge 1 ]; then pass "https trackers answer"; else fail "no https tracker answered"; fi
+# From Wi-Fi to the mobile network and back in the middle of it: no restart, and nothing left that holds up the stop after it.
+got() { api "$Q/torrents/info" | j 'print(sum(t["downloaded"] for t in d) >> 20)'; }
+moved() { # wifi enable|disable, what happened
+  local a b; sh_ svc wifi "$1"; sleep 8; a=$(got)
+  for _ in $(seq 1 14); do sleep 4; b=$(got); [ "${b:-0}" -ge $((${a:-0} + 4)) ] && { pass "$2: $((b - a)) MB more"; return; }; done
+  fail "$2: at ${a:-?} MB, then ${b:-?} MB"; sh_ "ip -o addr | grep -v ' lo '; dumpsys connectivity | grep -i -m3 'active default\|NetworkAgentInfo'"
+}
+if [ "$API" != 33 ]; then moved disable "Wi-Fi goes, the mobile network serves"; moved enable "Wi-Fi is back"; fi
 T=$(date +%s); api -X POST $Q/app/shutdown; if gone 15; then pass "a stop with trackers takes $(($(date +%s) - T)) s"; else fail "a stop with trackers takes more than 15 s"; fi
 
 # ---------------------------------------------------------------- a network whose DNS server does not answer
@@ -185,9 +193,9 @@ sh_ "for t in iptables ip6tables; do for r in 'udp --sport 53' 'tcp --sport 53' 
 start_qbt; if login; then pass "a start without DNS"; else fail "a start without DNS"; fi
 HASH=$(api "$Q/torrents/info" | j 'print(d[0]["hash"])')
 api -d "hash=$HASH" --data-urlencode "urls=$(printf 'udp://t%d.aurel.example:80/announce\n' 1 2 3 4 5 6)" $Q/torrents/addTrackers; sleep 3
-T=$(date +%s); api -X POST $Q/app/shutdown; gone 15 || fail "a stop without DNS takes more than 15 s"; T=$(($(date +%s) - T))
+T=$(date +%s); api -X POST $Q/app/shutdown; if gone 15; then T="$(($(date +%s) - T)) s"; else T=""; fi
 L=$(date +%s); timeout 20 "$ADB" shell ping -c 1 t7.aurel.example >/dev/null 2>&1; L=$(($(date +%s) - L))
-if [ $T -le 15 ]; then pass "a stop without DNS takes $T s, where one name takes $L s or more"; fi
+if [ -n "$T" ]; then pass "a stop without DNS takes $T, where one name takes $L s or more"; else fail "a stop without DNS takes more than 15 s"; fi
 
 # ---------------------------------------------------------------- what they said
 if [ "$(sh_ cat /proc/uptime | cut -d. -f1)" -lt $(($(date +%s) - BOOT)) ]; then  # the phone itself went down: what its kernel said last
