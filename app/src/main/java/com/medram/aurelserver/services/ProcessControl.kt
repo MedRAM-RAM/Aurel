@@ -48,6 +48,21 @@ internal object ProcessControl {
         return false
     }
 
+    /** An old qBittorrent that is still ending has closed its port but keeps its lock: a new one would see it and leave. */
+    fun awaitOldQbit() {
+        val name = "bin/qbittorrent-nox"
+        fun gone(steps: Int): Boolean {
+            repeat(steps) {
+                if (ProcessTools.findPidByPattern(name) == 0L) return true
+                Thread.sleep(100)
+            }
+            return false
+        }
+        if (gone(150)) return
+        ProcessTools.killByPattern(name)
+        gone(50)
+    }
+
     fun stopTransmissionGracefully(ctx: Context, p: Process?, ms: ManagedService?) {
         ms?.appendLog(if (QBit.enabled(ctx)) "Asking qBittorrent to save its torrents and exit..." else "Sending Transmission session-close RPC to flush resume data...")
         try {

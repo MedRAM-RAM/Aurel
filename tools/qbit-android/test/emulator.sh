@@ -31,7 +31,8 @@ API=$(sh_ getprop ro.build.version.sdk)
 BOOT=$(date +%s)
 echo "===== Android $(sh_ getprop ro.build.version.release) (API $API), page size $(sh_ getconf PAGE_SIZE 2>/dev/null), $(sh_ 'uname -r')"
 # Its simulated Wi-Fi driver (mac80211_hwsim, in no real phone) crashes the kernel of this image when many connections are
-# open; Linux 4ee186fa7e40 repaired it after 5.15.41. The mobile network serves instead.
+# open; Linux 4ee186fa7e40 repaired it after 5.15.41. The mobile network serves instead. Android 12L's image has the fault too,
+# seen once, as Wi-Fi came back ("the phone restarted", hwsim_tx_info_frame_received_nl below it): run that job again.
 [ "$API" = 33 ] && { sh_ svc wifi disable; sleep 5; }
 
 # ---------------------------------------------------------------- the app
@@ -98,8 +99,6 @@ SITE=http://10.0.2.2:8099
 python3 "$HERE/site.py" make "$W/site" $SITE && (python3 "$HERE/site.py" serve "$W/site" 8099 > site.log 2>&1 &)
 sh_ mkdir -p /sdcard/AurelServerMedia/torrents
 api --data-urlencode 'json={"save_path":"/sdcard/AurelServerMedia/torrents"}' $Q/app/setPreferences || fail "preferences"
-
-if [ -n "${SOAK:-}" ]; then . "$HERE/soak.sh"; result "soak"; exit; fi
 
 # ---------------------------------------------------------------- search
 plugins 5 $SITE/{aurelone,aureltwo,aurelhttps,aurelslow}.py https://raw.githubusercontent.com/qbittorrent/search-plugins/master/nova3/engines/jackett.py

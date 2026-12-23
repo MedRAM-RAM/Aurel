@@ -273,8 +273,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     for (i in 0 until log.length()) {
                         val e = log.getJSONObject(i)
                         last = maxOf(last, e.optInt("id"))
+                        val message = e.optString("message")
+                        if (QBit.falseAlarm(message)) continue
                         val level = when (e.optInt("type")) { 8 -> "[ERROR] "; 4 -> "[WARN] "; else -> "" }
-                        ms.appendLog("qBittorrent: $level" + e.optString("message"))
+                        ms.appendLog("qBittorrent: $level$message")
                     }
                 }
                 try { Thread.sleep(10_000) } catch (_: InterruptedException) { return@Thread }
@@ -883,6 +885,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         makeExecutable(target)
                         pb = ProcessBuilder(pythonBin.absolutePath, "-u", target.absolutePath, "--port=$port", "--host=127.0.0.1")
                     } else if (id == "transmission" && QBit.enabled(appContext)) {
+                        ProcessControl.awaitOldQbit()
                         if (QBit.broken()) {
                             ms.appendLog("Updating qBittorrent to the current build...")
                             try {

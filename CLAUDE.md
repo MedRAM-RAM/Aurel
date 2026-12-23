@@ -122,7 +122,10 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `python3` program, and `_multiprocessing`, which Android has no semaphores for) and Mozilla's certificates; `QBit.environment`
   points the process at them and at a temporary folder of its own. `QBit.DEFAULTS` are filled in only where qBittorrent.conf has
   no value: plain reads and writes (mapped files take the memory and fail on storage opened with direct I/O), a one-minute
-  lock-out after wrong passwords (it hits the app, Radarr and Sonarr too, all on 127.0.0.1), resume data every minute. An
+  lock-out after wrong passwords (it hits the app, Radarr and Sonarr too, all on 127.0.0.1), resume data every minute, a stop
+  that waits at most ten seconds for the network after everything is saved (`build.sh` makes the process end right there, and
+  repairs libtorrent: uTP connections that waited for a closed socket kept a stop from ever ending; look whether a newer one
+  still needs that). An
   outdated build is replaced while it runs (`updateQbit`, `QBit.replace` by renaming); only one that may not run at all
   (`QBit.broken`) is replaced before the start, so a new pack's predecessor goes into `QBit.WORKING`. The pack's tests are
   `test/emulator.sh` (x86_64, Android 8 to 17, from an app process) and `test/arm64.sh` (the ARM64 file itself, in QEMU).

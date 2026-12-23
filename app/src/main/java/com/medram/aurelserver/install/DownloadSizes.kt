@@ -21,7 +21,7 @@ object DownloadSizes {
         return known[id.lowercase()]
     }
 
-    private const val QBIT_BYTES = 21619640L
+    private const val QBIT_BYTES = 21659825L
     /** Free space it needs while it is installed: the archive and what it unpacks to, beside the installed one. */
     internal const val QBIT_SPACE = 120L * 1024 * 1024
 
