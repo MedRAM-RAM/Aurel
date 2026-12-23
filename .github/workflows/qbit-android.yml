@@ -97,15 +97,21 @@ jobs:
           fail-on-cache-miss: true
 
       - name: Install, search, download on an emulator (x86_64 pack)
+        env:
+          COMPARE: ${{ contains(github.event.head_commit.message, '[qbit-compare]') && '1' || '' }}
         run: |
           bash tools/qbit-android/test/emulator.sh "system-images;${{ matrix.image }};x86_64" \
             out/qbittorrent-nox-android-x86_64.tar.gz out/qbittorrent-nox-android-x86_64.symbols.gz
 
   arm64:
-    name: The ARM64 pack on Android 8
+    name: The ARM64 pack on Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [ 8, 16 ]
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -120,7 +126,7 @@ jobs:
       - name: Install, search, download in QEMU
         run: |
           sudo apt-get update && sudo apt-get install -y qemu-user-static
-          bash tools/qbit-android/test/arm64.sh out/qbittorrent-nox-android-arm64.tar.gz
+          bash tools/qbit-android/test/arm64.sh ${{ matrix.android }} out/qbittorrent-nox-android-arm64.tar.gz
 
   publish:
     name: Publish

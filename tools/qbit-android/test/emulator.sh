@@ -60,8 +60,8 @@ finish unpack 90 || { fail "unpacking"; exit 1; }
 
 # ---------------------------------------------------------------- Python by itself: every module, and processes
 # The environment Aurel Server gives qBittorrent (MediaServiceManager, QBit.environment).
-ENV="cd $U; export HOME=$H XDG_CONFIG_HOME=$H/.config XDG_DATA_HOME=$H/.local/share XDG_CACHE_HOME=$H/.cache TMPDIR=$H/.cache/qbt-tmp \
-LD_LIBRARY_PATH=$U/lib/qbittorrent PATH=$U/lib/qbittorrent/python/bin:$U/bin:\$PATH SSL_CERT_FILE=$U/lib/qbittorrent/cacert.pem OPENSSL_CONF=/dev/null; mkdir -p \$TMPDIR"
+ENV="cd $U; export HOME=$H XDG_CONFIG_HOME=$H/.config XDG_DATA_HOME=$H/.local/share XDG_CACHE_HOME=$H/.cache TMPDIR=$H/.cache/qBittorrent/tmp \
+LD_LIBRARY_PATH=$U/lib/qbittorrent PATH=$U/lib/qbittorrent/python/bin:$U/bin:\$PATH SSL_CERT_FILE=$U/lib/qbittorrent/cacert.pem OPENSSL_CONF=/dev/null OPENSSL_MODULES=$U/lib/ossl-modules; mkdir -p \$TMPDIR"
 "$ADB" push "$HERE/selftest.py" /data/local/tmp/ >/dev/null; sh_ chmod 644 /data/local/tmp/selftest.py
 run python <<SH
 $ENV
@@ -134,6 +134,10 @@ big /sdcard/AurelServerMedia/torrents "shared storage"
 H1=$(sh_ "sha1sum /sdcard/AurelServerMedia/torrents/big.bin" | cut -c1-40); H2=$(sha1sum "$W/site/big.bin" | cut -c1-40)
 if [ "$H1" = "$H2" ]; then pass "the file on the phone is the same"; else fail "the file differs: $H1 $H2"; fi
 forget
+if [ -n "${COMPARE:-}" ]; then  # qBittorrent's own default, files mapped into memory, beside what the app sets
+  mode() { api --data-urlencode "json={\"disk_io_type\":$1}" $Q/app/setPreferences; api -X POST $Q/app/shutdown; gone 20; start_qbt; login || fail "restart"; }
+  mode 1; big "$F/data" "internal storage, mapped"; forget; big /sdcard/AurelServerMedia/torrents "shared storage, mapped"; forget; mode 3
+fi
 
 # ---------------------------------------------------------------- a phone that kills it, and a cleared cache
 add big-bin /sdcard/AurelServerMedia/torrents dlLimit=8000000; sleep 25; A=$(progress big.bin)

@@ -1,23 +1,38 @@
 #!/usr/bin/env bash
-# Tries the ARM64 pack itself, the file that phones download (emulator.sh can only run its x86_64 twin): QEMU runs it in
-# the real system files of Android 8, the oldest version it supports. Start, login, search plugins, search, download.
-#   arm64.sh <pack.tar.gz>        needs qemu-user-static with binfmt, and root or sudo
+# Tries the ARM64 pack itself, the file that phones download (emulator.sh can only run its x86_64 twin): QEMU runs it with
+# the system files of a real ARM64 Android, the oldest it supports or a current one. Python, start, login, search plugins,
+# search, download.
+#   arm64.sh <8|16> <pack.tar.gz>        needs qemu-user-static with binfmt, and root or sudo
 set -uo pipefail
-PACK=$(realpath "${1:?pack}"); HERE=$(cd "$(dirname "$0")" && pwd)
+ANDROID=${1:?Android version}; PACK=$(realpath "${2:?pack}"); HERE=$(cd "$(dirname "$0")" && pwd)
 SU=; [ "$(id -u)" = 0 ] || SU=sudo
 W=$(mktemp -d); cd "$W"
 . "$HERE/common.sh"
 D=/data/local/tmp/q; R=$W/root; SITE=http://127.0.0.1:8099
 
-curl -fsSL --retry 4 -o sys.zip https://dl.google.com/android/repository/sys-img/android/arm64-v8a-26_r02.zip
-echo "74785c6d7ce73a12e730bd2bceb075fb4c68e0052c8f79b78f9322b722c2923c  sys.zip" | sha256sum -c - || exit 1
+# The image, and where its system partition starts (Android 16: "system" inside the super partition).
+case $ANDROID in
+  8) IMAGE=arm64-v8a-26_r02.zip; SHA=74785c6d7ce73a12e730bd2bceb075fb4c68e0052c8f79b78f9322b722c2923c; PART=offset=1048576; SYS=system;;
+  16) IMAGE=arm64-v8a-36_r02.zip; SHA=c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad31d1
+    PART=offset=3145728,sizelimit=940404736; SYS=system/system;;
+  *) echo "no image for Android $ANDROID"; exit 1;;
+esac
+curl -fsSL --retry 4 -o sys.zip "https://dl.google.com/android/repository/sys-img/android/$IMAGE"
+echo "$SHA  sys.zip" | sha256sum -c - || exit 1
 unzip -qj sys.zip arm64-v8a/system.img && rm sys.zip
-mkdir -p "$R"/{system,etc,proc,dev,sys} "$R$D/home/.config/qBittorrent" "$R$D/tmp"
-$SU mount -o loop,ro,offset=1048576 system.img "$R/system" || exit 1
-for m in "$R/system/etc:etc" /dev:dev /sys:sys; do $SU mount --bind "${m%:*}" "$R/${m##*:}"; done
-$SU mount -t proc proc "$R/proc"
-end() { $SU pkill -f "^$D/" ; kill %1 2>/dev/null; sleep 1; for m in proc sys dev etc system; do $SU umount "$R/$m"; done; }
+mkdir -p system "$R"/{system,etc,proc,dev,sys,linkerconfig,apex/com.android.runtime} "$R$D/home/.config/qBittorrent" "$R$D/tmp"
+MOUNTS=()
+mnt() { $SU mount "$@" && MOUNTS+=("${@: -1}"); }
+end() { $SU pkill -f "^$D/"; kill %1 2>/dev/null; sleep 1; for ((i = ${#MOUNTS[@]}; i--; )); do $SU umount "${MOUNTS[i]}"; done; }
 trap end EXIT
+mnt -o "loop,ro,$PART" system.img "$W/system" || exit 1
+mnt --bind "$W/$SYS" "$R/system"; mnt --bind "$R/system/etc" "$R/etc"
+mnt --bind /dev "$R/dev"; mnt --bind /sys "$R/sys"; mnt -t proc proc "$R/proc"
+if [ -f "$R/system/apex/com.android.runtime.apex" ]; then  # since Android 10 the C library and the linker are a module
+  unzip -qj "$R/system/apex/com.android.runtime.apex" apex_payload.img
+  mnt -o loop,ro apex_payload.img "$R/apex/com.android.runtime" || exit 1
+  $SU chroot "$R" /apex/com.android.runtime/bin/linkerconfig --target /linkerconfig 2>/dev/null
+fi
 
 tar xzf "$PACK" -C "$R$D"; conf > "$R$D/home/.config/qBittorrent/qBittorrent.conf"; cp "$HERE/selftest.py" "$R$D/"
 android() { # command...: runs it there, with the environment Aurel Server gives qBittorrent
@@ -40,4 +55,4 @@ api --data-urlencode "torrentUrl=$SITE/small.torrent" -d pluginName=aurelone $Q/
 if complete small 60; then pass "a search result downloads"; else fail "download of a search result"; fi
 api $Q/log/main | j '[print(e["type"], e["message"][:220]) for e in d]'
 api -X POST $Q/app/shutdown; wait $! && pass "a clean end"
-result "ARM64 pack on Android 8"
+result "ARM64 pack on Android $ANDROID"
