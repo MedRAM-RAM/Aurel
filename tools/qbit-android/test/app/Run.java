@@ -18,7 +18,7 @@ public class Run extends Service {
         startForeground(1, new Notification.Builder(this, "run").setSmallIcon(android.R.drawable.stat_sys_download).build());
         getExternalFilesDirs(null);  // makes the app's own folder on an SD card
         String name = intent.getStringExtra("name");
-        new Thread(() -> {
+        new Thread() { @Override public void run() {  // android.jar has no lambdas for javac
             File rc = new File(getFilesDir(), name + ".rc"), out = new File(getFilesDir(), name + ".log");
             rc.delete();
             int code = -1;
@@ -29,7 +29,7 @@ public class Run extends Service {
                 android.util.Log.e("qbt-test", name, e);
             }
             try (java.io.FileWriter w = new java.io.FileWriter(rc)) { w.write("" + code); } catch (Exception ignored) { }
-        }).start();
+        } }.start();
         return START_NOT_STICKY;
     }
 }
