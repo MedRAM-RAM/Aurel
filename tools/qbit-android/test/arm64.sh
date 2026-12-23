@@ -10,10 +10,11 @@ W=$(mktemp -d); cd "$W"
 . "$HERE/common.sh"
 D=/data/local/tmp/q; R=$W/root; SITE=http://127.0.0.1:8099
 
-# The image, and where its system partition starts (Android 16: "system" inside the super partition).
+# The image, where its system partition starts (Android 16: "system" inside the super partition), and a processor of its
+# time: the oldest has none of the newer instructions, the newest signs pointers and tags memory.
 case $ANDROID in
-  8) IMAGE=arm64-v8a-26_r02.zip; SHA=74785c6d7ce73a12e730bd2bceb075fb4c68e0052c8f79b78f9322b722c2923c; PART=offset=1048576; SYS=system;;
-  16) IMAGE=arm64-v8a-36_r02.zip; SHA=c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad31d1
+  8) CPU=cortex-a53 IMAGE=arm64-v8a-26_r02.zip; SHA=74785c6d7ce73a12e730bd2bceb075fb4c68e0052c8f79b78f9322b722c2923c; PART=offset=1048576; SYS=system;;
+  16) CPU=max IMAGE=arm64-v8a-36_r02.zip; SHA=c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad31d1
     PART=offset=3145728,sizelimit=940404736; SYS=system/system;;
   *) echo "no image for Android $ANDROID"; exit 1;;
 esac
@@ -36,7 +37,7 @@ fi
 
 tar xzf "$PACK" -C "$R$D"; conf > "$R$D/home/.config/qBittorrent/qBittorrent.conf"; cp "$HERE/selftest.py" "$R$D/"
 android() { # command...: runs it there, with the environment Aurel Server gives qBittorrent
-  $SU env -i HOME=$D/home XDG_CONFIG_HOME=$D/home/.config XDG_DATA_HOME=$D/home/.local/share XDG_CACHE_HOME=$D/home/.cache \
+  $SU env -i QEMU_CPU=$CPU HOME=$D/home XDG_CONFIG_HOME=$D/home/.config XDG_DATA_HOME=$D/home/.local/share XDG_CACHE_HOME=$D/home/.cache \
     TMPDIR=$D/tmp LD_LIBRARY_PATH=$D/lib/qbittorrent PATH=$D/lib/qbittorrent/python/bin:/system/bin \
     SSL_CERT_FILE=$D/lib/qbittorrent/cacert.pem OPENSSL_CONF=/dev/null /usr/sbin/chroot "$R" "$@"
 }
