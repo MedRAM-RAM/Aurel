@@ -124,8 +124,30 @@ if ! ls "$PFX"/lib/libQt6Core*.a >/dev/null 2>&1 || [ src-qt/.cacerts -nt "$PFX/
   cmake --build build-qt$SFX -j"$JOBS"; cmake --install build-qt$SFX; touch "$PFX/.qt-built"
 fi
 
+# When the phone uploads as fast as its network takes it, uTP connections wait for the UDP socket to take more. If that
+# socket is closed meanwhile (a stop, another network), libtorrent never told them, and the end of the session waited for
+# them for ever: qBittorrent stayed in memory until it was killed, and a new one could not start.
+if [ ! -f src-lt/.utp-released ]; then
+  python3 - src-lt/src/session_impl.cpp <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+head = '\t\tCOMPLETE_ASYNC("session_impl::on_udp_writeable");\n'
+assert s.count(head + "\t\tif (ec) return;\n") == 1
+open(p, "w").write(s.replace(head + "\t\tif (ec) return;\n", head + """\t\tif (ec)
+\t\t{
+\t\t\tm_utp_socket_manager.writable();
+#ifdef TORRENT_SSL_PEERS
+\t\t\tm_ssl_utp_socket_manager.writable();
+#endif
+\t\t\treturn;
+\t\t}
+"""))
+PY
+  touch src-lt/.utp-released
+fi
+
 # 5. libtorrent-rasterbar (static).
-if [ ! -f "$PFX/lib/libtorrent-rasterbar.a" ]; then
+if [ ! -f "$PFX/lib/libtorrent-rasterbar.a" ] || [ src-lt/.utp-released -nt "$PFX/lib/libtorrent-rasterbar.a" ]; then
   cmake -S src-lt -B build-lt$SFX -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PREFIX="$PFX" -DBUILD_SHARED_LIBS=OFF \
     -Dstatic_runtime=OFF -Ddeprecated-functions=OFF -Dbuild_tests=OFF -Dbuild_examples=OFF -Dbuild_tools=OFF \
     -Dpython-bindings=OFF -DBOOST_ROOT="$PFX" -DBoost_INCLUDE_DIR="$PFX/include" -DOPENSSL_ROOT_DIR="$PFX" \
