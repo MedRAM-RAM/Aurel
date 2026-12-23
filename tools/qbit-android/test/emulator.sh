@@ -19,12 +19,13 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 yes 2>/dev/null | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$IMG" | tail -1
 export ANDROID_AVD_HOME=$W/avd; mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n qbt -k "$IMG" -d pixel --force >/dev/null
-"$SDK/emulator/emulator" -avd qbt -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot \
+"$SDK/emulator/emulator" -avd qbt -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -show-kernel \
   -memory 4096 -cores 4 -partition-size 8000 > emulator.log 2>&1 &
 timeout 300 "$ADB" wait-for-device || { echo "the emulator did not start"; tail -60 emulator.log; exit 1; }
 for _ in $(seq 1 90); do [ "$(timeout 10 "$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
 sleep 10
 API=$(sh_ getprop ro.build.version.sdk)
+BOOT=$(sh_ getprop ro.runtime.firstboot)
 echo "===== Android $(sh_ getprop ro.build.version.release) (API $API), page size $(sh_ getconf PAGE_SIZE 2>/dev/null), $(sh_ 'uname -r')"
 
 # ---------------------------------------------------------------- the app
@@ -173,6 +174,10 @@ if [ "$OK" -ge 1 ]; then pass "https trackers answer"; else fail "no https track
 api -X POST $Q/app/shutdown; if gone 20; then pass "a clean end"; else fail "it does not end"; fi
 
 # ---------------------------------------------------------------- what they said
+if [ "$(sh_ getprop ro.runtime.firstboot)" != "$BOOT" ]; then  # the phone itself went down: what its kernel said last
+  fail "the phone restarted: $(sh_ "getprop | grep -i 'boot.*reason'" | tr '\n' ' ')"
+  tr -d '\r' < emulator.log | awk '{l[NR]=$0} /Linux version /{at=NR} END{for (i=(at>120?at-120:1); i<at; i++) print l[i]}' | cut -c1-200
+fi
 echo "===== qBittorrent"; as_app cat files/qbt.log | tail -60
 as_app cat $H/.local/share/qBittorrent/logs/qbittorrent.log | cut -c1-260 | tail -80
 echo "===== system"; "$ADB" logcat -d | grep -i -E "qbittorrent|python3|avc: *denied.*$PKG|PhantomProcess|SIGSYS|seccomp" | tail -40

@@ -88,6 +88,11 @@ jobs:
           - { name: 12, image: android-31;default }
           - { name: 12L, image: android-32;default }
           - { name: 13, image: android-33;default }
+          - { name: 13 again (2), image: android-33;default }
+          - { name: 13 again (3), image: android-33;default }
+          - { name: 13 again (4), image: android-33;default }
+          - { name: 13 again (5), image: android-33;default }
+          - { name: 13 again (6), image: android-33;default }
           - { name: 14, image: android-34;default }
           - { name: 15, image: android-35;default }
           - { name: 16 with 16 KB pages, image: android-36;google_apis_ps16k }
