@@ -158,7 +158,14 @@ In accordance with open-source development transparency standards:
 
 ### qBittorrent-nox (optional download)
 
-qBittorrent 5.3.1, GPL-2.0-or-later. [Source](https://github.com/qbittorrent/qBittorrent/tree/release-5.3.1) and [static build and dependencies](https://github.com/userdocs/qbittorrent-nox-static/releases/tag/release-5.3.1_v2.1.3). The binary is downloaded separately on request. The qBittorrent logo (`logo_qbittorrent.png`) is rendered from the project's own icon and is used only to name the service.
+qBittorrent 5.3.1, GPL-2.0-or-later. [Source](https://github.com/qbittorrent/qBittorrent/tree/release-5.3.1). The app downloads it separately on request, as our own build: the build script, its patches and the exact source versions with their checksums are in [`tools/qbit-android`](tools/qbit-android). The qBittorrent logo (`logo_qbittorrent.png`) is rendered from the project's own icon and is used only to name the service.
+
+Linked into it: [libtorrent-rasterbar](https://github.com/arvidn/libtorrent) (BSD-3-Clause, Copyright Arvid Norberg), [Qt 6](https://code.qt.io/cgit/qt/qtbase.git/) (LGPL-3.0, Copyright The Qt Company Ltd. and other contributors), [Boost](https://www.boost.org) (Boost Software License 1.0), [OpenSSL](https://www.openssl.org) (Apache-2.0), zlib (zlib License).
+
+In the same download, for its search plugins:
+
+- [Python 3.14](https://www.python.org) for Android, as published by python.org, with its standard library (PSF License Version 2; Copyright 2001 Python Software Foundation; All Rights Reserved). Its full licence text comes with it as `python/lib/python3.14/LICENSE.txt`. It contains bzip2 (bzip2 License), libffi (MIT), liblzma (0BSD), mpdecimal (BSD-2-Clause), Expat (MIT), SQLite (public domain), Zstandard (BSD-3-Clause) and OpenSSL (Apache-2.0).
+- The certificate authorities of Mozilla, as extracted by [curl](https://curl.se/docs/caextract.html) (`cacert.pem`, MPL-2.0).
 
 ### Readex Pro (bundled font)
 

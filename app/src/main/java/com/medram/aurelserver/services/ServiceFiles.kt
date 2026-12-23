@@ -53,6 +53,8 @@ internal object ServiceFiles {
         // The executable itself (it may sit outside the install folder, e.g. in prefix/bin)
         val exe = File(m.executableOrDllPath)
         if (exe.exists()) exe.delete()
+        // qBittorrent's runtime, certificates and Python; its plugins and torrents are in the data folder.
+        if (exe.name == "qbittorrent-nox") deleteRecursive(File(prefix, "lib/qbittorrent"))
 
         // installDir, never prefix / prefix/bin / prefix/lib / home
         if (install != prefix && install != File(prefix, "bin") && install != File(prefix, "lib") && install != home) {

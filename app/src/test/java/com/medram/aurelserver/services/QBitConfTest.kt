@@ -53,6 +53,40 @@ class QBitConfTest {
         assertTrue(text.contains("Username=\"a\\\"b\\\\c\""))
     }
 
+    @Test fun phoneDefaultsAreFilledInAndAChoiceMadeInQBittorrentStays() {
+        val fresh = QBitConf(QBit.conf("", "me", hash))
+        assertEquals("SimplePreadPwrite", fresh["[BitTorrent]", "Session\\DiskIOType"])
+        assertEquals("5", fresh["[BitTorrent]", "Session\\SaveResumeDataInterval"])
+        assertEquals("60", fresh["[WebUI]", "BanDuration"])
+
+        val chosen = """
+            [BitTorrent]
+            Session\DiskIOType=Posix
+
+            [WebUI]
+            BanDuration=3600
+        """.trimIndent()
+        var text = QBit.conf(chosen, "me", hash)
+        val out = QBitConf(text)
+        assertEquals("Posix", out["[BitTorrent]", "Session\\DiskIOType"])
+        assertEquals("5", out["[BitTorrent]", "Session\\SaveResumeDataInterval"])
+        assertEquals("3600", out["[WebUI]", "BanDuration"])
+        assertEquals("10", out["[WebUI]", "MaxAuthenticationFailCount"])
+        // Every start writes the file again: it must not grow.
+        repeat(3) { text = QBit.conf(text, "me", hash) }
+        assertEquals(1, text.lines().count { it.startsWith("BanDuration=") })
+        assertEquals(1, text.lines().count { it.startsWith("Session\\DiskIOType=") })
+        assertEquals(text, QBit.conf(text, "me", hash))
+    }
+
+    /** Someone who typed a path to look for Python before it shipped would keep the search broken. */
+    @Test fun aPythonPathSetByHandIsDropped() {
+        val old = "[Preferences]\nSearch\\pythonExecutablePath=/data/data/com.termux/files/usr/bin/python\nSearch\\SearchEnabled=true\n"
+        val text = QBit.conf(old, "me", hash)
+        assertFalse(text.contains("pythonExecutablePath"))
+        assertTrue(text.contains("Search\\SearchEnabled=true"))
+    }
+
     /** Minimal ini reader: group -> key -> value. */
     private class QBitConf(text: String) {
         private val map = HashMap<String, String>()

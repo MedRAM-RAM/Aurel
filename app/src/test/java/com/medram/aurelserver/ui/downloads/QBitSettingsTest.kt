@@ -30,6 +30,14 @@ class QBitSettingsTest {
         assertEquals(2, c.getInt("disk_io_type"))
     }
 
+    /** The app's own default is qBittorrent's newest value: saving another setting must not turn it into the one before it. */
+    @Test fun everyDiskAccessOfQbittorrentIsKnown() {
+        val f = QBitSettings(JSONObject().put("prefs", JSONObject(prefs.toString()).put("disk_io_type", 3)))
+        assertEquals("Plain reads and writes (recommended)", QBitSettings.DISK_IO[f.diskIo.intValue])
+        f.dht.value = false
+        assertFalse(f.changes().has("disk_io_type"))
+    }
+
     @Test fun limitActionUsesQbittorrentCodes() {
         val f = form()
         f.limitAction.intValue = QBitSettings.ACTION_LABELS.indexOf("Remove the torrent and its files")

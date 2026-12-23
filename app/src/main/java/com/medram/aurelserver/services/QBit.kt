@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Base64
 import com.medram.aurelserver.MediaStorageManager
 import com.medram.aurelserver.UnifiedAccount
+import com.medram.aurelserver.util.Files
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,8 +20,8 @@ import javax.crypto.spec.PBEKeySpec
 internal class QBit(private val ctx: Context) {
     companion object {
         const val VERSION = "5.3.1"
-        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-18/qbittorrent-nox-android-arm64.tar.gz"
-        const val SHA256 = "4afa1b691d593e7ca961919e69c0088958112132d6fd5506dac3e55718d90260"
+        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-26/qbittorrent-nox-android-arm64.tar.gz"
+        const val SHA256 = "2bccefa21755cef53fc5326e9690d37c1bdbd5d003d9e704d5158195354b30c8"
         private const val BASE = "http://127.0.0.1:9092"
         fun enabled(ctx: Context) = ctx.getSharedPreferences("fishbowl", 0).getBoolean("qbit", false)
         fun port(ctx: Context) = if (enabled(ctx)) 9092 else 9091
@@ -42,17 +43,67 @@ internal class QBit(private val ctx: Context) {
             return runCatching { QBit(ctx).get("app/version").startsWith("v") }.getOrDefault(false)
         }
 
+        private val prefix get() = com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR
         /** qBittorrent's own binary (built for Android with the NDK: bionic, so DNS works) and Transmission's daemon: either, both or neither can be installed. */
-        fun binary(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "bin/qbittorrent-nox")
-        /** The shared C++ runtime that ships with the binary; an older musl install lacks it and is installed again. */
-        fun runtimeLib(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "lib/qbittorrent/libc++_shared.so")
+        fun binary(): File = File(prefix, "bin/qbittorrent-nox")
+        /** What ships with the binary: its C++ runtime, certificates and the Python that runs its search plugins. */
+        fun lib(): File = File(prefix, "lib/qbittorrent")
+        /** The shared C++ runtime; an older musl install lacks it and is installed again. */
+        fun runtimeLib(): File = File(lib(), "libc++_shared.so")
         fun installed(): Boolean = binary().isFile && runtimeLib().isFile
         /** The SHA-256 of the archive the installed binary came from. */
-        fun stamp(): File = File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "lib/qbittorrent/build")
-        /** An installed binary from another build (5.0.36-5.0.38 crashed or could not download): replace it. */
-        fun outdated(): Boolean = installed() && runCatching { stamp().readText().trim() }.getOrNull() != SHA256
+        fun stamp(): File = File(lib(), "build")
+        private fun build(): String? = runCatching { stamp().readText().trim() }.getOrNull()
+        /** An installed binary from another build: replace it. */
+        fun outdated(): Boolean = installed() && build() != SHA256
+        /** An outdated build that also may not run (5.0.36-5.0.38 crashed or could not download): replace it before the start. */
+        fun broken(): Boolean = outdated() && build() !in WORKING
+        /** Earlier builds that run on every phone, only without Python: they may keep running while the current one is fetched. */
+        private val WORKING = setOf("4afa1b691d593e7ca961919e69c0088958112132d6fd5506dac3e55718d90260")
+
+        /**
+         * Puts an unpacked archive ([fresh]: bin/, lib/) in the place of the installed one, by renaming: a moment, and
+         * safe under a running qBittorrent, which keeps the files it has open. The stamp comes last.
+         */
+        internal fun replace(fresh: File, prefix: File, build: String) {
+            val parts = listOf("lib/qbittorrent", "bin/qbittorrent-nox")
+            for (name in parts) check(File(fresh, name).exists()) { "qBittorrent's archive has no $name" }
+            val lib = File(prefix, "lib/qbittorrent")
+            val old = File(prefix, "lib/qbittorrent.old")
+            Files.deleteRecursively(old)
+            lib.renameTo(old)
+            File(prefix, "bin").mkdirs()
+            for (name in parts) {
+                check(File(fresh, name).renameTo(File(prefix, name))) { "qBittorrent could not be put in place: $name" }
+            }
+            File(lib, "build").writeText(build)
+            Files.deleteRecursively(old)
+        }
+
+        /**
+         * What qBittorrent and its search plugins have to find, on top of what every service gets: the C++ runtime of
+         * their own (LD_LIBRARY_PATH beats the binary's RUNPATH, and with the libc++ in $PREFIX/lib, another NDK build,
+         * it exited at once), Python, certificates, and a temporary folder that "Clear temporary files" does not take
+         * away while it runs. The folder is emptied here, before the start, because every search result leaves a file.
+         */
+        internal fun environment(env: MutableMap<String, String>, home: File, prefix: File) {
+            val lib = File(prefix, "lib/qbittorrent")
+            env["XDG_CONFIG_HOME"] = File(home, ".config").absolutePath
+            env["XDG_DATA_HOME"] = File(home, ".local/share").absolutePath
+            env["XDG_CACHE_HOME"] = File(home, ".cache").absolutePath
+            env["LD_LIBRARY_PATH"] = lib.absolutePath
+            env["PATH"] = File(lib, "python/bin").absolutePath + ":" + env["PATH"].orEmpty()
+            // An older build has no certificates of its own yet: Jellyfin's serve until it is replaced.
+            val certificates = File(lib, "cacert.pem")
+            if (certificates.isFile || env["SSL_CERT_FILE"] == null) env["SSL_CERT_FILE"] = certificates.absolutePath
+            val tmp = File(home, ".cache/qBittorrent/tmp")
+            Files.deleteRecursively(tmp)
+            tmp.mkdirs()
+            env["TMPDIR"] = tmp.absolutePath
+        }
+
         fun transmissionInstalled(): Boolean =
-            File(com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR, "bin/transmission-daemon").exists()
+            File(prefix, "bin/transmission-daemon").exists()
 
         /** True while the download slot runs qBittorrent; for code without a Context (logos, sizes). */
         fun activeSlot(): Boolean =
@@ -77,7 +128,22 @@ internal class QBit(private val ctx: Context) {
             }
         }
 
-        /** The config text with the login, port and address set; every other line is kept. */
+        /** Set only where the file has no value yet, so a choice made in qBittorrent's own settings stays. */
+        private val DEFAULTS = mapOf(
+            "[WebUI]" to mapOf(
+                // Five wrong passwords in this phone's browser shut 127.0.0.1 out for an hour: this app, Radarr and Sonarr too.
+                "MaxAuthenticationFailCount" to "10", "BanDuration" to "60",
+            ),
+            "[BitTorrent]" to mapOf(
+                // By default files are mapped into memory: 500 MB of it for a 512 MB file, and every download fails with
+                // "No such device" where Android opens the storage with direct I/O. Plain reads and writes: 60 MB, as fast.
+                "Session\\DiskIOType" to "SimplePreadPwrite",
+                // Android may end the process at any time; what came since the last save (minutes, was 60) is downloaded again.
+                "Session\\SaveResumeDataInterval" to "5",
+            ),
+        )
+
+        /** The config text with the login, port and address set and [DEFAULTS] filled in; every other line is kept. */
         internal fun conf(old: String, user: String, hash: String): String {
             // qBittorrent 5 reads the Web UI login from the [WebUI] group. Old Preferences\WebUI\* keys are dropped:
             // qBittorrent only migrates them on a first run, so later they were ignored and the login failed.
@@ -89,31 +155,37 @@ internal class QBit(private val ctx: Context) {
             val out = mutableListOf<String>()
             var group = ""
             val seen = HashSet<String>()
+            val present = HashSet<String>()
             fun flush() {
-                val want = managed[group] ?: return
-                if (seen.add(group)) want.forEach { (k, v) -> out.add("$k=$v") }
+                if ((group in managed || group in DEFAULTS) && seen.add(group)) {
+                    managed[group]?.forEach { (k, v) -> out.add("$k=$v") }
+                    DEFAULTS[group]?.forEach { (k, v) -> if (k !in present) out.add("$k=$v") }
+                }
+                present.clear()
+            }
+            fun open(g: String) {
+                flush()
+                group = g
+                if (out.isNotEmpty()) out.add("")
+                out.add(g)
             }
             for (line in old.lines()) {
                 val t = line.trim()
+                if (t.isEmpty()) continue
                 if (t.startsWith("[")) {
-                    flush()
-                    group = t
-                    out.add(line)
+                    open(t)
                     continue
                 }
                 val k = t.substringBefore('=')
-                if (group == "[Preferences]" && k.startsWith("WebUI\\")) continue
+                // A Python set by hand keeps qBittorrent from looking for the one it ships with, and no other can run here.
+                if (group == "[Preferences]" && (k.startsWith("WebUI\\") || k == "Search\\pythonExecutablePath")) continue
                 if (managed[group]?.containsKey(k) == true) continue
+                present.add(k)
                 out.add(line)
             }
             flush()
-            for (g in managed.keys) if (g !in seen) {
-                if (out.isNotEmpty() && out.last().isNotBlank()) out.add("")
-                out.add(g)
-                group = g
-                flush()
-            }
-            while (out.isNotEmpty() && out.last().isBlank()) out.removeAt(out.size - 1)
+            for (g in managed.keys + DEFAULTS.keys) if (g !in seen) open(g)
+            flush()
             return out.joinToString("\n", postfix = "\n")
         }
 
