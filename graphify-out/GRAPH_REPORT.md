@@ -1,18 +1,18 @@
 # Graph Report - Aurel  (2026-12-23)
 
 ## Corpus Check
-- 757 files · ~1,376,413 words
+- 757 files · ~1,376,853 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 213 file(s) not represented in the graph (top: .xml 121, .csv 38, .upstream 26)
 - WARNING: 213 of 1010 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 13127 nodes · 36686 edges · 545 communities (341 shown, 204 thin omitted)
+- 13131 nodes · 36697 edges · 552 communities (354 shown, 198 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 2132 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `59503592`
+- Built from commit: `96c3ebbd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -29,18 +29,18 @@
 - AppTheme.kt
 - sys
 - UiKit
-- .tr
+- ThemedAlert
 - DiscoverScreen.kt
 - android.content.Context
 - DesignSystemGenerator
 - TermuxSharedProperties
 - hls.min.js
 - .activity
-- ltr
+- SettingsKit
 - TerminalEmulator
 - TerminalViewClient
 - TerminalView
-- .sendPluginCommandErrorNotification
+- AndroidUtils
 - TerminalSession
 - androidx.annotation.Nullable
 - .isDone
@@ -62,7 +62,7 @@
 - JellyfinLibraryClient.kt
 - test_design_system_mode.py
 - JellyfinSubtitlesPlugin
-- SetupChecks
+- TerminalBuffer
 - BackupSettings
 - .tf
 - UnifiedAccount
@@ -71,13 +71,13 @@
 - JSONObject
 - AurelActivity
 - SetupOverlay.kt
-- SetupSteps.kt
+- SetupFrame.kt
 - SettingsShots
 - AddonUpdater
 - ProwlarrApi
 - SonarrApi
 - JellyfinController
-- TermuxCrashUtils
+- .buildMainPixelShell
 - ArrPage
 - Host
 - tr
@@ -91,7 +91,7 @@
 - NotificationCenter
 - Error
 - PageScreen
-- TerminalBuffer
+- .setChar
 - 2. Component Licensing & Copyright Notices
 - HomeDashboard
 - ExtraKeysView
@@ -106,7 +106,7 @@
 - convert_pb_to_json.py
 - FileAttributes
 - TraktSync
-- TaskProgressDialog
+- InstallProgress
 - .get
 - MockProcess
 - BackupRestoreManager
@@ -129,7 +129,7 @@
 - emulator.sh script
 - with
 - Host
-- AurelSecurityManager
+- MediaStorageManager.kt
 - AddonManager
 - SetupChecksTest
 - Picking Test Doubles — Prefer Fakes; Mocks for Interactions Only
@@ -170,7 +170,7 @@
 - JellyarrSubtitleProvider
 - with
 - RadialMenu
-- RadialMenuTest.kt
+- AurelActivity.kt
 - .poll
 - .showDialog
 - blankComments
@@ -180,7 +180,7 @@
 - INSPECT-RULES.md
 - claude-skills.yml
 - SupportHeaderTest.kt
-- HelpSettings
+- DiagnosticsOptimizer
 - HomeDashboard.kt
 - .pick
 - DialogButtonsTest.kt
@@ -192,7 +192,7 @@
 - Host
 - assertequals
 - Filters
-- BackupRestoreSecurityTest
+- ManualGrab
 - AppearanceSettings
 - scan
 - .add
@@ -227,8 +227,8 @@
 - DownloadsModelTest
 - Best practices
 - Optimizing Lazy Layouts — Keys, contentType, and animateItem
-- .fetch
-- ServiceTiles
+- .download
+- UiStyle.kt
 - with
 - nightly.yml
 - FileTime
@@ -240,14 +240,15 @@
 - TraktLists.kt
 - DownloadsShots.kt
 - ErrorDiagnosis
-- RuntimePackages.kt
+- ServiceFiles.kt
 - jni-tips.md
 - requesting.md
 - risk_analysis_guide.md
 - CatalogRefreshTest
 - steps
 - unprompted — Direction Protocol
-- LibItem
+- DiscoverRepository.kt
+- .view
 - DownloadQualityViewTest.kt
 - Request permissions
 - Configuring JUnit4 on Android — The Right Runner, Registry, and Matrix
@@ -258,7 +259,7 @@
 - qbit-android.yml
 - UserFeedback
 - .isConfigured
-- StorageSettings
+- CacheCleaner.kt
 - flow-state-events.md
 - Scrolltide house style
 - common-patterns.md
@@ -290,7 +291,7 @@
 - ServiceChecksums
 - ProcessTools
 - ServiceHealthState
-- NetworkUtils
+- ManagedService
 - ReportActivity.java
 - BellHandler.java
 - Plugin
@@ -303,10 +304,10 @@
 - StreamGobbler.java
 - GatewayApi
 - AurelKeystoreCrypto
-- Host
+- Result
 - InstallTracker
 - SetupShots.kt
-- AppearanceShots.kt
+- AurelQuickSettingsTileTest
 - strongskipping.md
 - graphics-performance.md
 - The scroll film
@@ -315,11 +316,11 @@
 - The tells
 - scanSource
 - validate
-- HomeTab
+- AurelWidgetProvider.kt
 - .plain
 - State
 - Host
-- ByteQueue
+- junit.framework.TestCase
 - use-of-native-code.md
 - backwards-write.md
 - 1. Phase deferral for animations (skip Composition to Draw and Layout)
@@ -335,16 +336,16 @@
 - Treatment
 - The web
 - Claude Code skills (Aurel Server)
-- SignInAskTest
+- StackRestart
 - emulator
-- .getInstance
+- State
 - confirm_release
-- TextInputDialogUtils.java
+- .textInput
 - 1. Lazy layout directives
 - junit.framework.TestCase
 - .writeText
 - Test
-- .inspect
+- .Languages
 - Android Debugging
 - android-jni-security/SKILL.md
 - Compose: animations
@@ -375,7 +376,7 @@
 - The looping video hero
 - run
 - ArabicCounts
-- PosterCache.kt
+- AurelDownloadsWidgetProvider.kt
 - Styles
 - containsNestedTag
 - bug_report.md
@@ -384,17 +385,17 @@
 - FileKey
 - Pick
 - RuntimeSmokeTest.kt
-- MenuMorphDrawable
+- LibProwlarrShots.kt
 - JvmStatic
-- site.py
+- Handler
 - OperatingSystemControlTest
-- WcWidthTest
+- TextSelectionHandleView.java
 - JNI boundary security logic and decisions
-- DialogChromeTest.kt
+- AurelQuickSettingsTileService.kt
 - Gradle Build Performance
 - AurelServicesWidgetProvider.kt
 - la
-- androidx.annotation.NonNull
+- ShellEnvironmentUtils
 - Kotlin Flow: state and event modeling
 - The layered stage
 - TermuxBootstrap
@@ -449,18 +450,18 @@
 - jellyfin-plugin/README.md
 - publish
 - .extractDeb
-- selftest.py
+- LocalLink.kt
 - .show
 - Notes for Claude Code (Aurel Server)
-- .restoreFromInputStream
+- TransmissionHistoryTracker
 - ServiceHealthMonitor
 - on
-- ProcessControl.kt
+- UpdatesPage
 - test_skill_script_paths.py
 - .download
 - Host
 - .preservesSelectionAndCopiesEditableSizes
-- .resolveStatusPresentation
+- ServiceState
 - CatalogSummaryLineEndingsTest
 - TestStackFlagWithDesignSystem
 - jetpack-compose-performance/SKILL.md
@@ -471,42 +472,43 @@
 - DState
 - emulator.sh
 - DSort
-- TraktSettings.kt
+- DownloadFeed
 - UrlPart
 - keygen.sh
 - sign.sh
 - DiscoverRepository
-- UpdateJobService
+- AmSocketServerRunConfig
 - UpdateUi
 - ElfCheck.kt
 - .publicInfo
-- ServiceTilesTest
-- GatewayPeopleTest.kt
+- QBitSettingsTest
+- Types of permissions
 - Test
 - FULL_BUILD_CONFIG_ANALYZER.md
 - TermuxPreferenceConstants
 - Power
 - QBitSettings
 - effects-and-threading.md
-- .exportBackup
+- ShellCreateMode
+- CopyPinReceiver.kt
 - ScanPlayerActivity.kt
 - Aurel: Android standards
-- AurelActivity.kt
+- PasswordResetManager.kt
 - JellyfinMediaSetupTest
-- Host
+- Local
 - TransmissionShots.kt
 - REPORT_FORMAT.md
-- ExampleInstrumentedTest.java
-- QBitInstallTest
+- .face
+- UnixConstants.java
 - ln
 - mt
 - Enable optimization
-- GatewayHttp
+- Route
 - I18nDictionariesTest.kt
 - 2. Preventing backwards writes across frame phases
 - DeviceControlStringTest
 - ServiceLifecycleCallback
-- Monitor
+- UserAction
 - ServiceLifecycleResult
 - TokenCliTest
 - PlayerApp
@@ -515,7 +517,7 @@
 - SolverBackoffTest
 - build
 - Phase
-- StageState
+- Signing the addons index
 - Case: Gson
 - TestMetricMath
 - Callback
@@ -524,8 +526,14 @@
 - TestFixtureValidation
 - .Languages
 - Patterns
-- Enumeration
 - .install
+- Manifest snippets
+- Patterns
+- Exceptions
+- ArgumentTokenizer
+- TERMUX_APP
+- 3. Exported component protection and URI permissions
+- 5. Method-level Binder enforcement in bound services (SecureBoundService.kt)
 
 ## God Nodes (most connected - your core abstractions)
 1. `AurelActivity` - 145 edges
@@ -554,63 +562,63 @@
 ## Import Cycles
 - None detected.
 
-## Communities (545 total, 204 thin omitted)
+## Communities (552 total, 198 thin omitted)
 
 ### Community 0 - "Logger"
-Cohesion: 0.03
-Nodes (28): ActivityErrno, ProcessUtils, DataUtils, Errno, FunctionErrno, FileTypes, FileUtilsErrno, Logger (+20 more)
+Cohesion: 0.02
+Nodes (27): ProcessUtils, DataUtils, FunctionErrno, FileTypes, FileUtilsErrno, Logger, MarkdownUtils, ShellCommandShellEnvironment (+19 more)
 
 ### Community 1 - "LocalSocketManager"
 Cohesion: 0.04
-Nodes (16): JniResult, ILocalSocketManager, LocalClientSocket, MutableInt, SocketInputStream, SocketOutputStream, LocalServerSocket, ClientSocketListener (+8 more)
+Nodes (15): ILocalSocketManager, LocalClientSocket, MutableInt, SocketInputStream, SocketOutputStream, LocalServerSocket, ClientSocketListener, LocalSocketManager (+7 more)
 
 ### Community 2 - "ExecutionCommand"
 Cohesion: 0.03
-Nodes (20): IShellEnvironment, ExecutionCommand, ExecutionState, EXECUTED, EXECUTING, FAILED, PRE_EXECUTION, SUCCESS (+12 more)
+Nodes (17): IShellEnvironment, UnixShellEnvironment, ExecutionCommand, ExecutionState, EXECUTED, EXECUTING, FAILED, PRE_EXECUTION (+9 more)
 
 ### Community 3 - "main.aurel.bundle.js"
 Cohesion: 0.06
 Nodes (118): add(), api(), applyLang(), avatar(), backdropImg(), boot(), btn(), capabilities() (+110 more)
 
 ### Community 4 - ".logError"
-Cohesion: 0.04
-Nodes (6): AppSharedPreferences, SharedPreferenceUtils, TermuxNotificationUtils, TermuxAppSharedPreferences, TermuxFloatAppSharedPreferences, TermuxShellManager
+Cohesion: 0.03
+Nodes (12): AppSharedPreferences, SharedPreferenceUtils, Thread, TermuxNotificationUtils, TermuxAPIAppSharedPreferences, TermuxAppSharedPreferences, TermuxBootAppSharedPreferences, TermuxFloatAppSharedPreferences (+4 more)
 
 ### Community 5 - ".withTerminalSized"
 Cohesion: 0.06
-Nodes (9): ControlSequenceIntroducerTest, CursorAndScreenTest, DecSetTest, HistoryTest, RectangularAreasTest, ResizeTest, ScrollRegionTest, TerminalTest (+1 more)
+Nodes (8): ControlSequenceIntroducerTest, CursorAndScreenTest, DecSetTest, RectangularAreasTest, ResizeTest, ScrollRegionTest, TerminalTest, UnicodeInputTest
 
 ### Community 6 - "FileUtils"
-Cohesion: 0.04
-Nodes (10): ReportActivity, Thread, NewInstanceResult, ReportActivityBroadcastReceiver, IntentUtils, FileUtils, ReadSerializableObjectResult, FileUtilsTests (+2 more)
+Cohesion: 0.03
+Nodes (23): ReportActivity, Thread, NewInstanceResult, ReportActivityBroadcastReceiver, ActivityErrno, Errno, FileType, BLOCK (+15 more)
 
 ### Community 9 - "AppTheme.kt"
 Cohesion: 0.05
-Nodes (43): AppFonts, accentChoices(), accentPreview(), applyNightMode(), build(), cornerScale(), ensure(), getAccentIndex() (+35 more)
+Nodes (44): AppFonts, accentChoices(), accentPreview(), applyNightMode(), build(), cornerScale(), ensure(), getAccentIndex() (+36 more)
 
 ### Community 10 - "sys"
-Cohesion: 0.06
-Nodes (17): analyze(), describe_rule(), main(), rule_origin(), format_tokens_dtcg(), format_output(), _require_design_system(), validate_args() (+9 more)
+Cohesion: 0.04
+Nodes (22): analyze(), describe_rule(), main(), rule_origin(), format_tokens_dtcg(), format_output(), _require_design_system(), validate_args() (+14 more)
 
 ### Community 11 - "UiKit"
 Cohesion: 0.09
-Nodes (4): showProfiles(), UiKit, CenteredIconSpan, IconButton
+Nodes (5): askName(), showProfiles(), UiKit, CenteredIconSpan, IconButton
 
-### Community 12 - ".tr"
+### Community 12 - "ThemedAlert"
 Cohesion: 0.06
-Nodes (8): Addon, askName(), AccountSettings, Host, SettingsKit, StremioSettings, WatchLinksSettings, ThemedAlert
+Nodes (10): AccountSettings, Host, HelpSettings, Check, Host, StorageSettings, Space, Use (+2 more)
 
 ### Community 13 - "DiscoverScreen.kt"
-Cohesion: 0.03
-Nodes (5): DiscoverView, HeroSkeleton(), collapseHost(), CollapseState, collapsing()
+Cohesion: 0.04
+Nodes (6): DiscoverView, HeroSkeleton(), collapseHost(), CollapseState, collapsing(), rememberCollapseState()
 
 ### Community 14 - "android.content.Context"
 Cohesion: 0.03
-Nodes (12): ActivityUtils, PackageUtils, PermissionUtils, MessageDialogUtils, TermuxAPIAppSharedPreferences, TermuxBootAppSharedPreferences, TermuxStylingAppSharedPreferences, TermuxTaskerAppSharedPreferences (+4 more)
+Nodes (23): ActivityUtils, PermissionUtils, CrashHandler, CrashHandlerClient, MessageDialogUtils, ShareUtils, AbstractMarkwonPlugin, AbstractMarkwonPlugin (+15 more)
 
 ### Community 15 - "DesignSystemGenerator"
 Cohesion: 0.04
-Nodes (20): DesignSystemGenerator, _palette_is_dark(), _relative_luminance(), _resolve_dial(), apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), _validate_action() (+12 more)
+Nodes (16): DesignSystemGenerator, apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), _validate_action(), TestReasoningMatch, read_rows(), split_values() (+8 more)
 
 ### Community 16 - "TermuxSharedProperties"
 Cohesion: 0.05
@@ -620,41 +628,41 @@ Nodes (4): SharedProperties, SharedPropertiesParser, TermuxSharedProperties, Sha
 Cohesion: 0.04
 Nodes (25): ct(), Dt(), fi(), Ga(), hi(), In(), it(), j() (+17 more)
 
-### Community 18 - ".activity"
-Cohesion: 0.06
-Nodes (5): ArrShots, LibProwlarrShots, MediaShots, ScreensShots, Shots
-
-### Community 19 - "ltr"
-Cohesion: 0.07
-Nodes (18): ArrMessages, ltr(), PillStyle, DANGER, OUTLINE, PRIMARY, TEXT, TONAL (+10 more)
+### Community 19 - "SettingsKit"
+Cohesion: 0.11
+Nodes (3): Addon, SettingsKit, StremioSettings
 
 ### Community 20 - "TerminalEmulator"
 Cohesion: 0.08
 Nodes (3): TerminalEmulator, SavedScreenState, TerminalOutput
 
-### Community 23 - ".sendPluginCommandErrorNotification"
-Cohesion: 0.06
-Nodes (11): AndroidUtils, AbstractMarkwonPlugin, AbstractMarkwonPlugin, ReportInfo, NotificationUtils, AppInfoMode, TERMUX_AND_CALLING_PACKAGE, TERMUX_AND_PLUGIN_PACKAGE (+3 more)
+### Community 23 - "AndroidUtils"
+Cohesion: 0.07
+Nodes (18): AndroidUtils, FeatureFlagValue, FALSE, TRUE, UNKNOWN, UNSUPPORTED, PhantomProcessUtils, SettingsProviderUtils (+10 more)
 
 ### Community 24 - "TerminalSession"
 Cohesion: 0.04
 Nodes (9): JNI, Logger, TerminalSession, Thread, Thread, Thread, MainThreadHandler, TerminalSessionClient (+1 more)
 
 ### Community 25 - "androidx.annotation.Nullable"
-Cohesion: 0.05
-Nodes (24): FeatureFlagUtils, FeatureFlagValue, FALSE, TRUE, UNKNOWN, UNSUPPORTED, PhantomProcessUtils, ResourceUtils (+16 more)
+Cohesion: 0.04
+Nodes (10): FeatureFlagUtils, PackageUtils, ResourceUtils, SELinuxUtils, UserUtils, JniResult, ReflectionUtils, FieldInvokeResult (+2 more)
 
 ### Community 26 - ".isDone"
 Cohesion: 0.16
 Nodes (3): SetupState, resume(), SetupStateTest
 
 ### Community 27 - "TransmissionTabView"
-Cohesion: 0.07
-Nodes (8): TransmissionTabView, SettingsForm, SpeedForm, Act, Buttons, Empty, Failure, Panel
+Cohesion: 0.06
+Nodes (4): TransmissionTabView, AddResult, SettingsForm, SpeedForm
+
+### Community 28 - "BottomNav"
+Cohesion: 0.06
+Nodes (5): BottomNav, Host, MenuMorphDrawable, AppearanceShots, Host
 
 ### Community 29 - "search"
 Cohesion: 0.04
-Nodes (15): _normalize_rtl_level(), _rtl_row_filter(), search(), _style_search_destination(), read_ambient_rows(), TestAmbientMotionPresets, TestSearchDomains, TestFormErrorHandling (+7 more)
+Nodes (16): _normalize_rtl_level(), _rtl_row_filter(), search(), _style_search_destination(), read_ambient_rows(), TestAmbientMotionPresets, TestSearchDomains, TestFormErrorHandling (+8 more)
 
 ### Community 31 - "ServerStatus"
 Cohesion: 0.10
@@ -676,109 +684,97 @@ Nodes (20): steps, steps, steps, COMPARE, GH_REPO, GH_TOKEN, OUT, WORK (+12 more
 Cohesion: 0.04
 Nodes (30): BM25, _contains_phrase(), detect_domain(), _domain_keywords(), _exact_match_diagnostic(), _exact_row_identity(), _file_signature(), _get_bm25() (+22 more)
 
+### Community 36 - ".tr"
+Cohesion: 0.07
+Nodes (7): stamp(), SonarrTabView, Act, Buttons, Empty, Failure, Panel
+
 ### Community 37 - "AutomationPrefs"
 Cohesion: 0.09
 Nodes (6): AutomationPrefs, NetworkPolicyEnforcer, NetworkCallback, SonarrMissingSearch, MissingEpisode, Page
 
 ### Community 39 - "validate_data.py"
 Cohesion: 0.07
-Nodes (44): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons, TestCurrentReactGuidance, TestSemanticColors, TestGeneratedCatalogContract, _catalog_date(), _check_app_interface_contract() (+36 more)
+Nodes (43): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons, TestCurrentReactGuidance, TestSemanticColors, _catalog_date(), _check_app_interface_contract(), _check_catalog_contract() (+35 more)
 
 ### Community 40 - "android.view.MotionEvent"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (7): GestureAndScaleRecognizer, GestureDetector.OnDoubleTapListener, GestureDetector.SimpleOnGestureListener, ScaleGestureDetector.SimpleOnScaleGestureListener, Listener, GestureAndScaleRecognizer.Listener, Runnable
 
 ### Community 41 - "SubtitleTiming"
-Cohesion: 0.15
+Cohesion: 0.19
 Nodes (5): SubtitleTiming, Candidate, Parsed, Pick, SubtitleTimingTest
 
 ### Community 42 - "JellyfinLibraryClient.kt"
 Cohesion: 0.12
-Nodes (48): adminToken(), ApiException, appCtx(), authenticate(), authenticateWithStoredPassword(), AuthException, authorize(), byImdb() (+40 more)
+Nodes (47): adminToken(), ApiException, appCtx(), authenticate(), authenticateWithStoredPassword(), AuthException, authorize(), byImdb() (+39 more)
 
 ### Community 43 - "test_design_system_mode.py"
-Cohesion: 0.06
-Nodes (17): ansi_ljust(), _filter_anti_patterns_for_mode(), format_ascii_box(), add_wrapped(), wrap_text(), format_markdown(), hex_to_ansi(), _mode_support_labels() (+9 more)
-
-### Community 46 - "SetupChecks"
-Cohesion: 0.20
-Nodes (10): SetupChecks, Problem, CPU, DAMAGED, INTERNET, OTHER, PORT, SERVER (+2 more)
+Cohesion: 0.03
+Nodes (36): ansi_ljust(), build_design_tokens(), _css_font_family(), _derive_dark_palette(), _detect_page_type(), _filter_anti_patterns_for_mode(), _flatten_tokens(), format_ascii_box() (+28 more)
 
 ### Community 47 - "BackupSettings"
 Cohesion: 0.09
-Nodes (5): BackupSettings, RestoreCallback, BackupCallback, IndexersSettings, SiteLog
+Nodes (7): BackupSettings, RestoreCallback, BackupCallback, IndexersSettings, SiteLog, open(), DownloadClientSwitch
 
 ### Community 48 - ".tf"
-Cohesion: 0.11
+Cohesion: 0.13
 Nodes (3): ProwlarrTabView, FormField, Tag
 
 ### Community 49 - "UnifiedAccount"
 Cohesion: 0.12
-Nodes (3): UnifiedAccount, HttpError, Progress
+Nodes (4): saveLogin(), UnifiedAccount, HttpError, Progress
 
 ### Community 51 - "Working here"
 Cohesion: 0.05
-Nodes (21): TraktListsSetting(), AurelMediaListener, LegacyCleanup, DownloadsSettings, checkColors(), CheckLine(), CopyLine(), EditLine() (+13 more)
+Nodes (20): TraktListsSetting(), AurelMediaListener, LegacyCleanup, DownloadsSettings, checkColors(), CheckLine(), CopyLine(), EditLine() (+12 more)
 
 ### Community 52 - "JSONObject"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (4): Arr, Arr, Arr, Arr
-
-### Community 53 - "AurelActivity"
-Cohesion: 0.04
-Nodes (4): AurelActivity, Host, BroadcastReceiver, LogListener
 
 ### Community 54 - "SetupOverlay.kt"
 Cohesion: 0.05
-Nodes (62): dot(), openStorageSettings(), Buttons(), SetupFrame(), SetupSign, Tone, DARK, FAILED (+54 more)
+Nodes (57): AppPermissionManager, dot(), openStorageSettings(), SetupFrame(), SetupSign, Tone, DARK, FAILED (+49 more)
 
-### Community 55 - "SetupSteps.kt"
-Cohesion: 0.10
-Nodes (9): AppPermissionManager, askNext(), stopStarting(), Field(), Login(), LoginForm, PermissionLines(), sizeLabel() (+1 more)
+### Community 55 - "SetupFrame.kt"
+Cohesion: 0.04
+Nodes (17): ChipRow(), Address(), Bulbs(), SignButton(), Buttons(), Sign(), SignSize, BAR (+9 more)
 
 ### Community 56 - "SettingsShots"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (4): SettingsPages, Target, SettingsShots, Host
-
-### Community 58 - "AddonUpdater"
-Cohesion: 0.19
-Nodes (5): AddonUpdater, One-time set-up (owner), Replacing the key, Signing the addons index, What it does not cover
 
 ### Community 59 - "ProwlarrApi"
 Cohesion: 0.12
 Nodes (3): ProwlarrApi, ApiException, Raw
 
 ### Community 60 - "SonarrApi"
-Cohesion: 0.06
+Cohesion: 0.05
 Nodes (4): ReleasePush, SonarrApi, ApiException, ReleasePushTest
 
 ### Community 61 - "JellyfinController"
-Cohesion: 0.07
-Nodes (16): JellyfinController, KillEvent, Listener, ServerHealth, State, CRASH_LOOP, CRASHED, FAILED (+8 more)
-
-### Community 62 - "TermuxCrashUtils"
-Cohesion: 0.09
-Nodes (6): CrashHandler, CrashHandlerClient, TermuxCrashUtils, TYPE, CAUGHT_EXCEPTION, UNCAUGHT_EXCEPTION
+Cohesion: 0.11
+Nodes (4): JellyfinController, KillEvent, ServerHealth, TranscodeStatus
 
 ### Community 64 - "Host"
 Cohesion: 0.08
 Nodes (4): Host, Host, Host, Host
 
 ### Community 65 - "tr"
-Cohesion: 0.06
-Nodes (62): InfoBanner(), StateLine(), rememberCollapseState(), jxShape(), tr(), Badge(), dotted(), EmptyCard() (+54 more)
+Cohesion: 0.05
+Nodes (66): InfoBanner(), jxShape(), tr(), Badge(), dotted(), EmptyCard(), figure(), FilterBar() (+58 more)
 
 ### Community 66 - "TranscodingDiagnostics"
 Cohesion: 0.13
 Nodes (5): JellyfinEncodingConfig, EncodingOptions, TranscodingDiagnostics, CodecInfo, TranscodeTestResult
 
 ### Community 67 - "TransmissionApi"
-Cohesion: 0.05
-Nodes (16): DownloadMigration, DownloadSwitchGuard, Result, ACTIVE, HAS_DOWNLOADS, READY, UNAVAILABLE, WIFI_ONLY (+8 more)
+Cohesion: 0.11
+Nodes (3): DownloadMigration, TransmissionApi, RpcException
 
 ### Community 68 - "JellyfinWebActivity.kt"
-Cohesion: 0.07
-Nodes (4): JellyfinWebActivity, AurelWebBridge, ServiceReadyCallback, WebChromeClient
+Cohesion: 0.05
+Nodes (5): JellyfinWebActivity, AurelWebBridge, ServiceReadyCallback, WebChromeClient, WebViewClient
 
 ### Community 69 - "MediaLibrariesView"
 Cohesion: 0.16
@@ -789,32 +785,32 @@ Cohesion: 0.08
 Nodes (5): NativeFlareSolver, SolveResult, Runnable, WebViewClient, SolverBackoff
 
 ### Community 73 - "NotificationCenter"
-Cohesion: 0.20
+Cohesion: 0.18
 Nodes (3): NotificationCenter, NotificationsView, Host
 
-### Community 76 - "TerminalBuffer"
-Cohesion: 0.06
-Nodes (5): TerminalBuffer, TerminalRow, WcWidth, ScreenBufferTest, TerminalRowTest
+### Community 76 - ".setChar"
+Cohesion: 0.12
+Nodes (4): TerminalRow, WcWidth, TerminalRowTest, LineWrapper
 
 ### Community 77 - "2. Component Licensing & Copyright Notices"
 Cohesion: 0.05
 Nodes (41): Appearance (Settings › Appearance & language), Building from source, Credits, Download quality, Everyday use, Features, Installation, Legal (+33 more)
 
 ### Community 78 - "HomeDashboard"
-Cohesion: 0.06
-Nodes (14): composeView(), HomeDashboard, Host, Snapshot, open(), Address(), Bulbs(), LitSign() (+6 more)
+Cohesion: 0.11
+Nodes (8): composeView(), Snapshot, LitSign(), SignActions, SignState, DownloadTotals, PerfSample, HomeShots
 
 ### Community 79 - "ExtraKeysView"
 Cohesion: 0.07
 Nodes (8): ExtraKeyButton, ExtraKeysView, HashMap<SpecialButton, SpecialButtonState>, IExtraKeysView, SpecialButtonsLongHoldRunnable, SpecialButton, SpecialButtonState, TerminalExtraKeys
 
 ### Community 80 - "ManagedService"
-Cohesion: 0.09
-Nodes (6): ManagedService, ServiceRegistryContract, ServiceDiagnostics, ServicesTab, Host, Status
+Cohesion: 0.13
+Nodes (3): ServicesTab, Host, Status
 
 ### Community 81 - "search_stack"
-Cohesion: 0.06
-Nodes (10): _exact_stack_identifier(), search_stack(), TestDiagnosticsContracts, _rows(), TestNativeDesktopStackFreshness, read_rows(), TestTextLayoutDataContracts, TestTextLayoutRetrieval (+2 more)
+Cohesion: 0.08
+Nodes (8): _exact_stack_identifier(), search_stack(), TestDiagnosticsContracts, _rows(), TestNativeDesktopStackFreshness, TestTextLayoutRetrieval, _rows(), TestWebStackFreshness
 
 ### Community 82 - "RuntimePackagesTest.kt"
 Cohesion: 0.11
@@ -825,16 +821,24 @@ Cohesion: 0.10
 Nodes (6): PasswordResetManager, ActiveResetInfo, ResetStateListener, FileObserver, PasswordResetBanner, Runnable
 
 ### Community 84 - "DetailSheet"
+Cohesion: 0.19
+Nodes (22): AddButton(), AddOptionsPanel(), Choices(), DetailSheet(), DiscoverScreen(), FilterSheet(), friendly(), Hero() (+14 more)
+
+### Community 85 - "file"
+Cohesion: 0.07
+Nodes (3): isDisabled(), Progress, setDisabled()
+
+### Community 86 - "AurelGateway"
 Cohesion: 0.13
-Nodes (25): AddOptions, Library, LibState, AVAILABLE, NONE, WANTED, AddButton(), AddOptionsPanel() (+17 more)
+Nodes (7): AurelGateway, GatewayHttp, Guard, FAKE_OK, FORBID, PASS, HttpHead
 
 ### Community 87 - "StackPresets"
 Cohesion: 0.15
 Nodes (7): StackPresets, Format, Indexer, Log, Profile, Selection, SiteLog
 
-### Community 91 - "TaskProgressDialog"
-Cohesion: 0.13
-Nodes (3): InstallProgress, TaskProgressDialog, InstallProgress
+### Community 88 - "convert_pb_to_json.py"
+Cohesion: 0.12
+Nodes (3): convert_pb_to_json(), main(), square()
 
 ### Community 92 - ".get"
 Cohesion: 0.09
@@ -844,33 +848,37 @@ Nodes (6): MediaToolsView, Arr, Field, Panel, RadarrArr, SonarrArr
 Cohesion: 0.09
 Nodes (6): RestartActivity, ProcessExitSupervisor, ExitCallback, MonitoredTarget, ProcessConcurrencyAndLifecycleStressTest, MockProcess
 
+### Community 94 - "BackupRestoreManager"
+Cohesion: 0.05
+Nodes (13): BackupPart, JELLYFIN_ACCOUNTS, JELLYFIN_ARTWORK, JELLYFIN_LIBRARIES, JELLYFIN_PLUGINS, SERVICES, SETTINGS, BackupRestoreManager (+5 more)
+
 ### Community 95 - "steps"
 Cohesion: 0.06
 Nodes (35): runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group, ANTIGRAVITY_PAIR_EXPIRES, ANTIGRAVITY_PAIR_ID (+27 more)
 
 ### Community 96 - "AutoSubtitles"
 Cohesion: 0.21
-Nodes (4): AutoSubtitles, BridgeDown, Result, Reply
+Nodes (3): AutoSubtitles, BridgeDown, Result
 
 ### Community 97 - "detect.js"
 Cohesion: 0.08
 Nodes (26): composeColors(), CSS_NUM_LENGTH, CSS_TPL_LENGTH, cssFunctionColors(), fs, glowLayers(), hexColors(), hexToHsl() (+18 more)
 
 ### Community 98 - "TerminalTestCase"
-Cohesion: 0.08
-Nodes (7): ApcTest, TerminalTestCase, ChangedTitle, EffectLine, LineWrapper, MockTerminalOutput, TextStyleTest
+Cohesion: 0.13
+Nodes (5): ApcTest, HistoryTest, TerminalTestCase, EffectLine, TextStyleTest
 
-### Community 100 - "JellyfinServerService"
-Cohesion: 0.10
-Nodes (5): JellyfinServerService, ServiceListener, recoveryTargets(), StackRestart, StackLifecycleTest
+### Community 99 - "JellyfinBootstrapper"
+Cohesion: 0.14
+Nodes (4): JellyfinBootstrapper, Enumeration, ProgressCallback, ensureBootstrapStarted()
 
 ### Community 101 - "SetupTasks.kt"
-Cohesion: 0.14
-Nodes (36): applyAccountBlocking(), applyStartDefaults(), canContinue(), clientInstalled(), closeStrip(), companions(), describe(), guarded() (+28 more)
+Cohesion: 0.11
+Nodes (41): applyAccountBlocking(), applyStartDefaults(), canContinue(), clientInstalled(), closeStrip(), companions(), describe(), guarded() (+33 more)
 
 ### Community 102 - "AurelQuickSettingsTileService"
-Cohesion: 0.09
-Nodes (8): AurelQuickSettingsTileService, DesiredAction, NONE, START, STOP, TilePresentation, AurelQuickSettingsTileTest, Listener
+Cohesion: 0.10
+Nodes (7): AurelQuickSettingsTileService, DesiredAction, NONE, START, STOP, TilePresentation, ProcessSupervisionTest
 
 ### Community 103 - "ArrApi"
 Cohesion: 0.06
@@ -881,32 +889,36 @@ Cohesion: 0.18
 Nodes (5): ExternalPlayback, Resolved, Snap, Title, ExternalPlaybackTest
 
 ### Community 106 - "MediaServiceManager.kt"
-Cohesion: 0.06
-Nodes (23): ServiceState, API_READY, BLOCKED, CRASH_LOOP_PROTECTION, DISABLED, ERROR, FAILED, INSTALLED (+15 more)
+Cohesion: 0.09
+Nodes (4): AutoWireCallback, AutoWireProgress, ServiceReadyCallback, PosterCache
 
 ### Community 108 - "e"
 Cohesion: 0.17
 Nodes (30): a(), e(), ea(), et(), f(), fr(), g(), Ge() (+22 more)
 
 ### Community 109 - "Widgets"
-Cohesion: 0.10
+Cohesion: 0.11
 Nodes (3): Dialog, Widgets, UiTheme
 
 ### Community 110 - "ConsoleTab"
-Cohesion: 0.13
+Cohesion: 0.11
 Nodes (4): ConsoleTab, Line, Result, ConsoleShots
 
 ### Community 111 - "emulator.sh script"
-Cohesion: 0.26
-Nodes (21): android(), mnt(), arm64.sh script, api(), complete(), conf(), fail(), forget() (+13 more)
+Cohesion: 0.27
+Nodes (16): android(), mnt(), arm64.sh script, api(), complete(), conf(), forget(), hits() (+8 more)
 
 ### Community 112 - "with"
 Cohesion: 0.07
 Nodes (29): jobs, stale, name, on, schedule, workflow_dispatch, permissions, contents (+21 more)
 
-### Community 114 - "AurelSecurityManager"
-Cohesion: 0.25
-Nodes (4): AurelSecurityManager, JellyfinUserRecord, ServiceSecurityProfile, ZombiePortStatus
+### Community 114 - "MediaStorageManager.kt"
+Cohesion: 0.09
+Nodes (15): cleanEmptyDirsRecursive(), collectFilesRecursive(), consolidateLegacyExternalFolders(), copyFileWithChannel(), ensureFolders(), hasLegacyMedia(), hasStoragePermission(), initializeOnLaunch() (+7 more)
+
+### Community 116 - "SetupChecksTest"
+Cohesion: 0.12
+Nodes (9): Problem, CPU, DAMAGED, INTERNET, OTHER, PORT, SERVER, STORAGE (+1 more)
 
 ### Community 117 - "Picking Test Doubles — Prefer Fakes; Mocks for Interactions Only"
 Cohesion: 0.07
@@ -925,12 +937,16 @@ Cohesion: 0.26
 Nodes (3): JellyfinAccountManager, JellyfinUser, ServiceSecurityMapping
 
 ### Community 121 - "android-permissions-security/SKILL.md"
-Cohesion: 0.07
-Nodes (26): 1. Security audit and permission gap detection playbook, 2. Custom permissions and protection levels, 3. Exported component protection and URI permissions, 4. Cryptographic caller identity verification, 5. Method-level Binder enforcement in bound services (SecureBoundService.kt), 6. Safe runtime permission workflow (RuntimePermissionsActivity.kt), 7. Zero-permission alternatives and sequential flows, 8. Stateless checks and error boundaries (+18 more)
+Cohesion: 0.11
+Nodes (16): 1. Security audit and permission gap detection playbook, 4. Cryptographic caller identity verification, 6. Safe runtime permission workflow (RuntimePermissionsActivity.kt), 7. Zero-permission alternatives and sequential flows, 8. Stateless checks and error boundaries, Complete CallerVerifier implementation, Complete RuntimePermissionsActivity.kt implementation, Critical vulnerability: Package name spoofing using intent extras (+8 more)
 
 ### Community 122 - ".renderAutoDelete"
 Cohesion: 0.12
 Nodes (3): LibraryAutoDelete, LibraryPrefs, StackFolderSync
+
+### Community 123 - "Host"
+Cohesion: 0.07
+Nodes (3): HomeTab, Host, Host
 
 ### Community 126 - "android-intent-security/SKILL.md"
 Cohesion: 0.08
@@ -957,8 +973,8 @@ Cohesion: 0.20
 Nodes (9): DFilter, ACTIVE, ALL, COMPLETED, FAILED, PAUSED, DownloadItem, DownloadsModel (+1 more)
 
 ### Community 137 - "ConnectCard"
-Cohesion: 0.13
-Nodes (3): ConnectCard, BroadcastReceiver, NetworkCallback
+Cohesion: 0.07
+Nodes (9): NetworkUtils, LanEndpoint, AurelSecurityManager, JellyfinUserRecord, ServiceSecurityProfile, ZombiePortStatus, ConnectCard, BroadcastReceiver (+1 more)
 
 ### Community 138 - "labeler"
 Cohesion: 0.09
@@ -969,7 +985,7 @@ Cohesion: 0.12
 Nodes (11): FilePermission, GROUP_EXECUTE, GROUP_READ, GROUP_WRITE, OTHERS_EXECUTE, OTHERS_READ, OTHERS_WRITE, OWNER_EXECUTE (+3 more)
 
 ### Community 140 - "BugReportHelper"
-Cohesion: 0.21
+Cohesion: 0.20
 Nodes (3): BugReportHelper, DeviceInfo, BugReportHelperTest
 
 ### Community 141 - "TraktDiscover"
@@ -977,7 +993,7 @@ Cohesion: 0.16
 Nodes (5): TraktDiscover, Credits, Def, Person, TraktDiscoverTest
 
 ### Community 149 - "StorageDriveHelper.kt"
-Cohesion: 0.17
+Cohesion: 0.23
 Nodes (13): DriveInfo, externalTrees(), getDriveStatFs(), getMountedDrives(), getOrCreateSubDir(), getPrimaryExternalDrive(), getTreeDocumentForPath(), norm() (+5 more)
 
 ### Community 151 - "Test"
@@ -993,8 +1009,8 @@ Cohesion: 0.11
 Nodes (22): steps, continue-on-error, id, if, name, run, uses, with (+14 more)
 
 ### Community 154 - "RadialMenu"
-Cohesion: 0.17
-Nodes (3): RadialMenu, Host, Item
+Cohesion: 0.06
+Nodes (6): RadialMenu, Host, Item, RadialMenuTest, Host, Host
 
 ### Community 158 - "blankComments"
 Cohesion: 0.14
@@ -1005,8 +1021,8 @@ Cohesion: 0.10
 Nodes (20): @Config — sdk, qualifiers, application, Looper draining — the most-missed step, Mandatory rules, Pattern: ParameterizedRobolectricTestRunner — when matrix is the point, Pattern: production code branching on Robolectric — read with caution, Pattern: WRONG — assert before draining the looper, Pattern: WRONG — missing includeAndroidResources, Pattern: WRONG — RobolectricTestRunner for a test that should also run on device (+12 more)
 
 ### Community 160 - "QBit.kt"
-Cohesion: 0.14
-Nodes (19): binary(), broken(), build(), conf(), configure(), enabled(), installed(), lib() (+11 more)
+Cohesion: 0.06
+Nodes (22): binary(), broken(), build(), conf(), configure(), enabled(), environment(), installed() (+14 more)
 
 ### Community 162 - "INSPECT-RULES.md"
 Cohesion: 0.18
@@ -1016,13 +1032,9 @@ Nodes (10): Blanket coroutine library rules, Case: Android components, Case: Glo
 Cohesion: 0.10
 Nodes (19): runs-on, steps, timeout-minutes, jobs, check, name, on, pull_request (+11 more)
 
-### Community 165 - "HelpSettings"
-Cohesion: 0.09
-Nodes (7): DiagnosticsOptimizer, RamHealthInfo, HelpSettings, Check, Host, DownloadClientSwitch, OnHierarchyChangeListener
-
 ### Community 166 - "HomeDashboard.kt"
 Cohesion: 0.04
-Nodes (36): ShelfSkeleton(), Caption(), Chevron(), JxCard(), jxColorScheme(), JxDivider(), JxRow(), jxShapes() (+28 more)
+Nodes (38): ShelfSkeleton(), Caption(), Chevron(), JxCard(), JxDivider(), JxRow(), jxShapes(), jxSurface() (+30 more)
 
 ### Community 167 - ".pick"
 Cohesion: 0.22
@@ -1037,12 +1049,20 @@ Cohesion: 0.11
 Nodes (18): Before Delivering App UI, Example Workflow, If a search returns 0 results, Output Formats, Query Contract, Rule Categories by Priority, Running the search tool, Step 1: Analyze User Requirements (+10 more)
 
 ### Community 175 - "assertequals"
-Cohesion: 0.06
-Nodes (5): Rule, DownloadQualityTest, MediaRootMigrationTest, MediaStackSecurityTest, JellyfinSubtitlesPluginTest
+Cohesion: 0.05
+Nodes (7): Rule, DownloadQualityTest, GatewayPeopleTest, MediaRootMigrationTest, MediaStackSecurityTest, JellyfinSubtitlesPluginTest, UpdateManagerSecurityTest
 
 ### Community 176 - "Filters"
 Cohesion: 0.22
 Nodes (6): Filters, Sort, DEFAULT, RATING, YEAR, DiscoverFiltersTest
+
+### Community 177 - "ManualGrab"
+Cohesion: 0.16
+Nodes (5): ManualGrab, Fetched, Magnet, Torrent, ManualGrabTest
+
+### Community 178 - "AppearanceSettings"
+Cohesion: 0.11
+Nodes (4): AppearanceSettings, LookPicture, ServiceTiles, ServiceTilesTest
 
 ### Community 179 - "scan"
 Cohesion: 0.13
@@ -1072,25 +1092,17 @@ Nodes (17): runs-on, steps, jobs, build, name, on, push, workflow_dispatch (+9 m
 Cohesion: 0.11
 Nodes (17): jobs, welcome, name, on, pull_request_target, permissions, pull-requests, types (+9 more)
 
-### Community 187 - "DiscoverScreen"
-Cohesion: 0.28
-Nodes (4): DiscoverPrefs, DiscoverScreen(), friendly(), isOff()
-
 ### Community 188 - "GatewayLinks"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (4): Who, GatewayLinks, Link, PlayerDevice
-
-### Community 190 - "TrackerList"
-Cohesion: 0.14
-Nodes (5): queryTransmissionTorrents(), TrackerList, TransmissionRpc, Reply, TrackerListTest
 
 ### Community 191 - "DownloadsView"
 Cohesion: 0.19
 Nodes (4): DownloadsView, Actions, Host, State
 
 ### Community 192 - "Service"
-Cohesion: 0.13
-Nodes (16): Service, 9. Secure broadcasts (API 34+ share identity), Choosing What to Test — Cover State, Skip Framework Entry Points, Decision matrix — should this code have a test?, Edge-case mining checklist, Mandatory rules, Pattern: WRONG vs RIGHT — over-mocking a util class, Pattern: WRONG vs RIGHT — skipping the edge cases checklist (+8 more)
+Cohesion: 0.18
+Nodes (12): Service, 9. Secure broadcasts (API 34+ share identity), Choosing What to Test — Cover State, Skip Framework Entry Points, Decision matrix — should this code have a test?, Edge-case mining checklist, Mandatory rules, Prerequisites, References (+4 more)
 
 ### Community 193 - "ArrManualImport.kt"
 Cohesion: 0.25
@@ -1121,24 +1133,24 @@ Cohesion: 0.22
 Nodes (5): DiscoverQuality, Loaded, Profile, Answer, DiscoverQualityTest
 
 ### Community 206 - "F"
-Cohesion: 0.13
-Nodes (5): MediaServiceManager, build(), ChipRow(), Jx, F
+Cohesion: 0.06
+Nodes (18): ArrMessages, MediaServiceManager, build(), Jx, PillStyle, DANGER, OUTLINE, PRIMARY (+10 more)
 
 ### Community 208 - "WidgetKit"
-Cohesion: 0.06
-Nodes (9): AurelDownloadsWidgetProvider, AurelWidgetProvider, DownloadFeed, Item, Snapshot, WidgetKit, Pal, Svc (+1 more)
+Cohesion: 0.12
+Nodes (4): WidgetKit, Pal, Svc, WidgetLayoutsTest
 
 ### Community 211 - "Best practices"
-Cohesion: 0.12
-Nodes (15): Associate runtime permissions with specific actions, Be transparent, Best practices, Consider your app's dependencies, Install-time permissions, Make system accesses explicit, Normal permissions, Permission groups (+7 more)
+Cohesion: 0.22
+Nodes (8): Associate runtime permissions with specific actions, Be transparent, Best practices, Consider your app's dependencies, Make system accesses explicit, Permissions in system components, Request a minimal number of permissions, Workflow for using permissions
 
 ### Community 212 - "Optimizing Lazy Layouts — Keys, contentType, and animateItem"
 Cohesion: 0.12
 Nodes (16): Mandatory rules, Optimizing Lazy Layouts — Keys, contentType, and animateItem(), Pattern: allocation inside the items lambda, Pattern: `LazyVerticalGrid` with mixed spans, Pattern: missing `key`, Pattern: mixed feed without `contentType`, Pattern: `Modifier.animateItem()` without a stable key, Pattern: random or unstable key (+8 more)
 
-### Community 213 - ".fetch"
-Cohesion: 0.16
-Nodes (4): Downloader, Callback, PlayerInstall, Callback
+### Community 214 - "UiStyle.kt"
+Cohesion: 0.14
+Nodes (3): UiStyle, TextWatcher, StringSource
 
 ### Community 215 - "with"
 Cohesion: 0.12
@@ -1149,20 +1161,20 @@ Cohesion: 0.12
 Nodes (15): concurrency, cancel-in-progress, group, jobs, regression, name, on, schedule (+7 more)
 
 ### Community 218 - "TransmissionHistory"
-Cohesion: 0.13
-Nodes (6): TransmissionAutoRecheck, Attempt, TransmissionHistory, Entry, TransmissionHistoryTracker, Snap
+Cohesion: 0.19
+Nodes (4): TransmissionAutoRecheck, Attempt, TransmissionHistory, Entry
 
 ### Community 219 - "rt"
 Cohesion: 0.15
 Nodes (17): Ae(), at(), bt(), Ke(), Le(), m(), nt(), ot() (+9 more)
 
 ### Community 220 - "Host"
-Cohesion: 0.05
-Nodes (7): Host, Host, Host, Host, Host, Host, Host
+Cohesion: 0.06
+Nodes (6): Host, Host, Host, Host, Host, Host
 
 ### Community 221 - "DownloadQuality"
-Cohesion: 0.11
-Nodes (5): DownloadQuality, Choice, QualityRecommendation, DownloadQualityApplyTest, QualityRecommendationTest
+Cohesion: 0.16
+Nodes (3): DownloadQuality, Choice, QualityRecommendationTest
 
 ### Community 223 - "TraktLists.kt"
 Cohesion: 0.29
@@ -1171,10 +1183,6 @@ Nodes (7): all(), delete(), find(), Item, newList(), save(), saveAll()
 ### Community 225 - "ErrorDiagnosis"
 Cohesion: 0.24
 Nodes (3): ErrorDiagnosis, Diagnosis, Host
-
-### Community 226 - "RuntimePackages.kt"
-Cohesion: 0.09
-Nodes (8): isDisabled(), Progress, setDisabled(), ServiceManifest, environment(), ServiceFiles, Files, FilesTest
 
 ### Community 227 - "jni-tips.md"
 Cohesion: 0.13
@@ -1194,7 +1202,11 @@ Nodes (13): steps, continue-on-error, if, name, run, uses, with, distribution (+
 
 ### Community 232 - "unprompted — Direction Protocol"
 Cohesion: 0.12
-Nodes (15): Access — A-01 to A-12, Audit split, Check status and verdict, Direction — D-01 to D-12, Direction report, Evidence — E-01 to E-11, Motion & Media — M-01 to M-10, Structure — S-01 to S-12 (+7 more)
+Nodes (16): S, Access — A-01 to A-12, Audit split, Check status and verdict, Direction — D-01 to D-12, Direction report, Evidence — E-01 to E-11, Motion & Media — M-01 to M-10 (+8 more)
+
+### Community 234 - "DiscoverRepository.kt"
+Cohesion: 0.10
+Nodes (15): LibItem, Library, LibState, AVAILABLE, NONE, WANTED, Monitor, ALL (+7 more)
 
 ### Community 237 - "Request permissions"
 Cohesion: 0.13
@@ -1223,10 +1235,6 @@ Nodes (17): name, needs, runs-on, timeout-minutes, concurrency, group, jobs, arm
 ### Community 244 - "UserFeedback"
 Cohesion: 0.19
 Nodes (6): UserFeedback, Result, FAILED, RATE_LIMITED, SENT, UserFeedbackTest
-
-### Community 246 - "StorageSettings"
-Cohesion: 0.14
-Nodes (4): CacheCleaner, StorageSettings, Space, Use
 
 ### Community 247 - "flow-state-events.md"
 Cohesion: 0.18
@@ -1261,16 +1269,16 @@ Cohesion: 0.11
 Nodes (7): NetworkRecovery, Health, BAD, DOWN, OK, WARN, NetworkCallback
 
 ### Community 256 - "TextSelectionHandleView"
-Cohesion: 0.06
-Nodes (4): PopupWindowCompatGingerbread, CursorController, TextSelectionCursorController, TextSelectionHandleView
+Cohesion: 0.09
+Nodes (3): CursorController, TextSelectionCursorController, TextSelectionHandleView
 
 ### Community 259 - "UpdateNotifier"
-Cohesion: 0.18
-Nodes (3): UpdateNotifier, Latest, Result
+Cohesion: 0.13
+Nodes (4): UpdateNotifier, Latest, Result, UpdateJobService
 
 ### Community 262 - "I18n"
 Cohesion: 0.03
-Nodes (15): CopyPinReceiver, I18n, Template, TextWatcher, FeedbackSettings, TextWatcher, ThemeSwitch, dp() (+7 more)
+Nodes (17): PairCodeActivity, PlayerLinkActivity, I18n, Template, TextWatcher, QualityRecommendation, FeedbackSettings, TextWatcher (+9 more)
 
 ### Community 263 - "compose-component-design/SKILL.md"
 Cohesion: 0.18
@@ -1313,7 +1321,7 @@ Cohesion: 0.17
 Nodes (12): steps, continue-on-error, name, run, uses, with, cache-read-only, distribution (+4 more)
 
 ### Community 273 - "ExtraKeysInfo.java"
-Cohesion: 0.22
+Cohesion: 0.27
 Nodes (5): ExtraKeysConstants, CleverMap, EXTRA_KEY_DISPLAY_MAPS, ExtraKeyDisplayMap, ExtraKeysInfo
 
 ### Community 274 - "analyze"
@@ -1324,13 +1332,21 @@ Nodes (19): name, permissions, runs-on, strategy, timeout-minutes, concurrency, 
 Cohesion: 0.25
 Nodes (3): ServiceChecksums, Release, ServiceChecksumsTest
 
+### Community 276 - "ProcessTools"
+Cohesion: 0.19
+Nodes (3): PortReclaimer, ProcessControl, ProcessTools
+
 ### Community 277 - "ServiceHealthState"
 Cohesion: 0.20
 Nodes (10): ServiceHealthSnapshot, ServiceHealthState, API_RESPONDING, DEGRADED, FAILED, PORT_LISTENING, PROCESS_RUNNING, READY (+2 more)
 
+### Community 278 - "ManagedService"
+Cohesion: 0.15
+Nodes (3): ManagedService, ServiceRegistryContract, ServiceDiagnostics
+
 ### Community 279 - "ReportActivity.java"
 Cohesion: 0.03
-Nodes (20): TextIOActivity, AppCompatActivityUtils, FileType, BLOCK, CHARACTER, DIRECTORY, FIFO, NO_EXIST (+12 more)
+Nodes (10): TextIOActivity, AppCompatActivityUtils, IntentUtils, TermuxThemeUtils, NightMode, FALSE, SYSTEM, TRUE (+2 more)
 
 ### Community 281 - "Plugin"
 Cohesion: 0.18
@@ -1357,12 +1373,16 @@ Cohesion: 0.09
 Nodes (20): default, description, options, required, type, concurrency, cancel-in-progress, group (+12 more)
 
 ### Community 288 - "StreamGobbler.java"
-Cohesion: 0.12
-Nodes (7): [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), Exceptions, [GPLv2 only with "Classpath" exception](https://openjdk.java.net/legal/gplv2+ce.html), [GPLv3 only](https://www.gnu.org/licenses/gpl-3.0.html), StreamGobbler, OnLineListener, OnStreamClosedListener
+Cohesion: 0.17
+Nodes (3): StreamGobbler, OnLineListener, OnStreamClosedListener
+
+### Community 291 - "Result"
+Cohesion: 0.16
+Nodes (8): DownloadSwitchGuard, Result, ACTIVE, HAS_DOWNLOADS, READY, UNAVAILABLE, WIFI_ONLY, DownloadSwitchGuardTest
 
 ### Community 292 - "InstallTracker"
-Cohesion: 0.17
-Nodes (3): InstallTracker, Snapshot, InstallTrackerTest
+Cohesion: 0.11
+Nodes (4): InstallTracker, Snapshot, TaskProgressDialog, InstallTrackerTest
 
 ### Community 293 - "SetupShots.kt"
 Cohesion: 0.13
@@ -1401,8 +1421,12 @@ Cohesion: 0.20
 Nodes (10): validate, commit_sha, is_prerelease, tag, version_code, version_name, name, outputs (+2 more)
 
 ### Community 305 - "State"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (14): State, CHECKING, DOWNLOAD_COMPLETE, DOWNLOAD_FAILED, DOWNLOADING, IDLE, NETWORK_UNAVAILABLE, PERMISSION_REQUIRED (+6 more)
+
+### Community 307 - "junit.framework.TestCase"
+Cohesion: 0.13
+Nodes (3): ByteQueue, ByteQueueTest, WcWidthTest
 
 ### Community 308 - "use-of-native-code.md"
 Cohesion: 0.22
@@ -1460,13 +1484,17 @@ Nodes (9): App screens, Checking it, Native building blocks for the web, Sites, 
 Cohesion: 0.22
 Nodes (8): Build changes made with these skills, Claude Code skills (Aurel Server), Drift check, How the skills are kept, Installed, Review of the source repositories (December 2026), Scrolltide library files, Updating a pin
 
-### Community 323 - "SignInAskTest"
-Cohesion: 0.30
-Nodes (3): SignInAsk, Ask, SignInAskTest
+### Community 323 - "StackRestart"
+Cohesion: 0.33
+Nodes (3): recoveryTargets(), StackRestart, StackLifecycleTest
 
 ### Community 324 - "emulator"
 Cohesion: 0.17
 Nodes (13): strategy, name, needs, runs-on, strategy, timeout-minutes, image, name (+5 more)
+
+### Community 325 - "State"
+Cohesion: 0.15
+Nodes (11): Listener, State, CRASH_LOOP, CRASHED, FAILED, INITIALIZING, RUNNING, STARTING (+3 more)
 
 ### Community 326 - "confirm_release"
 Cohesion: 0.20
@@ -1521,7 +1549,7 @@ Cohesion: 0.18
 Nodes (11): ai(), di(), gi(), ii(), ki(), li(), Mi(), ni() (+3 more)
 
 ### Community 350 - "MediaMover"
-Cohesion: 0.24
+Cohesion: 0.28
 Nodes (5): MediaMover, Listener, Progress, Result, Stats
 
 ### Community 351 - "4. Strong skipping mode and stability"
@@ -1589,12 +1617,12 @@ Cohesion: 0.29
 Nodes (6): Additional Context, Alternatives Considered, Feature Description, Problem Statement, Proposed Implementation, Target Use Case
 
 ### Community 371 - "RuntimeSmokeTest.kt"
-Cohesion: 0.27
-Nodes (3): RuntimeSmokeTest, Coverage, Device tests
+Cohesion: 0.16
+Nodes (4): RuntimeSmokeTest, Coverage, Device tests, ExampleInstrumentedTest
 
-### Community 374 - "site.py"
-Cohesion: 0.23
-Nodes (4): bencode(), Handler, make(), torrent()
+### Community 375 - "OperatingSystemControlTest"
+Cohesion: 0.10
+Nodes (3): OperatingSystemControlTest, ChangedTitle, MockTerminalOutput
 
 ### Community 377 - "JNI boundary security logic and decisions"
 Cohesion: 0.33
@@ -1608,9 +1636,9 @@ Nodes (5): A reasonable `gradle.properties` baseline, Configuration phase — th
 Cohesion: 0.25
 Nodes (9): aa(), Ba(), da(), ha(), la(), Ma(), na(), oa() (+1 more)
 
-### Community 382 - "androidx.annotation.NonNull"
-Cohesion: 0.05
-Nodes (12): PeerCred, AmSocketServerRunConfig, AndroidShellEnvironment, ShellCommandShellEnvironment, ShellEnvironmentUtils, ShellEnvironmentVariable, UnixShellEnvironment, Runner (+4 more)
+### Community 382 - "ShellEnvironmentUtils"
+Cohesion: 0.09
+Nodes (6): AndroidShellEnvironment, ShellEnvironmentUtils, ShellEnvironmentVariable, Runner, APP_SHELL, TERMINAL_SESSION
 
 ### Community 383 - "Kotlin Flow: state and event modeling"
 Cohesion: 0.33
@@ -1621,16 +1649,16 @@ Cohesion: 0.33
 Nodes (5): 1. Cut the layers from one picture, 2. Stack them with one shared crop, 3. Move far slowly, near fast, Notes, The layered stage
 
 ### Community 385 - "TermuxBootstrap"
-Cohesion: 0.12
-Nodes (6): TermuxBootstrap, PackageManager, APT, PackageVariant, APT_ANDROID_5, APT_ANDROID_7
+Cohesion: 0.13
+Nodes (5): PackageManager, APT, PackageVariant, APT_ANDROID_5, APT_ANDROID_7
 
 ### Community 386 - "build.sh"
 Cohesion: 0.22
 Nodes (9): ANDROID_NDK_ROOT, fetch(), PATH, PKG_CONFIG_LIBDIR, PKG_CONFIG_PATH, build.sh script, WORK, fetch() (+1 more)
 
 ### Community 387 - "design_system.py"
-Cohesion: 0.03
-Nodes (48): build_design_tokens(), _button_outline_text_color(), _contrast_ratio(), _css_font_family(), _derive_dark_palette(), _detect_page_type(), _flatten_tokens(), format_master_md() (+40 more)
+Cohesion: 0.04
+Nodes (33): _button_outline_text_color(), _contrast_ratio(), generate_design_system(), _palette_is_dark(), _relative_luminance(), _attr(), _css_color(), _css_font() (+25 more)
 
 ### Community 388 - "1. Comment hygiene: delete what restates the code (`W-04`)"
 Cohesion: 0.33
@@ -1733,7 +1761,7 @@ Cohesion: 0.50
 Nodes (3): net9.0, Jellyfin.Controller (10.11.*-*), Microsoft.NET.Sdk
 
 ### Community 418 - ".ofAccount"
-Cohesion: 0.31
+Cohesion: 0.47
 Nodes (3): Caller, GatewayCallers, Known
 
 ### Community 420 - "r8-analyzer/SKILL.md"
@@ -1780,10 +1808,6 @@ Nodes (10): publish, on, push, workflow_dispatch, default, description, required
 Cohesion: 0.20
 Nodes (9): Always publish the site too, Android skills (permanent), Design rules (unprompted), graphify, "Merge and publish as stable" rule (owner's standing order, all repositories), Notes for Claude Code (Aurel Server), Releases: always publish the app, Security and CI rules (+1 more)
 
-### Community 461 - ".restoreFromInputStream"
-Cohesion: 0.16
-Nodes (8): BackupPart, JELLYFIN_ACCOUNTS, JELLYFIN_ARTWORK, JELLYFIN_LIBRARIES, JELLYFIN_PLUGINS, SERVICES, SETTINGS, RestoreCallback
-
 ### Community 463 - "on"
 Cohesion: 0.25
 Nodes (8): on, pull_request, push, schedule, workflow_dispatch, branches, branches, cron
@@ -1793,8 +1817,12 @@ Cohesion: 0.38
 Nodes (3): resolve(), shipped_invocations(), SkillScriptPathsTest
 
 ### Community 466 - ".download"
-Cohesion: 0.12
-Nodes (4): ParallelDownloader, Probe, Progress, ParallelDownloaderTest
+Cohesion: 0.09
+Nodes (6): PlayerInstall, Callback, ParallelDownloader, Probe, Progress, ParallelDownloaderTest
+
+### Community 470 - "ServiceState"
+Cohesion: 0.07
+Nodes (22): ServiceState, API_READY, BLOCKED, CRASH_LOOP_PROTECTION, DISABLED, ERROR, FAILED, INSTALLED (+14 more)
 
 ### Community 473 - "jetpack-compose-performance/SKILL.md"
 Cohesion: 0.22
@@ -1805,32 +1833,36 @@ Cohesion: 0.33
 Nodes (6): DState, ACTIVE, COMPLETED, FAILED, PAUSED, QUEUED
 
 ### Community 479 - "emulator.sh"
-Cohesion: 0.33
-Nodes (9): ANDROID_AVD_HOME, as_app(), finish(), gone(), mem(), mode(), pid(), run() (+1 more)
+Cohesion: 0.28
+Nodes (16): fail(), login(), add(), ANDROID_AVD_HOME, as_app(), big(), finish(), found() (+8 more)
 
 ### Community 480 - "DSort"
 Cohesion: 0.33
 Nodes (6): DSort, ADDED, NAME, PROGRESS, QUEUE, SIZE
 
-### Community 481 - "TraktSettings.kt"
-Cohesion: 0.32
-Nodes (5): build(), dp(), full(), open(), stamp()
+### Community 481 - "DownloadFeed"
+Cohesion: 0.40
+Nodes (3): DownloadFeed, Item, Snapshot
 
 ### Community 482 - "UrlPart"
 Cohesion: 0.18
 Nodes (11): UrlPart, AUTHORITY, FILE, FRAGMENT, HOST, PATH, PORT, PROTOCOL (+3 more)
 
 ### Community 485 - "DiscoverRepository"
-Cohesion: 0.14
-Nodes (9): AddChoices, AddFailed, Why, NO_FOLDER, UNKNOWN_TITLE, DiscoverRepository, CatalogPage, Title (+1 more)
+Cohesion: 0.13
+Nodes (9): AddChoices, AddFailed, Why, NO_FOLDER, UNKNOWN_TITLE, AddOptions, DiscoverRepository, CatalogPage (+1 more)
+
+### Community 492 - "Types of permissions"
+Cohesion: 0.29
+Nodes (7): Install-time permissions, Normal permissions, Permission groups, Runtime permissions, Signature permissions, Special permissions, Types of permissions
 
 ### Community 494 - "FULL_BUILD_CONFIG_ANALYZER.md"
 Cohesion: 0.22
 Nodes (8): 1. Setup, 2. Generate proto, 3. Remove existing files, 4. Generate the Configuration Analyzer report, 5. Convert to JSON, 6. Analyze, 7. Report high-impact rules, 8. Revert the settings change
 
 ### Community 495 - "TermuxPreferenceConstants"
-Cohesion: 0.10
-Nodes (15): UserAction, CRASH_REPORT, PLUGIN_EXECUTION_COMMAND, TermuxPreferenceConstants, TERMUX_API_APP, TERMUX_APP, TERMUX_BOOT_APP, TERMUX_FLOAT_APP (+7 more)
+Cohesion: 0.25
+Nodes (8): TermuxPreferenceConstants, TERMUX_API_APP, TERMUX_APP, TERMUX_BOOT_APP, TERMUX_FLOAT_APP, TERMUX_STYLING_APP, TERMUX_TASKER_APP, TERMUX_WIDGET_APP
 
 ### Community 496 - "Power"
 Cohesion: 0.29
@@ -1840,17 +1872,25 @@ Nodes (7): Power, CRASH_LOOP, FAILED, OFF, ON, STARTING, STOPPING
 Cohesion: 0.33
 Nodes (5): 1. Cache expensive computations in composable body, 1. Main thread blocking, offloading, and caching, 2. Avoid heavy object allocations in composition, 3. Offload I/O and heavy work to `Dispatchers.IO` with `produceState`, 3. Side effects API selection guide
 
+### Community 499 - "ShellCreateMode"
+Cohesion: 0.29
+Nodes (3): ShellCreateMode, ALWAYS, NO_SHELL_WITH_NAME
+
 ### Community 501 - "ScanPlayerActivity.kt"
-Cohesion: 0.08
-Nodes (7): PairingCode, chooseAccount(), localLink(), PairCodeActivity, PlayerLinkActivity, ScanPlayerActivity, PairingCodeTest
+Cohesion: 0.09
+Nodes (5): PairingCode, chooseAccount(), localLink(), ScanPlayerActivity, PairingCodeTest
 
 ### Community 502 - "Aurel: Android standards"
 Cohesion: 0.29
 Nodes (6): Architecture (MVVM / Clean, where it pays), Aurel: Android standards, Before saying it is done, The stack is fixed, When skills disagree, Which skill to load
 
-### Community 503 - "AurelActivity.kt"
-Cohesion: 0.04
-Nodes (23): background_color, display, icons, name, short_name, theme_color, cleanEmptyDirsRecursive(), collectFilesRecursive() (+15 more)
+### Community 503 - "PasswordResetManager.kt"
+Cohesion: 0.07
+Nodes (11): background_color, display, icons, name, short_name, theme_color, SignInAsk, Ask (+3 more)
+
+### Community 505 - "Local"
+Cohesion: 0.33
+Nodes (6): Local, NONE, QC_ENABLED, QC_INITIATE, QC_STATE, SIGN_IN
 
 ### Community 507 - "REPORT_FORMAT.md"
 Cohesion: 0.25
@@ -1868,17 +1908,17 @@ Nodes (3): mt(), Qn(), zn()
 Cohesion: 0.29
 Nodes (7): Enable optimization, For AGP versions 9.3 and higher, Groovy, Kotlin, Legacy DSL for AGP versions lower than 9.3, Legacy DSL (Groovy), Legacy DSL (Kotlin)
 
-### Community 515 - "GatewayHttp"
-Cohesion: 0.09
-Nodes (19): GatewayHttp, Guard, FAKE_OK, FORBID, PASS, Local, NONE, QC_ENABLED (+11 more)
+### Community 515 - "Route"
+Cohesion: 0.25
+Nodes (8): Route, AddSlash, Api, Asset, Bare, Hello, Pair, Proxy
 
 ### Community 517 - "2. Preventing backwards writes across frame phases"
 Cohesion: 0.33
 Nodes (6): 2. Preventing backwards writes across frame phases, A. Direct mutation in Composition (`Read -> Write` versus `Write -> Read`), B. Reading in Composition, writing in Layout (phase backwards write), Common patterns: backwards writes versus event-driven updates, Consequences, Core rules
 
-### Community 521 - "Monitor"
-Cohesion: 0.25
-Nodes (7): Monitor, ALL, FIRST, FUTURE, LATEST, MISSING, PICKED
+### Community 521 - "UserAction"
+Cohesion: 0.40
+Nodes (3): UserAction, CRASH_REPORT, PLUGIN_EXECUTION_COMMAND
 
 ### Community 522 - "ServiceLifecycleResult"
 Cohesion: 0.29
@@ -1892,9 +1932,9 @@ Nodes (6): name, outputs, runs-on, timeout-minutes, build, key
 Cohesion: 0.33
 Nodes (6): Phase, FAILED, HIDDEN, LOADING, READY, STOPPED
 
-### Community 530 - "StageState"
+### Community 530 - "Signing the addons index"
 Cohesion: 0.40
-Nodes (5): StageState, DONE, FAILED, RUNNING, WAITING
+Nodes (4): One-time set-up (owner), Replacing the key, Signing the addons index, What it does not cover
 
 ### Community 531 - "Case: Gson"
 Cohesion: 0.40
@@ -1908,37 +1948,57 @@ Nodes (6): 1. State on screen — what the user observes right now, 2. State hel
 Cohesion: 0.50
 Nodes (4): Blanket library preservation, Case: Retrofit, Manual annotation keeps, Redundant network response and adapter rules
 
-### Community 537 - ".Languages"
-Cohesion: 0.15
-Nodes (4): MediaLanguages, Lang, SubtitlesSettings, Host
-
 ### Community 538 - "Patterns"
 Cohesion: 0.33
 Nodes (6): Pattern: the "two schedulers" trap, Pattern: WRONG — assert before advancing, Pattern: WRONG — collect on TestScope (test hangs), Pattern: WRONG — `runBlocking` to test a suspend function, Pattern: WRONG — withContext(Dispatchers.IO) under runTest, Patterns
 
 ### Community 540 - ".install"
-Cohesion: 0.18
+Cohesion: 0.19
 Nodes (3): ServiceInstaller, Callback, Callback
 
+### Community 541 - "Manifest snippets"
+Cohesion: 0.50
+Nodes (4): 2. Custom permissions and protection levels, KnownSigner partner permission (API 31+), Manifest snippets, Signature-level custom permission
+
+### Community 545 - "Patterns"
+Cohesion: 0.50
+Nodes (4): Pattern: WRONG vs RIGHT — over-mocking a util class, Pattern: WRONG vs RIGHT — skipping the edge cases checklist, Pattern: WRONG vs RIGHT — testing an Activity instead of its ViewModel, Patterns
+
+### Community 547 - "Exceptions"
+Cohesion: 0.50
+Nodes (4): [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), Exceptions, [GPLv2 only with "Classpath" exception](https://openjdk.java.net/legal/gplv2+ce.html), [GPLv3 only](https://www.gnu.org/licenses/gpl-3.0.html)
+
+### Community 549 - "TERMUX_APP"
+Cohesion: 0.50
+Nodes (4): TERMUX_APP, RUN_COMMAND_SERVICE, TERMUX_ACTIVITY, TERMUX_SERVICE
+
+### Community 550 - "3. Exported component protection and URI permissions"
+Cohesion: 0.67
+Nodes (3): 3. Exported component protection and URI permissions, Manifest snippet: Complete secure ContentProvider declaration, Runtime granular UriPermission management snippet
+
+### Community 551 - "5. Method-level Binder enforcement in bound services (SecureBoundService.kt)"
+Cohesion: 0.67
+Nodes (3): 5. Method-level Binder enforcement in bound services (SecureBoundService.kt), Complete SecureBoundService implementation, Critical security rule: Never use CallingOrSelfPermission in services
+
 ## Knowledge Gaps
-- **259 isolated node(s):** `PATH`, `ANDROID_NDK_ROOT`, `WORK`, `PKG_CONFIG_LIBDIR`, `PKG_CONFIG_PATH` (+254 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2951 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **204 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **259 isolated node(s):** `ANDROID_AVD_HOME`, `PATH`, `PATH`, `ANDROID_NDK_ROOT`, `WORK` (+254 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2950 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **198 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Working here` connect `Working here` to `main.aurel.bundle.js`, `GatewayApiTest`, `AppTheme.kt`, `.tr`, `ltr`, `SettingsTab`, `SubtitleTiming`, `SetupChecks`, `BackupSettings`, `AurelActivity`, `SetupOverlay.kt`, `tr`, `TransmissionApi`, `AurelGateway`, `JellyfinServerService`, `SetupTasks.kt`, `ExternalPlayback`, `Widgets`, `SetupChecksTest`, `TraktApi`, `MediaRootMigration`, `SetupTapTest.kt`, `QBit.kt`, `HomeDashboard.kt`, `.pick`, `DialogButtonsTest.kt`, `assertequals`, `.add`, `DiscoverScreen`, `GatewayLinks`, `AurelGatewayTest`, `F`, `GatewayHttpTest`, `DownloadQuality`, `RuntimePackages.kt`, `ScreenTextsTranslatedTest`, `RegistrationListener`, `I18n`, `SignInAskTest`, `LocalLink.kt`, `PlayerLinkProviderTest.kt`, `ArabicCounts`, `MenuMorphDrawable`, `.ofAccount`, `Notes for Claude Code (Aurel Server)`, `.download`, `ArrManualImportTest`, `DiscoverRepository`, `.publicInfo`, `ServiceTilesTest`, `GatewayPeopleTest.kt`, `ScanPlayerActivity.kt`, `JellyfinMediaSetupTest`, `GatewayHttp`, `I18nDictionariesTest.kt`, `Monitor`?**
-  _High betweenness centrality (0.048) - this node is a cross-community bridge._
+- **Why does `Working here` connect `Working here` to `main.aurel.bundle.js`, `GatewayApiTest`, `AppTheme.kt`, `SettingsKit`, `BottomNav`, `SettingsTab`, `SubtitleTiming`, `BackupSettings`, `AurelActivity`, `SetupOverlay.kt`, `tr`, `AurelGateway`, `JellyfinServerService`, `SetupTasks.kt`, `ExternalPlayback`, `Widgets`, `SetupChecksTest`, `TraktApi`, `MediaRootMigration`, `SetupTapTest.kt`, `QBit.kt`, `.pick`, `DialogButtonsTest.kt`, `assertequals`, `ManualGrab`, `AppearanceSettings`, `.add`, `DiscoverScreen`, `GatewayLinks`, `AurelGatewayTest`, `F`, `GatewayHttpTest`, `DownloadQuality`, `DiscoverRepository.kt`, `ScreenTextsTranslatedTest`, `RegistrationListener`, `I18n`, `SetupShots.kt`, `LocalLink.kt`, `PlayerLinkProviderTest.kt`, `ArabicCounts`, `.ofAccount`, `LocalLink.kt`, `Notes for Claude Code (Aurel Server)`, `.download`, `ArrManualImportTest`, `DiscoverRepository`, `.publicInfo`, `PasswordResetManager.kt`, `JellyfinMediaSetupTest`, `I18nDictionariesTest.kt`?**
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `AurelActivity` (e.g. with `Working here` and `Submit Code Changes`) actually correct?**
   _`AurelActivity` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `PATH`, `ANDROID_NDK_ROOT`, `WORK` to the rest of the system?**
+- **What connects `ANDROID_AVD_HOME`, `PATH`, `PATH` to the rest of the system?**
   _259 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Logger` be split into smaller, more focused modules?**
-  _Cohesion score 0.025090789039286892 - nodes in this community are weakly interconnected._
-- **Why does `TerminalEmulator` connect `TerminalEmulator` to `Logger`, `.withTerminalSized`, `TerminalView`, `TerminalSession`, `TerminalBuffer`, `file`, `TerminalTestCase`, `TerminalView.java`, `TerminalColors`, `OperatingSystemControlTest`, `.setTerminalCursorBlinkerState`?**
-  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+  _Cohesion score 0.0228266395526182 - nodes in this community are weakly interconnected._
+- **Why does `AurelActivity` connect `AurelActivity` to `BottomNav`, `ServerStatus`, `MediaTab`, `SettingsTab`, `Working here`, `JellyfinController`, `.buildMainPixelShell`, `ManagedService`, `PasswordResetManager`, `Host`, `ConsoleTab`, `Host`, `Host`, `ConnectCard`, `Host`, `InstallDialogs`, `RadialMenu`, `AurelActivity.kt`, `.showDialog`, `Host`, `ErrorDiagnosis`, `I18n`, `Contributing to Aurel Server`, `UpdateUi`?**
+  _High betweenness centrality (0.035) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `tr()` (e.g. with `SearchField()` and `SearchToggle()`) actually correct?**
   _`tr()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `LocalSocketManager` be split into smaller, more focused modules?**
-  _Cohesion score 0.03769485120453472 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04041394335511982 - nodes in this community are weakly interconnected._

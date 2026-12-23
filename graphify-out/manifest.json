@@ -1020,9 +1020,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/MediaServiceManager.kt": {
-    "mtime": 1798043945.2082503,
-    "seen": 1798044262.3960497,
-    "ast_hash": "7a8431872ca13944a8ba1d40c146341e",
+    "mtime": 1798045339.40013,
+    "seen": 1798045450.0155082,
+    "ast_hash": "f024aed29453a9b2639459fef3e4eae2",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/NativeFlareSolver.kt": {
@@ -1050,9 +1050,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/ProcessControl.kt": {
-    "mtime": 1798043077.5957568,
-    "seen": 1798044262.3960564,
-    "ast_hash": "f83033db0c05ee304fceac98267f884d",
+    "mtime": 1798045314.3031673,
+    "seen": 1798045450.015611,
+    "ast_hash": "d9d007a2367ea7e4725d4109220ad6b6",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/ProcessExitSupervisor.kt": {
@@ -3792,9 +3792,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1798043642.2365723,
-    "seen": 1798044262.3970313,
-    "ast_hash": "c38b907ad340ebdd380df24b6753ef58",
+    "mtime": 1798045026.137243,
+    "seen": 1798045450.0283012,
+    "ast_hash": "9012ca3259efc9ffdc87d54f8c24536d",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -3822,9 +3822,9 @@
     "semantic_hash": ""
   },
   "app/src/main/assets/release_notes.txt": {
-    "mtime": 1798044380.4401367,
-    "seen": 1798044525.9136086,
-    "ast_hash": "e8b85ebf0fe23e1e501ec96377eaaf24",
+    "mtime": 1798045026.137617,
+    "seen": 1798045450.0284297,
+    "ast_hash": "9e42951c016be4ce1e1164f69c092369",
     "semantic_hash": ""
   },
   "docs/CLAUDE_SKILLS.md": {
@@ -4110,9 +4110,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/services/QBit.kt": {
-    "mtime": 1798044247.6298983,
-    "seen": 1798044262.3960636,
-    "ast_hash": "8586cc6653f7a1529072c020c3e42a4b",
+    "mtime": 1798045856.318637,
+    "seen": 1798046121.6348045,
+    "ast_hash": "d79edba22c41cab7d794c1aab18090e9",
     "semantic_hash": ""
   },
   "app/src/main/java/com/medram/aurelserver/ui/services/DownloadClientSwitch.kt": {
@@ -4140,9 +4140,9 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/medram/aurelserver/services/QBitConfTest.kt": {
-    "mtime": 1798043163.0943854,
-    "seen": 1798044262.3963902,
-    "ast_hash": "89d167dc7020a9ca33d639521b0d92e5",
+    "mtime": 1798045026.1368842,
+    "seen": 1798045450.0198507,
+    "ast_hash": "a83f01bd3a55c5bd1e4f639be59407f6",
     "semantic_hash": ""
   },
   "tools/addons-signing/keygen.sh": {
@@ -4722,15 +4722,15 @@
     "semantic_hash": ""
   },
   "tools/qbit-android/test/common.sh": {
-    "mtime": 1798043183.0119715,
-    "seen": 1798044262.3968036,
-    "ast_hash": "55900bf9dc4f88e0a41b19068e0d1df3",
+    "mtime": 1798045026.1355639,
+    "seen": 1798045450.025825,
+    "ast_hash": "d582532e00c22dc8328084fcd11dc712",
     "semantic_hash": ""
   },
   "tools/qbit-android/test/emulator.sh": {
-    "mtime": 1798043497.926791,
-    "seen": 1798044262.3968048,
-    "ast_hash": "c28353c93c17414e3e46371b09a72a48",
+    "mtime": 1798045839.1488855,
+    "seen": 1798046121.6452546,
+    "ast_hash": "321f3d11d27a67af1ae0914026d01e3e",
     "semantic_hash": ""
   },
   "tools/qbit-android/test/selftest.py": {
@@ -4740,9 +4740,9 @@
     "semantic_hash": ""
   },
   "tools/qbit-android/test/site.py": {
-    "mtime": 1798042137.4748778,
-    "seen": 1798044262.3968084,
-    "ast_hash": "9b9ea15985e6eb6ef39009825e5dcd63",
+    "mtime": 1798045717.3100972,
+    "seen": 1798046121.6452746,
+    "ast_hash": "caeecf0c533816d8413e0f1a9ae8196d",
     "semantic_hash": ""
   },
   "docs/screenshots/Screenshot_2026-12-22-19-55-27-814_com.medram.aurelserver.jpg": {

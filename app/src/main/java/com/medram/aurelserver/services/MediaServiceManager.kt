@@ -1340,7 +1340,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             try {
                 serviceExecutor.execute {
                     // Longer than a stop may take that began before this restart (ProcessControl.stopTransmissionGracefully).
-                    val deadline = android.os.SystemClock.elapsedRealtime() + 20_000L
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 45_000L
                     var stopped = false
                     while (android.os.SystemClock.elapsedRealtime() < deadline && restartRequests[id] === request) {
                         val idle = if (ms.manifest.isCore) {
