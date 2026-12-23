@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stands in for Aurel Server on the emulator: the same package name, target SDK and storage access, so that what it
+     starts gets the same rules as on a phone (SELinux domain, system call filter, storage, process limits). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.medram.aurelserver"
+    android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <application android:debuggable="true" android:label="qBittorrent test" android:requestLegacyExternalStorage="true"
+        android:usesCleartextTraffic="true">
+        <service android:name=".Run" android:exported="true" />
+    </application>
+</manifest>

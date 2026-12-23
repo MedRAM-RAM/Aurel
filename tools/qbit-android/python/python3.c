@@ -1,6 +1,8 @@
 // The python3 program qBittorrent runs its search plugins with. The official Python for Android is only a library
 // (meant to be embedded in an app), so this is the missing executable: everything else is in libpython3.14.so.
 #include <Python.h>
+#include <signal.h>
+#include <sys/prctl.h>
 #include <unistd.h>
 
 // qBittorrent starts one process per search plugin, up to os.cpu_count() of them, about 20 MB each. Phones have many
@@ -13,6 +15,8 @@ static int plugin_processes(void) {
 }
 
 int main(int argc, char **argv) {
+    // Stopping a search kills only the process that qBittorrent started: the plugin processes under it end with it.
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
     PyConfig config;
     PyConfig_InitPythonConfig(&config);
     config.cpu_count = plugin_processes();
