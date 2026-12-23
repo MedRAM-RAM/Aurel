@@ -25,7 +25,7 @@ timeout 300 "$ADB" wait-for-device || { echo "the emulator did not start"; tail 
 for _ in $(seq 1 90); do [ "$(timeout 10 "$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
 sleep 10
 API=$(sh_ getprop ro.build.version.sdk)
-BOOT=$(sh_ getprop ro.runtime.firstboot)
+BOOT=$(date +%s)
 echo "===== Android $(sh_ getprop ro.build.version.release) (API $API), page size $(sh_ getconf PAGE_SIZE 2>/dev/null), $(sh_ 'uname -r')"
 
 # ---------------------------------------------------------------- the app
@@ -88,6 +88,7 @@ if login; then pass "first start and login, $(($(date +%s) - T0)) s, $(api $Q/ap
 api -X POST $Q/app/shutdown; gone 20 || fail "shutdown"
 start_qbt; if login; then pass "second start and login"; else fail "second start"; fi
 
+if [ -n "${SOAK:-}" ]; then . "$HERE/soak.sh"; result "soak"; exit; fi
 SITE=http://10.0.2.2:8099
 python3 "$HERE/site.py" make "$W/site" $SITE && (python3 "$HERE/site.py" serve "$W/site" 8099 > site.log 2>&1 &)
 sh_ mkdir -p /sdcard/AurelServerMedia/torrents
@@ -174,7 +175,7 @@ if [ "$OK" -ge 1 ]; then pass "https trackers answer"; else fail "no https track
 api -X POST $Q/app/shutdown; if gone 20; then pass "a clean end"; else fail "it does not end"; fi
 
 # ---------------------------------------------------------------- what they said
-if [ "$(sh_ getprop ro.runtime.firstboot)" != "$BOOT" ]; then  # the phone itself went down: what its kernel said last
+if [ "$(sh_ cat /proc/uptime | cut -d. -f1)" -lt $(($(date +%s) - BOOT)) ]; then  # the phone itself went down: what its kernel said last
   fail "the phone restarted: $(sh_ "getprop | grep -i 'boot.*reason'" | tr '\n' ' ')"
   tr -d '\r' < emulator.log | awk '{l[NR]=$0} /Linux version /{at=NR} END{for (i=(at>120?at-120:1); i<at; i++) print l[i]}' | cut -c1-200
 fi
