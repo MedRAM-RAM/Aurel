@@ -27,6 +27,9 @@ sleep 10
 API=$(sh_ getprop ro.build.version.sdk)
 BOOT=$(date +%s)
 echo "===== Android $(sh_ getprop ro.build.version.release) (API $API), page size $(sh_ getconf PAGE_SIZE 2>/dev/null), $(sh_ 'uname -r')"
+# Its simulated Wi-Fi driver (mac80211_hwsim, in no real phone) crashes the kernel of this image when many connections are
+# open; Linux 4ee186fa7e40 repaired it after 5.15.41. The mobile network serves instead.
+[ "$API" = 33 ] && { sh_ svc wifi disable; sleep 5; }
 
 # ---------------------------------------------------------------- the app
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1); JAR=$(ls "$SDK"/platforms/android-3[0-9]/android.jar | sort -V | tail -1)
@@ -88,11 +91,12 @@ if login; then pass "first start and login, $(($(date +%s) - T0)) s, $(api $Q/ap
 api -X POST $Q/app/shutdown; gone 20 || fail "shutdown"
 start_qbt; if login; then pass "second start and login"; else fail "second start"; fi
 
-if [ -n "${SOAK:-}" ]; then . "$HERE/soak.sh"; result "soak"; exit; fi
 SITE=http://10.0.2.2:8099
 python3 "$HERE/site.py" make "$W/site" $SITE && (python3 "$HERE/site.py" serve "$W/site" 8099 > site.log 2>&1 &)
 sh_ mkdir -p /sdcard/AurelServerMedia/torrents
 api --data-urlencode 'json={"save_path":"/sdcard/AurelServerMedia/torrents"}' $Q/app/setPreferences || fail "preferences"
+
+if [ -n "${SOAK:-}" ]; then . "$HERE/soak.sh"; result "soak"; exit; fi
 
 # ---------------------------------------------------------------- search
 plugins 5 $SITE/{aurelone,aureltwo,aurelhttps,aurelslow}.py https://raw.githubusercontent.com/qbittorrent/search-plugins/master/nova3/engines/jackett.py
@@ -142,7 +146,7 @@ kept() { # of 1000: what was there before this start, once qBittorrent has looke
 found() { for _ in $(seq 1 60); do B=$(kept); [ "${B:--1}" -ge 0 ] && return; sleep 1; done; }
 # Stopped in the middle of a download, as from the app: how long it takes, and that nothing is downloaded twice.
 add big-bin /sdcard/AurelServerMedia/torrents; sleep 12; A=$(progress big.bin); T=$(date +%s)
-api -X POST $Q/app/shutdown; gone 10 || sh_ "for t in /proc/$(pid)/task/*; do cut -d' ' -f2,3 \$t/stat; done | sort | uniq -c; grep -i 'dirty\|writeback:' /proc/meminfo"; gone 80 || fail "stop"; T=$(($(date +%s) - T))
+api -X POST $Q/app/shutdown; gone 15 || fail "a stop takes more than 15 s"; T=$(($(date +%s) - T))
 start_qbt; login || fail "start after a stop"; found
 if [ "${B:--1}" -ge $((A - 5)) ]; then pass "a stop takes $T s: $A of 1000 were there, $B are kept"; else fail "a stop ($T s): $A of 1000 were there, $B are kept"; fi
 forget
@@ -172,7 +176,18 @@ for h in $(api "$Q/torrents/info" | j 'print(" ".join(t["hash"] for t in d))'); 
 if [ "$N" -ge 2 ]; then pass "$N torrents download from the internet"; else fail "torrents from the internet: $N of 3"; fi
 OK=$(api "$Q/torrents/info" | j 'print(" ".join(t["hash"] for t in d if t["tracker"].startswith("https")))' | wc -w)
 if [ "$OK" -ge 1 ]; then pass "https trackers answer"; else fail "no https tracker answered"; fi
-api -X POST $Q/app/shutdown; if gone 20; then pass "a clean end"; else fail "it does not end"; fi
+T=$(date +%s); api -X POST $Q/app/shutdown; if gone 15; then pass "a stop with trackers takes $(($(date +%s) - T)) s"; else fail "a stop with trackers takes more than 15 s"; fi
+
+# ---------------------------------------------------------------- a network whose DNS server does not answer
+# Android can then take minutes over one name, and a process that ends waits for the lookups that are open (see build.sh).
+"$ADB" root >/dev/null; sleep 3; timeout 60 "$ADB" wait-for-device; "$ADB" forward tcp:9092 tcp:9092 >/dev/null
+sh_ "for t in iptables ip6tables; do for r in 'udp --sport 53' 'tcp --sport 53' 'tcp --sport 853'; do \$t -w -I INPUT -p \$r -j DROP; done; done"
+start_qbt; if login; then pass "a start without DNS"; else fail "a start without DNS"; fi
+HASH=$(api "$Q/torrents/info" | j 'print(d[0]["hash"])')
+api -d "hash=$HASH" --data-urlencode "urls=$(printf 'udp://t%d.aurel.example:80/announce\n' 1 2 3 4 5 6)" $Q/torrents/addTrackers; sleep 3
+T=$(date +%s); api -X POST $Q/app/shutdown; gone 15 || fail "a stop without DNS takes more than 15 s"; T=$(($(date +%s) - T))
+L=$(date +%s); timeout 20 "$ADB" shell ping -c 1 t7.aurel.example >/dev/null 2>&1; L=$(($(date +%s) - L))
+if [ $T -le 15 ]; then pass "a stop without DNS takes $T s, where one name takes $L s or more"; fi
 
 # ---------------------------------------------------------------- what they said
 if [ "$(sh_ cat /proc/uptime | cut -d. -f1)" -lt $(($(date +%s) - BOOT)) ]; then  # the phone itself went down: what its kernel said last
