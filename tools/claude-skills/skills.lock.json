@@ -2,6 +2,22 @@
   "comment": "Pinned third-party Claude Code skills. Change a pin here, then run python3 tools/claude-skills/sync_skills.py. See docs/CLAUDE_SKILLS.md.",
   "skills": [
     {
+      "name": "spannercg",
+      "repo": "cloudspannerecosystem/spannercg",
+      "commit": "e647ecc3732369f3ac5bdcbfcb592a780374b997",
+      "path": "plugin/skills/spannercg",
+      "license": "MIT",
+      "why": "SpannerCG code graph queries; active only in repositories with spannercg.json or .spannercg/ and a Spanner backend."
+    },
+    {
+      "name": "spannercg-setup",
+      "repo": "cloudspannerecosystem/spannercg",
+      "commit": "e647ecc3732369f3ac5bdcbfcb592a780374b997",
+      "path": "plugin/skills/spannercg-setup",
+      "license": "MIT",
+      "why": "One-time connection of a machine to a SpannerCG backend (Cloud Spanner or Spanner Omni)."
+    },
+    {
       "name": "scrolltide-ai-studio",
       "repo": "scrolltide/ai-studio-skill",
       "commit": "c8f31ea93ee21ffc1531f7acdcc9a76d9775f062",
