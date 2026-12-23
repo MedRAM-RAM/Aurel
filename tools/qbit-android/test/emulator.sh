@@ -16,7 +16,10 @@ as_app() { timeout 60 "$ADB" shell run-as $PKG "$@" | tr -d '\r'; }
 # ---------------------------------------------------------------- the emulator
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-yes 2>/dev/null | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$IMG" | tail -1
+for _ in 1 2 3; do  # a download that breaks off is tried again
+  yes 2>/dev/null | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$IMG" | tail -1
+  [ -f "$SDK/${IMG//;//}/package.xml" ] && break
+done
 export ANDROID_AVD_HOME=$W/avd; mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n qbt -k "$IMG" -d pixel --force >/dev/null
 "$SDK/emulator/emulator" -avd qbt -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -show-kernel \
