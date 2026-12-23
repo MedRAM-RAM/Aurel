@@ -96,9 +96,14 @@ The owner wants every app build published as a GitHub **release**, not left as a
   its `likely` is only ever a proposal on the Import screen. Ask for a held download by its id, never by its folder: only then
   does the service say which title it was grabbed for. Keep `TitleMatchTest` and `BlockedImportsTest` green.
 - Navigation: bottom bar `ui/shell/BottomNav.kt` (icons only; Floating, Line or Island, Settings > Appearance & language,
-  `AppTheme.getNavStyle`); its Menu item opens the radial menu `ui/shell/RadialMenu.kt` (icons only, service status dots,
-  long-press = name) and its three bars morph into an X (`MenuMorphDrawable`). There is no side drawer and no edge swipe;
-  keep bottom-bar screens out of the radial menu. Notifications are the header bell only (not in the radial menu), and the header has no Menu button (the bottom bar has it).
+  `AppTheme.getNavStyle`); its Menu item opens the services menu `ui/shell/ServicesMenu.kt` and its three bars morph into an X
+  (`MenuMorphDrawable`). The menu has four ways to show itself (`ui/shell/MenuBody.kt`: Arc, Row, Grid, List; same settings page,
+  `AppTheme.getMenuStyle`, which goes with the bar until one is chosen). Each takes the bar's own shape (`BarShape`, shared by
+  both; the arc's places are in `ArcPlaces`) and grows from the Menu item, so it stands on the right in Arabic: a change to one
+  must be looked at in all twelve mixes and both directions (`MenuShots`; keep `ServicesMenuTest` and `ArcPlacesTest` green).
+  State dots: filled = on, ring = off; a name that is not written shows on a long press. The bar stays usable above the
+  open menu. There is no side drawer and no edge swipe; keep bottom-bar screens out of the services menu. Notifications are the
+  header bell only (not in the services menu), and the header has no Menu button (the bottom bar has it).
 - Look (`AppTheme`, rules in `design-system/aurel/MASTER.md`): six ready-made looks (`LOOKS`) made of independent choices:
   mode, accent, surface (filled / none / outlined), ground (plum / accent / neutral), icon colours (by section / one),
   corners, bottom bar. One face, Readex Pro (`AppFonts`), for Latin and Arabic together. `fill()` is the lit sign and the one

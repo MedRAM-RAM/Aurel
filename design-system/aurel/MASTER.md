@@ -24,6 +24,7 @@ Settings > Appearance & language offers six ready-made looks (`AppTheme.LOOKS`) 
 | Icons | a colour for each section, or one colour |
 | Corners | sharp, soft, round (`AppTheme.radius`, `jxShape`) |
 | Bottom bar | floating, line, island (icons only; long press shows the name) |
+| Services menu | arc, row, grid, list; each in the shape of the bottom bar, opening from its Menu item on the side the language starts at (`BarShape`). Until one is chosen: floating goes with grid, line with list, island with arc |
 | Contrast | normal or high |
 
 A screen must work with every one of them: never write a hex value or a fixed radius in a screen.

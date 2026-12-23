@@ -16,7 +16,7 @@ import com.medram.aurelserver.JellyfinBootstrapper
 import com.medram.aurelserver.JellyfinController
 import com.medram.aurelserver.JellyfinController.State
 import com.medram.aurelserver.UiKit
-import com.medram.aurelserver.ui.shell.RadialMenu
+import com.medram.aurelserver.ui.shell.ServicesMenu
 import java.io.File
 
 /**
@@ -101,7 +101,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
             override fun openService(id: String) { act.runOnUiThread { host.selectTab(tabForService(id)) } }
             override fun serviceAction(id: String, action: String) { act.runOnUiThread { host.serviceAction(id, action) } }
             override fun openDownloads() {
-                act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) RadialMenu.TAB_DOWNLOADS else 2) }
+                act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) ServicesMenu.TAB_DOWNLOADS else 2) }
             }
             override fun openMedia() { act.runOnUiThread { host.openImport() } }
             override fun openQueue(service: String) { act.runOnUiThread { host.openQueue(service) } }
@@ -121,9 +121,9 @@ class HomeTab(private val act: Activity, private val host: Host) {
         return when (id) {
             "jellyfin" -> 5
             "sonarr" -> if (stack) 6 else 0
-            "radarr" -> if (stack) RadialMenu.TAB_RADARR else 0
-            "prowlarr" -> if (stack) RadialMenu.TAB_PROWLARR else 0
-            "transmission" -> if (stack) RadialMenu.TAB_TRANSMISSION else 0
+            "radarr" -> if (stack) ServicesMenu.TAB_RADARR else 0
+            "prowlarr" -> if (stack) ServicesMenu.TAB_PROWLARR else 0
+            "transmission" -> if (stack) ServicesMenu.TAB_TRANSMISSION else 0
             else -> 1
         }
     }

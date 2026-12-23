@@ -58,7 +58,7 @@ import com.medram.aurelserver.ui.setup.SetupState
 import com.medram.aurelserver.notifications.NotificationCenter
 import com.medram.aurelserver.ui.shell.BottomNav
 import com.medram.aurelserver.ui.shell.ServiceScreens
-import com.medram.aurelserver.ui.shell.RadialMenu
+import com.medram.aurelserver.ui.shell.ServicesMenu
 import com.medram.aurelserver.update.UpdateUi
 import com.medram.aurelserver.widget.AurelWidgetProvider
 import java.io.File
@@ -445,8 +445,8 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (radialMenu().isOpen) {
-            radialMenu().close()
+        if (servicesMenu().isOpen) {
+            servicesMenu().close()
             return
         }
         // The setup covers every tab: Back belongs to it, not to the tab underneath.
@@ -647,9 +647,9 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
         val shell = FrameLayout(this)
         shell.addView(root, FrameLayout.LayoutParams(-1, -1))
+        servicesMenu().build(shell)
         shell.addView(nav, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         bottomNav().applyInsets(statusBarInsetBottom)
-        radialMenu().build(shell)
         return shell
     }
 
@@ -668,8 +668,9 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         override fun activeTab(): Int = this@AurelActivity.activeTab
         override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
         override fun isDrawerTab(tab: Int): Boolean = this@AurelActivity.isDrawerTab(tab)
-        override fun toggleDrawer() = radialMenu().toggle()
+        override fun toggleDrawer() = servicesMenu().toggle()
         override fun switchTo(tab: Int) {
+            servicesMenu().close()
             returnToDiscover = false
             returnTab = -1
             notificationsFrom = -1
@@ -681,7 +682,6 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     }).also { bottomNav = it }
 
     private fun updateBottomNavSelection() {
-        radialMenu().updateSelection()
         if (bottomNavLayout != null) bottomNav().updateSelection()
     }
 
@@ -732,7 +732,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     /** The bell: opens the notification list, and closes it again when it is already open. */
     private fun toggleNotifications() {
-        radialMenu().close()
+        servicesMenu().close()
         if (activeTab == TAB_NOTIFICATIONS) {
             val to = if (notificationsFrom >= 0) notificationsFrom else 0
             notificationsFrom = -1
@@ -963,7 +963,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     /** Shows one tab (drawer, dashboard tiles). */
     private fun selectTab(tab: Int) {
-        radialMenu().close()
+        servicesMenu().close()
         if (activeTab == tab) return
         returnToDiscover = false
         returnTab = -1
@@ -1056,24 +1056,20 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
 
     private fun refreshBottomNavBar() {
         if (bottomNavLayout == null) return
+        servicesMenu().close()
         bottomNav().rebuild()
-        radialMenu().rebuildItems()
-        radialMenu().updateSelection()
     }
 
-    // -- Radial menu behind the Menu item: ui/shell/RadialMenu.kt -----------------------------------------
+    // -- Services menu behind the Menu item: ui/shell/ServicesMenu.kt --------------------------------------
 
-    private var radialMenu: RadialMenu? = null
+    private var servicesMenu: ServicesMenu? = null
 
-    private fun radialMenu(): RadialMenu = radialMenu ?: RadialMenu(this, object : RadialMenu.Host {
+    private fun servicesMenu(): ServicesMenu = servicesMenu ?: ServicesMenu(this, object : ServicesMenu.Host {
         override fun selectTab(tab: Int) = this@AurelActivity.selectTab(tab)
         override fun activeTab(): Int = this@AurelActivity.activeTab
         override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
-        override fun menuAnchor(): View? = if (bottomNavLayout == null) null else bottomNav().menuItem()
-        override fun onMenuOpenChanged(open: Boolean) {
-            if (bottomNavLayout != null) bottomNav().setMenuOpen(open)
-        }
-    }).also { radialMenu = it }
+        override fun bar(): BottomNav? = if (bottomNavLayout == null) null else bottomNav()
+    }).also { servicesMenu = it }
 
     /** Screens reached from the menu (the Menu item of the bottom bar is highlighted for them). */
     private fun isDrawerTab(tab: Int): Boolean =

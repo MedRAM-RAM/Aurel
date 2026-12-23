@@ -36,7 +36,7 @@ import com.medram.aurelserver.ui.design.ltr
 import com.medram.aurelserver.ui.design.tr
 import com.medram.aurelserver.ui.setup.SetupState
 import com.medram.aurelserver.ui.setup.SetupTasks
-import com.medram.aurelserver.ui.shell.RadialMenu
+import com.medram.aurelserver.ui.shell.ServicesMenu
 import com.termux.R
 
 /**
@@ -61,7 +61,7 @@ class FirstSteps(private val act: Activity, private val host: Host) {
                 RoundIconButton(R.drawable.ic_close, tr("Close"), { setWanted(act, false) }, tint = Jx.muted)
             }
             Step(R.drawable.ic_discover, AppTheme.MOVIES, "Add a movie or a series",
-                "Pick a title in Discover and tap Add. It is downloaded and put in your library by itself.") { host.selectTab(RadialMenu.TAB_DISCOVER) }
+                "Pick a title in Discover and tap Add. It is downloaded and put in your library by itself.") { host.selectTab(ServicesMenu.TAB_DISCOVER) }
             Step(R.drawable.ic_play, AppTheme.LIBRARY, "Watch on this phone", "The library shows what is ready to play.") { host.selectTab(LIBRARY) }
             Step(R.drawable.ic_tv, AppTheme.SERIES, "Watch on a TV or another device",
                 "With the Jellyfin app, on the same Wi-Fi. Tap for the address and the login.") { showOtherDevices() }

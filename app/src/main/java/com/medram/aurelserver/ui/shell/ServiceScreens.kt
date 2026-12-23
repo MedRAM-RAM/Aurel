@@ -93,21 +93,21 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
                 sonarr = SonarrTabView(act).also { it.openDiscover = Runnable { host.openDiscover() } }
                 v = sonarr!!.getView(); sonarrV = v
             }
-            tab == RadialMenu.TAB_RADARR && radarr == null -> {
+            tab == ServicesMenu.TAB_RADARR && radarr == null -> {
                 radarr = RadarrTabView(act).also { it.openDiscover = Runnable { host.openDiscover() } }
                 v = radarr!!.getView(); radarrV = v
             }
-            tab == RadialMenu.TAB_TRANSMISSION && transmission == null -> {
+            tab == ServicesMenu.TAB_TRANSMISSION && transmission == null -> {
                 transmission = TransmissionTabView(act).also {
                     @Suppress("DEPRECATION")
                     it.finished = Runnable { act.onBackPressed() }
                 }
                 v = transmission!!.getView(); transmissionV = v
             }
-            tab == RadialMenu.TAB_PROWLARR && prowlarr == null -> { prowlarr = ProwlarrTabView(act); v = prowlarr!!.getView(); prowlarrV = v }
-            tab == RadialMenu.TAB_DISCOVER && discover == null -> { discover = DiscoverView(act); v = discover!!.view; discoverV = v }
-            tab == RadialMenu.TAB_DOWNLOADS && downloads == null -> { downloads = DownloadsView(act, downloadsHost); v = downloads!!.view; downloadsV = v }
-            tab == RadialMenu.TAB_NOTIFICATIONS && notifications == null -> {
+            tab == ServicesMenu.TAB_PROWLARR && prowlarr == null -> { prowlarr = ProwlarrTabView(act); v = prowlarr!!.getView(); prowlarrV = v }
+            tab == ServicesMenu.TAB_DISCOVER && discover == null -> { discover = DiscoverView(act); v = discover!!.view; discoverV = v }
+            tab == ServicesMenu.TAB_DOWNLOADS && downloads == null -> { downloads = DownloadsView(act, downloadsHost); v = downloads!!.view; downloadsV = v }
+            tab == ServicesMenu.TAB_NOTIFICATIONS && notifications == null -> {
                 notifications = NotificationsView(act, NotificationsView.Host { kind -> host.openNotice(kind) })
                 v = notifications!!.view; notificationsV = v
             }
@@ -122,13 +122,13 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     /** What the Downloads screen opens in the full Transmission screen. */
     private val downloadsHost = object : DownloadsView.Host {
         private fun transmission(): TransmissionTabView? {
-            ensure(RadialMenu.TAB_TRANSMISSION)
+            ensure(ServicesMenu.TAB_TRANSMISSION)
             return transmission
         }
-        override fun openAdd() { transmission()?.showAdd(); host.openFrom(RadialMenu.TAB_TRANSMISSION, RadialMenu.TAB_DOWNLOADS) }
-        override fun openLimits() { transmission()?.showSettings(); host.openFrom(RadialMenu.TAB_TRANSMISSION, RadialMenu.TAB_DOWNLOADS) }
-        override fun openHistory() { transmission()?.showHistory(); host.openFrom(RadialMenu.TAB_TRANSMISSION, RadialMenu.TAB_DOWNLOADS) }
-        override fun openDetail(id: Int) { transmission()?.showTorrent(id); host.openFrom(RadialMenu.TAB_TRANSMISSION, RadialMenu.TAB_DOWNLOADS) }
+        override fun openAdd() { transmission()?.showAdd(); host.openFrom(ServicesMenu.TAB_TRANSMISSION, ServicesMenu.TAB_DOWNLOADS) }
+        override fun openLimits() { transmission()?.showSettings(); host.openFrom(ServicesMenu.TAB_TRANSMISSION, ServicesMenu.TAB_DOWNLOADS) }
+        override fun openHistory() { transmission()?.showHistory(); host.openFrom(ServicesMenu.TAB_TRANSMISSION, ServicesMenu.TAB_DOWNLOADS) }
+        override fun openDetail(id: Int) { transmission()?.showTorrent(id); host.openFrom(ServicesMenu.TAB_TRANSMISSION, ServicesMenu.TAB_DOWNLOADS) }
         override fun openImport() = host.openImport()
     }
 
@@ -143,14 +143,14 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     fun applyVisibility(active: Int) {
         libraryV?.visibility = if (active == 5) View.VISIBLE else View.GONE
         sonarrV?.visibility = if (active == 6) View.VISIBLE else View.GONE
-        radarrV?.visibility = if (active == RadialMenu.TAB_RADARR) View.VISIBLE else View.GONE
-        transmissionV?.visibility = if (active == RadialMenu.TAB_TRANSMISSION) View.VISIBLE else View.GONE
-        notificationsV?.visibility = if (active == RadialMenu.TAB_NOTIFICATIONS) View.VISIBLE else View.GONE
-        prowlarrV?.visibility = if (active == RadialMenu.TAB_PROWLARR) View.VISIBLE else View.GONE
+        radarrV?.visibility = if (active == ServicesMenu.TAB_RADARR) View.VISIBLE else View.GONE
+        transmissionV?.visibility = if (active == ServicesMenu.TAB_TRANSMISSION) View.VISIBLE else View.GONE
+        notificationsV?.visibility = if (active == ServicesMenu.TAB_NOTIFICATIONS) View.VISIBLE else View.GONE
+        prowlarrV?.visibility = if (active == ServicesMenu.TAB_PROWLARR) View.VISIBLE else View.GONE
         // The Downloads screen sits behind the same "not installed / not running" page as Transmission itself.
-        if (active != RadialMenu.TAB_DOWNLOADS) downloadsV?.visibility = View.GONE
+        if (active != ServicesMenu.TAB_DOWNLOADS) downloadsV?.visibility = View.GONE
         discoverV?.let {
-            val show = active == RadialMenu.TAB_DISCOVER
+            val show = active == ServicesMenu.TAB_DISCOVER
             if (show && it.visibility != View.VISIBLE) discover?.refresh()
             it.visibility = if (show) View.VISIBLE else View.GONE
         }
@@ -162,11 +162,11 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         when (active) {
             5 -> library?.refresh()
             6 -> sonarr?.refresh()
-            RadialMenu.TAB_RADARR -> radarr?.refresh()
-            RadialMenu.TAB_TRANSMISSION -> transmission?.refresh()
-            RadialMenu.TAB_PROWLARR -> prowlarr?.refresh()
-            RadialMenu.TAB_DOWNLOADS -> downloads?.refresh()
-            RadialMenu.TAB_NOTIFICATIONS -> notifications?.refresh()
+            ServicesMenu.TAB_RADARR -> radarr?.refresh()
+            ServicesMenu.TAB_TRANSMISSION -> transmission?.refresh()
+            ServicesMenu.TAB_PROWLARR -> prowlarr?.refresh()
+            ServicesMenu.TAB_DOWNLOADS -> downloads?.refresh()
+            ServicesMenu.TAB_NOTIFICATIONS -> notifications?.refresh()
         }
     }
 
@@ -174,47 +174,47 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     /** The buttons of [tab]'s screen for the app header (next to the bell). */
     fun headerActionsFor(tab: Int): List<HeaderAction> = when (tab) {
         3 -> listOf(SettingsTab.supportAction(act), SettingsTab.feedbackAction(act))
-        RadialMenu.TAB_DOWNLOADS -> listOf(
+        ServicesMenu.TAB_DOWNLOADS -> listOf(
             HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { downloads?.refresh() }),
             HeaderAction(R.drawable.ic_settings, "Queue & limits", Runnable { downloads?.openQueue() }),
         )
-        RadialMenu.TAB_DISCOVER -> listOf(
+        ServicesMenu.TAB_DISCOVER -> listOf(
             HeaderAction(R.drawable.ic_search, "Search", Runnable { discover?.toggleSearch() }),
             HeaderAction(R.drawable.ic_refresh, "Refresh", Runnable { discover?.reload() }),
             HeaderAction(R.drawable.ic_settings, "Settings", Runnable { discover?.openSettings() }),
         )
         5 -> library?.headerActions().orEmpty()
         6 -> sonarr?.headerActions().orEmpty()
-        RadialMenu.TAB_RADARR -> radarr?.headerActions().orEmpty()
-        RadialMenu.TAB_PROWLARR -> prowlarr?.headerActions().orEmpty()
-        RadialMenu.TAB_TRANSMISSION -> transmission?.headerActions().orEmpty()
+        ServicesMenu.TAB_RADARR -> radarr?.headerActions().orEmpty()
+        ServicesMenu.TAB_PROWLARR -> prowlarr?.headerActions().orEmpty()
+        ServicesMenu.TAB_TRANSMISSION -> transmission?.headerActions().orEmpty()
         else -> emptyList()
     }
 
     fun onBack(active: Int): Boolean = when (active) {
         5 -> library?.onBack() == true
         6 -> sonarr?.onBack() == true
-        RadialMenu.TAB_RADARR -> radarr?.onBack() == true
-        RadialMenu.TAB_TRANSMISSION -> transmission?.onBack() == true
-        RadialMenu.TAB_PROWLARR -> prowlarr?.onBack() == true
+        ServicesMenu.TAB_RADARR -> radarr?.onBack() == true
+        ServicesMenu.TAB_TRANSMISSION -> transmission?.onBack() == true
+        ServicesMenu.TAB_PROWLARR -> prowlarr?.onBack() == true
         else -> false
     }
 
     /** Opens the Radarr movie or Sonarr series page of a title added from Discover. */
     fun showTitle(movie: Boolean, id: Int) {
-        ensure(if (movie) RadialMenu.TAB_RADARR else 6)
+        ensure(if (movie) ServicesMenu.TAB_RADARR else 6)
         if (movie) radarr?.showMovie(id) else sonarr?.showSeries(id)
     }
 
     /** Opens the queue of Radarr or Sonarr. */
     fun showQueue(movies: Boolean) {
-        ensure(if (movies) RadialMenu.TAB_RADARR else 6)
+        ensure(if (movies) ServicesMenu.TAB_RADARR else 6)
         if (movies) radarr?.showQueue() else sonarr?.showQueue()
     }
 
     /** After start-up, builds the remaining screens one at a time while the UI is idle. */
     fun schedulePrebuild() {
-        val order = intArrayOf(6, RadialMenu.TAB_RADARR, RadialMenu.TAB_TRANSMISSION, RadialMenu.TAB_PROWLARR, 5)
+        val order = intArrayOf(6, ServicesMenu.TAB_RADARR, ServicesMenu.TAB_TRANSMISSION, ServicesMenu.TAB_PROWLARR, 5)
         if (prebuildStep >= order.size) return
         main.postDelayed({
             if (act.isFinishing || act.isDestroyed) return@postDelayed
@@ -228,19 +228,19 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
     private fun serviceId(tab: Int): String? = when (tab) {
         5 -> "jellyfin"
         6 -> "sonarr"
-        RadialMenu.TAB_RADARR -> "radarr"
-        RadialMenu.TAB_TRANSMISSION, RadialMenu.TAB_DOWNLOADS -> "transmission"
-        RadialMenu.TAB_PROWLARR -> "prowlarr"
+        ServicesMenu.TAB_RADARR -> "radarr"
+        ServicesMenu.TAB_TRANSMISSION, ServicesMenu.TAB_DOWNLOADS -> "transmission"
+        ServicesMenu.TAB_PROWLARR -> "prowlarr"
         else -> null
     }
 
     private fun screenView(tab: Int): View? = when (tab) {
         5 -> libraryV
         6 -> sonarrV
-        RadialMenu.TAB_RADARR -> radarrV
-        RadialMenu.TAB_TRANSMISSION -> transmissionV
-        RadialMenu.TAB_DOWNLOADS -> downloadsV
-        RadialMenu.TAB_PROWLARR -> prowlarrV
+        ServicesMenu.TAB_RADARR -> radarrV
+        ServicesMenu.TAB_TRANSMISSION -> transmissionV
+        ServicesMenu.TAB_DOWNLOADS -> downloadsV
+        ServicesMenu.TAB_PROWLARR -> prowlarrV
         else -> null
     }
 

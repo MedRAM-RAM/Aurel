@@ -72,7 +72,7 @@ class SupportHeaderTest {
             assertEquals(0, bells)
             bell.performClick()
             assertEquals(1, bells)
-            for (tab in listOf(0, 1, 2, 5, 6, RadialMenu.TAB_DISCOVER, RadialMenu.TAB_DOWNLOADS)) {
+            for (tab in listOf(0, 1, 2, 5, 6, ServicesMenu.TAB_DISCOVER, ServicesMenu.TAB_DOWNLOADS)) {
                 BottomNav.setActions(header, act, screens.headerActionsFor(tab))
                 assertNull(button.parent)
                 assertFalse((0 until row.childCount).any { row.getChildAt(it) is UiKit.IconButton })

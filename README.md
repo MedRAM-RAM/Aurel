@@ -16,8 +16,7 @@
 
 ---
 
-**Latest release: [5.6.01](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · With 1080p chosen, 720p is taken only when no 1080p release comes, and many more finished downloads reach the library by themselves.<br>
-**Latest stable: [5.6.0](https://github.com/MedRAM-RAM/Aurel/releases/latest)** · qBittorrent's search plugins work, with the Python they need already inside, and its downloads use far less memory.
+**Latest release: [5.6.1](https://github.com/MedRAM-RAM/Aurel/releases/latest)** (stable) · The services menu comes in four forms that match the bottom bar, 720p is taken only when no 1080p release comes, and many more finished downloads reach the library by themselves.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
@@ -66,8 +65,9 @@ All services listen on the phone and on your local network only.
 - **Home.** A sign that lights up while the server runs, with the address for your other devices, every unfinished
   download in one bar, a tile for each service, and the phone's processor, memory and free space. Tap a tile for its
   address and quick actions (web page, start / stop, restart, logs, details).
-- **Radial menu.** Tap **Menu** in the bottom bar and the screens fan out as icons (the three bars fold into an X): the
-  services with a dot that is green while they run, Media, Activity and Notifications. Long-press an icon for its name.
+- **Services menu.** Tap **Menu** in the bottom bar (its three bars fold into an X) for the services, each with a green dot
+  while it runs and an empty ring while it is off, and for Media and Activity. It takes the shape of your bottom bar and
+  opens from the side your language starts at.
 
 ### Set-up and management
 - **First setup in three steps.** What will be installed, a name and a password, the permissions; then the app installs
@@ -103,6 +103,7 @@ All services listen on the phone and on your local network only.
 - **Or mix your own:** system / light / dark / black, ten accent colours or your wallpaper's (Android 12+), filled, outlined or
   no cards, the tint of the background, one icon colour or one for each section, corners, and high contrast.
 - **Bottom bar:** icons only: *Floating*, *Line* or *Island*.
+- **Services menu:** what the bar's Menu button opens: *Arc*, *Row*, *Grid* or *List*, each drawn to match the bar you chose.
 - **Home services:** lay the service tiles out as *Balanced* (rows that always fill the width, 5 services = 3 + 2), *Grid*,
   *Compact* or *List*, ordered by default, running first, A–Z or your own order.
 - **Arabic, Bengali, Simplified Chinese, English, French, German, Hindi, Indonesian, Japanese, Portuguese, Russian and Spanish** with offline dictionaries. **Home screen widgets** and a quick-settings tile.
