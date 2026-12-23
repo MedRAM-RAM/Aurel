@@ -50,8 +50,11 @@ object ArrManualImport {
     ) {
         val name: String get() = relativePath.ifEmpty { File(path).name }
 
+        /** The match is the app's own proposal ([TitleMatch.likely]): it waits for the user's yes. */
+        @JvmField var guess = false
+
         /** Ready to import as it is: matched (with episodes for TV) and nothing rejected. */
-        val ready: Boolean get() = isMatched(match) && rejections.isEmpty()
+        val ready: Boolean get() = isMatched(match) && rejections.isEmpty() && !guess
 
         fun isMatched(m: Match?): Boolean = m != null && m.id > 0 && (service != SONARR || m.episodes.isNotEmpty())
     }
@@ -76,8 +79,11 @@ object ArrManualImport {
                 raw = o,
             ))
         }
-        return out.sortedWith(compareBy<Candidate>({ !it.ready }, { it.name.lowercase(Locale.ROOT) }))
+        return out.sortedWith(ORDER)
     }
+
+    /** What can be imported as it is comes first. */
+    val ORDER: Comparator<Candidate> = compareBy({ !it.ready }, { it.name.lowercase(Locale.ROOT) })
 
     private fun qualityName(q: JSONObject?): String {
         val inner = q?.optJSONObject("quality") ?: return ""

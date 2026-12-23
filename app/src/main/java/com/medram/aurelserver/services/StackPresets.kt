@@ -32,6 +32,9 @@ class StackPresets private constructor() {
         @JvmField var summary: String = ""
         @JvmField var cutoff: String = ""
         @JvmField val qualities: MutableList<String> = ArrayList()
+
+        /** Qualities that count as equal, the best group last: name -> members. Empty = the service's own order. */
+        @JvmField val groups: MutableMap<String, List<String>> = LinkedHashMap()
     }
 
     class Format {
@@ -57,7 +60,7 @@ class StackPresets private constructor() {
         /** Add and switch on every chosen search site even when its first test fails (the first-run setup). */
         @JvmField var forceIndexers: Boolean = false
 
-        /** The own profile at 1080p also takes 720p when a title has no 1080p release (ranked below 1080p). */
+        /** The own profile at 1080p also takes 720p, as the last choice: ranked below, and only after [Wait1080]. */
         @JvmField var fallback720: Boolean = false
 
         /** True when the app's own "Download quality" profile is created or refreshed by this apply. */
@@ -296,7 +299,7 @@ class StackPresets private constructor() {
 
     // ---- Radarr / Sonarr
 
-    internal interface Arr {
+    internal interface Arr : Rest {
         fun label(): String
         fun schema(): JSONObject
         fun profiles(): JSONArray
@@ -322,6 +325,7 @@ class StackPresets private constructor() {
             override fun formats() = a.customFormats()
             override fun addFormat(f: JSONObject) = a.addCustomFormat(f)
             override fun updateFormat(f: JSONObject) = a.updateCustomFormat(f)
+            override fun call(method: String, path: String, body: String?) = a.call(method, path, body)
         }
     }
 
@@ -338,6 +342,7 @@ class StackPresets private constructor() {
             override fun formats() = a.customFormats()
             override fun addFormat(f: JSONObject) = a.addCustomFormat(f)
             override fun updateFormat(f: JSONObject) = a.updateCustomFormat(f)
+            override fun call(method: String, path: String, body: String?) = a.call(method, path, body)
         }
     }
 
@@ -354,6 +359,7 @@ class StackPresets private constructor() {
         override fun formats(): JSONArray = no()
         override fun addFormat(f: JSONObject): JSONObject = no()
         override fun updateFormat(f: JSONObject) = no()
+        override fun call(method: String, path: String, body: String?): String = no()
     }
 
     private fun isNotFound(t: Throwable): Boolean = t.message.toString().contains("HTTP 404")
@@ -361,18 +367,37 @@ class StackPresets private constructor() {
     /**
      * The one profile the app manages itself: every web, HDTV and Blu-ray quality of the chosen resolution, with
      * Blu-ray as the cutoff. Remux and raw disc releases stay out of it; they are far larger than the size limits.
-     * With [fallback720] a 1080p profile also allows the 720p qualities: the services rank them below 1080p, so 720p is
-     * taken only when a title has no 1080p release.
+     * With [fallback720] a 1080p profile also allows the 720p qualities, as the last choice: each resolution is one group,
+     * 1080p above 720p (Sonarr's own order has 720p from the web above 1080p from television).
      */
     fun ownProfile(resolution: String, fallback720: Boolean = false): Profile {
         require(resolution in RESOLUTIONS) { "Unknown resolution $resolution" }
         return Profile().apply {
             id = OWN_PROFILE
             name = OWN_PROFILE_NAME
-            if (fallback720 && resolution == "1080p") qualities.addAll(listOf("WEBDL-720p", "WEBRip-720p", "HDTV-720p", "Bluray-720p"))
-            qualities.addAll(listOf("WEBDL-$resolution", "WEBRip-$resolution", "HDTV-$resolution", "Bluray-$resolution"))
+            if (fallback720 && resolution == "1080p") groups.putAll(LAST_720)
+            qualities.addAll(groups.values.flatten().ifEmpty { of(resolution) })
             cutoff = "Bluray-$resolution"
         }
+    }
+
+    /**
+     * Phones set up before 5.6.01: makes 720p the last choice in the app's own profile [id] as it is now, and has its titles
+     * wait for 1080p. A profile without both resolutions, or one the user added others to, stays as it is.
+     */
+    fun put720Last(ctx: Context, app: String, id: Int) = put720Last(if (app == "radarr") radarrAdapter(ctx) else sonarrAdapter(ctx), app, id)
+
+    internal fun put720Last(arr: Arr, app: String, id: Int) {
+        val profile = arr.profiles().rows().firstOrNull { it.optInt("id") == id && it.optString("name") == fullName(OWN_PROFILE_NAME) } ?: return
+        val items = profile.getJSONArray("items")
+        val allowed = items.rows().filter { it.optBoolean("allowed") }.flatMap { it.optJSONArray("items").rows().ifEmpty { listOf(it) } }
+            .mapNotNull { it.optJSONObject("quality")?.optString("name") }
+        val groups = LAST_720.mapValues { (_, names) -> names.filter { it in allowed } }
+        if (groups.values.any { it.isEmpty() } || groups.values.flatten().size != allowed.size) return
+        val sorted = regroup(items, groups)
+        val best = sorted.rows().last { it.optBoolean("allowed") }
+        arr.updateProfile(profile.put("items", sorted).put("cutoff", best.optJSONObject("quality")?.getInt("id") ?: best.getInt("id")))
+        Wait1080.set(arr, app, id, true)
     }
 
     internal fun applyQuality(arr: Arr, app: String, sel: Selection, log: Log): Boolean {
@@ -482,7 +507,11 @@ class StackPresets private constructor() {
                         log.line("  ✔ $name: created")
                         made
                     }
-                    if (p.id == OWN_PROFILE && saved > 0) sel.appliedIds[app] = saved
+                    if (p.id == OWN_PROFILE && saved > 0) {
+                        sel.appliedIds[app] = saved
+                        Wait1080.set(arr, app, saved, p.groups.isNotEmpty())
+                        if (p.groups.isNotEmpty()) log.line("  ✔ A new 720p release waits ${Wait1080.HOURS} hours for 1080p")
+                    }
                 } catch (t: Throwable) {
                     ok = false
                     log.line("  ✖ ${fullName(p.name)}: ${t.message}")
@@ -514,6 +543,11 @@ class StackPresets private constructor() {
 
         @JvmField
         val RESOLUTIONS: Array<String> = arrayOf("720p", "1080p", "2160p")
+
+        private fun of(resolution: String) = listOf("WEBDL", "WEBRip", "HDTV", "Bluray").map { "$it-$resolution" }
+
+        /** 1080p with 720p as the last choice: the two groups of the profile, the best last. */
+        private val LAST_720 = listOf("720p", "1080p").associateWith(::of)
 
         // ------------------------------------------------------------------ loading
 
@@ -645,6 +679,43 @@ class StackPresets private constructor() {
             return b
         }
 
+        /**
+         * The [items] of a quality profile with each of [groups] as one allowed entry, one after the other where the first
+         * of their members was. A group of the service loses the members taken from it; one member alone is no group.
+         */
+        internal fun regroup(items: JSONArray, groups: Map<String, List<String>>): JSONArray {
+            val wanted = groups.values.flatten()
+            val taken = HashMap<String, JSONObject>()
+            val out = ArrayList<JSONObject>()
+            var place = -1
+            var lastId = 1000
+            fun take(entry: JSONObject): Boolean {
+                val name = entry.optJSONObject("quality")?.optString("name") ?: return false
+                if (name !in wanted) return false
+                if (place < 0) place = out.size
+                taken[name] = entry.put("allowed", true)
+                return true
+            }
+            for (i in 0 until items.length()) {
+                val item = items.getJSONObject(i)
+                val members = item.optJSONArray("items").rows()
+                if (members.isEmpty()) { if (!take(item)) out.add(item); continue }
+                val left = members.filterNot(::take)
+                if (left.size == 1) out.add(left[0].put("allowed", item.optBoolean("allowed")))
+                else if (left.isNotEmpty()) {
+                    lastId = maxOf(lastId, item.optInt("id"))
+                    out.add(item.put("items", JSONArray(left)))
+                }
+            }
+            val made = groups.mapNotNull { (name, names) ->
+                val members = names.mapNotNull { taken[it] }
+                if (members.size < 2) members.firstOrNull()
+                else JSONObject().put("id", ++lastId).put("name", name).put("allowed", true).put("items", JSONArray(members))
+            }
+            if (made.isNotEmpty()) out.addAll(place, made)
+            return JSONArray(out)
+        }
+
         /** Builds a profile from the service's own template: allowed qualities, cutoff and custom format scores. */
         @JvmStatic
         @Throws(Exception::class)
@@ -654,6 +725,7 @@ class StackPresets private constructor() {
             b.put("upgradeAllowed", true)
 
             val allowedNames = HashSet(p.qualities)
+            if (p.groups.isNotEmpty()) b.put("items", regroup(b.getJSONArray("items"), p.groups))
             val items = b.getJSONArray("items")
             var lastAllowedId = -1
             var cutoffId = -1

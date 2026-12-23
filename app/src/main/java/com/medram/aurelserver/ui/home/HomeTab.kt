@@ -32,6 +32,8 @@ class HomeTab(private val act: Activity, private val host: Host) {
         fun selectTab(tab: Int)
         /** The Import section of the Media tab. */
         fun openImport()
+        /** The queue of "radarr" or "sonarr". */
+        fun openQueue(service: String)
         /** A [QuickAction] from a Home tile's pop-up (web page, start, stop, restart, logs, details). */
         fun serviceAction(id: String, action: String)
         /** Settings > Addons. */
@@ -102,6 +104,7 @@ class HomeTab(private val act: Activity, private val host: Host) {
                 act.runOnUiThread { host.selectTab(if (host.isMediaStackEnabled()) RadialMenu.TAB_DOWNLOADS else 2) }
             }
             override fun openMedia() { act.runOnUiThread { host.openImport() } }
+            override fun openQueue(service: String) { act.runOnUiThread { host.openQueue(service) } }
             override fun openAddons() { act.runOnUiThread { host.openAddons() } }
         }).also { dashboard = it }
         layout.addView(d.view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })

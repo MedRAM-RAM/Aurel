@@ -88,6 +88,13 @@ The owner wants every app build published as a GitHub **release**, not left as a
   `GET /api/v3/manualimport` for a folder, lets the user pick the movie / series + episodes, and sends the `ManualImport`
   command (copy or move). Parsing and the command entries live in `services/ArrManualImport.kt` (keep
   `ArrManualImportTest` green). Media tab sections: Import, Libraries, Tools, Download quality.
+- Finished downloads Radarr / Sonarr hold back (`importBlocked`): they grab a release by its IMDb number, but import only one
+  whose name and year are exactly the title's. `services/BlockedImports` (5.6.01; `services/ArrCare` runs it every 5 minutes)
+  confirms those with the service's own `ManualImport` command, and only when the title is certain: the one it was grabbed for
+  when a telling word and the year agree, the one the user picked it for (`ManualGrab.picked`), or the exact name.
+  `services/TitleMatch` compares with every name the service knows (the folder has the English one of a translated title);
+  its `likely` is only ever a proposal on the Import screen. Ask for a held download by its id, never by its folder: only then
+  does the service say which title it was grabbed for. Keep `TitleMatchTest` and `BlockedImportsTest` green.
 - Navigation: bottom bar `ui/shell/BottomNav.kt` (icons only; Floating, Line or Island, Settings > Appearance & language,
   `AppTheme.getNavStyle`); its Menu item opens the radial menu `ui/shell/RadialMenu.kt` (icons only, service status dots,
   long-press = name) and its three bars morph into an X (`MenuMorphDrawable`). There is no side drawer and no edge swipe;
@@ -141,6 +148,13 @@ The owner wants every app build published as a GitHub **release**, not left as a
   screen, and holds the Prowlarr sites (`IndexersSettings`). Do not add a second place that
   writes quality profiles or quality definitions; the old `ArrQuality` and the Setup presets page were removed in
   5.0.15. New titles only: a change never reassigns titles already in the library.
+- 720p is the last choice of the app's 1080p profile (5.6.01). Two groups, `720p` below `1080p` (`StackPresets.regroup`: Sonarr's
+  own order has 720p from the web above 1080p from television), and a delay profile of our own that holds a release back
+  until it is 12 hours old unless it is 1080p (`services/Wait1080`): YTS puts 720p out hours before 1080p. It holds only for
+  titles on the app's own profile, which the service tags itself (auto tag); never put a delay on the global delay profile
+  (id 1), it holds for every profile. Searches started by a command never wait, so an automatic one must leave out what came
+  out in the last 12 hours (`SonarrMissingSearch.searches`). Profiles from before 5.6.01 are repaired once
+  (`DownloadQuality.keep720Last`). Keep `Last720Test`, `Wait1080Test` and `SonarrMissingSearchTest` green.
 - Manual picks always download (`services/ManualGrab.kt`, 5.1.67): quality settings steer automatic downloads only.
   Interactive search grabs the service's own result with POST /release (no profile check, no confirm). An early Prowlarr
   result is pushed; if refused it is matched in the service's list when its search ends, else added straight to the

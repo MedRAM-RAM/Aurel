@@ -930,6 +930,11 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         override fun isMediaStackEnabled(): Boolean = this@AurelActivity.isMediaStackEnabled()
         override fun selectTab(tab: Int) = this@AurelActivity.selectTab(tab)
         override fun openImport() = openMediaImport()
+        override fun openQueue(service: String) {
+            val movies = service == "radarr"
+            screens().showQueue(movies)
+            selectTab(if (movies) TAB_RADARR else 6)
+        }
         override fun serviceAction(id: String, action: String) {
             // logs and details are sheets of Settings > Companion services: open that page first
             if (action == com.medram.aurelserver.ui.home.QuickAction.LOGS || action == com.medram.aurelserver.ui.home.QuickAction.DETAILS) {

@@ -206,7 +206,7 @@ object MediaRootMigration {
     }
 
     /** Minimal bencode reader: integers, byte strings, lists, dictionaries (keys kept in file order). */
-    private class Bencode(private val d: ByteArray) {
+    internal class Bencode(private val d: ByteArray) {
         var pos = 0
 
         fun value(): Any {

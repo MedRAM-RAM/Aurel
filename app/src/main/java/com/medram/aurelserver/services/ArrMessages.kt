@@ -69,6 +69,11 @@ object ArrMessages {
         Rule("It cannot reach Movies and Series. Start them.", """applications (?:are )?unavailable"""),
     )
 
+    private val TITLE = Regex("title mismatch|was matched to (?:movie|series) by ID|^Unknown (?:movie|series)", RegexOption.IGNORE_CASE)
+
+    /** True for what the services say when they are not sure of the title: it is settled once one is chosen. */
+    fun aboutTitle(message: String): Boolean = TITLE.containsMatchIn(message)
+
     @JvmStatic
     fun plain(message: String): String {
         val said = message.trim()

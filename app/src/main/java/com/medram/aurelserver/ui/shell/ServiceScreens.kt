@@ -206,6 +206,12 @@ class ServiceScreens(private val act: Activity, private val host: Host) {
         if (movie) radarr?.showMovie(id) else sonarr?.showSeries(id)
     }
 
+    /** Opens the queue of Radarr or Sonarr. */
+    fun showQueue(movies: Boolean) {
+        ensure(if (movies) RadialMenu.TAB_RADARR else 6)
+        if (movies) radarr?.showQueue() else sonarr?.showQueue()
+    }
+
     /** After start-up, builds the remaining screens one at a time while the UI is idle. */
     fun schedulePrebuild() {
         val order = intArrayOf(6, RadialMenu.TAB_RADARR, RadialMenu.TAB_TRANSMISSION, RadialMenu.TAB_PROWLARR, 5)

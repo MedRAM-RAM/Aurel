@@ -39,7 +39,7 @@
       'disc.failed': 'Could not request: {e}', 'disc.offline': 'Requests are not available right now (Radarr / Sonarr not running).',
       'disc.note': 'Requested titles download on the server and show up in your library.',
       'dl.title': 'Downloads', 'dl.empty.t': 'Nothing downloading', 'dl.empty.d': 'Titles you request show here while they download.',
-      'dl.off': 'Radarr and Sonarr are not running, so downloads cannot be shown.', 'dl.queued': 'Queued', 'dl.downloading': 'Downloading',
+      'dl.off': 'Radarr and Sonarr are not running, so downloads cannot be shown.', 'dl.queued': 'Queued', 'dl.better': 'Waiting for better quality', 'dl.downloading': 'Downloading',
       'dl.importing': 'Adding to the library', 'dl.paused': 'Paused', 'dl.warn': 'Needs attention on the server', 'dl.left': '{t} left',
       'dl.of': '{a} of {b}',
       'me.title': 'Me', 'me.server': 'Server', 'me.lang': 'Language', 'me.player': 'Video player',
@@ -89,7 +89,7 @@
       'disc.failed': 'تعذر الطلب: {e}', 'disc.offline': 'الطلبات غير متاحة الآن (Radarr أو Sonarr لا يعمل).',
       'disc.note': 'العناوين المطلوبة تُنزَّل على السيرفر ثم تظهر في مكتبتك.',
       'dl.title': 'التنزيلات', 'dl.empty.t': 'لا شيء قيد التنزيل', 'dl.empty.d': 'العناوين التي تطلبها تظهر هنا أثناء تنزيلها.',
-      'dl.off': 'Radarr وSonarr لا يعملان، لذلك لا يمكن عرض التنزيلات.', 'dl.queued': 'في الانتظار', 'dl.downloading': 'جاري التنزيل',
+      'dl.off': 'Radarr وSonarr لا يعملان، لذلك لا يمكن عرض التنزيلات.', 'dl.queued': 'في الانتظار', 'dl.better': 'بانتظار جودة أفضل', 'dl.downloading': 'جاري التنزيل',
       'dl.importing': 'جاري الإضافة إلى المكتبة', 'dl.paused': 'متوقف مؤقتاً', 'dl.warn': 'يحتاج إلى تدخل على السيرفر', 'dl.left': 'متبقٍ {t}',
       'dl.of': '{a} من {b}',
       'me.title': 'حسابي', 'me.server': 'السيرفر', 'me.lang': 'اللغة', 'me.player': 'مشغل الفيديو',
@@ -1068,7 +1068,8 @@
       if (x.warning) return t('dl.warn');
       if (x.state === 'importPending' || x.state === 'importing' || x.status === 'completed') return t('dl.importing');
       if (x.status === 'paused') return t('dl.paused');
-      if (x.status === 'queued' || x.status === 'delay') return t('dl.queued');
+      if (x.status === 'delay') return t('dl.better');
+      if (x.status === 'queued') return t('dl.queued');
       return t('dl.downloading');
     }
     function fmtLeft(s) {

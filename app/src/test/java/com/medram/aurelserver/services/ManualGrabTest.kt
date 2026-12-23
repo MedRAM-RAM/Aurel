@@ -36,4 +36,14 @@ class ManualGrabTest {
         assertEquals("sonarr", ManualGrab.serviceForCategories(cats(100001, 5070)))
         assertNull(ManualGrab.serviceForCategories(cats(3000)))
     }
+
+    @Test fun aPickIsKnownAgainByItsHash() {
+        val hash = "00124C0E6BBA254A9DC9F519B335AA7C1367A88A"
+        assertEquals(hash, ManualGrab.magnetHash("magnet:?xt=urn:btih:${hash.lowercase()}&dn=Film"))
+        assertEquals("in base 32", hash, ManualGrab.magnetHash("magnet:?dn=Film&xt=urn%3Abtih%3AAAJEYDTLXISUVHOJ6UM3GNNKPQJWPKEK"))
+        assertNull(ManualGrab.magnetHash("magnet:?xt=urn:btmh:1220abcdef"))
+        val info = "d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae"
+        assertEquals("D0D24694DA2B8AA2FB5978C5A9F0DED040B4FB36", ManualGrab.torrentHash("d8:announce3:url4:info${info}e".toByteArray()))
+        assertNull("no torrent file", ManualGrab.torrentHash("<html></html>".toByteArray()))
+    }
 }

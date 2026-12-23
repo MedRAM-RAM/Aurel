@@ -1,10 +1,11 @@
-What's new in 5.6.0
+What's new in 5.6.01
 
-qBittorrent
-- Search plugins work. qBittorrent now comes with the Python they need, so you can add plugins and search with nothing else to install. The qBittorrent you already have updates itself in the background after its next start (22 MB) and keeps running meanwhile.
-- Downloads need far less memory, and they also work on storage where every file failed with "No such device".
-- A wrong password no longer shuts Aurel Server, Movies and Series out of qBittorrent for an hour. After ten wrong tries it waits one minute.
-- When Android closes the app during a download, at most the last minute is downloaded again, not up to an hour.
-- Stopping it no longer hangs during an upload or after a change between Wi-Fi and mobile data. It saves its downloads first and then ends within seconds. A restart, a new password or a restored backup waits for that.
-- Its download engine, libtorrent, goes from 2.0.11 to 2.0.16, with almost two years of fixes.
-- Its settings have a new choice under Disk access, "Plain reads and writes", which is now the one it uses.
+Quality
+- With 1080p chosen, 720p is now the last choice. A new movie or episode that is out in 720p only waits about 12 hours for its 1080p release. The 1080p one is taken as soon as it is there; if none comes, the 720p one is downloaded.
+- Home shows how many titles are waiting. The queue shows how long is left, and "Take 720p now" ends the wait.
+- This also applies to the quality you chose before, with nothing to apply again. What is already in your library in 720p stays as it is.
+
+Finished downloads
+- Many more of them reach your library by themselves. One whose name was not exactly the title's, a working title for example, used to stop at "Needs a match". Now it is imported within minutes when it was downloaded for that title and nothing in its name or year speaks against it.
+- When the title is not certain, Media > Import proposes the likeliest one instead of "Unknown movie", and you only confirm it. If you choose yourself, the likeliest titles come first, and a translated title has its original name under it.
+- What you pick from a search site for a movie or series goes to that title when it is done.

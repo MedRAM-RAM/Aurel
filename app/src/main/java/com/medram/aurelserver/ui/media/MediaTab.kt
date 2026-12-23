@@ -3,6 +3,7 @@ package com.medram.aurelserver.ui.media
 import android.app.Activity
 import android.view.View
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +17,11 @@ import com.medram.aurelserver.MediaToolsView
 import com.medram.aurelserver.services.ArrManualImport
 import com.medram.aurelserver.services.ArrManualImport.Candidate
 import com.medram.aurelserver.services.ArrManualImport.Match
+import com.medram.aurelserver.services.BlockedImports
 import com.medram.aurelserver.services.MediaServiceManager
 import com.medram.aurelserver.services.RadarrApi
 import com.medram.aurelserver.services.SonarrApi
+import com.medram.aurelserver.services.TitleMatch
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.PillStyle
@@ -66,9 +69,8 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
     private var loadError: Throwable? = null
     private var loadGen = 0
 
-    private class Title(val id: Int, val title: String, val year: Int)
-
-    private val libraryTitles = HashMap<String, List<Title>>()
+    /** Asks the service about the files on screen; made anew by every scan, so its titles are never old ones. */
+    private var imports: BlockedImports? = null
 
     /** Screenshot tests: both services count as installed and running, nothing is asked over the network. */
     private var preview = false
@@ -184,29 +186,22 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         loadError = null
         val g = ++loadGen
         showImport()
-        async({ _ ->
-            val raw: JSONArray = if (id == ArrManualImport.SONARR) SonarrApi.get(act).manualImportCandidates(dir)
-            else RadarrApi.get(act).manualImportCandidates(dir)
-            val queue = try {
-                if (id == ArrManualImport.SONARR) SonarrApi.get(act).queue(1, 200) else RadarrApi.get(act).queue(1, 200)
-            } catch (_: Throwable) {
-                null
-            }
-            Pair(ArrManualImport.parse(id, raw), ArrManualImport.waiting(queue))
-        }, { t ->
+        val asked = BlockedImports.of(act, id)
+        async({ _ -> asked.scan(dir, dir == defaultFolder(id)) }, { t ->
             if (g == loadGen) {
                 loading = false
                 loadError = t
                 showImport()
             }
-        }) { (list, w) ->
+        }) { scan ->
             if (g != loadGen) return@async
             loading = false
-            candidates = list
-            waiting = w
+            imports = asked
+            candidates = scan.files
+            waiting = scan.waiting
             overrides.clear()
             selected.clear()
-            list.filter { it.ready }.forEach { selected.add(it.path) }
+            candidates.filter { it.ready }.forEach { selected.add(it.path) }
             showImport()
         }
     }
@@ -214,6 +209,9 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
     // ------------------------------------------------------------------ the Import page
 
     private fun matchOf(c: Candidate): Match? = overrides[c.path] ?: c.match
+
+    /** A proposal of the app is chosen one by one, never with "Select all". */
+    private fun selectable(c: Candidate) = c.isMatched(matchOf(c)) && !(c.guess && overrides[c.path] == null)
 
     private fun importable(): List<Candidate> = candidates.filter { it.path in selected && it.isMatched(matchOf(it)) }
 
@@ -267,7 +265,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
             ))
             else -> {
                 val n = importable().size
-                val allSelected = candidates.all { it.path in selected || !it.isMatched(matchOf(it)) }
+                val allSelected = candidates.all { it.path in selected || !selectable(it) }
                 blocks.add(Block.Buttons(listOf(
                     Act(F.tf("Import {0}", n), PillStyle.PRIMARY, R.drawable.ic_folder_move, key = "arr-import", enabled = n > 0) { confirmImport() },
                     Act(if (allSelected && n > 0) "Clear selection" else "Select all", PillStyle.OUTLINE) { selectAll(!(allSelected && n > 0)) },
@@ -281,7 +279,9 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
 
     private fun reasons(c: Candidate): List<String> {
         val w = if (c.downloadId.isNotEmpty()) waiting[c.downloadId.uppercase(Locale.ROOT)] else null
-        return (c.rejections.map { it.reason } + (w?.messages ?: emptyList())).map { ArrMessages.plain(it) }.distinct()
+        val named = c.isMatched(matchOf(c))
+        return (c.rejections.map { it.reason } + w?.messages.orEmpty()).filterNot { named && ArrMessages.aboutTitle(it) }
+            .map { ArrMessages.plain(it) }.distinct()
     }
 
     private fun item(c: Candidate): Block {
@@ -291,6 +291,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
         val tag = when {
             !matched -> Tag("Needs a match", AppTheme.warning())
             sel -> Tag("Selected", AppTheme.accent())
+            c.guess && overrides[c.path] == null -> Tag("Is this it?", AppTheme.warning())
             c.rejections.isNotEmpty() && overrides[c.path] == null -> Tag("Rejected", AppTheme.danger())
             else -> Tag("Ready", AppTheme.success())
         }
@@ -321,7 +322,7 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
 
     private fun selectAll(on: Boolean) {
         selected.clear()
-        if (on) candidates.filter { it.isMatched(matchOf(it)) }.forEach { selected.add(it.path) }
+        if (on) candidates.filter(::selectable).forEach { selected.add(it.path) }
         showImport()
     }
 
@@ -367,37 +368,16 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
     }
 
     private fun chooseMatch(c: Candidate) {
-        val id = service
-        val cached = libraryTitles[id]
-        if (cached != null) {
-            pickTitle(c, cached)
-            return
+        val asked = imports ?: return
+        if (!asked.loaded) toast("Loading the library…")
+        async({ _ -> asked.titles.sortedBy { it.title.lowercase(Locale.ROOT) } to asked.likeliest(c).take(5) }, slow = true) { (all, likely) ->
+            if (asked === imports) pickTitle(c, all, likely)
         }
-        toast("Loading the library…")
-        async({ _ ->
-            val arr = if (id == ArrManualImport.SONARR) SonarrApi.get(act).series() else RadarrApi.get(act).movies()
-            val out = ArrayList<Title>()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val tid = o.optInt("id", 0)
-                if (tid > 0) out.add(Title(tid, o.optString("title", ""), o.optInt("year", 0)))
-            }
-            out as List<Title>
-        }, slow = true) { list ->
-            libraryTitles[id] = list
-            if (id == service) pickTitle(c, list)
-        }
-    }
-
-    /** Words of a title that also appear in the file name: the likely matches come first. */
-    private fun score(fileName: String, title: String): Int {
-        val file = norm(fileName)
-        return norm(title).split(' ').count { it.length > 1 && file.contains(it) }
     }
 
     private fun norm(s: String) = s.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
-    private fun pickTitle(c: Candidate, titles: List<Title>) {
+    internal fun pickTitle(c: Candidate, titles: List<TitleMatch.Title>, likely: List<TitleMatch.Title>) {
         val tv = service == ArrManualImport.SONARR
         if (titles.isEmpty()) {
             info(if (tv) "No series yet" else "No movies yet",
@@ -405,40 +385,58 @@ class MediaTab(act: Activity, private val host: Host) : PageScreen<Unit>(act, ar
             return
         }
         val query = mutableStateOf("")
-        val ranked = titles.sortedWith(compareByDescending<Title> { score(c.name, it.title) }.thenBy { it.title.lowercase(Locale.ROOT) })
         val s = Sheet(if (tv) "Choose series" else "Choose movie", c.name)
         s.blocks = listOf(
             Block.Field("Search", query, hint = if (tv) "Series title" else "Movie title"),
             Block.Custom {
                 val q = norm(query.value)
-                val shown = ranked.filter { q.isEmpty() || norm(it.title).contains(q) }.take(60)
+                val shown = titles.filter { t -> q.isEmpty() || norm(t.title).contains(q) || t.names.any { norm(it).contains(q) } }.take(60)
                 Column {
                     if (shown.isEmpty()) BlockView(Block.Body("No match in the library.", small = true))
-                    shown.forEach { t ->
-                        BlockView(Block.Item(
-                            title = if (t.year > 0) "${t.title} (${t.year})" else t.title,
-                            icon = ServiceLooks.iconRes(service),
-                            titleLines = 2,
-                            onClick = {
-                                s.dismiss()
-                                if (tv) chooseEpisodes(c, t) else setMatch(c, Match(t.id, t.title, t.year))
-                            },
-                        ))
+                    if (q.isEmpty() && likely.isNotEmpty()) {
+                        BlockView(Block.Label(F.tr("Most likely")))
+                        likely.forEach { TitleRow(it) { s.dismiss(); chosen(c, it) } }
+                        BlockView(Block.Label(F.tr(if (tv) "All series" else "All movies")))
                     }
+                    shown.forEach { TitleRow(it) { s.dismiss(); chosen(c, it) } }
                 }
             },
         )
         s.show()
     }
 
-    private fun chooseEpisodes(c: Candidate, series: Title) {
+    /** The name releases use is under a translated one: that is the name to compare the file with. */
+    @Composable
+    private fun TitleRow(t: TitleMatch.Title, onClick: () -> Unit) = BlockView(Block.Item(
+        title = if (t.year > 0) "${t.title} (${t.year})" else t.title,
+        subtitle = t.latin.ifEmpty { null },
+        icon = ServiceLooks.iconRes(service),
+        titleLines = 2,
+        onClick = onClick,
+    ))
+
+    /** The user says which title [c] is: the service looks at the file again as that title, and finds the episodes itself. */
+    private fun chosen(c: Candidate, t: TitleMatch.Title) {
+        val asked = imports ?: return
+        fun use(file: Candidate) {
+            if (asked !== imports) return
+            candidates = candidates.map { if (it.path == file.path) file else it }
+            if (service == ArrManualImport.SONARR) chooseEpisodes(file, t) else setMatch(file, Match(t.id, t.title, t.year))
+        }
+        async({ _ -> asked.asTitle(c, t) }, { use(c) }, slow = true) { use(it) }
+    }
+
+    private fun chooseEpisodes(c: Candidate, series: TitleMatch.Title) {
         toast("Loading episodes…")
-        async({ _ -> ArrManualImport.episodes(SonarrApi.get(act).episodes(series.id)) }, slow = true) { eps ->
-            if (eps.isEmpty()) {
+        async({ _ -> ArrManualImport.episodes(SonarrApi.get(act).episodes(series.id)) }, slow = true) { all ->
+            if (all.isEmpty()) {
                 info("No episodes", "The episodes of this series are not known yet. Open it in Series, refresh it and try again.")
                 return@async
             }
-            val current = matchOf(c)?.takeIf { it.id == series.id }?.episodes?.map { it.id }?.toSet() ?: emptySet()
+            val current = listOfNotNull(overrides[c.path], c.match).firstOrNull { it.id == series.id }?.episodes.orEmpty().map { it.id }.toSet()
+            // The season of the episodes found in the file name comes first, or nobody sees that they are ticked.
+            val open = all.filter { it.id in current }.map { it.season }.toSet()
+            val eps = all.sortedBy { it.season !in open }
             val states = eps.map { mutableStateOf(it.id in current) }
             val s = Sheet("Choose episodes", series.title)
             val blocks = ArrayList<Block>()

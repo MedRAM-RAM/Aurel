@@ -3,6 +3,7 @@ package com.medram.aurelserver
 import android.content.Context
 import com.medram.aurelserver.discover.DiscoverQuality
 import com.medram.aurelserver.services.DownloadQuality
+import com.medram.aurelserver.services.FakeRest
 import com.medram.aurelserver.services.StackPresets
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,6 +46,8 @@ class DownloadQualityApplyTest {
         override fun formats() = JSONArray()
         override fun addFormat(f: JSONObject): JSONObject = JSONObject().put("id", 1)
         override fun updateFormat(f: JSONObject) { }
+        val rest = FakeRest("/movie" to """[{"id":11,"qualityProfileId":7,"tags":[]},{"id":12,"qualityProfileId":1,"tags":[]}]""")
+        override fun call(method: String, path: String, body: String?) = rest.call(method, path, body)
     }
 
     private fun presets(): StackPresets = StackPresets.parse(JSONObject("""{

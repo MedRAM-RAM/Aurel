@@ -30,6 +30,7 @@ import com.medram.aurelserver.services.QualityRecommendation
 import com.medram.aurelserver.services.RadarrApi
 import com.medram.aurelserver.services.SonarrApi
 import com.medram.aurelserver.services.StackPresets
+import com.medram.aurelserver.services.Wait1080
 import com.medram.aurelserver.settings.CheckLine
 import com.medram.aurelserver.settings.FoldLine
 import com.medram.aurelserver.settings.Group
@@ -229,7 +230,7 @@ class DownloadQualityView(private val act: Activity) {
             }
         }
         Group("Options") {
-            SwitchLine("Take 720p when there is no 1080p", "With 1080p chosen, a title that has no 1080p release is downloaded in 720p instead of waiting.",
+            SwitchLine("Take 720p when there is no 1080p", F.tf("720p is the last choice: it is downloaded only when no 1080p release comes within {0} hours.", Wait1080.HOURS),
                 sel.fallback720) { edit { sel.fallback720 = it } }
             SwitchLine("Allow quality upgrades", "Download a better version later, up to the profile cutoff. This uses extra data and storage.",
                 sel.upgrades) { edit { sel.upgrades = it } }

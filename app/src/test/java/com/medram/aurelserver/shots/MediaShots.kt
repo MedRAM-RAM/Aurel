@@ -55,7 +55,10 @@ class MediaShots {
             .put(org.json.JSONObject().put("path", "/storage/emulated/0/AurelServerMedia/Downloads/radarr/home.video.2019.mp4")
                 .put("relativePath", "home.video.2019.mp4").put("size", 734_000_000L)
                 .put("quality", org.json.JSONObject().put("quality", org.json.JSONObject().put("name", "Unknown"))))
-        val list = com.medram.aurelserver.services.ArrManualImport.parse("radarr", arr)
+            .put(org.json.JSONObject().put("path", "/storage/emulated/0/AurelServerMedia/Downloads/radarr/Untitled.Cliff.Booth.Movie.2026.1080p.WEBRip.x264.mp4")
+                .put("relativePath", "Untitled.Cliff.Booth.Movie.2026.1080p.WEBRip.x264.mp4").put("size", 2_690_000_000L).put("quality", q)
+                .put("movie", org.json.JSONObject().put("id", 7).put("title", "مغامرات كليف بوث").put("year", 2026)))
+        val list = com.medram.aurelserver.services.ArrManualImport.parse("radarr", arr).onEach { it.guess = it.match?.id == 7 }
         val w = com.medram.aurelserver.services.ArrManualImport.waiting(org.json.JSONObject().put("records", org.json.JSONArray()
             .put(org.json.JSONObject().put("downloadId", "5BF4DCCC").put("trackedDownloadState", "importBlocked")
                 .put("statusMessages", org.json.JSONArray().put(org.json.JSONObject()
@@ -85,6 +88,23 @@ class MediaShots {
         val cv = androidx.compose.ui.platform.ComposeView(a)
         cv.setContent { com.medram.aurelserver.ui.design.JxTheme { com.medram.aurelserver.ui.page.SheetBody(sheet) } }
         Shots.view(a, "media_import_details", cv, 1400)
+    }
+
+    @Test fun importPicker() {
+        val a = Shots.activity()
+        val t = importTab(a)
+        t.getView()
+        fun title(id: Int, name: String, year: Int, folder: String) = com.medram.aurelserver.services.TitleMatch.title(org.json.JSONObject().put("id", id)
+            .put("title", name).put("year", year).put("path", "/storage/emulated/0/AurelServerMedia/Movies/$folder ($year)"))
+        val all = listOf(title(1, "Dune: Part Two", 2024, "Dune - Part Two"), title(2, "آخر رجل", 2025, "The Last Man"), title(3, "باربي", 2023, "Barbie"),
+            title(7, "مغامرات كليف بوث", 2026, "The Further Mis-Adventures of Cliff Booth"))
+        val file = com.medram.aurelserver.services.ArrManualImport.parse("radarr", org.json.JSONArray().put(org.json.JSONObject()
+            .put("path", "/dl/Untitled.Cliff.Booth.Movie.2026.1080p.WEBRip.x264.mp4").put("relativePath", "Untitled.Cliff.Booth.Movie.2026.1080p.WEBRip.x264.mp4"))).first()
+        t.pickTitle(file, all, listOf(all.last()))
+        val sheet = t.sheets.first()
+        val cv = androidx.compose.ui.platform.ComposeView(a)
+        cv.setContent { com.medram.aurelserver.ui.design.JxTheme { com.medram.aurelserver.ui.page.SheetBody(sheet) } }
+        Shots.view(a, "media_import_picker", cv, 1800)
     }
 
     @Test fun details() {

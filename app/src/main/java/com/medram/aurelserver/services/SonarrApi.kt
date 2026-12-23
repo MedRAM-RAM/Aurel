@@ -27,7 +27,7 @@ import java.util.TimeZone
  * Errors are [ApiException]s with readable messages: "not running" for a refused connection,
  * and the server's own validation `errorMessage` / `message` for 4xx answers.
  */
-class SonarrApi internal constructor(private val key: String, private val base: String = BASE) {
+class SonarrApi internal constructor(private val key: String, private val base: String = BASE) : Rest {
 
     /** Readable failure with a coarse kind so the screen can show a "not running" state. */
     class ApiException(@JvmField val kind: Int, @JvmField val httpCode: Int, message: String) : Exception(message) {
@@ -41,6 +41,8 @@ class SonarrApi internal constructor(private val key: String, private val base: 
     }
 
     // ------------------------------------------------------------------ transport
+
+    override fun call(method: String, path: String, body: String?): String = call(method, path, body, 120000)
 
     @Throws(Exception::class)
     private fun call(method: String, path: String, body: String?, timeoutMs: Int): String {
@@ -396,13 +398,6 @@ class SonarrApi internal constructor(private val key: String, private val base: 
             if (h != null && "downloadFolderImported".equals(h.optString("eventType"), ignoreCase = true)) out.put(h)
         }
         return out
-    }
-
-    /** Files Sonarr could import from [folder] (GET /manualimport). Scanning a large folder can take a while. */
-    @Throws(Exception::class)
-    fun manualImportCandidates(folder: String?): JSONArray {
-        val r = call("GET", "/manualimport?folder=" + enc(folder) + "&filterExistingFiles=true", null, 120000).trim()
-        return if (r.isEmpty()) JSONArray() else JSONArray(r)
     }
 
     /** Imports the given candidates; [mode] is "move" or "copy". */

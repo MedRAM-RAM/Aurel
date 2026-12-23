@@ -40,9 +40,12 @@ class HomeShots {
 
     @Test
     @Config(qualifiers = "en-ldltr-w320dp-h720dp-xhdpi", sdk = [34])
-    fun homeOnASmallPhone() = home("home_small", 0, false)
+    fun homeOnASmallPhone() = home("home_small", 0, false, waiting = true)
 
-    private fun home(name: String, look: Int, arabic: Boolean) {
+    /** A finished file to place, and titles whose 1080p release is not out yet. */
+    @Test fun homeWaiting() = home("home_waiting", 0, true, waiting = true)
+
+    private fun home(name: String, look: Int, arabic: Boolean, waiting: Boolean = false) {
         val a = Shots.activity(arabic)
         AppTheme.setLook(a, look)
         val data = HomeDashboard.Snapshot(
@@ -56,13 +59,14 @@ class HomeShots {
                 HomeDashboard.Service("prowlarr", "Prowlarr", 3, ""),
                 HomeDashboard.Service("transmission", "Transmission", 1, ""),
                 HomeDashboard.Service("stremio", "Stremio", 0, "", "Add"),
-            ), loaded = true,
+            ), loaded = true, pendingImports = if (waiting) 1 else 0, held = if (waiting) mapOf("radarr" to 2) else emptyMap(),
         )
         val host = object : HomeDashboard.Host {
             override fun jellyfinState() = 2
             override fun openService(id: String) {}
             override fun openDownloads() {}
             override fun openMedia() {}
+            override fun openQueue(service: String) {}
             override fun openAddons() {}
             override fun serviceAction(id: String, action: String) {}
         }
