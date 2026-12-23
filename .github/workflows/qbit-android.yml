@@ -70,3 +70,80 @@ jobs:
         with:
           path: work
           key: qbit-android-${{ github.run_id }}
+
+  emulator:
+    name: Android ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 8 (oldest supported), image: android-26;default }
+          - { name: 11, image: android-30;default }
+          - { name: 13, image: android-33;default }
+          - { name: 16 with 16 KB pages, image: android-36;google_apis_ps16k }
+          - { name: 17, image: android-37.2;default }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: The packs
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out
+          key: ${{ needs.build.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Install, search, download on an emulator (x86_64 pack)
+        run: |
+          bash tools/qbit-android/test/emulator.sh "system-images;${{ matrix.image }};x86_64" \
+            out/qbittorrent-nox-android-x86_64.tar.gz out/qbittorrent-nox-android-x86_64.symbols.gz
+
+  arm64:
+    name: The ARM64 pack on Android 8
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: The packs
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out
+          key: ${{ needs.build.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Install, search, download in QEMU
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-user-static
+          bash tools/qbit-android/test/arm64.sh out/qbittorrent-nox-android-arm64.tar.gz
+
+  publish:
+    name: Publish
+    needs: [ build, emulator, arm64 ]
+    if: ${{ contains(github.event.head_commit.message, '[qbit-publish]') || inputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: The packs
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out
+          key: ${{ needs.build.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat out/qbittorrent-nox-android-arm64.tar.gz.sha256; stat -c '%s bytes' out/qbittorrent-nox-android-arm64.tar.gz
+          gh release create "qbit-5.3.1-android-${{ github.run_number }}" --target "${{ github.sha }}" --prerelease \
+            out/qbittorrent-nox-android-arm64.tar.gz out/qbittorrent-nox-android-arm64.tar.gz.sha256 \
+            --title "qBittorrent 5.3.1 for Android (bionic, ARM64)" \
+            --notes "Built by qbit-android.yml from the official sources, with the Python its search plugins need. Used by Aurel Server for the qBittorrent download client."
