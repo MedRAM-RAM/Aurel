@@ -109,8 +109,8 @@ if complete small 40; then pass "a search result downloads"; else fail "download
 # ---------------------------------------------------------------- storage
 add() { api -F "torrents=@$W/site/$1.torrent" -F "savepath=$2" ${3:+-F "$3"} $Q/torrents/add >/dev/null; }
 forget
-add names /sdcard/AurelServerMedia/torrents/a
-if complete names 40; then pass "unusual file names on shared storage"; else fail "unusual file names on shared storage"; fi
+add names /sdcard/AurelServerMedia/torrents/a; add space /sdcard/AurelServerMedia/torrents/a
+if complete names 40 && complete space 20; then pass "unusual file names on shared storage"; else fail "unusual file names on shared storage"; fi
 sh_ ls -R /sdcard/AurelServerMedia/torrents/a
 forget
 sh_ sm set-virtual-disk true; sleep 5
@@ -135,17 +135,20 @@ H1=$(sh_ "sha1sum /sdcard/AurelServerMedia/torrents/big.bin" | cut -c1-40); H2=$
 if [ "$H1" = "$H2" ]; then pass "the file on the phone is the same"; else fail "the file differs: $H1 $H2"; fi
 forget
 if [ -n "${COMPARE:-}" ]; then  # qBittorrent's own default, files mapped into memory, beside what the app sets
-  mode() { api --data-urlencode "json={\"disk_io_type\":$1}" $Q/app/setPreferences; api -X POST $Q/app/shutdown; gone 20; start_qbt; login || fail "restart"; }
+  mode() { api --data-urlencode "json={\"disk_io_type\":$1}" $Q/app/setPreferences; api -X POST $Q/app/shutdown; gone 90; start_qbt; login || fail "restart"; }  # 43 s to end with mapped files
   mode 1; big "$F/data" "internal storage, mapped"; forget; big /sdcard/AurelServerMedia/torrents "shared storage, mapped"; forget; mode 3
 fi
 
 # ---------------------------------------------------------------- a phone that kills it, and a cleared cache
-add big-bin /sdcard/AurelServerMedia/torrents dlLimit=8000000; sleep 25; A=$(progress big.bin)
-sh_ "run-as $PKG kill -9 $(pid)"; gone 5 || fail "kill"
+kept() { # of 1000: what was there before this start, once qBittorrent has looked at the file
+  api "$Q/torrents/info" | j "t=next(t for t in d if t['name']=='big.bin'); print(-1 if t['state'].startswith('checking') else (t['completed']-t['downloaded_session'])*1000//t['size'])"
+}
+add big-bin /sdcard/AurelServerMedia/torrents dlLimit=4000000; sleep 80; A=$(progress big.bin)
+run kill <<< "kill -9 $(pid)"; gone 10 || fail "kill"  # from inside the app: run-as may not
 as_app rm -rf cache; start_qbt; login || fail "start after a kill"
-sleep 3; B=$(progress big.bin)
-echo "progress before the kill $A/1000, after the start $B/1000"
-if [ "$B" -ge 0 ]; then pass "the download is still there after a kill"; else fail "the download is lost after a kill"; fi
+for _ in $(seq 1 60); do B=$(kept); [ "${B:--1}" -ge 0 ] && break; sleep 1; done
+# It saves every minute, so at least the first 20 of the 80 seconds (150 of 1000) are there; 100 leaves room for a slow start.
+if [ "${B:--1}" -ge 100 ]; then pass "a kill: $A of 1000 were there, $B are kept"; else fail "a kill: $A of 1000 were there, $B are kept"; fi
 ID=$(search "after" "aurelone"); stopped "$ID" 40; [ "$(api "$Q/search/results?id=$ID" | j 'print(d["total"])')" = 2 ] && pass "search after a kill and a cleared cache" || fail "search after a kill and a cleared cache"
 forget
 
