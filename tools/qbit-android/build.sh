@@ -133,6 +133,19 @@ if [ ! -f "$PFX/lib/libtorrent-rasterbar.a" ]; then
   cmake --build build-lt$SFX -j"$JOBS"; cmake --install build-lt$SFX
 fi
 
+# By the time exec() returns, everything is saved and closed. A normal return would still wait for the name lookups that are
+# open, and Android's resolver can take minutes over one when the network's DNS server does not answer: end there.
+if [ ! -f src-qbt/.ends-at-once ]; then
+  python3 - src-qbt/src/app/main.cpp <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+old = "        return app->exec();\n"
+assert s.count(old) == 1
+open(p, "w").write(s.replace(old, "        const int exitCode = app->exec();\n        ::fflush(nullptr);\n        ::_exit(exitCode);\n"))
+PY
+  touch src-qbt/.ends-at-once
+fi
+
 # 6. qBittorrent-nox. Translations need Qt's LinguistTools (qttools, a GUI-side package): the nox build skips them.
 grep -rn -E "LinguistTools|add_subdirectory\(.*lang|lrelease|add_translation|qt_add_translations|lang\.qrc" src-qbt --include=CMakeLists.txt --include=*.cmake || true
 cat > "$W/stub.cmake" <<'CM'
