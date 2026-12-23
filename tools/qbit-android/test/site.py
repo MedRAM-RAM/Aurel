@@ -76,7 +76,8 @@ def make(root, url):
     # Names a phone's own storage takes and an SD card (FAT, exFAT) does not, Arabic, and one as long as it may be.
     torrent(root, "names", {'Who? "You": 1*2|3 <x>.bin': 1 << 20, "فيلم عربي: الجزء 2.mkv": 1 << 20,
                             "trailing dots...": 1 << 20, "ل" * 100 + ".srt": 1 << 20}, url)
-    torrent(root, "space", {"end space /a.bin": 1 << 20}, url)  # FAT takes no name that ends with a space
+    # FAT takes no name that ends with a space. Two files: a web seed is asked for a lone one by the torrent's name.
+    torrent(root, "space", {"end space /a.bin": 1 << 20, "b.bin": 1 << 20}, url)
     json.dump([{"name": "small", "path": "/small.torrent", "size": "5 MB"}, {"name": "big", "path": "/big-bin.torrent", "size": "512 MB"}],
               open(f"{root}/search.json", "w"))
 

@@ -140,7 +140,7 @@ kept() { # of 1000: what was there before this start, once qBittorrent has looke
 found() { for _ in $(seq 1 60); do B=$(kept); [ "${B:--1}" -ge 0 ] && return; sleep 1; done; }
 # Stopped in the middle of a download, as from the app: how long it takes, and that nothing is downloaded twice.
 add big-bin /sdcard/AurelServerMedia/torrents; sleep 12; A=$(progress big.bin); T=$(date +%s)
-api -X POST $Q/app/shutdown; gone 10 || sh_ "ps -T -p $(pid) -o TID,S,WCHAN,CMD"; gone 80 || fail "stop"; T=$(($(date +%s) - T))
+api -X POST $Q/app/shutdown; gone 10 || sh_ "for t in /proc/$(pid)/task/*; do cut -d' ' -f2,3 \$t/stat; done | sort | uniq -c; grep -i 'dirty\|writeback:' /proc/meminfo"; gone 80 || fail "stop"; T=$(($(date +%s) - T))
 start_qbt; login || fail "start after a stop"; found
 if [ "${B:--1}" -ge $((A - 5)) ]; then pass "a stop takes $T s: $A of 1000 were there, $B are kept"; else fail "a stop ($T s): $A of 1000 were there, $B are kept"; fi
 forget
