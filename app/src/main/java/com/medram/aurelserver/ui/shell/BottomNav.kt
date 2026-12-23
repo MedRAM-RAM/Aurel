@@ -2,14 +2,11 @@ package com.medram.aurelserver.ui.shell
 
 import android.app.Activity
 import android.content.res.ColorStateList
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -43,39 +40,27 @@ class BottomNav(private val act: Activity, private val host: Host) {
     lateinit var view: LinearLayout
         private set
 
-    private val style: Int = AppTheme.getNavStyle(act)
+    /** The look of the bar, which the services menu shares. */
+    internal val shape = BarShape(act)
 
     /** The flat "line" look instead of the floating card. */
-    val isLine: Boolean = style == AppTheme.NAV_LINE
-    private val isIsland: Boolean = style == AppTheme.NAV_ISLAND
+    val isLine: Boolean = shape.line
+    private val isIsland: Boolean = shape.island
 
     private var systemInset = 0
 
-    /** The menu icon, which turns into an X while the radial menu is open. */
+    /** The menu icon, which turns into an X while the services menu is open. */
     var menuIcon: MenuMorphDrawable? = null
         private set
+    private var menuOpen = false
 
     fun build(): LinearLayout {
         val nav = LinearLayout(act)
         view = nav
         nav.orientation = LinearLayout.HORIZONTAL
         nav.gravity = Gravity.CENTER
-        when {
-            isLine -> {
-                // Flat on the screen's background, a hairline on top; it runs under the system navigation bar.
-                nav.background = LayerDrawable(arrayOf(ColorDrawable(AppTheme.outline()), ColorDrawable(AppTheme.bg()))).apply {
-                    setLayerInset(1, 0, dp(1), 0, 0)
-                }
-                nav.minimumHeight = dp(56)
-            }
-            else -> {
-                nav.background = UiKit.shape(act, AppTheme.card(), AppTheme.outline(), if (isIsland) 30 else 24)
-                nav.elevation = dp(if (isIsland) 10 else 8).toFloat()
-                nav.clipToOutline = true
-                nav.outlineProvider = ViewOutlineProvider.BACKGROUND
-                nav.minimumHeight = dp(if (isIsland) 56 else 60)
-            }
-        }
+        shape.dress(nav)   // the line runs under the system navigation bar
+        nav.minimumHeight = dp(if (isLine || isIsland) 56 else 60)
         applyInsets(0)
         populate()
         return nav
@@ -115,7 +100,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
         }
     }
 
-    /** The Menu item, where the radial menu opens from. */
+    /** The Menu item, where the services menu opens from. */
     fun menuItem(): View? = view.findViewWithTag(-1)
 
     /** Rebuild the items (the media stack was switched on or off). */
@@ -125,22 +110,25 @@ class BottomNav(private val act: Activity, private val host: Host) {
         updateSelection()
     }
 
-    /** The radial menu opened or closed: the menu icon morphs to an X and back. */
+    /** The services menu opened or closed: the menu icon morphs to an X and back, and is the lit item meanwhile. */
     fun setMenuOpen(open: Boolean) {
+        menuOpen = open
         menuIcon?.animateTo(open)
+        menuItem()?.let { named(it, if (open) "Close" else "Menu") }
+        updateSelection()
     }
 
     /**
      * Navigation, ordered by what you do: control the server (Home), find titles (Discover), follow the downloads,
-     * configure (Settings); the Menu item opens the radial menu with Media, the service screens and Activity.
+     * configure (Settings); the Menu item opens the services menu with the service screens, Media and Activity.
      */
     private fun populate() {
         addTab(-1, R.drawable.ic_menu, "Menu")
         addTab(0, R.drawable.ic_home, "Home")
         val stack = host.isMediaStackEnabled()
         if (stack) {
-            addTab(RadialMenu.TAB_DISCOVER, R.drawable.ic_discover, "Discover")
-            addTab(RadialMenu.TAB_DOWNLOADS, R.drawable.ic_downloads, "Downloads")
+            addTab(ServicesMenu.TAB_DISCOVER, R.drawable.ic_discover, "Discover")
+            addTab(ServicesMenu.TAB_DOWNLOADS, R.drawable.ic_downloads, "Downloads")
         }
         // Activity lives in the menu so the bar keeps five destinations.
         if (!stack) addTab(2, R.drawable.ic_activity, "Activity")
@@ -154,9 +142,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
         tab.tag = index
         tab.isClickable = true
         tab.isFocusable = true
-        val name = I18n.tr(label)
-        tab.contentDescription = name
-        androidx.core.view.ViewCompat.setTooltipText(tab, name)
+        named(tab, label)
         tab.minimumHeight = dp(if (isLine) 54 else 48)
         tab.background = RippleDrawable(
             ColorStateList.valueOf(AppTheme.withAlpha(AppTheme.accent(), 0x30)), null,
@@ -165,7 +151,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
             it.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
             when {
                 index == -1 -> host.toggleDrawer()
-                host.activeTab() == index -> host.reselected(index)
+                host.activeTab() == index -> if (menuOpen) host.toggleDrawer() else host.reselected(index)
                 else -> host.switchTo(index)
             }
         }
@@ -200,6 +186,12 @@ class BottomNav(private val act: Activity, private val host: Host) {
         view.addView(tab, lp)
     }
 
+    private fun named(tab: View, label: String) {
+        val name = I18n.tr(label)
+        tab.contentDescription = name
+        androidx.core.view.ViewCompat.setTooltipText(tab, name)
+    }
+
     fun updateSelection() {
         val active = host.activeTab()
         for (i in 0 until view.childCount) {
@@ -209,7 +201,7 @@ class BottomNav(private val act: Activity, private val host: Host) {
             val icon = tab.findViewWithTag<ImageView>("icon")
             val index = (tab.tag as? Int) ?: i
 
-            val selected = index == active || (index == -1 && host.isDrawerTab(active))
+            val selected = if (menuOpen) index == -1 else index == active || (index == -1 && host.isDrawerTab(active))
             val was = java.lang.Boolean.TRUE == tab.getTag(R.id.nav_selected_state)
             tab.setTag(R.id.nav_selected_state, selected)
             tab.isSelected = selected

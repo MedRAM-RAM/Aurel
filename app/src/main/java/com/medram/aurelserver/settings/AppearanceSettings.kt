@@ -1,9 +1,6 @@
 package com.medram.aurelserver.settings
 
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -22,13 +19,14 @@ import com.termux.R
 
 /**
  * Settings > Appearance & language, in three tabs: a ready-made look with the mode and the accent, the finer choices
- * (surface, ground, icon colours, corners, bottom bar, contrast), and the services on Home. Every change that alters
+ * (surface, ground, icon colours, corners, bottom bar, services menu, contrast), and the services on Home. Every change that alters
  * colours or shapes rebuilds the screen behind a cross-fade ([restartForTheme] -> ThemeSwitch), so all of the app takes
  * it, including screens that are not on screen.
  */
 class AppearanceSettings(private val kit: SettingsKit, private val restartForTheme: Runnable) {
     private val act = kit.act
     private var customBox: LinearLayout? = null
+    private var menuRow: LinearLayout? = null
 
     private fun dp(v: Int) = kit.dp(v)
 
@@ -101,16 +99,22 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
     /** A small picture of Home in a look, with its name under it. */
     private fun lookOption(id: Int, sel: Boolean): View {
         val look = AppTheme.LOOKS[id]
+        return pictureOption(LookPicture(act, AppTheme.lookPreview(act, id), look, sel), 148, look.name, sel) {
+            change(!sel) { AppTheme.setLook(act, id) }
+        }.apply { contentDescription = I18n.tr(look.name) + ". " + I18n.tr(look.hint) }
+    }
+
+    private fun pictureOption(picture: View, height: Int, name: String, sel: Boolean, onClick: () -> Unit): View {
         val col = UiKit.column(act)
         col.gravity = Gravity.CENTER_HORIZONTAL
         col.isClickable = true
         col.isFocusable = true
         col.isSelected = sel
-        col.contentDescription = I18n.tr(look.name) + ". " + I18n.tr(look.hint)
-        col.addView(LookPicture(act, AppTheme.lookPreview(act, id), look, sel), LinearLayout.LayoutParams(-1, dp(148)))
-        col.addView(UiKit.text(act, I18n.tr(look.name), 13f, if (sel) AppTheme.text() else AppTheme.textSecondary(),
+        col.contentDescription = I18n.tr(name)
+        col.addView(picture, LinearLayout.LayoutParams(-1, dp(height)))
+        col.addView(UiKit.text(act, I18n.tr(name), 13f, if (sel) AppTheme.text() else AppTheme.textSecondary(),
             if (sel) UiKit.BOLD else UiKit.MEDIUM).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        col.setOnClickListener { change(!sel) { AppTheme.setLook(act, id) } }
+        col.setOnClickListener { onClick() }
         return col
     }
 
@@ -162,6 +166,10 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         page.addView(choices(AppTheme.NAV_NAMES, AppTheme.getNavStyle(act)) { i ->
             change(i != AppTheme.getNavStyle(act)) { AppTheme.setNavStyle(act, i) }
         })
+        page.addView(kit.sectionHeader("Services menu"))
+        page.addView(kit.caption(I18n.tr("What the Menu button of the bottom bar opens."), bottom = 8).apply { setPaddingRelative(dp(4), 0, 0, dp(8)) })
+        page.addView(UiKit.row(act).also { menuRow = it })
+        fillMenus()
         val card = kit.sectionCard()
         card.addView(kit.switchRow("High contrast", "Brighter secondary text and stronger outlines", AppTheme.isHighContrast()) { _, on ->
             change(on != AppTheme.isHighContrast()) { AppTheme.setHighContrast(act, on) }
@@ -175,6 +183,20 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
             }
         })
         return page
+    }
+
+    /** The ways to show the services menu, as pictures of them beside the chosen bar. */
+    private fun fillMenus() {
+        val row = menuRow ?: return
+        val chosen = AppTheme.getMenuStyle(act)
+        row.removeAllViews()
+        AppTheme.MENU_NAMES.forEachIndexed { i, name ->
+            val picture = MenuPicture(act, i, AppTheme.getNavStyle(act), i == chosen)
+            row.addView(pictureOption(picture, 100, name, i == chosen) {
+                AppTheme.setMenuStyle(act, i)
+                fillMenus()
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(8) })
+        }
     }
 
     // ---- the services on Home ----
@@ -256,101 +278,6 @@ class AppearanceSettings(private val kit: SettingsKit, private val restartForThe
         if (!differs) return
         apply()
         restartForTheme.run()
-    }
-
-    /** Home in miniature: the sign, two services, the bottom bar, in the look's own colours. */
-    private class LookPicture(c: Context, private val p: AppTheme.Preview, private val look: AppTheme.Look, private val sel: Boolean) : View(c) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val r = RectF()
-        private val d = c.resources.displayMetrics.density
-
-        private fun box(canvas: Canvas, l: Float, t: Float, right: Float, b: Float, radius: Float, fill: Int, stroke: Int = 0) {
-            r.set(l, t, right, b)
-            if (fill != 0) {
-                paint.style = Paint.Style.FILL
-                paint.color = fill
-                canvas.drawRoundRect(r, radius, radius, paint)
-            }
-            if (stroke != 0) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = d
-                paint.color = stroke
-                canvas.drawRoundRect(r, radius, radius, paint)
-            }
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-            val pageR = AppTheme.radius(16f).coerceAtLeast(6f) * d
-            fun corner(v: Float) = v * p.radius * d
-            /** A box given from the reading edge, so the picture mirrors with the language. */
-            fun part(start: Float, t: Float, end: Float, b: Float, radius: Float, fill: Int, stroke: Int = 0) =
-                if (rtl) box(canvas, w - end, t, w - start, b, radius, fill, stroke) else box(canvas, start, t, end, b, radius, fill, stroke)
-            box(canvas, d, d, w - d, h - d, pageR, p.bg)
-            val m = 9 * d
-            // the lit sign: a word and its row of bulbs
-            part(m, m, w - m, m + 40 * d, corner(12f), p.fill)
-            part(m + 8 * d, m + 9 * d, m + 40 * d, m + 17 * d, 3 * d, p.onFill)
-            paint.style = Paint.Style.FILL
-            paint.color = p.onFill
-            var x = m + 10 * d
-            while (x < w - m - 8 * d) {
-                canvas.drawCircle(x, m + 30 * d, 1.5f * d, paint)
-                x += 7 * d
-            }
-            // two services
-            var y = m + 48 * d
-            if (look.surface == AppTheme.SURFACE_OPEN) {
-                for (i in 0..1) {
-                    part(m, y + 4 * d, m + 9 * d, y + 13 * d, 2 * d, p.sections[i])
-                    part(m + 15 * d, y + 6 * d, w * 0.72f, y + 11 * d, 2 * d, p.text)
-                    box(canvas, m, y + 20 * d, w - m, y + 21 * d, 0f, p.line)
-                    y += 23 * d
-                }
-            } else {
-                val half = (w - 2 * m - 6 * d) / 2
-                for (i in 0..1) {
-                    val s = m + i * (half + 6 * d)
-                    val fill = if (look.surface == AppTheme.SURFACE_FILLED && look.icons == AppTheme.ICONS_SECTION)
-                        AppTheme.mix(p.card, p.sections[i], 0.12f) else p.card
-                    part(s, y, s + half, y + 40 * d, corner(9f), fill, p.stroke)
-                    part(s + 6 * d, y + 7 * d, s + 15 * d, y + 16 * d, 2 * d, p.sections[i])
-                    part(s + 6 * d, y + 26 * d, s + half * 0.75f, y + 31 * d, 2 * d, p.text)
-                }
-            }
-            // the bottom bar
-            val bottom = h - m
-            when (look.nav) {
-                AppTheme.NAV_LINE -> {
-                    box(canvas, d, h - 21 * d, w - d, h - 20 * d, 0f, p.line)
-                    dots(canvas, m, w - m, h - 11 * d, p.fill)
-                }
-                AppTheme.NAV_ISLAND -> {
-                    box(canvas, w * 0.18f, bottom - 17 * d, w * 0.82f, bottom, 9 * d, p.nav, p.line)
-                    dots(canvas, w * 0.18f, w * 0.82f, bottom - 8.5f * d, p.fill)
-                }
-                else -> {
-                    box(canvas, m, bottom - 17 * d, w - m, bottom, corner(9f), p.nav, p.line)
-                    dots(canvas, m, w - m, bottom - 8.5f * d, p.fill)
-                }
-            }
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = (if (sel) 3f else 1f) * d
-            paint.color = if (sel) AppTheme.text() else AppTheme.outline()
-            val e = paint.strokeWidth / 2
-            r.set(e, e, w - e, h - e)
-            canvas.drawRoundRect(r, pageR, pageR, paint)
-        }
-
-        private fun dots(canvas: Canvas, from: Float, to: Float, y: Float, on: Int) {
-            paint.style = Paint.Style.FILL
-            for (i in 0..3) {
-                paint.color = if (i == 1) on else p.muted
-                canvas.drawCircle(from + (to - from) * (i + 0.5f) / 4, y, (if (i == 1) 4f else 2.5f) * d, paint)
-            }
-        }
     }
 
     companion object {

@@ -47,12 +47,20 @@ object AppTheme {
     private const val KEY_CORNERS = "theme_corners"
     private const val KEY_CONTRAST = "theme_contrast"
     private const val KEY_NAV = "nav_style"
+    private const val KEY_MENU = "menu_style"
 
     /** Bottom bar: a floating card, a flat line along the bottom edge (the website's bar), or a compact island. */
     const val NAV_FLOATING = 0
     const val NAV_LINE = 1
     const val NAV_ISLAND = 2
     @JvmField val NAV_NAMES = arrayOf("Floating", "Line", "Island")
+
+    /** The services menu behind the bar's Menu item: icons on an arc, icons in rows, a grid with names, a list with names and states. */
+    const val MENU_ARC = 0
+    const val MENU_ROW = 1
+    const val MENU_GRID = 2
+    const val MENU_LIST = 3
+    @JvmField val MENU_NAMES = arrayOf("Arc", "Row", "Grid", "List")
 
     const val SURFACE_FILLED = 0
     const val SURFACE_OPEN = 1
@@ -243,6 +251,23 @@ object AppTheme {
         prefs(ctx).edit().putInt(KEY_NAV, v).apply()
     }
 
+    /** The chosen services menu. Until one is chosen it goes with the bar: an arch over the island, a list beside the line, else a grid. */
+    @JvmStatic
+    fun getMenuStyle(ctx: Context): Int {
+        val saved = prefs(ctx).getInt(KEY_MENU, -1)
+        if (saved in MENU_ARC..MENU_LIST) return saved
+        return when (getNavStyle(ctx)) {
+            NAV_ISLAND -> MENU_ARC
+            NAV_LINE -> MENU_LIST
+            else -> MENU_GRID
+        }
+    }
+
+    @JvmStatic
+    fun setMenuStyle(ctx: Context, v: Int) {
+        prefs(ctx).edit().putInt(KEY_MENU, v).apply()
+    }
+
     @JvmStatic
     fun setHighContrast(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_CONTRAST, on).apply()
@@ -280,7 +305,7 @@ object AppTheme {
     /** Back to the shipped look with normal contrast. */
     @JvmStatic
     fun resetAll(ctx: Context) {
-        prefs(ctx).edit().putBoolean(KEY_CONTRAST, false).apply()
+        prefs(ctx).edit().putBoolean(KEY_CONTRAST, false).remove(KEY_MENU).apply()
         setLook(ctx, 0)
     }
 

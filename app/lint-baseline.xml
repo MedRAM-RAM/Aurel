@@ -9226,37 +9226,4 @@
             column="137"/>
     </issue>
 
-    <issue
-        id="RtlHardcoded"
-        message="Use &quot;`Gravity.START`&quot; instead of &quot;`Gravity.LEFT`&quot; to ensure correct behavior in right-to-left locales"
-        errorLine1="            o.addView(v, FrameLayout.LayoutParams(dp(ITEM_DP), dp(ITEM_DP), Gravity.LEFT or Gravity.TOP))"
-        errorLine2="                                                                                    ~~~~">
-        <location
-            file="src/main/java/com/medram/aurelserver/ui/shell/RadialMenu.kt"
-            line="94"
-            column="85"/>
-    </issue>
-
-    <issue
-        id="RtlHardcoded"
-        message="Use &quot;`Gravity.START`&quot; instead of &quot;`Gravity.LEFT`&quot; to ensure correct behavior in right-to-left locales"
-        errorLine1="        o.addView(c, FrameLayout.LayoutParams(dp(ITEM_DP), dp(ITEM_DP), Gravity.LEFT or Gravity.TOP))"
-        errorLine2="                                                                                ~~~~">
-        <location
-            file="src/main/java/com/medram/aurelserver/ui/shell/RadialMenu.kt"
-            line="97"
-            column="81"/>
-    </issue>
-
-    <issue
-        id="RtlHardcoded"
-        message="Use &quot;`Gravity.START`&quot; instead of &quot;`Gravity.LEFT`&quot; to ensure correct behavior in right-to-left locales"
-        errorLine1="        o.addView(b, FrameLayout.LayoutParams(-2, -2, Gravity.LEFT or Gravity.TOP))"
-        errorLine2="                                                              ~~~~">
-        <location
-            file="src/main/java/com/medram/aurelserver/ui/shell/RadialMenu.kt"
-            line="105"
-            column="63"/>
-    </issue>
-
 </issues>
