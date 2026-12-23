@@ -17,6 +17,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
 /**
@@ -392,14 +394,11 @@ object UnifiedAccount {
                 setStatus(c, "transmission", "ok", "", cb)
                 return
             }
-            // Transmission only reads rpc-username / rpc-password from settings.json at start-up.
-            mgr.stopService("transmission")
-            var end = System.currentTimeMillis() + 20000
-            while (portOpen(svc.manifest.defaultPort) && System.currentTimeMillis() < end) Thread.sleep(500)
-            Thread.sleep(800)
-            mgr.startService("transmission")
-            end = System.currentTimeMillis() + 40000
-            while (!portOpen(svc.manifest.defaultPort) && System.currentTimeMillis() < end) Thread.sleep(800)
+            // The account is only read at start-up. The restart waits for the old process to end: its port closes first,
+            // while it still saves its torrents, and a start asked for in that time was ignored.
+            val back = CountDownLatch(1)
+            mgr.restartService("transmission") { back.countDown() }
+            back.await(120, TimeUnit.SECONDS)
             if (!portOpen(svc.manifest.defaultPort)) {
                 setStatus(c, "transmission", "failed", "Did not come back after restart", cb)
                 return

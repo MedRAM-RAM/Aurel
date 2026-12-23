@@ -9,6 +9,7 @@ import com.medram.aurelserver.BackupRestoreManager
 import com.medram.aurelserver.I18n
 import com.medram.aurelserver.model.ManagedService
 import com.medram.aurelserver.services.MediaServiceManager
+import com.medram.aurelserver.services.QBit
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.setup.SetupChecks
@@ -102,7 +103,7 @@ object ServiceInstaller {
 
         if (id == "transmission") {
             // The download slot installs the client it is set to; the other one is installed with installClient.
-            installClient(context, com.medram.aurelserver.services.QBit.enabled(context), progress)
+            installClient(context, QBit.enabled(context), progress)
             svc.reconcileInstalledState()
             return
         }
@@ -225,40 +226,48 @@ object ServiceInstaller {
         }
     }
 
+    private val qbitInstall = Any()
+
+    /**
+     * Downloads qBittorrent's archive (bin/qbittorrent-nox and lib/qbittorrent), checks its SHA-256 and unpacks it
+     * beside the installed one. Only a complete copy takes that one's place ([QBit.replace]), so a lost connection, a
+     * full disk or a killed app changes nothing, and a running qBittorrent goes on.
+     */
+    @Throws(Exception::class)
+    fun installQbitBinary(progress: InstallProgress?, cancelled: () -> Boolean = { progress?.isCancelled == true }) = synchronized(qbitInstall) {
+        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
+        val fresh = File(prefix, "lib/qbittorrent.new")
+        val archive = File(prefix, "lib/qbittorrent.tar.gz.part")
+        val step = F.tf("Downloading {0}…", "qBittorrent")
+        progress?.setMessage(step)
+        try {
+            Files.deleteRecursively(fresh)
+            fresh.mkdirs()
+            if (fresh.usableSpace < DownloadSizes.QBIT_SPACE) throw java.io.IOException("No space left on the device for qBittorrent")
+            Downloader.download(QBit.URL_BINARY, archive, object : Downloader.Callback {
+                override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
+                    progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
+                }
+                override fun isCancelled() = cancelled()
+            })
+            ServiceChecksums.verify(archive, QBit.SHA256)
+            progress?.setStep(F.tf("Unpacking {0}…", "qBittorrent"), "")
+            Archives.extractTarGz(archive, fresh)
+            archive.delete()
+            if (cancelled()) throw InterruptedException("Installation cancelled")
+            executable(File(fresh, "bin/qbittorrent-nox"))
+            QBit.replace(fresh, prefix, QBit.SHA256)
+        } finally {
+            archive.delete()
+            Files.deleteRecursively(fresh)
+        }
+    }
+
     /**
      * Installs one download client, qBittorrent ([qbit]) or Transmission, whichever the download slot is set to.
      * Both can be installed side by side; only the selected one runs and is enabled in Radarr / Sonarr.
      */
     @JvmStatic
-    /**
-     * Downloads qBittorrent's archive (bin/qbittorrent-nox and lib/qbittorrent/libc++_shared.so, found through the
-     * binary's RPATH), checks its SHA-256, unpacks it and stamps the build, so an older binary is replaced on start.
-     */
-    @Throws(Exception::class)
-    fun installQbitBinary(progress: InstallProgress?) {
-        val prefix = TermuxConstants.TERMUX_PREFIX_DIR
-        val target = com.medram.aurelserver.services.QBit.binary()
-        target.parentFile?.mkdirs()
-        val temp = File.createTempFile("qbit-", ".tar.gz.part", target.parentFile)
-        try {
-            val step = F.tf("Downloading {0}…", "qBittorrent")
-            progress?.setMessage(step)
-            Downloader.download(com.medram.aurelserver.services.QBit.URL_BINARY, temp, object : Downloader.Callback {
-                override fun onProgress(currentBytes: Long, totalBytes: Long, speedKbps: Double) {
-                    progress?.updateDownloadProgress(step, currentBytes, totalBytes, speedKbps)
-                }
-                override fun isCancelled() = progress?.isCancelled == true
-            })
-            checkCancel(progress)
-            ServiceChecksums.verify(temp, com.medram.aurelserver.services.QBit.SHA256)
-            Archives.extractTarGz(temp, prefix)
-            executable(target)
-            com.medram.aurelserver.services.QBit.stamp().writeText(com.medram.aurelserver.services.QBit.SHA256)
-        } finally {
-            temp.delete()
-        }
-    }
-
     @Throws(Exception::class)
     fun installClient(context: Context, qbit: Boolean, progress: InstallProgress?) {
         checkCancel(progress)
@@ -274,7 +283,7 @@ object ServiceInstaller {
             executable(File(prefix, "bin/transmission-daemon"))
             checkCancel(progress)
             TermuxPackages.ensureOpenSslFor(context, File(prefix, "bin/transmission-daemon"), prefix, progress)
-            if (!com.medram.aurelserver.services.QBit.enabled(context)) msm.ensureServiceConfigSanitized("transmission")
+            if (!QBit.enabled(context)) msm.ensureServiceConfigSanitized("transmission")
         }
         msm.getService("transmission")?.reconcileInstalledState()
         msm.autoWireStack(null)

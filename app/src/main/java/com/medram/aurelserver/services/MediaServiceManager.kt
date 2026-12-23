@@ -16,6 +16,7 @@ import com.medram.aurelserver.model.ServiceManifest
 import com.medram.aurelserver.model.ServiceState
 import com.medram.aurelserver.widget.AurelServicesWidgetProvider
 import com.medram.aurelserver.widget.AurelWidgetProvider
+import com.medram.aurelserver.install.ServiceInstaller
 import com.medram.aurelserver.install.TermuxPackages
 import com.termux.shared.termux.TermuxConstants
 import java.io.BufferedReader
@@ -260,11 +261,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
     }
 
     /**
-     * Stops every companion service and removes their programs to reclaim space. Settings, databases and API keys
-     * stay, so installing the services again (Media Stack turned back on) brings everything back as it was.
-     */
-    @Synchronized
-    /**
      * Copies qBittorrent's own log (listen ports, trackers, file errors) into the service log every 10 s while this
      * process runs, so Console shows why a torrent does not move.
      */
@@ -286,6 +282,33 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         }, "qbit-log").apply { isDaemon = true }.start()
     }
 
+    /**
+     * Fetches the current qBittorrent build while the installed one runs, instead of holding its start back for a
+     * download. Its search plugins find the new Python at once, everything else is used from the next start.
+     */
+    private fun updateQbit(ms: ManagedService, alive: () -> Boolean) {
+        Thread({
+            var wait = 10L
+            while (alive() && QBit.outdated()) {
+                ms.appendLog("Downloading the current qBittorrent build...")
+                try {
+                    ServiceInstaller.installQbitBinary(null) { !alive() }
+                    ms.appendLog("The current qBittorrent build is installed.")
+                } catch (t: Throwable) {
+                    if (!alive()) return@Thread
+                    ms.appendLog("[WARN] qBittorrent update failed, trying again in $wait minutes: ${t.message}")
+                    try { TimeUnit.MINUTES.sleep(wait) } catch (_: InterruptedException) { return@Thread }
+                    wait = minOf(wait * 2, 360)
+                }
+            }
+        }, "qbit-update").apply { isDaemon = true }.start()
+    }
+
+    /**
+     * Stops every companion service and removes their programs to reclaim space. Settings, databases and API keys
+     * stay, so installing the services again (Media Stack turned back on) brings everything back as it was.
+     */
+    @Synchronized
     fun uninstallAllCompanionServices() {
         stopAllServices()
         try {
@@ -301,9 +324,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     }
                 }
             }
-            // The download clients are single files in prefix/bin (Transmission, qBittorrent); their data stays.
+            // The download clients are single files in prefix/bin, and qBittorrent's own folder; their data stays.
             val bin = File(TermuxConstants.TERMUX_PREFIX_DIR, "bin")
             for (name in arrayOf("transmission-daemon", "qbittorrent-nox")) File(bin, name).delete()
+            deleteRecursive(QBit.lib())
             for (s in allServices) {
                 if (!"jellyfin".equals(s.id, ignoreCase = true)) s.reconcileInstalledState()
             }
@@ -859,10 +883,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         makeExecutable(target)
                         pb = ProcessBuilder(pythonBin.absolutePath, "-u", target.absolutePath, "--port=$port", "--host=127.0.0.1")
                     } else if (id == "transmission" && QBit.enabled(appContext)) {
-                        if (QBit.outdated()) {
+                        if (QBit.broken()) {
                             ms.appendLog("Updating qBittorrent to the current build...")
                             try {
-                                com.medram.aurelserver.install.ServiceInstaller.installQbitBinary(null)
+                                ServiceInstaller.installQbitBinary(null)
                             } catch (e: Exception) {
                                 ms.appendLog("qBittorrent update failed: ${e.message}")
                             }
@@ -882,11 +906,6 @@ class MediaServiceManager private constructor(private val appContext: Context) :
 
                     val env = pb.environment()
                     env["HOME"] = home.absolutePath
-                    if (id == "transmission" && QBit.enabled(appContext)) {
-                        env["XDG_CONFIG_HOME"] = File(home, ".config").absolutePath
-                        env["XDG_DATA_HOME"] = File(home, ".local/share").absolutePath
-                        env["XDG_CACHE_HOME"] = File(home, ".cache").absolutePath
-                    }
                     env["DOTNET_ROOT"] = File(prefix, "lib/dotnet").absolutePath
                     env["DOTNET_ROLL_FORWARD"] = "Major"
                     env["TMPDIR"] = tmpDir.absolutePath
@@ -916,11 +935,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     val prefixLib = File(prefix, "lib").absolutePath
                     val jfLib = File(prefix, "opt/jellyfin/lib").absolutePath
                     val jfBin = File(prefix, "opt/jellyfin/bin").absolutePath
-                    env["LD_LIBRARY_PATH"] = if (id == "transmission" && QBit.enabled(appContext)) {
-                        // LD_LIBRARY_PATH beats the binary's RUNPATH: with $PREFIX/lib first it loaded Termux's
-                        // libc++_shared.so (another NDK build) instead of its own and exited at once.
-                        QBit.runtimeLib().parentFile!!.absolutePath
-                    } else "$jfLib:$prefixLib:$nativeLibDir:${ms.manifest.installDir}"
+                    env["LD_LIBRARY_PATH"] = "$jfLib:$prefixLib:$nativeLibDir:${ms.manifest.installDir}"
 
                     val existingPath = env.getOrDefault("PATH", "")
                     env["PATH"] = File(prefix, "lib/dotnet").absolutePath + ":" + jfBin + ":" + File(prefix, "bin").absolutePath +
@@ -937,6 +952,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     env["OPENSSL_MODULES"] = File(prefix, "lib/ossl-modules").absolutePath
                     env["DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER"] = "1"
                     env["DOTNET_SYSTEM_GLOBALIZATION_PREFER_USER_OVERRIDE"] = "0"
+                    if (id == "transmission" && QBit.enabled(appContext)) QBit.environment(env, home, prefix)
 
                     pb.directory(File(ms.manifest.installDir))
                     pb.redirectErrorStream(true)
@@ -1065,7 +1081,10 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         notifyListeners(id, ServiceState.RUNNING)
                         Log.i(TAG, "[ServiceManager] ${ms.displayName} RUNNING")
                         ms.appendLog("Service is running and fully operational.")
-                        if ("transmission".equals(id, ignoreCase = true) && QBit.enabled(appContext)) watchQbitLog(ms) { current() }
+                        if ("transmission".equals(id, ignoreCase = true) && QBit.enabled(appContext)) {
+                            watchQbitLog(ms) { current() }
+                            updateQbit(ms) { current() }
+                        }
                         if ("transmission".equals(id, ignoreCase = true) && DownloadMigration.hasPending(appContext)) {
                             Thread({
                                 val n = runCatching { DownloadMigration.importPending(appContext) }.getOrDefault(0)
@@ -1254,6 +1273,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             val p = activeProcesses.remove(id)
             if (p != null) {
                 try {
+                    // The torrents of a download client stay for a later install, so it saves them first.
+                    if (id == "transmission" && !purgeConfig) stopTransmissionGracefully(p, ms)
                     p.destroy()
                     for (i in 0 until 15) {
                         if (!p.isAlive) break
@@ -1318,7 +1339,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             }
             try {
                 serviceExecutor.execute {
-                    val deadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+                    // Longer than a stop may take that began before this restart (ProcessControl.stopTransmissionGracefully).
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 20_000L
                     var stopped = false
                     while (android.os.SystemClock.elapsedRealtime() < deadline && restartRequests[id] === request) {
                         val idle = if (ms.manifest.isCore) {

@@ -16,12 +16,14 @@ object DownloadSizes {
     /** The size in bytes if already learned, else null. */
     @JvmStatic
     fun cached(id: String): Long? {
-        // qBittorrent is one binary plus its C++ runtime, a known size (pinned by its SHA-256).
+        // qBittorrent is one archive of a known size (pinned by its SHA-256).
         if (id == "qbittorrent" || (id == "transmission" && com.medram.aurelserver.services.QBit.activeSlot())) return QBIT_BYTES
         return known[id.lowercase()]
     }
 
-    private const val QBIT_BYTES = 12442516L
+    private const val QBIT_BYTES = 21619640L
+    /** Free space it needs while it is installed: the archive and what it unpacks to, beside the installed one. */
+    internal const val QBIT_SPACE = 120L * 1024 * 1024
 
     /** What the first setup installs, in the order it is shown. */
     val SETUP = listOf("jellyfin", "radarr", "sonarr", "transmission", "prowlarr")

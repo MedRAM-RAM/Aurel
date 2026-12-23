@@ -116,8 +116,17 @@ The owner wants every app build published as a GitHub **release**, not left as a
   bring automatic moving back. qBittorrent is our own NDK build (`tools/qbit-android`, CI `qbit-android.yml`): Qt built as
   plain Linux on bionic (a Qt-for-Android build calls Java and crashes). Never release a new binary without its emulator
   test passing; `QBit.URL_BINARY` / `SHA256` / `DownloadSizes.QBIT_BYTES` point at the published `qbit-5.3.1-android-<run>`
-  release. The Web UI login lives in qBittorrent.conf's `[WebUI]` group (`QBit.conf`); `QBit.outdated()` reinstalls an
-  older binary at start. `QbitIntro` is the once-only message after the update that explains the new client.
+  release. The Web UI login lives in qBittorrent.conf's `[WebUI]` group (`QBit.conf`). `QbitIntro` is the once-only message
+  after the update that explains the new client.
+- qBittorrent's pack (5.6.0) also holds the Python its search plugins need (`python.sh`: python.org's Android build, our own
+  `python3` program, and `_multiprocessing`, which Android has no semaphores for) and Mozilla's certificates; `QBit.environment`
+  points the process at them and at a temporary folder of its own. `QBit.DEFAULTS` are filled in only where qBittorrent.conf has
+  no value: plain reads and writes (mapped files take the memory and fail on storage opened with direct I/O), a one-minute
+  lock-out after wrong passwords (it hits the app, Radarr and Sonarr too, all on 127.0.0.1), resume data every 5 minutes. An
+  outdated build is replaced while it runs (`updateQbit`, `QBit.replace` by renaming); only one that may not run at all
+  (`QBit.broken`) is replaced before the start, so a new pack's predecessor goes into `QBit.WORKING`. The pack's tests are
+  `test/emulator.sh` (x86_64, Android 8 to 17, from an app process) and `test/arm64.sh` (the ARM64 file itself, in QEMU).
+  Commit words: `[qbit-publish]` releases the pack, `[qbit-compare]` also measures mapped files.
 - Installed services (start/stop/install/remove) live in Settings > Start & stop services (`ui/services/ServicesTab.kt`,
   shown full page by `SettingsTab`), not in the Media tab.
 - Download quality has **one** screen and one Apply: Media > Download quality (`DownloadQualityView`), which shows the

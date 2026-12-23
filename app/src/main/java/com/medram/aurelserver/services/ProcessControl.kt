@@ -71,10 +71,11 @@ internal object ProcessControl {
             Log.w(TAG, "Transmission session-close RPC error: " + t.message)
         }
 
-        // Wait up to 4.5 seconds for transmission-daemon to cleanly write .resume files and exit
+        // It writes the state of every torrent before it ends: seconds on a slow phone or with many torrents, and what
+        // is not written is downloaded again.
         if (p != null) {
             try {
-                if (!waitExit(p, 45)) {
+                if (!waitExit(p, 150)) {
                     p.destroy()
                     if (!waitExit(p, 15)) p.destroyForcibly()
                 }

@@ -103,6 +103,7 @@ class AboutSettings(private val kit: SettingsKit) {
         private val LICENCES = listOf(
             "Aurel Server" to "GPL 3.0", "Jellyfin" to "GPL 2.0", "FFmpeg" to "LGPL 2.1 / GPL 2.0", ".NET" to "MIT",
             "Radarr, Sonarr, Prowlarr" to "GPL 3.0", "Transmission" to "GPL 2.0 / 3.0", "qBittorrent" to "GPL 2.0",
+            "libtorrent" to "BSD 3-Clause", "Qt" to "LGPL 3.0", "Python" to "PSF 2.0",
             "FlareSolverr" to "MIT", "Termux" to "Apache 2.0", "Readex Pro" to "OFL 1.1",
         )
 
@@ -120,7 +121,9 @@ class AboutSettings(private val kit: SettingsKit) {
             "5. Transmission Daemon (GPL-2.0 / GPL-3.0)\n" +
             "Copyright (c) Transmission Project\n" +
             "qBittorrent-nox (GPL-2.0-or-later), optional download\n" +
-            "Copyright (c) qBittorrent Project\n\n" +
+            "Copyright (c) qBittorrent Project\n" +
+            "It comes with libtorrent (BSD-3-Clause, Copyright Arvid Norberg), Qt 6 (LGPL-3.0, Copyright The Qt Company Ltd.), " +
+            "Python 3.14 (PSF License 2, Copyright 2001 Python Software Foundation; All Rights Reserved) and Mozilla's list of certificate authorities (MPL-2.0)\n\n" +
             "6. Termux Android Environment (Apache-2.0)\n" +
             "Copyright (c) Termux Open Source Project\n\n" +
             "7. Servarr Stack (Radarr, Sonarr, Prowlarr) (GPL-3.0)\n" +

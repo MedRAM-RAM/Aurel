@@ -54,7 +54,7 @@ internal class QBitSettings(info: JSONObject) {
     val seedTime = num("max_seeding_time", 1440)
     val limitAction = mutableIntStateOf(ACTIONS.indexOf(p.optInt("max_ratio_act", 0)).coerceAtLeast(0))
 
-    val diskIo = mutableIntStateOf(p.optInt("disk_io_type", 0).coerceIn(0, 2))
+    val diskIo = mutableIntStateOf(p.optInt("disk_io_type", 0).coerceIn(0, DISK_IO.lastIndex))
     val memory = num("memory_working_set_limit", 512)
 
     /** The changed preferences, ready for app/setPreferences. Throws with a readable message on a bad value. */
@@ -149,7 +149,7 @@ internal class QBitSettings(info: JSONObject) {
         Block.Panel("Advanced", listOf(
             Block.Choice("Disk access", DISK_IO, diskIo),
             Block.Field("Memory limit (MiB)", memory, number = true),
-            Block.Body("POSIX disk access uses less memory on phones. Changes to disk access apply after qBittorrent restarts.",
+            Block.Body("Plain reads and writes need little memory and work on every phone. Changes to disk access apply after qBittorrent restarts.",
                 small = true),
         )),
     )
@@ -159,6 +159,7 @@ internal class QBitSettings(info: JSONObject) {
         /** qBittorrent's max_ratio_act values, in the order of [ACTION_LABELS]. */
         val ACTIONS = listOf(0, 1, 3, 2)
         val ACTION_LABELS = listOf("Stop the torrent", "Remove the torrent", "Remove the torrent and its files", "Super seeding")
-        val DISK_IO = listOf("Default", "Memory-mapped files", "POSIX (less memory)")
+        /** In the order of qBittorrent's disk_io_type values. */
+        val DISK_IO = listOf("Default", "Memory-mapped files", "POSIX (less memory)", "Plain reads and writes (recommended)")
     }
 }

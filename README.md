@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.5.0](https://github.com/MedRAM-RAM/Aurel/releases/latest)** (stable) · Aurel Player on the same phone signs in without a link, and guests keep a watch history of their own.
+**Latest release: [5.6.0](https://github.com/MedRAM-RAM/Aurel/releases/latest)** (stable) · qBittorrent's search plugins work, with the Python they need already inside, and its downloads use far less memory.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

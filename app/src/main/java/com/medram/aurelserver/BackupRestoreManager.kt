@@ -267,10 +267,12 @@ object BackupRestoreManager {
         return false
     }
 
-    private fun waitForServicesStopped(callback: RestoreCallback?, timeoutMs: Long) {
+    private fun waitForServicesStopped(context: Context, callback: RestoreCallback?, timeoutMs: Long) {
         val end = System.currentTimeMillis() + timeoutMs
         var told = false
-        while (anyServicePortOpen() && System.currentTimeMillis() < end) {
+        // A download client closes its port first and saves its settings and torrents after that.
+        val stack = MediaServiceManager.getInstance(context)
+        while ((anyServicePortOpen() || stack?.companionsStopped == false) && System.currentTimeMillis() < end) {
             if (!told) {
                 postProgress(callback, "Stopping the services…")
                 told = true
@@ -736,7 +738,7 @@ object BackupRestoreManager {
                 }
                 // Stopping is asynchronous: a service still running would write its own database over the restored
                 // one (or keep a WAL that replays old data), so wait until every port is really closed.
-                waitForServicesStopped(callback, 60000L)
+                waitForServicesStopped(context, callback, 60000L)
 
                 // 4. Pre-restore snapshot for automatic rollback on error
                 postProgress(callback, "Keeping a copy of what is here now…")
