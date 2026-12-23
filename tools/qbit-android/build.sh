@@ -5,7 +5,7 @@
 # Run by .github/workflows/qbit-android.yml; needs ANDROID_NDK_HOME, cmake, ninja, perl, curl, JDK.
 set -euxo pipefail
 
-QT=6.8.3; QBT=5.3.1; LT=2.0.11; SSL=3.0.15; BOOST=1.86.0
+QT=6.8.3; QBT=5.3.1; LT=2.0.16; SSL=3.0.15; BOOST=1.86.0
 API=26
 ABI=${ABI:-arm64-v8a}   # x86_64 is built only for the emulator test (qbit-android.yml)
 case $ABI in arm64-v8a) SSLT=android-arm64; TRIPLE=aarch64-linux-android; SFX="";;
@@ -17,13 +17,19 @@ export PATH=$TC/bin:$PATH ANDROID_NDK_ROOT=$NDK WORK=$W
 mkdir -p "$W" "$OUT"; cd "$W"
 PFX=$W/prefix-linux$SFX; HOSTQT=$W/hostqt; mkdir -p "$PFX"
 
+# The work folder is kept between runs: for another libtorrent, it and what was built on it start anew.
+if [ "$(cat .libtorrent 2>/dev/null)" != "$LT" ]; then
+  rm -rf lt.tar.gz src-lt build-lt* src-qbt build-qbt* prefix-linux*/lib/libtorrent-rasterbar.a prefix-linux*/include/libtorrent
+  echo "$LT" > .libtorrent
+fi
+
 fetch() { # url file sha256
   [ -f "$2" ] || curl -fL --retry 4 -o "$2" "$1"
   echo "$3  $2" | sha256sum -c -
 }
 fetch https://download.qt.io/archive/qt/${QT%.*}/$QT/submodules/qtbase-everywhere-src-$QT.tar.xz qt.tar.xz 56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80
 fetch https://github.com/qbittorrent/qBittorrent/archive/refs/tags/release-$QBT.tar.gz qbt.tar.gz 5b97c28f890a86788288cbcdf2b1f587e4804c8383f97e0f7aa8c5f2f4e2af68
-fetch https://github.com/arvidn/libtorrent/releases/download/v$LT/libtorrent-rasterbar-$LT.tar.gz lt.tar.gz f0db58580f4f29ade6cc40fa4ba80e2c9a70c90265cd77332d3cdec37ecf1e6d
+fetch https://github.com/arvidn/libtorrent/releases/download/v$LT/libtorrent-rasterbar-$LT.tar.gz lt.tar.gz 8463b8d786141c3923dbf54ab34e5c3312af9913b591239cb0e30f66ead34b9b
 fetch https://github.com/openssl/openssl/releases/download/openssl-$SSL/openssl-$SSL.tar.gz ssl.tar.gz 23c666d0edf20f14249b3d8f0368acaee9ab585b09e1de82107c66e1f3ec9533
 fetch https://archives.boost.io/release/$BOOST/source/boost_${BOOST//./_}.tar.bz2 boost.tar.bz2 1bed88e40401b2cb7a1f76d4bab499e352fa4d0c5f31c0dbae64e24d34d7513b
 for f in qt.tar.xz qbt.tar.gz lt.tar.gz ssl.tar.gz boost.tar.bz2; do d=${f%%.*}; [ -d src-$d ] || { mkdir src-$d; tar xf $f -C src-$d --strip-components=1; }; done
@@ -156,14 +162,15 @@ if [ ! -f "$PFX/lib/libtorrent-rasterbar.a" ] || [ src-lt/.utp-released -nt "$PF
 fi
 
 # By the time exec() returns, everything is saved and closed. A normal return would still wait for the name lookups that are
-# open, and Android's resolver can take minutes over one when the network's DNS server does not answer: end there.
+# open, and Android's resolver can take minutes over one when the network's DNS server does not answer: end there. Only stdout
+# is flushed: a lookup keeps the stream it reads its answer from locked, and flushing them all would wait for it too.
 if [ ! -f src-qbt/.ends-at-once ]; then
   python3 - src-qbt/src/app/main.cpp <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read()
 old = "        return app->exec();\n"
 assert s.count(old) == 1
-open(p, "w").write(s.replace(old, "        const int exitCode = app->exec();\n        ::fflush(nullptr);\n        ::_exit(exitCode);\n"))
+open(p, "w").write(s.replace(old, "        const int exitCode = app->exec();\n        ::fflush(stdout);\n        ::_exit(exitCode);\n"))
 PY
   touch src-qbt/.ends-at-once
 fi
