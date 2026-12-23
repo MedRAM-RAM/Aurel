@@ -20,9 +20,15 @@ Port=9092
 LocalHostAuth=true
 Username="aurel"
 Password_PBKDF2="@ByteArray({b(salt)}:{b(key)})"
+MaxAuthenticationFailCount=10
+BanDuration=60
 
 [LegalNotice]
-Accepted=true""")
+Accepted=true
+
+[BitTorrent]
+Session\\DiskIOType=SimplePreadPwrite
+Session\\SaveResumeDataInterval=5""")
 PY
 }
 api() { curl -fsS --max-time 20 -b "$CJ" -H "Referer: http://127.0.0.1:9092/" "$@"; }
