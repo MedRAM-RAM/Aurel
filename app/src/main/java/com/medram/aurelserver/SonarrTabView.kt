@@ -628,7 +628,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
             anime -> title
             else -> String.format(Locale.US, "%s S%02d", title, season)
         }
-        return ArrPage.Preview(q, intArrayOf(5000, 5070))
+        return ArrPage.Preview(q, intArrayOf(5000, 5070), s?.optInt("id") ?: 0)
     }
 
     // ================================================================== wanted

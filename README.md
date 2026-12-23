@@ -16,7 +16,8 @@
 
 ---
 
-**Latest release: [5.6.0](https://github.com/MedRAM-RAM/Aurel/releases/latest)** (stable) · qBittorrent's search plugins work, with the Python they need already inside, and its downloads use far less memory.
+**Latest release: [5.6.01](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · With 1080p chosen, 720p is taken only when no 1080p release comes, and many more finished downloads reach the library by themselves.<br>
+**Latest stable: [5.6.0](https://github.com/MedRAM-RAM/Aurel/releases/latest)** · qBittorrent's search plugins work, with the Python they need already inside, and its downloads use far less memory.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

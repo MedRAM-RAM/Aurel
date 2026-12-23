@@ -4,6 +4,8 @@ import android.app.Activity
 import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
 import com.medram.aurelserver.services.ArrMessages
+import com.medram.aurelserver.services.Rest
+import com.medram.aurelserver.services.Wait1080
 import com.medram.aurelserver.AppTheme
 import com.medram.aurelserver.ui.design.PillStyle
 import com.medram.aurelserver.ui.design.dot
@@ -23,7 +25,7 @@ import java.util.Locale
  * What the Sonarr and Radarr screens share: live queue, history, interactive release search and the System section
  * (status, health, disk, root folders, profiles, indexers / clients with "Test all", task buttons).
  */
-abstract class ArrPage<A : Any>(
+abstract class ArrPage<A : Rest>(
     act: Activity,
     sections: Array<String>,
     /** Display name ("Sonarr"). */
@@ -211,6 +213,15 @@ abstract class ArrPage<A : Any>(
         syncTicker()
     }
 
+    /** Opens the queue, from the Home tab. */
+    fun showQueue() = pickSection(queueSection)
+
+    /** Screenshot tests: a queue without a service behind it. */
+    internal fun previewQueue(o: JSONObject) {
+        section = queueSection
+        fillQueue(o)
+    }
+
     private fun fillQueue(o: JSONObject) {
         val list = objects(o.optJSONArray("records"))
         val total = o.optInt("totalRecords", list.size)
@@ -242,6 +253,7 @@ abstract class ArrPage<A : Any>(
             status == "downloading" -> "Downloading" to AppTheme.accent()
             status == "paused" -> "Paused" to AppTheme.textMuted()
             status == "queued" -> "Queued" to AppTheme.textMuted()
+            Wait1080.holds(r) -> "Waiting for 1080p" to AppTheme.textMuted()
             status == "delay" -> "Delayed" to AppTheme.textMuted()
             status == "completed" -> "Completed" to AppTheme.success()
             status.isEmpty() -> "Unknown" to AppTheme.textMuted()
@@ -268,6 +280,7 @@ abstract class ArrPage<A : Any>(
         val left = if (r.has("sizeleft")) r.optDouble("sizeleft", 0.0) else r.optDouble("sizeLeft", 0.0)
         val pct = if (size > 0) ((size - left) * 100.0 / size).coerceIn(0.0, 100.0) else 0.0
         val eta = F.timeSpan(str(r, "timeleft").ifEmpty { str(r, "timeLeft") })
+        val held = Wait1080.holds(r)
         val meta = dot(num(String.format(Locale.US, "%.0f%%", pct)),
             if (size > 0) num(F.size((size - left).toLong()) + " / " + F.size(size.toLong())) else "",
             if (eta.isNotEmpty() && str(r, "status").equals("downloading", true)) F.tf("{0} left", eta) else "",
@@ -275,8 +288,13 @@ abstract class ArrPage<A : Any>(
         val sub = dot(queueSubtitle(r), str(r, "title").takeIf { it != title })
         return Block.Item(
             title, subtitle = sub, meta = meta, tag = Tag(label, color), progress = (pct / 100.0).toFloat(), progressColor = color,
-            note = firstStatusMessage(r).ifEmpty { null },
-            acts = listOf(Act("Remove", PillStyle.DANGER) { if (!debounce()) showRemoveQueue(id, title) }),
+            note = firstStatusMessage(r).ifEmpty { if (held && eta.isNotEmpty()) F.tf("If no 1080p release comes out, this one is downloaded in {0}.", eta) else null },
+            acts = listOfNotNull(
+                if (held) Act("Take 720p now", key = "now-$id") {
+                    action("now-$id", "Sent to the download client", { if (section == queueSection) loadQueue(true) }) { it.call("POST", "/queue/grab/$id", null) }
+                } else null,
+                Act("Remove", PillStyle.DANGER) { if (!debounce()) showRemoveQueue(id, title) },
+            ),
             onClick = if (itemId > 0) ({ openItem(itemId) }) else null, key = "q$id",
         )
     }
@@ -330,8 +348,8 @@ abstract class ArrPage<A : Any>(
 
     // ================================================================== interactive release search
 
-    /** What to ask each Prowlarr site for while the service's own search runs: the text and the categories. */
-    protected class Preview(val query: String, val categories: IntArray)
+    /** What to ask each Prowlarr site for while the service's own search runs: the text, the categories, and the [title] it is for. */
+    protected class Preview(val query: String, val categories: IntArray, val title: Int)
 
     /**
      * Opens a sheet, runs [search] (slow) and lists the releases, accepted first, with Grab and Details buttons. With
@@ -359,8 +377,8 @@ abstract class ArrPage<A : Any>(
         fun fromList(r: JSONObject, list: List<JSONObject>, key: String) {
             val same = com.medram.aurelserver.services.ManualGrab.match(r, list)
             if (same != null) action(key, "Sent to the download client", slow = true) { api -> grab(api, same) }
-            else action(key, "Sent to the download client. When it is done, import it from Media > Import.", slow = true) {
-                com.medram.aurelserver.services.ManualGrab.toClient(act.applicationContext, r, serviceId)
+            else action(key, if (preview != null) "Sent to the download client" else "Sent to the download client. When it is done, import it from Media > Import.", slow = true) {
+                com.medram.aurelserver.services.ManualGrab.toClient(act.applicationContext, r, serviceId, preview?.title ?: 0)
             }
         }
 

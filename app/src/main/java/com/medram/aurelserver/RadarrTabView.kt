@@ -502,7 +502,7 @@ class RadarrTabView(activity: Activity) : ArrPage<RadarrApi>(
         val t = m.optString("title", "")
         if (t.isEmpty()) return null
         val y = m.optInt("year")
-        return ArrPage.Preview(if (y > 0) "$t $y" else t, intArrayOf(2000))
+        return ArrPage.Preview(if (y > 0) "$t $y" else t, intArrayOf(2000), m.optInt("id"))
     }
 
     // ================================================================== wanted

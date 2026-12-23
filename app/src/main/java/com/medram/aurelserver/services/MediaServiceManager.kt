@@ -393,6 +393,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
             try { TraktScrobble.start(appContext) } catch (t: Throwable) { Log.w(TAG, "[Trakt] scrobble: ${t.message}") }
             // Jellyfin languages, automatic subtitles and intro skipping (Settings > Addons & Subtitles)
             try { JellyfinMediaSetup.start(appContext) } catch (t: Throwable) { Log.w(TAG, "[Media setup] ${t.message}") }
+            ArrCare.start(appContext, ::isServiceRunning)
             NetworkPolicyEnforcer.start(appContext, this)
             NetworkRecovery.start(appContext, this)
             ExitDiagnostics.install(appContext, this)

@@ -44,9 +44,9 @@ import com.medram.aurelserver.MediaStorageManager
 import com.medram.aurelserver.model.ServiceState
 import com.medram.aurelserver.services.AddonManager
 import com.medram.aurelserver.services.ArrManualImport
+import com.medram.aurelserver.services.BlockedImports
 import com.medram.aurelserver.services.MediaServiceManager
-import com.medram.aurelserver.services.RadarrApi
-import com.medram.aurelserver.services.SonarrApi
+import com.medram.aurelserver.services.Wait1080
 import com.medram.aurelserver.ui.F
 import com.medram.aurelserver.ui.ServiceLooks
 import com.medram.aurelserver.ui.design.Caption
@@ -81,6 +81,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         fun openService(id: String)
         fun openDownloads()
         fun openMedia()
+        /** The queue of "radarr" or "sonarr". */
+        fun openQueue(service: String)
         /** Settings > Addons (the Stremio tile). */
         fun openAddons()
         /** One of [QuickAction] for a service, from the tile's pop-up. */
@@ -97,6 +99,8 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         val perf: PerfSample = PerfSample(),
         /** Radarr / Sonarr downloads that finished but wait for an import. */
         val pendingImports: Int = 0,
+        /** How many titles of Radarr / Sonarr wait for a 1080p release ([Wait1080]), by service. */
+        val held: Map<String, Int> = emptyMap(),
         val loaded: Boolean = false,
         /** One of [ServiceTiles] LAYOUT_*. */
         val tileLayout: Int = ServiceTiles.LAYOUT_COMPACT,
@@ -235,22 +239,23 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
         val running = services.filter { it.state == 2 }.map { it.id }.toSet()
         val ordered = ServiceTiles.order(services, ServiceTiles.orderMode(act), ServiceTiles.custom(act),
             { it.id }, { tr(ServiceLooks.title(it.id)) }, { it.state == 2 })
-        return Snapshot(used, total, ordered, downloads, perf, waitingImports(running), true, ServiceTiles.layout(act))
+        readQueues(running)
+        return Snapshot(used, total, ordered, downloads, perf, waitingImports, held, true, ServiceTiles.layout(act))
     }
 
-    @Volatile private var waitingCount = 0
-    @Volatile private var waitingAt = 0L
+    private var waitingImports = 0
+    private var held = emptyMap<String, Int>()
+    private var queuesAt = 0L
 
-    /** Queue items of Radarr / Sonarr that wait for an import, asked at most once a minute. */
-    private fun waitingImports(running: Set<String>): Int {
+    /** What waits in the queues of Radarr / Sonarr, for an import or for a 1080p release; asked at most once a minute. */
+    private fun readQueues(running: Set<String>) {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (waitingAt != 0L && now - waitingAt < 60_000L) return waitingCount
-        waitingAt = now
-        var n = 0
-        if ("radarr" in running) n += runCatching { ArrManualImport.waiting(RadarrApi.get(act).queue(1, 200)).size }.getOrDefault(0)
-        if ("sonarr" in running) n += runCatching { ArrManualImport.waiting(SonarrApi.get(act).queue(1, 200)).size }.getOrDefault(0)
-        waitingCount = n
-        return n
+        if (queuesAt != 0L && now - queuesAt < 60_000L) return
+        queuesAt = now
+        val queues = listOf(ArrManualImport.RADARR, ArrManualImport.SONARR).filter { it in running }
+            .mapNotNull { id -> runCatching { id to BlockedImports.of(act, id).queue() }.getOrNull() }
+        waitingImports = queues.sumOf { (_, queue) -> ArrManualImport.waiting(queue).size }
+        held = queues.associate { (id, queue) -> id to Wait1080.held(queue) }.filterValues { it > 0 }
     }
 
     /** The Stremio & Nuvio addon as one more tile: running, stopped, or not installed (tap to add it). */
@@ -295,7 +300,13 @@ internal fun Dashboard(s: HomeDashboard.Snapshot, host: HomeDashboard.Host) {
             Spacer(Modifier.height(8.dp))
         }
         if (s.pendingImports > 0) {
-            WaitingImports(s.pendingImports, host::openMedia)
+            Waiting(R.drawable.ic_warning, Jx.warn, tr("Finished, but not in your library yet") + " (${s.pendingImports})",
+                tr("Tap to choose where they go."), host::openMedia)
+            Spacer(Modifier.height(8.dp))
+        }
+        s.held.keys.firstOrNull()?.let { service ->
+            Waiting(R.drawable.ic_history, Jx.muted, tr("Waiting for 1080p") + " (${s.held.values.sum()})",
+                F.tf("Only 720p is out yet. It is downloaded if no 1080p comes within {0} hours.", Wait1080.HOURS)) { host.openQueue(service) }
             Spacer(Modifier.height(8.dp))
         }
         ServiceGrid(s.services, s.tileLayout, host)
@@ -325,16 +336,16 @@ private fun DownloadsBar(d: DownloadTotals, onClick: () -> Unit) {
     }
 }
 
-/** Finished downloads Radarr / Sonarr could not place by themselves. */
+/** What waits in Radarr / Sonarr: files they could not place by themselves, or titles whose 1080p release is not out yet. */
 @Composable
-private fun WaitingImports(count: Int, onClick: () -> Unit) {
+private fun Waiting(icon: Int, color: Color, title: String, text: String, onClick: () -> Unit) {
     JxCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(R.drawable.ic_warning, Jx.warn, 24.dp)
+            Glyph(icon, color, 24.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(tr("Finished, but not in your library yet") + " ($count)", color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Caption(tr("Tap to choose where they go."))
+                Text(title, color = Jx.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Caption(text, maxLines = 4)
             }
             Chevron()
         }

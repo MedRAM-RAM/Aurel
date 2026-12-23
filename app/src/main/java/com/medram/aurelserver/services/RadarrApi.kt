@@ -22,7 +22,7 @@ import java.net.URLEncoder
  * All failures are thrown as [ApiException], which tells "Radarr is not running" (no connection)
  * apart from HTTP errors and carries the server's own validation message when there is one.
  */
-class RadarrApi internal constructor(private val key: String, private val base: String = BASE) {
+class RadarrApi internal constructor(private val key: String, private val base: String = BASE) : Rest {
 
     /** Error of one Radarr call. [status] is the HTTP status, 0 when Radarr could not be reached. */
     class ApiException(message: String, @JvmField val status: Int, @JvmField val offline: Boolean) : Exception(message)
@@ -66,6 +66,8 @@ class RadarrApi internal constructor(private val key: String, private val base: 
             conn?.disconnect()
         }
     }
+
+    override fun call(method: String, path: String, body: String?): String = call(method, path, body, 120000)
 
     @Throws(ApiException::class)
     private fun call(method: String, path: String, body: String?, timeoutMs: Int): String {
@@ -384,11 +386,6 @@ class RadarrApi internal constructor(private val key: String, private val base: 
         }
         return out
     }
-
-    /** Files Radarr could import from [folder] (GET /manualimport). Scanning a large folder can take a while. */
-    @Throws(Exception::class)
-    fun manualImportCandidates(folder: String?): JSONArray =
-        arr("/manualimport?folder=" + enc(folder) + "&filterExistingFiles=true", 120000)
 
     /** Imports the given candidates; [mode] is "move" or "copy". */
     @Throws(Exception::class)

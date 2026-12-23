@@ -15,6 +15,7 @@ import java.util.Locale
  */
 object DownloadQuality {
     private const val PREFS = "download_quality"
+    private const val LAST_720 = "_720_last"
 
     /** What the screen shows as applied for one service. */
     data class Choice(val resolution: String, val level: Int)
@@ -22,7 +23,7 @@ object DownloadQuality {
     /** The resolution and level last applied to [service], or null when another profile became the active one. */
     fun lastChoice(context: Context, service: String): Choice? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val id = (prefs.all[service] as? Int) ?: 0
+        val id = ownProfile(context, service)
         if (id <= 0 || id != DiscoverQuality.selected(context, service)) return null
         // 5.0.15-beta.2 stored the resolution as a number (720) and the size as "_size"; beta.3 stores "720p" and "_level".
         val raw = prefs.all["${service}_resolution"]
@@ -59,9 +60,27 @@ object DownloadQuality {
         for ((service, id) in selection.appliedIds) {
             DiscoverQuality.select(context, service, id)
             prefs.putInt(service, id).putString("${service}_resolution", selection.resolution)
-                .putInt("${service}_level", selection.level)
+                .putInt("${service}_level", selection.level).putBoolean("$service$LAST_720", true)
         }
         prefs.apply()
+    }
+
+    /** The app's own profile of [service], 0 before the first apply. */
+    fun ownProfile(context: Context, service: String): Int = (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all[service] as? Int) ?: 0
+
+    /**
+     * 720p only when there is no 1080p: once for a profile applied before 5.6.01, which had no such order yet, then the last
+     * look before a waiting 720p release is taken ([Wait1080]). Blocking; the service must run.
+     */
+    fun keep720Last(context: Context, service: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = ownProfile(context, service)
+        if (id <= 0) return
+        if (!prefs.getBoolean("$service$LAST_720", false)) {
+            StackPresets.load(context).put720Last(context, service, id)
+            prefs.edit().putBoolean("$service$LAST_720", true).apply()
+        }
+        Wait1080.lastLook(if (service == "radarr") RadarrApi.get(context) else SonarrApi.get(context), service, id)
     }
 
     /** A selection that applies one resolution and level to the named services, nothing else. */
@@ -109,8 +128,8 @@ object DownloadQuality {
         (0 until profiles.length()).all { profiles.getJSONObject(it).optString("name").lowercase(Locale.ROOT) in SERVICE_DEFAULTS }
 
     /**
-     * A new install's quality: the smallest size, 1080p when the screen shows 1080p (720p when no 1080p release
-     * exists), else 720p. Never 4K: the phone's storage is limited. No upgrades, so nothing is downloaded twice.
+     * A new install's quality: the smallest size, 1080p when the screen shows 1080p (720p only when no 1080p release
+     * came), else 720p. Never 4K: the phone's storage is limited. No upgrades, so nothing is downloaded twice.
      */
     fun freshSelection(presets: StackPresets, deviceResolution: String, service: String): StackPresets.Selection =
         selectionFor(presets, if (deviceResolution == "720p") "720p" else "1080p", 0, service == "radarr", service == "sonarr").apply {
