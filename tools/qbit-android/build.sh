@@ -10,18 +10,22 @@ API=26
 ABI=${ABI:-arm64-v8a}   # x86_64 is built only for the emulator test (qbit-android.yml)
 case $ABI in arm64-v8a) SSLT=android-arm64; TRIPLE=aarch64-linux-android; SFX="";;
   x86_64) SSLT=android-x86_64; TRIPLE=x86_64-linux-android; SFX="-x86_64";; esac
+HERE=$(cd "$(dirname "$0")" && pwd)
 W=${WORK:-$PWD/work}; OUT=${OUT:-$PWD/out}; JOBS=$(nproc)
 NDK=${ANDROID_NDK_HOME:?}; TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
-export PATH=$TC/bin:$PATH ANDROID_NDK_ROOT=$NDK
+export PATH=$TC/bin:$PATH ANDROID_NDK_ROOT=$NDK WORK=$W
 mkdir -p "$W" "$OUT"; cd "$W"
 PFX=$W/prefix-linux$SFX; HOSTQT=$W/hostqt; mkdir -p "$PFX"
 
-fetch() { [ -f "$2" ] || curl -fL --retry 4 -o "$2" "$1"; }
-fetch https://download.qt.io/archive/qt/${QT%.*}/$QT/submodules/qtbase-everywhere-src-$QT.tar.xz qt.tar.xz
-fetch https://github.com/qbittorrent/qBittorrent/archive/refs/tags/release-$QBT.tar.gz qbt.tar.gz
-fetch https://github.com/arvidn/libtorrent/releases/download/v$LT/libtorrent-rasterbar-$LT.tar.gz lt.tar.gz
-fetch https://github.com/openssl/openssl/releases/download/openssl-$SSL/openssl-$SSL.tar.gz ssl.tar.gz
-fetch https://archives.boost.io/release/$BOOST/source/boost_${BOOST//./_}.tar.bz2 boost.tar.bz2
+fetch() { # url file sha256
+  [ -f "$2" ] || curl -fL --retry 4 -o "$2" "$1"
+  echo "$3  $2" | sha256sum -c -
+}
+fetch https://download.qt.io/archive/qt/${QT%.*}/$QT/submodules/qtbase-everywhere-src-$QT.tar.xz qt.tar.xz 56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80
+fetch https://github.com/qbittorrent/qBittorrent/archive/refs/tags/release-$QBT.tar.gz qbt.tar.gz 5b97c28f890a86788288cbcdf2b1f587e4804c8383f97e0f7aa8c5f2f4e2af68
+fetch https://github.com/arvidn/libtorrent/releases/download/v$LT/libtorrent-rasterbar-$LT.tar.gz lt.tar.gz f0db58580f4f29ade6cc40fa4ba80e2c9a70c90265cd77332d3cdec37ecf1e6d
+fetch https://github.com/openssl/openssl/releases/download/openssl-$SSL/openssl-$SSL.tar.gz ssl.tar.gz 23c666d0edf20f14249b3d8f0368acaee9ab585b09e1de82107c66e1f3ec9533
+fetch https://archives.boost.io/release/$BOOST/source/boost_${BOOST//./_}.tar.bz2 boost.tar.bz2 1bed88e40401b2cb7a1f76d4bab499e352fa4d0c5f31c0dbae64e24d34d7513b
 for f in qt.tar.xz qbt.tar.gz lt.tar.gz ssl.tar.gz boost.tar.bz2; do d=${f%%.*}; [ -d src-$d ] || { mkdir src-$d; tar xf $f -C src-$d --strip-components=1; }; done
 
 # 1. Qt for the build machine: only moc, rcc, cmake tools (no GUI, static).
@@ -157,10 +161,21 @@ cmake -S src-qbt -B build-qbt$SFX -G Ninja "${CM_ANDROID[@]}" -DCMAKE_INSTALL_PR
 cmake --build build-qbt$SFX -j"$JOBS"
 BIN=$(find build-qbt$SFX -name qbittorrent-nox -type f | head -1)
 # The NDK clang++ links the shared C++ runtime: ship libc++_shared.so beside the binary (RPATH finds it).
-PK=$W/pack$SFX; rm -rf "$PK"; mkdir -p "$PK/bin" "$PK/lib/qbittorrent"
+PK=$W/pack$SFX; Q=$PK/lib/qbittorrent; NAME=qbittorrent-nox-android-${ABI%%-*}
+rm -rf "$PK"; mkdir -p "$PK/bin" "$Q"
 "$TC/bin/llvm-strip" "$BIN" -o "$PK/bin/qbittorrent-nox"
-cp "$TC/sysroot/usr/lib/$TRIPLE/libc++_shared.so" "$PK/lib/qbittorrent/"
+"$TC/bin/llvm-strip" --strip-unneeded "$TC/sysroot/usr/lib/$TRIPLE/libc++_shared.so" -o "$Q/libc++_shared.so"
 patchelf --set-rpath '$ORIGIN/../lib/qbittorrent' "$PK/bin/qbittorrent-nox"
 readelf -d "$PK/bin/qbittorrent-nox" | grep -E "NEEDED|RPATH|RUNPATH"
-tar czf "$OUT/qbittorrent-nox-android-${ABI%%-*}.tar.gz" -C "$PK" bin lib
-( cd "$OUT" && sha256sum qbittorrent-nox-android-${ABI%%-*}.tar.gz | tee qbittorrent-nox-android-${ABI%%-*}.tar.gz.sha256 && ls -l )
+
+# 7. Python, for the search plugins.
+bash "$HERE/python.sh" "$ABI" "$Q/python"
+
+# 8. Mozilla's certificate authorities ($SSL_CERT_FILE of the process): the store of an old Android lacks the newer ones,
+# and trackers (libtorrent) and search plugins (Python) cannot read Android's store at all.
+fetch https://curl.se/ca/cacert-2026-12-03.pem cacert.pem e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
+cp cacert.pem "$Q/cacert.pem"; chmod 644 "$Q/cacert.pem"
+
+tar czf "$OUT/$NAME.tar.gz" --owner=0 --group=0 -C "$PK" bin lib
+gzip -c "$BIN" > "$OUT/$NAME.symbols.gz"   # unstripped: names the functions of a crash in the emulator test
+( cd "$OUT" && sha256sum "$NAME.tar.gz" | tee "$NAME.tar.gz.sha256" && ls -l )

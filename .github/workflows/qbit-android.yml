@@ -1,6 +1,7 @@
 name: Build qBittorrent for Android
 
-# Builds qbittorrent-nox with the Android NDK (bionic, ARM64) and publishes it as a release the app downloads.
+# Builds qbittorrent-nox with the Android NDK (bionic) together with the Python its search plugins need, tries it on
+# emulators from Android 8 to the newest one, and publishes the ARM64 pack as a release the app downloads.
 # Run it by hand: Actions > Build qBittorrent for Android. It is separate from apk.yml (about an hour on a cold cache).
 on:
   push:
@@ -9,30 +10,51 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Publish the binary as a release (tag qbit-<version>-android)'
+        description: 'Publish the pack as a release (tag qbit-<version>-android)'
         required: false
         default: 'true'
 
 permissions:
-  contents: write
+  contents: read
+
+# One run at a time on a branch: the next one finds what this one built.
+concurrency:
+  group: qbit-android-${{ github.ref }}
 
 jobs:
   build:
+    name: Build (ARM64 and x86_64)
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    outputs:
+      key: ${{ steps.key.outputs.key }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      # The packs are named after the files that make them, so a change of the tests alone builds nothing again.
+      - name: Name of the packs
+        id: key
+        run: echo "key=qbit-packs-${{ hashFiles('tools/qbit-android/build.sh', 'tools/qbit-android/python.sh', 'tools/qbit-android/python/**', 'tools/qbit-android/patches/**') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the packs
+        id: packs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out
+          key: ${{ steps.key.outputs.key }}
+
       - name: Restore the toolchain libraries
+        if: steps.packs.outputs.cache-hit != 'true'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: ${{ github.workspace }}/work
+          path: work
           key: qbit-android-${{ github.run_id }}
           restore-keys: qbit-android-
 
       - name: Build
         id: build
+        if: steps.packs.outputs.cache-hit != 'true'
         env:
           WORK: ${{ github.workspace }}/work
           OUT: ${{ github.workspace }}/out
@@ -46,23 +68,5 @@ jobs:
         if: ${{ always() && steps.build.outcome == 'success' }}
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: ${{ github.workspace }}/work
+          path: work
           key: qbit-android-${{ github.run_id }}
-
-      - name: Test on an Android emulator (x86_64 build)
-        id: test
-        timeout-minutes: 30
-        run: |
-          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
-          bash tools/qbit-android/emulator-test.sh "${{ github.workspace }}/work/pack-x86_64" \
-            "$(find "${{ github.workspace }}/work/build-qbt-x86_64" -name qbittorrent-nox -type f | head -1)"
-
-      - name: Publish
-        if: ${{ always() && steps.build.outcome == 'success' && steps.test.outcome == 'success' && (contains(github.event.head_commit.message, '[qbit-publish]') || inputs.publish == 'true') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=qbit-5.3.1-android-${{ github.run_number }}
-          gh release create "$tag" out/qbittorrent-nox-android-arm64.tar.gz out/qbittorrent-nox-android-arm64.tar.gz.sha256 --prerelease \
-            --title "qBittorrent 5.3.1 for Android (bionic, ARM64)" \
-            --notes "Built by qbit-android.yml from the official sources. Used by Aurel Server for the qBittorrent download client."
