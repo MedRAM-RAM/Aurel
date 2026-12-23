@@ -20,8 +20,8 @@ import javax.crypto.spec.PBEKeySpec
 internal class QBit(private val ctx: Context) {
     companion object {
         const val VERSION = "5.3.1"
-        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-29/qbittorrent-nox-android-arm64.tar.gz"
-        const val SHA256 = "2bccefa21755cef53fc5326e9690d37c1bdbd5d003d9e704d5158195354b30c8"
+        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-34/qbittorrent-nox-android-arm64.tar.gz"
+        const val SHA256 = "1bd699ae066d788f4bfbe1145a3fdfe1bb80f2a282dcd75658a935f906bf614d"
         private const val BASE = "http://127.0.0.1:9092"
         fun enabled(ctx: Context) = ctx.getSharedPreferences("fishbowl", 0).getBoolean("qbit", false)
         fun port(ctx: Context) = if (enabled(ctx)) 9092 else 9091
@@ -128,6 +128,12 @@ internal class QBit(private val ctx: Context) {
             }
         }
 
+        /**
+         * "Failed to listen on IP ... TCP/0 ... Operation not supported", an error at every start on every phone: no port
+         * failed, libtorrent only cannot list the routes on Android and does without them.
+         */
+        internal fun falseAlarm(message: String) = "\"TCP/0\"" in message && "Operation not supported" in message
+
         /** Set only where the file has no value yet, so a choice made in qBittorrent's own settings stays. */
         private val DEFAULTS = mapOf(
             "[WebUI]" to mapOf(
@@ -140,6 +146,9 @@ internal class QBit(private val ctx: Context) {
                 "Session\\DiskIOType" to "SimplePreadPwrite",
                 // Android may end the process at any time; what came since the last save (minutes, was 60) is downloaded again.
                 "Session\\SaveResumeDataInterval" to "1",
+                // Everything is saved in the first second of a stop. After that it waited, without a limit, for connections and
+                // name lookups that never answered: 90 seconds and more. Now ten in all.
+                "Session\\ShutdownTimeout" to "10",
             ),
         )
 

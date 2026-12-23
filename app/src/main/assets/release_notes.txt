@@ -5,5 +5,6 @@ qBittorrent
 - Downloads need far less memory, and they also work on storage where every file failed with "No such device".
 - A wrong password no longer shuts Aurel Server, Movies and Series out of qBittorrent for an hour. After ten wrong tries it waits one minute.
 - When Android closes the app during a download, at most the last minute is downloaded again, not up to an hour.
-- It has more time to save its downloads when you stop it, and a restart, a new password or a restored backup waits for that.
+- Stopping it no longer hangs during an upload or after a change between Wi-Fi and mobile data. It saves its downloads first and then ends within seconds. A restart, a new password or a restored backup waits for that.
+- Its download engine, libtorrent, goes from 2.0.11 to 2.0.16, with almost two years of fixes.
 - Its settings have a new choice under Disk access, "Plain reads and writes", which is now the one it uses.

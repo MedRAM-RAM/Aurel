@@ -63,6 +63,13 @@ class QBitInstallTest {
         assertEquals("sha", File(prefix, "lib/qbittorrent/build").readText())
     }
 
+    @Test fun aStartWaitsForAnOldOneThatIsStillEnding() {
+        val old = file(tmp.newFolder("usr"), "bin/qbittorrent-nox", "#!/bin/sh\nsleep 1\n").apply { setExecutable(true) }
+        val ending = ProcessBuilder(old.path).start()
+        ProcessControl.awaitOldQbit()
+        assertFalse(ending.isAlive)
+    }
+
     @Test fun itFindsItsOwnPythonCertificatesAndAnEmptyTemporaryFolder() {
         val home = tmp.newFolder("home")
         val prefix = tmp.newFolder("usr")

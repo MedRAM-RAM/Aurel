@@ -57,6 +57,7 @@ class QBitConfTest {
         val fresh = QBitConf(QBit.conf("", "me", hash))
         assertEquals("SimplePreadPwrite", fresh["[BitTorrent]", "Session\\DiskIOType"])
         assertEquals("1", fresh["[BitTorrent]", "Session\\SaveResumeDataInterval"])
+        assertEquals("10", fresh["[BitTorrent]", "Session\\ShutdownTimeout"])
         assertEquals("60", fresh["[WebUI]", "BanDuration"])
 
         val chosen = """
@@ -85,6 +86,14 @@ class QBitConfTest {
         val text = QBit.conf(old, "me", hash)
         assertFalse(text.contains("pythonExecutablePath"))
         assertTrue(text.contains("Search\\SearchEnabled=true"))
+    }
+
+    /** The app's log says so at every start on Android, although nothing failed; a port that really fails is shown. */
+    @Test fun onlyTheMissingRoutesAreNoError() {
+        fun failed(port: String, why: String) = "Failed to listen on IP. IP: \"0.0.0.0\". Port: \"$port\". Reason: \"$why\""
+        assertTrue(QBit.falseAlarm(failed("TCP/0", "Operation not supported on transport endpoint")))
+        assertFalse(QBit.falseAlarm(failed("TCP/6881", "Address already in use")))
+        assertFalse(QBit.falseAlarm(failed("TCP/0", "Permission denied")))
     }
 
     /** Minimal ini reader: group -> key -> value. */
