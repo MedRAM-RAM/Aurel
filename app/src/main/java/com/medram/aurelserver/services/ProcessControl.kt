@@ -68,7 +68,9 @@ internal object ProcessControl {
             }
             }
         } catch (t: Throwable) {
-            Log.w(TAG, "Transmission session-close RPC error: " + t.message)
+            Log.w(TAG, "Request to end the download client failed: " + t.message)
+            // Its password was changed by hand, or it is too busy to answer: the signal asks for the same clean end.
+            try { p?.destroy() } catch (ignored: Throwable) {}
         }
 
         // It writes the state of every torrent before it ends: seconds on a slow phone or with many torrents, and what
@@ -77,7 +79,13 @@ internal object ProcessControl {
             try {
                 if (!waitExit(p, 150)) {
                     p.destroy()
-                    if (!waitExit(p, 15)) p.destroyForcibly()
+                    if (!waitExit(p, 15)) {
+                        // On Android destroyForcibly() only asks once more (SIGTERM).
+                        pidOf(p).toInt().let { if (it > 0) ProcessTools.kill(it) }
+                        // Even then it ends only when the storage has taken what it was writing, and a new one started
+                        // before that gives up because the old one is still there.
+                        waitExit(p, 100)
+                    }
                 }
             } catch (ignored: Throwable) {}
         }

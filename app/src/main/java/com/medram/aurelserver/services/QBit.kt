@@ -20,7 +20,7 @@ import javax.crypto.spec.PBEKeySpec
 internal class QBit(private val ctx: Context) {
     companion object {
         const val VERSION = "5.3.1"
-        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-26/qbittorrent-nox-android-arm64.tar.gz"
+        const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-29/qbittorrent-nox-android-arm64.tar.gz"
         const val SHA256 = "2bccefa21755cef53fc5326e9690d37c1bdbd5d003d9e704d5158195354b30c8"
         private const val BASE = "http://127.0.0.1:9092"
         fun enabled(ctx: Context) = ctx.getSharedPreferences("fishbowl", 0).getBoolean("qbit", false)
@@ -139,7 +139,7 @@ internal class QBit(private val ctx: Context) {
                 // "No such device" where Android opens the storage with direct I/O. Plain reads and writes: 60 MB, as fast.
                 "Session\\DiskIOType" to "SimplePreadPwrite",
                 // Android may end the process at any time; what came since the last save (minutes, was 60) is downloaded again.
-                "Session\\SaveResumeDataInterval" to "5",
+                "Session\\SaveResumeDataInterval" to "1",
             ),
         )
 

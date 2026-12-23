@@ -56,7 +56,7 @@ class QBitConfTest {
     @Test fun phoneDefaultsAreFilledInAndAChoiceMadeInQBittorrentStays() {
         val fresh = QBitConf(QBit.conf("", "me", hash))
         assertEquals("SimplePreadPwrite", fresh["[BitTorrent]", "Session\\DiskIOType"])
-        assertEquals("5", fresh["[BitTorrent]", "Session\\SaveResumeDataInterval"])
+        assertEquals("1", fresh["[BitTorrent]", "Session\\SaveResumeDataInterval"])
         assertEquals("60", fresh["[WebUI]", "BanDuration"])
 
         val chosen = """
@@ -69,7 +69,7 @@ class QBitConfTest {
         var text = QBit.conf(chosen, "me", hash)
         val out = QBitConf(text)
         assertEquals("Posix", out["[BitTorrent]", "Session\\DiskIOType"])
-        assertEquals("5", out["[BitTorrent]", "Session\\SaveResumeDataInterval"])
+        assertEquals("1", out["[BitTorrent]", "Session\\SaveResumeDataInterval"])
         assertEquals("3600", out["[WebUI]", "BanDuration"])
         assertEquals("10", out["[WebUI]", "MaxAuthenticationFailCount"])
         // Every start writes the file again: it must not grow.
