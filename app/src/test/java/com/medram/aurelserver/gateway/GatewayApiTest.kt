@@ -102,7 +102,7 @@ class GatewayApiTest {
 
     private fun film(id: Int, imdb: String, file: Boolean, monitored: Boolean = true) =
         """{"id":$id,"tmdbId":$id,"imdbId":"$imdb","title":"Spring","year":2019,"hasFile":$file,"monitored":$monitored,"isAvailable":true,"added":"2026-12-0${id}T00:00:00Z",
-        "digitalRelease":"2027-01-05T00:00:00Z","images":[{"coverType":"poster","url":"/MediaCover/1/poster.jpg?apikey=no","remoteUrl":"https://image.tmdb.org/t/p/original/p.jpg"}]}"""
+        "inCinemas":"2026-11-20T00:00:00Z","digitalRelease":"2027-01-05T00:00:00Z","images":[{"coverType":"poster","url":"/MediaCover/1/poster.jpg?apikey=no","remoteUrl":"https://image.tmdb.org/t/p/original/p.jpg"}]}"""
 
     private fun show(id: Int, files: Int, aired: Int, monitored: Boolean = true, second: Boolean = false) =
         """{"id":$id,"imdbId":"tt000$id","title":"Harbour","year":2024,"status":"continuing","monitored":$monitored,"monitorNewItems":"none","added":"2026-11-01T00:00:00Z","images":[],
@@ -121,6 +121,55 @@ class GatewayApiTest {
         assertEquals("not_allowed", post("request", """{"imdb":"tt0001"}""", child).second.getString("reason"))
         assertEquals(200, get("downloads", who = child).first)
         assertEquals(404, get("nothing").first)
+    }
+
+    @Test
+    fun aReleaseIsPickedByHand() {
+        radarr.says["GET /movie"] = "[${film(7, "tt7777", false)}]"
+        radarr.says["GET /release"] = """[{"guid":"a","indexerId":3,"indexer":"Site","title":"Spring.2019.1080p.WEB-DL.x265","quality":{"quality":{"name":"WEBDL-1080p","resolution":1080,"source":"webdl"}},
+            "size":2000000000,"ageHours":30.6,"seeders":12,"leechers":1,"languages":[{"id":1,"name":"English"},{"id":0,"name":"Unknown"}],"protocol":"torrent","rejected":true,"rejections":["Not wanted"],
+            "downloadUrl":"http://127.0.0.1:9696/3/download?apikey=secret","magnetUrl":"magnet:?xt=1"},{"title":"without an id"}]"""
+        radarr.says["POST /release"] = "{}"
+        assertEquals(403 to "not_admin", get("releases", "imdb=tt7777", guest).let { it.first to it.second.getString("reason") })
+        val (code, answer) = get("releases", "imdb=tt7777")
+        assertEquals(200, code)
+        val one = answer.items().single()
+        assertEquals(listOf("a", 1080, "webdl", 30L, 12, false), listOf(one["guid"], one["lines"], one["source"], one.getLong("hours"), one["seeders"], one["fits"]))
+        assertEquals("[\"English\"]", one.getJSONArray("languages").toString())
+        assertEquals("Not wanted", one.getJSONArray("why").getString(0))
+        assertFalse("a key or a link left the server", answer.toString().contains("apikey") || answer.toString().contains("magnet"))
+        assertTrue(radarr.asked.any { it.first == "GET /release?movieId=7" })
+
+        assertEquals("not_admin", post("grab", """{"imdb":"tt7777","guid":"a","indexerId":3}""", guest).second.getString("reason"))
+        assertEquals(200, post("grab", """{"imdb":"tt7777","guid":"a","indexerId":3}""").first)
+        assertEquals("a" to 3, radarr.body("POST /release").let { it.getString("guid") to it.getInt("indexerId") })
+        assertEquals("gone", get("releases", "imdb=tt9999").second.getString("reason"))
+    }
+
+    @Test
+    fun theReleasesOfASeriesAreThoseOfASeasonOrAnEpisode() {
+        sonarr.says["GET /series"] = "[${show(1, 0, 8)}]"
+        sonarr.says["GET /episode"] = """[{"id":41,"seasonNumber":1,"episodeNumber":2},{"id":42,"seasonNumber":2,"episodeNumber":2}]"""
+        sonarr.says["GET /release"] = """[{"guid":"p","indexerId":1,"title":"Harbour.S02","fullSeason":true,"rejected":false},{"guid":"e","indexerId":1,"title":"Harbour.S02E02","episodeNumbers":[2]}]"""
+        assertEquals(400, get("releases", "imdb=tt0001").first)
+        assertEquals(listOf(true, false), get("releases", "imdb=tt0001&season=2").second.items().map { it.getBoolean("whole") })
+        assertTrue(sonarr.asked.any { it.first == "GET /release?seriesId=1&seasonNumber=2" })
+        assertEquals(200, get("releases", "imdb=tt0001&season=2&episode=2").first)
+        assertTrue(sonarr.asked.any { it.first == "GET /release?episodeId=42" })
+        assertEquals("gone", get("releases", "imdb=tt0001&season=2&episode=9").second.getString("reason"))
+    }
+
+    @Test
+    fun aQuietRequestSearchesForNothing() {
+        sonarr.says["GET /series"] = "[${show(1, 0, 8)}]"
+        sonarr.says["GET /series/1"] = show(1, 0, 8)
+        sonarr.says["PUT /series/1"] = "{}"
+        radarr.says["GET /movie/lookup"] = "[${film(0, "tt7777", false).replace("\"tmdbId\":0", "\"tmdbId\":77")}]"
+        radarr.says["POST /movie"] = """{"id":9}"""
+        assertEquals(200, post("request", """{"imdb":"tt7777","type":"movie","name":"Spring","quiet":true}""").first)
+        assertFalse(radarr.body("POST /movie").getJSONObject("addOptions").getBoolean("searchForMovie"))
+        assertEquals(200, post("request", """{"imdb":"tt0001","type":"series","name":"Harbour","seasons":[2],"quiet":true}""").first)
+        assertEquals(0, sonarr.did("POST /command") + radarr.did("POST /command"))
     }
 
     @Test
@@ -260,6 +309,7 @@ class GatewayApiTest {
         assertEquals(listOf("tt0003", "tt0005", "tt0008"), items.map { it.getString("imdb") })
         assertEquals("https://image.tmdb.org/t/p/w342/p.jpg", items[0].getString("poster"))
         assertEquals("2027-01-05", items[0].getString("home"))
+        assertEquals("2026-11-20", items[0].getString("cinema"))
         assertEquals(4, items[1].getInt("have"))
         assertFalse(api.handle(guest, "GET", "wanted", "", "").second.contains("apikey"))
     }

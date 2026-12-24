@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.6.1](https://github.com/MedRAM-RAM/Aurel/releases/latest)** (stable) · The services menu comes in four forms that match the bottom bar, 720p is taken only when no 1080p release comes, and many more finished downloads reach the library by themselves.
+**Latest release: [5.6.11](https://github.com/MedRAM-RAM/Aurel/releases)** (beta) · Jellyfin now makes the small pictures players show while seeking, and Aurel Player can search for a release by hand through Aurel Server.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

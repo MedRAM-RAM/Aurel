@@ -120,6 +120,7 @@ object JellyfinMediaSetup {
             if (!JellyfinLibraryClient.isReachable()) return
             try { applyLanguages(c) } catch (t: Throwable) { Log.w(TAG, "languages: ${t.message}"); status(c, "lang_status", "Could not reach Jellyfin settings.") }
             try { ensureIntroSkip(c) } catch (t: Throwable) { Log.w(TAG, "intro: ${t.message}") }
+            try { SeekPictures.tick(c) } catch (t: Throwable) { Log.w(TAG, "seek pictures: ${t.message}") }
             try { AutoSubtitles.tick(c) } catch (t: Throwable) { Log.w(TAG, "subtitles: ${t.message}") }
         } catch (t: Throwable) {
             Log.w(TAG, "tick: ${t.message}")
@@ -255,7 +256,7 @@ object JellyfinMediaSetup {
     private fun sameGuid(a: String, b: String) = a.replace("-", "").equals(b.replace("-", ""), true)
 
     /** Nobody has played anything in the last 10 minutes: Jellyfin may be restarted. */
-    private fun idle(c: Context): Boolean {
+    internal fun idle(c: Context): Boolean {
         val r = http(c, "GET", "/Sessions?activeWithinSeconds=600")
         if (!r.ok) return false
         val arr = JSONArray(r.body)

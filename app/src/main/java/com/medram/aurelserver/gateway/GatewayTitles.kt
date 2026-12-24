@@ -120,13 +120,29 @@ internal object GatewayTitles {
         return if (run) number(one) + "-E%02d".format(Locale.US, last.optInt("episodeNumber")) else number(one) + " +" + (all.size - 1)
     }
 
+    /** The releases a service found, in its own order (best first), with what they can be told apart by. Links stay on the server. */
+    fun releases(found: JSONArray?): JSONArray = JSONArray(found.objects().filter { it.optString("guid").isNotEmpty() }.map { r ->
+        val quality = r.optJSONObject("quality")?.optJSONObject("quality")
+        val episodes = (r.optJSONArray("episodeNumbers")?.takeIf { it.length() > 0 } ?: r.optJSONArray("mappedEpisodeNumbers"))
+        JSONObject().put("guid", r.optString("guid")).put("indexerId", r.optInt("indexerId")).put("site", r.optString("indexer")).put("title", r.optString("title"))
+            .put("quality", quality?.optString("name").orEmpty()).put("lines", quality?.optInt("resolution") ?: 0).put("source", quality?.optString("source").orEmpty())
+            .put("size", r.optLong("size")).put("hours", r.optDouble("ageHours", r.optDouble("age", 0.0) * 24).let { if (it.isFinite()) it.toLong() else 0L })
+            .put("protocol", r.optString("protocol")).put("score", r.optInt("customFormatScore"))
+            .put("languages", JSONArray(r.optJSONArray("languages").objects().map { it.optString("name") }.filter { it.isNotEmpty() && it != "Unknown" }))
+            .put("whole", r.optBoolean("fullSeason")).put("episodes", episodes ?: JSONArray())
+            .put("fits", !r.optBoolean("rejected"))
+            // Radarr and Sonarr tell why as plain texts, newer ones as objects.
+            .put("why", JSONArray((0 until (r.optJSONArray("rejections")?.length() ?: 0)).mapNotNull { n -> r.optJSONArray("rejections")?.let { a -> a.optJSONObject(n)?.optString("reason") ?: a.optString(n) }?.ifEmpty { null } }.take(4)))
+            .apply { for (key in listOf("seeders", "leechers")) if (!r.isNull(key) && r.has(key)) put(key, r.optInt(key)) }
+    })
+
     /** The titles somebody waits for: films without a file and series that lack episodes, the ones asked for last first. */
     fun wanted(movies: JSONArray?, series: JSONArray?): JSONArray {
         fun entry(o: JSONObject, service: String) = JSONObject().put("service", service).put("type", if (service == "radarr") "movie" else "series")
             .put("imdb", o.optString("imdbId")).put("title", o.optString("title")).put("year", o.optInt("year").takeIf { it > 0 }?.toString().orEmpty())
             .put("poster", picture(o.optJSONArray("images"), "poster").orEmpty()).put("added", o.optString("added")).put("status", o.optString("status"))
         val films = movies.objects().filter { it.optBoolean("monitored") && !it.optBoolean("hasFile") }.map {
-            entry(it, "radarr").put("ready", it.optBoolean("isAvailable", true))
+            entry(it, "radarr").put("ready", it.optBoolean("isAvailable", true)).put("cinema", day(it, "inCinemas"))
                 .put("home", listOf(day(it, "digitalRelease"), day(it, "physicalRelease")).filter { d -> d.isNotEmpty() }.minOrNull().orEmpty())
         }
         val shows = series.objects().filter { it.optBoolean("monitored") }.mapNotNull {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.StatFs
 import com.medram.aurelserver.MediaStorageManager
 import com.medram.aurelserver.discover.AddFailed
+import com.medram.aurelserver.discover.AddOptions
 import com.medram.aurelserver.discover.DiscoverPrefs
 import com.medram.aurelserver.discover.DiscoverRepository
 import com.medram.aurelserver.discover.LibItem
@@ -57,6 +58,8 @@ class GatewayApi(
             "POST another" -> another(b)
             "POST cancel" -> cancel(b)
             "POST forget" -> forget(b)
+            "GET releases" -> releases(q)
+            "POST grab" -> grab(b)
             "GET status" -> status()
             "POST start" -> start(b)
             "POST person" -> person(who, b)
@@ -134,7 +137,10 @@ class GatewayApi(
         return GatewayTitles.details(type, imdb, meta, record, here, today).put("item", item.within(8).orEmpty())
     }
 
-    /** Asks for a title, for more of one that is here in part, or again for one nobody waited for any more. */
+    /**
+     * Asks for a title, for more of one that is here in part, or again for one nobody waited for any more. With `quiet` nothing
+     * is searched for: somebody is about to pick a release by hand.
+     */
     private fun request(b: JSONObject): JSONObject {
         val imdb = imdb(b.optString("imdb"))
         val type = type(b.optString("type"))
@@ -146,6 +152,8 @@ class GatewayApi(
             "future" -> Monitor.FUTURE
             else -> Monitor.valueOf(DiscoverPrefs.defaultMonitor(ctx))
         }
+        val quiet = b.optBoolean("quiet")
+        val how = AddOptions(searchNow = !quiet)
         val t = Title(imdb = imdb, type = type, name = b.optString("name"), poster = null, background = null,
             year = b.optString("year"), rating = "", genres = emptyList(), description = "")
         val known = library()[imdb]?.id ?: 0
@@ -154,11 +162,11 @@ class GatewayApi(
                 val movie = radarr().movie(it)
                 if (movie.optBoolean("hasFile")) return done().put("id", it).put("state", "available")
                 if (!movie.optBoolean("monitored")) radarr().putMovie(movie.put("monitored", true))
-                radarr().searchMovie(it)
+                if (!quiet) radarr().searchMovie(it)
             }
-            known > 0 -> known.also { more(it, what, picked) }
-            type == "movie" -> repo.add(t)
-            else -> repo.addSeries(repo.lookupSeries(t), what, picked)
+            known > 0 -> known.also { more(it, what, picked, !quiet) }
+            type == "movie" -> repo.add(t, how)
+            else -> repo.addSeries(repo.lookupSeries(t), what, picked, how)
         }
         repo.markWanted(imdb, id, type)
         // How much of it is here is known again only after the next look.
@@ -167,7 +175,7 @@ class GatewayApi(
     }
 
     /** More seasons of a series Sonarr already has. */
-    private fun more(id: Int, what: Monitor, picked: List<Int>) {
+    private fun more(id: Int, what: Monitor, picked: List<Int>, search: Boolean) {
         val api = sonarr()
         val series = api.series(id)
         val seasons = series.optJSONArray("seasons") ?: JSONArray()
@@ -183,6 +191,7 @@ class GatewayApi(
         all.filter { it.optInt("seasonNumber") in wanted }.forEach { it.put("monitored", true) }
         if (what == Monitor.ALL || what == Monitor.FUTURE) series.put("monitorNewItems", "all")
         api.putSeries(series.put("monitored", true))
+        if (!search) return
         if (what != Monitor.FUTURE && wanted.size == numbers.size) api.searchSeries(id) else wanted.forEach { api.searchSeason(id, it) }
     }
 
@@ -218,6 +227,29 @@ class GatewayApi(
     private fun search(b: JSONObject): JSONObject {
         val here = held(b)
         if (here.type == "series") sonarr().searchSeries(here.id) else radarr().searchMovie(here.id)
+        return done()
+    }
+
+    /** Every release the search sites have of a title now, for somebody to pick one. For a series: of a season, or of one episode of it. */
+    private fun releases(q: Map<String, String>): JSONObject {
+        val here = held(JSONObject().put("imdb", q["imdb"].orEmpty()))
+        val list = if (here.type != "series") radarr().releasesForMovie(here.id) else {
+            val season = q["season"]?.toIntOrNull() ?: throw Refused(400, "bad_id", "no season")
+            val episode = q["episode"]?.toIntOrNull()
+            if (episode == null) sonarr().releasesForSeason(here.id, season) else {
+                val all = sonarr().episodes(here.id)
+                val one = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.find { it.optInt("seasonNumber") == season && it.optInt("episodeNumber") == episode }
+                sonarr().releasesForEpisode(one?.optInt("id") ?: throw Refused(404, "gone", "There is no such episode."))
+            }
+        }
+        return JSONObject().put("items", GatewayTitles.releases(list))
+    }
+
+    /** Downloads the release that was picked, whatever the quality settings say. It has to be one of the last half hour's search. */
+    private fun grab(b: JSONObject): JSONObject {
+        val here = held(b)
+        if (b.optString("guid").isEmpty()) throw Refused(400, "bad_id", "no release")
+        if (here.type == "series") sonarr().grabRelease(b) else radarr().grabRelease(b)
         return done()
     }
 
@@ -331,12 +363,13 @@ class GatewayApi(
     private fun <T> Future<T>.within(seconds: Long): T? = runCatching { get(seconds, TimeUnit.SECONDS) }.getOrElse { cancel(true); null }
 
     companion object {
-        /** Rises when calls are added. The first level (5.1.01) had info, discover, request and downloads; the third added person. */
-        const val LEVEL = 3
+        /** Rises when calls are added. The first level (5.1.01) had info, discover, request and downloads; the third added person,
+         *  the fourth releases, grab and quiet requests. */
+        const val LEVEL = 4
 
         private val IMDB = Regex("tt\\d{4,10}")
         private val ASKING = setOf("discover", "title", "request", "search", "wanted")
-        private val RULING = setOf("another", "cancel", "forget", "status", "start")
+        private val RULING = setOf("another", "cancel", "forget", "status", "start", "releases", "grab")
 
         /** The services a viewer may care about, in the order they are shown. */
         private val SHOWN = listOf("radarr", "sonarr", "prowlarr", "transmission")

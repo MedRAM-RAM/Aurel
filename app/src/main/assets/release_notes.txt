@@ -1,16 +1,10 @@
-What's new in 5.6.1
+What's new in 5.6.11
 
-Services menu
-- What the Menu button opens now comes in four forms: an arc, a row, a grid with names, and a list with the name and state of each service. Choose one in Settings > Appearance & language > Details.
-- It takes the shape of your bottom bar: cards above a Floating bar, panels that join a Line, an arch or a panel over the middle of an Island. It opens from the right or from the left, as your language is read.
-- The bottom bar stays in reach while the menu is open. A service that is off shows an empty ring instead of a dot.
+Pictures while seeking
+- Jellyfin now makes small pictures of every film and episode, and players that support them show them on the timeline while you seek.
+- It starts by itself when nobody is watching. The first time can take hours for a large library, and the pictures need some storage.
+- You can switch it off in Settings > Languages & subtitles > Subtitles. What you choose for a single library in Jellyfin afterwards is kept.
 
-Quality
-- With 1080p chosen, 720p is now the last choice. A new movie or episode that is out in 720p only waits about 12 hours for its 1080p release. The 1080p one is taken as soon as it is there; if none comes, the 720p one is downloaded.
-- Home shows how many titles are waiting. The queue shows how long is left, and "Take 720p now" ends the wait.
-- This also applies to the quality you chose before, with nothing to apply again. What is already in your library in 720p stays as it is.
-
-Finished downloads
-- Many more of them reach your library by themselves. One whose name was not exactly the title's, a working title for example, used to stop at "Needs a match". Now it is imported within minutes when it was downloaded for that title and nothing in its name or year speaks against it.
-- When the title is not certain, Media > Import proposes the likeliest one instead of "Unknown movie", and you only confirm it. If you choose yourself, the likeliest titles come first, and a translated title has its original name under it.
-- What you pick from a search site for a movie or series goes to that title when it is done.
+Aurel Player
+- An administrator can search for a release by hand from Aurel Player 2.14.04 or newer: see every copy the search sites have of a film, a season or an episode, filter and sort them, and download the one you pick.
+- Aurel Player also learns when a film that is still awaited came to cinemas, next to the day it comes out for homes.
