@@ -13,6 +13,8 @@ Pinned third-party skills:
 
 | Skill | Source | Why it is here |
 |---|---|---|
+| `spannercg` | [cloudspannerecosystem/spannercg](https://github.com/cloudspannerecosystem/spannercg/tree/e647ecc/plugin/skills/spannercg) | SpannerCG code graph queries; active only in repositories with spannercg.json or .spannercg/ and a Spanner backend. |
+| `spannercg-setup` | [cloudspannerecosystem/spannercg](https://github.com/cloudspannerecosystem/spannercg/tree/e647ecc/plugin/skills/spannercg-setup) | One-time connection of a machine to a SpannerCG backend (Cloud Spanner or Spanner Omni). |
 | `scrolltide-ai-studio` | [scrolltide/ai-studio-skill](https://github.com/scrolltide/ai-studio-skill/tree/c8f31ea/skills/scrolltide-ai-studio) | Scroll-driven websites (project site, landing pages), checked with checkpoint screenshots. |
 | `anr-audit-and-fix` | [android/skills](https://github.com/android/skills/tree/34c494c/performance/anr-audit-and-fix) | Official. Main-thread blocking and ANR dumps; the app runs long-lived services and blocking RPC. |
 | `r8-analyzer` | [android/skills](https://github.com/android/skills/tree/34c494c/performance/r8-analyzer) | Official. Keep-rule and shrinker review for the APK. |
