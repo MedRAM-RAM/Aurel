@@ -18,6 +18,7 @@ import com.medram.aurelserver.I18n
 import com.medram.aurelserver.services.AddonUpdater
 import com.medram.aurelserver.services.AutoSubtitles
 import com.medram.aurelserver.services.JellyfinMediaSetup
+import com.medram.aurelserver.services.SeekPictures
 import com.medram.aurelserver.services.JellyfinSubtitlesPlugin
 import com.medram.aurelserver.services.MediaLanguages
 import com.medram.aurelserver.ui.F
@@ -151,6 +152,13 @@ class SubtitlesSettings(private val kit: SettingsKit, private val host: Host) {
             }
             val st = JellyfinMediaSetup.introStatus(act)
             if (skip && st.isNotEmpty() && st != "Off") ResultLine(if (st.startsWith("Active")) "On" else "Not ready yet", st, st.startsWith("Active"))
+        }
+        Group("Timeline") {
+            var pictures by remember { mutableStateOf(SeekPictures.isOn(act)) }
+            SwitchLine("Pictures while seeking", "Jellyfin makes small pictures of every film and episode, and players show them on the timeline. The first time can take hours, and they need some storage.", pictures) {
+                pictures = it
+                SeekPictures.setOn(act, it)
+            }
         }
         SearchInJellyfin()
     }

@@ -246,6 +246,10 @@ The owner wants every app build published as a GitHub **release**, not left as a
   Guests with a history of their own: `GatewayPeople` makes a Jellyfin account that sees the same libraries as the link's owner, without
   any right over the server (switch `own_people`, at most 30; only people made here can be removed here). Keep `PlayerLinkProviderTest` and
   `GatewayPeopleTest` green.
+  5.6.11: level 4 (`releases`, `POST grab`, `quiet` in `request`), administrators only: every release Radarr / Sonarr find for a film, a season
+  or an episode, and the one picked is downloaded without a profile check. Links and keys of a release stay on the server.
+- Pictures while seeking (5.6.11, `services/SeekPictures`, switch in Languages & subtitles > Subtitles, on by default): switches Jellyfin's
+  trickplay on once per video library and runs its task once while nobody plays. Keep `SeekPicturesTest` green.
 
 ## Android skills (permanent)
 - On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It fixes the stack
