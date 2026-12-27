@@ -32,6 +32,7 @@ internal fun PlayerCard(kit: SettingsKit) {
             if (code.isEmpty()) {
                 Text(tr("Type this address in the Downloader app"), color = Jx.muted, fontSize = 14.sp)
             } else {
+                Text(ltr("Downloader"), color = Jx.muted, fontSize = 14.sp)
                 Text(ltr(code), color = Jx.text, fontSize = 30.sp, fontFamily = FontFamily.Monospace)
                 PillButton(tr("Copy code"), { kit.copyToClipboard("Downloader", code) })
             }

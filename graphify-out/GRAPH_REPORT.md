@@ -1,7 +1,7 @@
 # Graph Report - Aurel  (2026-12-27)
 
 ## Corpus Check
-- 781 files · ~1,394,982 words
+- 781 files · ~1,394,966 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 215 file(s) not represented in the graph (top: .xml 121, .csv 38, .upstream 28)
 - WARNING: 215 of 1036 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a8683d35`
+- Built from commit: `b0850164`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -568,12 +568,12 @@
   .claude/skills/unslop-anything/reference/styles/monochrome.md → terminal-emulator/src/main/java/com/termux/terminal/TextStyle.java
 - `Colour roles` --references--> `AppThemeAppearanceTest`  [INFERRED]
   design-system/aurel/MASTER.md → app/src/test/java/com/medram/aurelserver/AppThemeAppearanceTest.kt
+- `Step 1: List candidates in the file` --references--> `Service`  [INFERRED]
+  .claude/skills/anr-audit-and-fix/references/risk_analysis_guide.md → app/src/main/java/com/medram/aurelserver/ui/home/HomeDashboard.kt
+- `Before saying it is done` --references--> `ParallelDownloaderTest`  [INFERRED]
+  .claude/skills/android-dev-standards/SKILL.md → app/src/test/java/com/medram/aurelserver/ParallelDownloaderTest.kt
 - `3. Minimizing layout tree depth and wrapper nodes` --references--> `Box`  [INFERRED]
   .claude/skills/jetpack-compose-performance/references/layouts.md → app/src/main/java/com/medram/aurelserver/widget/WidgetKit.kt
-- `2. Layouts and measurement optimization ([references/layouts.md](references/layouts.md))` --references--> `Box`  [INFERRED]
-  .claude/skills/jetpack-compose-performance/SKILL.md → app/src/main/java/com/medram/aurelserver/widget/WidgetKit.kt
-- `3. Lazy layouts optimization ([references/lazy-layouts.md](references/lazy-layouts.md))` --references--> `Box`  [INFERRED]
-  .claude/skills/jetpack-compose-performance/SKILL.md → app/src/main/java/com/medram/aurelserver/widget/WidgetKit.kt
 
 ## Import Cycles
 - None detected.
@@ -2041,15 +2041,15 @@ Nodes (3): 5. Method-level Binder enforcement in bound services (SecureBoundServ
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Working here` connect `Working here` to `main.aurel.bundle.js`, `GatewayApiTest`, `AppTheme.kt`, `SettingsKit`, `BottomNav`, `SettingsTab`, `SubtitleTiming`, `SetupOverlay.kt`, `.of`, `chooseAccount`, `tr`, `.toClient`, `AurelGateway`, `StackPresets`, `JellyfinServerService`, `SetupTasks.kt`, `ExternalPlayback`, `assertequals`, `AppThemeAppearanceTest`, `Widgets`, `SetupChecksTest.kt`, `TraktApi`, `MediaRootMigration`, `SetupTapTest.kt`, `AurelActivity`, `QBit.kt`, `.pick`, `DialogButtonsTest.kt`, `ServiceTiles`, `.add`, `DiscoverPrefs`, `GatewayLinks`, `AurelGatewayTest`, `TitleMatch`, `F`, `GatewayHttpTest`, `Profiles`, `I18n`, `DownloadQuality`, `FakeRest`, `ScreenTextsTranslatedTest`, `RegistrationListener`, `jxColorScheme`, `SetupShots.kt`, `BlockedImports`, `.deleteRecursively`, `PlayerLinkProvider`, `ThemedAlert`, `PlayerLinkProviderTest.kt`, `ArabicCounts`, `GatewayHttp`, `SonarrMissingSearch`, `.download`, `ArrManualImportTest`, `.tick`, `DiscoverRepository`, `UpdateUi`, `.publicInfo`, `GatewayPeopleTest.kt`, `Block`, `JellyfinMediaSetupTest`, `Problem`, `SonarrMissingSearchTest`, `Monitor`, `.tr`, `I18nDictionariesTest.kt`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+  _High betweenness centrality (0.085) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `AurelActivity` (e.g. with `Working here` and `Submit Code Changes`) actually correct?**
   _`AurelActivity` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `AddSlash`, `Api`, `Asset` to the rest of the system?**
   _258 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Logger` be split into smaller, more focused modules?**
   _Cohesion score 0.02247191011235955 - nodes in this community are weakly interconnected._
-- **Why does `Block` connect `Block` to `LibraryTabView`, `TransmissionTabView`, `MediaTab`, `SonarrTabView`, `SettingsTab`, `.tf`, `RadarrTabView`, `SettingsShots`, `ArrPage`, `tr`, `MediaLibrariesView`, `ManagedService`, `Host`, `.get`, `PageScreen`, `Working here`, `.showDialog`, `F`, `AurelActivity.kt`, `4. Strong skipping mode and stability`, `ServiceLifecycleResult`, `.tr`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `fill()` connect `main.aurel.bundle.js` to `Working here`?**
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `tr()` (e.g. with `SearchField()` and `SearchToggle()`) actually correct?**
   _`tr()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `LocalSocketManager` be split into smaller, more focused modules?**
