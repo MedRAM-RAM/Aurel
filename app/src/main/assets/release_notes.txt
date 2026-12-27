@@ -1,10 +1,4 @@
-What's new in 5.6.2
+What's new in 5.6.21
 
-Pictures while seeking
-- Jellyfin now makes small pictures of every film and episode, and players that support them show them on the timeline while you seek.
-- It starts by itself when nobody is watching. The first time can take hours for a large library, and the pictures need some storage.
-- You can switch it off in Settings > Languages & subtitles > Subtitles. What you choose for a single library in Jellyfin afterwards is kept.
-
-Aurel Player
-- An administrator can search for a release by hand from Aurel Player 2.14.1 or newer: see every copy the search sites have of a film, a season or an episode, filter and sort them, and download the one you pick.
-- Aurel Player also learns when a film that is still awaited came to cinemas, next to the day it comes out for homes.
+- Get Aurel Player from First steps or Watch in other apps. Copy or share the TV download address, scan its QR code or install on this phone.
+- See where you are in Settings and tap an earlier part of the path to return.

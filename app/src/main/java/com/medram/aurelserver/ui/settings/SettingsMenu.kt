@@ -105,7 +105,7 @@ internal class SettingsMenu(act: Activity, private val sections: List<SettingsSe
         const val SERVICES = 1
         const val ADDONS = 2
         const val SYSTEM = 3
-        private val TABS = listOf("General", "Services", "Addons", "System")
+        internal val TABS = listOf("General", "Services", "Addons", "System")
 
         /** The tab that is open; kept when a theme change rebuilds the screen. */
         private var tab by mutableIntStateOf(GENERAL)

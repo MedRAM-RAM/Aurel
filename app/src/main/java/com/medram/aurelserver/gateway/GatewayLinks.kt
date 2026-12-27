@@ -194,6 +194,8 @@ object GatewayLinks {
     }
 
     /** The devices that come in through links. Signing one out would not last: its link lets it in again. */
+    fun hasLinkedPlayer(ctx: Context): Boolean = onLinks(ctx).isNotEmpty() || !playerDevices(ctx).isNullOrEmpty()
+
     private fun onLinks(ctx: Context): Set<String> = synchronized(tokens) { all(ctx).flatMapTo(HashSet()) { known(ctx, it).keys.toList() } }
 
     private fun adminAuth(ctx: Context): String {
