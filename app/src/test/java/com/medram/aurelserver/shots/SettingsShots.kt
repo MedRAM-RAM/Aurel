@@ -93,6 +93,9 @@ class SettingsShots {
         Shots.view(a, shot, v, height)
     }
 
+    @Test @Config(qualifiers = "ar-ldrtl-w320dp-h720dp-xhdpi")
+    fun playerDownloads() = section("settings_player_320", "Watch links", height = 1800)
+
     @Test fun startup() = section("settings_startup", "General & Startup")
     @Test fun permissions() = section("settings_permissions", "Permissions & Health")
     @Test fun backup() = section("settings_backup", "Backup & Restore")

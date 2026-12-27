@@ -47,6 +47,7 @@ class FirstSteps(private val act: Activity, private val host: Host) {
     interface Host {
         fun selectTab(tab: Int)
         fun openImport()
+        fun openPlayerDownloads()
     }
 
     fun build(): View = composeView(act) {
@@ -63,6 +64,12 @@ class FirstSteps(private val act: Activity, private val host: Host) {
             Step(R.drawable.ic_discover, AppTheme.MOVIES, "Add a movie or a series",
                 "Pick a title in Discover and tap Add. It is downloaded and put in your library by itself.") { host.selectTab(ServicesMenu.TAB_DISCOVER) }
             Step(R.drawable.ic_play, AppTheme.LIBRARY, "Watch on this phone", "The library shows what is ready to play.") { host.selectTab(LIBRARY) }
+            val paired = androidx.compose.runtime.produceState(true) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.medram.aurelserver.gateway.GatewayLinks.hasLinkedPlayer(act.applicationContext)
+                }
+            }
+            if (!paired.value) Step(R.drawable.ic_tv, AppTheme.SERIES, "Get Aurel Player", "TV and phone downloads") { host.openPlayerDownloads() }
             Step(R.drawable.ic_tv, AppTheme.SERIES, "Watch on a TV or another device",
                 "With the Jellyfin app, on the same Wi-Fi. Tap for the address and the login.") { showOtherDevices() }
             Step(R.drawable.ic_folder_move, AppTheme.DOWNLOADS, "Add files you already have", "Choose their folder in Import: they go to the right place in your library.") { host.openImport() }

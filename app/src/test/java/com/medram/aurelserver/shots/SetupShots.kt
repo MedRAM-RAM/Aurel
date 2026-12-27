@@ -104,6 +104,7 @@ class SetupShots {
         SetupState.markDoneFile(a)
         FirstSteps.setWanted(a, true)
         Shots.view(a, "home_first_steps", FirstSteps(a, object : FirstSteps.Host {
+            override fun openPlayerDownloads() {}
             override fun selectTab(tab: Int) {}
             override fun openImport() {}
         }).build(), 900)

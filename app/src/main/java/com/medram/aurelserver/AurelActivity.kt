@@ -953,6 +953,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         override fun connectCard(): ConnectCard = this@AurelActivity.connectCard()
         override fun errorView(): View = errorDiagnosis().build()
         override fun firstStepsView(): View = FirstSteps(this@AurelActivity, object : FirstSteps.Host {
+            override fun openPlayerDownloads() = openSettingsSectionByName("Watch links")
             override fun selectTab(tab: Int) = this@AurelActivity.selectTab(tab)
             override fun openImport() = openMediaImport()
         }).build()

@@ -80,6 +80,9 @@ class SettingsKit(@JvmField val act: Activity) {
      * The parts of a long section as tabs instead of one long page. The open tab is remembered under [key], also when a
      * theme change rebuilds the screen. Each part is built the first time it is shown.
      */
+    internal val pageTitles = mutableMapOf<String, String>()
+    internal var onPage: (String) -> Unit = {}
+
     fun pages(key: String, vararg parts: Pair<String, () -> View>): View {
         val col = UiKit.column(act)
         val holder = android.widget.FrameLayout(act)
@@ -87,6 +90,8 @@ class SettingsKit(@JvmField val act: Activity) {
         val chosen = androidx.compose.runtime.mutableIntStateOf((OPEN_PAGE[key] ?: 0).coerceIn(0, parts.size - 1))
         fun show(i: Int) {
             OPEN_PAGE[key] = i
+            pageTitles[key] = parts[i].first
+            onPage(key)
             chosen.intValue = i
             holder.removeAllViews()
             holder.addView(built[i] ?: parts[i].second().also { built[i] = it }, android.widget.FrameLayout.LayoutParams(-1, -2))

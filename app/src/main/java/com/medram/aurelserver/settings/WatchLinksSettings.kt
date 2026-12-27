@@ -60,6 +60,7 @@ class WatchLinksSettings(private val kit: SettingsKit) {
 
     @Composable
     private fun Page() {
+        PlayerCard(kit)
         Group(note = "A link opens your library on another phone, on the TV or in a browser, already signed in. Give each person only their own link.") {
             var on by remember { mutableStateOf(GatewayLinks.enabled(act)) }
             SwitchLine("Links work", "Off: no link opens.", on) {

@@ -32,7 +32,7 @@ object PlayerInstall {
             val apk = try {
                 fetch(act, card)
             } catch (t: Throwable) {
-                Log.w(TAG, "Aurel Player was not downloaded: " + t.message)
+                Log.w(TAG, "Aurel Player was not downloaded: " + t.javaClass.simpleName)
                 null
             }
             card.dismiss()
@@ -40,8 +40,10 @@ object PlayerInstall {
         }, "player-download").start()
     }
 
+    internal fun latest() = JSONObject(text(LATEST))
+
     private fun fetch(act: Activity, card: TaskProgressDialog): File {
-        val assets = JSONObject(text(LATEST)).getJSONArray("assets")
+        val assets = latest().getJSONArray("assets")
         val urls = (0 until assets.length()).map(assets::getJSONObject).associate { it.getString("name") to it.getString("browser_download_url") }
         val pick = ApkAssets.pick(urls.keys.toList(), Build.SUPPORTED_ABIS.toList()) ?: throw IOException("No version for this device")
         val sum = text(urls.getValue(pick.sha256 ?: throw IOException("No checksum"))).trim().substringBefore(' ')
