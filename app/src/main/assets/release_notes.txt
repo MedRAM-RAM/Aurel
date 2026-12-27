@@ -1,4 +1,4 @@
-What's new in 5.6.21
+What's new in 5.6.3
 
 - Get Aurel Player from First steps or Watch in other apps. Copy or share the TV download address, scan its QR code or install on this phone.
 - See where you are in Settings and tap an earlier part of the path to return.
