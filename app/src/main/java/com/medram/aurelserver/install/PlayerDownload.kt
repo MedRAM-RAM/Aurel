@@ -7,7 +7,7 @@ object PlayerDownload {
     private const val BASE = "https://github.com/MedRAM-RAM/AurelPlayer/releases/latest/download/"
     const val TV = BASE + "AurelPlayer-tv.apk"
     const val PHONE = BASE + "AurelPlayer-phone.apk"
-    const val DOWNLOADER_CODE_TV = ""
+    const val DOWNLOADER_CODE_TV = "2274676"
     const val DOWNLOADER_CODE_PHONE = ""
 
     // Only cache a stable tag. A failed refresh leaves the previous answer usable offline.
