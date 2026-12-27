@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.6.21 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · Get Aurel Player for TV or phone and navigate Settings with a tappable path.
+**Latest release: [5.6.3](https://github.com/MedRAM-RAM/Aurel/releases)** · Get Aurel Player for TV or phone and navigate Settings with a tappable path.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
