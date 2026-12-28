@@ -57,6 +57,9 @@ class StackPresets private constructor() {
         @JvmField var sizeLimits: Boolean = true
         @JvmField var upgrades: Boolean = true
 
+        /** Move the titles already in the library onto the app's own profile, so "1080p only" holds for them too ([StrictQuality]). */
+        @JvmField var existingTitles: Boolean = true
+
         /** Add and switch on every chosen search site even when its first test fails (the first-run setup). */
         @JvmField var forceIndexers: Boolean = false
 
@@ -82,7 +85,7 @@ class StackPresets private constructor() {
             put("filters", JSONArray(filterKeys.toList()))
             put("own", ownProfile); put("resolution", resolution); put("level", level)
             put("radarr", radarr); put("sonarr", sonarr); put("sizes", sizeLimits); put("upgrades", upgrades)
-            put("fallback720", fallback720)
+            put("fallback720", fallback720); put("existing", existingTitles)
             put("custom", JSONObject().apply { customSizes.forEach { (k, v) -> put(k, JSONArray(v.toList())) } })
         }.toString()
 
@@ -105,7 +108,7 @@ class StackPresets private constructor() {
             ownProfile = o.optBoolean("own", false)
             radarr = o.getBoolean("radarr"); sonarr = o.getBoolean("sonarr")
             sizeLimits = o.getBoolean("sizes"); upgrades = o.optBoolean("upgrades", true)
-            fallback720 = o.optBoolean("fallback720", false)
+            fallback720 = o.optBoolean("fallback720", false); existingTitles = o.optBoolean("existing", true)
             customSizes.clear()
             val custom = o.optJSONObject("custom") ?: JSONObject()
             for (k in custom.keys()) {

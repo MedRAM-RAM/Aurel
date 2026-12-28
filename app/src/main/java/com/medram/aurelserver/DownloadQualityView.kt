@@ -234,6 +234,8 @@ class DownloadQualityView(private val act: Activity) {
                 sel.fallback720) { edit { sel.fallback720 = it } }
             SwitchLine("Allow quality upgrades", "Download a better version later, up to the profile cutoff. This uses extra data and storage.",
                 sel.upgrades) { edit { sel.upgrades = it } }
+            SwitchLine("Apply to titles already in the library", "Move every movie and series onto this profile, and download again what is coming in a quality it does not allow.",
+                sel.existingTitles) { edit { sel.existingTitles = it } }
             SwitchLine("Set download size limits", "Write the limits below into the service. They apply to every profile of that resolution, including your own.",
                 sel.sizeLimits) { edit { sel.sizeLimits = it } }
         }

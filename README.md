@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.6.31 beta](https://github.com/MedRAM-RAM/Aurel/releases)** · Copy the Downloader code to install Aurel Player on Android TV.
+**Latest release: [5.6.4](https://github.com/MedRAM-RAM/Aurel/releases)** · "1080p only" now applies to the titles already in your library too.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

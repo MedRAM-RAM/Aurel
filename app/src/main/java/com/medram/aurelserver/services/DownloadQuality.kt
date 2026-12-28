@@ -11,7 +11,7 @@ import java.util.Locale
  * (custom formats, size limits, the profile itself); this object decides what to ask it for, remembers the choice
  * per service and activates the result.
  *
- * Titles already in the library keep the profile they have; only what is added later follows the choice.
+ * Titles already in the library follow the choice too unless the user turned that off ([StrictQuality]).
  */
 object DownloadQuality {
     private const val PREFS = "download_quality"
@@ -61,6 +61,7 @@ object DownloadQuality {
             DiscoverQuality.select(context, service, id)
             prefs.putInt(service, id).putString("${service}_resolution", selection.resolution)
                 .putInt("${service}_level", selection.level).putBoolean("$service$LAST_720", true)
+                .putBoolean(StrictQuality.KEY, selection.existingTitles)
         }
         prefs.apply()
     }

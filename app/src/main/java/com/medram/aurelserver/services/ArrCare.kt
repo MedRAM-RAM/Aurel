@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 internal object ArrCare {
     fun start(ctx: Context, running: (String) -> Boolean) {
         val pool = Executors.newSingleThreadScheduledExecutor { Thread(it, "Aurel Server-ArrCare").apply { isDaemon = true } }
-        val tasks = listOf<(Context, String) -> Unit>(DownloadQuality::keep720Last, BlockedImports.Companion::pass)
+        val tasks = listOf<(Context, String) -> Unit>(StrictQuality::pass, DownloadQuality::keep720Last, BlockedImports.Companion::pass)
         for (service in listOf(ArrManualImport.RADARR, ArrManualImport.SONARR)) for (task in tasks) pool.scheduleWithFixedDelay({
             try {
                 if (running(service)) task(ctx, service)
