@@ -192,7 +192,7 @@ object JellyfinSubtitlesPlugin {
     @JvmStatic
     fun loadedStatus(c: Context): String? = try {
         val token = JellyfinLibraryClient.getToken(c)
-        val conn = URL("http://127.0.0.1:8096/Plugins").openConnection() as HttpURLConnection
+        val conn = URL("http://127.0.0.1:${Ports.jellyfin}/Plugins").openConnection() as HttpURLConnection
         conn.connectTimeout = 3000
         conn.readTimeout = 8000
         JellyfinLibraryClient.authorize(conn, token)

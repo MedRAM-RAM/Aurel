@@ -42,7 +42,7 @@ internal object LocalLink {
 
     /** [GatewayInfo.publicInfo] remembers what a server said that has stopped meanwhile. */
     private fun answers(): Boolean = runCatching {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", 8096), 1_000) }
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", com.medram.aurelserver.services.Ports.jellyfin), 1_000) }
     }.isSuccess
 
     private val main = Handler(Looper.getMainLooper())

@@ -517,8 +517,8 @@ class SonarrApi internal constructor(private val key: String, private val base: 
     fun testAll(kind: String): String = call("POST", "/$kind/testall", null, 120000)
 
     companion object {
-        private const val HOST = "http://127.0.0.1:8989"
-        private const val BASE = "$HOST/api/v3"
+        private val HOST get() = "http://127.0.0.1:${Ports.sonarr}"
+        private val BASE get() = "$HOST/api/v3"
         private const val MAX_BODY_BYTES = 48 * 1024 * 1024
         private const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
         private const val KEY_TTL_MS = 60_000L

@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.6.4](https://github.com/MedRAM-RAM/Aurel/releases)** · "1080p only" now applies to the titles already in your library too.
+**Latest release: [5.6.5](https://github.com/MedRAM-RAM/Aurel/releases)** · A service whose port is taken by another app moves to a free one and keeps running.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 

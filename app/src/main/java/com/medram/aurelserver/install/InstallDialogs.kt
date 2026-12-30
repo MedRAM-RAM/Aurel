@@ -77,7 +77,7 @@ class InstallDialogs(private val act: Activity, private val onChanged: Runnable)
             SpecLine("Download", download?.let { F.size(it) } ?: "…")
             SpecLine("On the phone", F.size(svc.manifest.storageRequiredMb * 1024L * 1024))
             SpecLine("Free now", F.size(free))
-            if (portTaken) Caption(F.tf("Another app uses port {0}. If this one does not start, restart the phone.", svc.manifest.defaultPort),
+            if (portTaken) Caption(F.tf("Another app uses port {0}. This one takes a free port by itself.", svc.manifest.defaultPort),
                 Jx.warn, modifier = Modifier.padding(top = 8.dp))
         }, "Install", AppTheme.accent(), { ServiceInstaller.installWithDialog(act, svc, onChanged) }, "Cancel", null)
     }

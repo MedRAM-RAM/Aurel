@@ -20,9 +20,9 @@ class PlayerDownloadTest {
         assertTrue(PlayerDownload.DOWNLOADER_CODE_TV.all { it in '0'..'9' })
     }
 
-    @Test fun pathsResolveLegacyNames() {
-        assertEquals(listOf("Addons", SettingsPages.APPS, "Links"), SettingsPages.path("Addons", "Watch links", "Links"))
-        assertEquals(listOf("System", "Updates"), SettingsPages.path("System", "Software Updates", null))
-        assertEquals(listOf("Addons", SettingsPages.SUBTITLES), SettingsPages.path("Addons", "Addons & Subtitles", null))
+    @Test fun sectionsAreFoundByTheirOldNames() {
+        assertEquals(SettingsPages.APPS, SettingsPages.find("Watch links").section)
+        assertEquals(SettingsPages.UPDATES, SettingsPages.find("Software Updates").section)
+        assertEquals(SettingsPages.SUBTITLES, SettingsPages.find("Addons & Subtitles").section)
     }
 }

@@ -103,7 +103,7 @@ object ServiceDiagnostics {
             val m = sec % 3600 / 60
             val s = sec % 60
             val up = if (h > 0) String.format(Locale.US, "%dh %02dm", h, m) else String.format(Locale.US, "%dm %02ds", m, s)
-            sb.append("• Jellyfin:       [").append(jf.state).append("]  Port: 8096 | Uptime: ").append(up)
+            sb.append("• Jellyfin:       [").append(jf.state).append("]  Port: ").append(com.medram.aurelserver.services.Ports.jellyfin).append(" | Uptime: ").append(up)
                 .append(if (jf.lastError != null) " | Error: " + jf.lastError else "").append("\n")
         }
         val companions = mgr.allServices.filter { !isJellyfin(it) }

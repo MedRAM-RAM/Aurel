@@ -21,7 +21,7 @@ object ArrApi {
     private const val TAG = "ArrApi"
 
     @JvmStatic
-    fun prefix(port: Int): String = if (port == 8686 || port == 9696) "/api/v1" else "/api/v3"
+    fun prefix(port: Int): String = if (port == 8686 || port == Ports.prowlarr) "/api/v1" else "/api/v3"
 
     private fun local(port: Int) = "http://127.0.0.1:$port${prefix(port)}"
 
@@ -95,7 +95,7 @@ object ArrApi {
 
     @JvmStatic
     fun hasProwlarrApp(apiKey: String, name: String): Boolean =
-        getOrNull("http://127.0.0.1:9696/api/v1/applications?apiKey=$apiKey")?.contains("\"$name\"") == true
+        getOrNull("http://127.0.0.1:${Ports.prowlarr}/api/v1/applications?apiKey=$apiKey")?.contains("\"$name\"") == true
 
     @JvmStatic
     fun hasRootFolder(port: Int, apiKey: String, path: String): Boolean =
@@ -116,8 +116,8 @@ object ArrApi {
             json.put("minimumFreeSpaceWhenImporting", 100)
             json.put("deleteEmptyFolders", true)
             json.put("importExtraFiles", true)
-            if (port == 7878) json.put("autoUnmonitorPreviouslyDownloadedMovies", true)
-            else if (port == 8989) json.put("autoUnmonitorPreviouslyDownloadedEpisodes", true)
+            if (port == Ports.radarr) json.put("autoUnmonitorPreviouslyDownloadedMovies", true)
+            else if (port == Ports.sonarr) json.put("autoUnmonitorPreviouslyDownloadedEpisodes", true)
             if (port != 8686) json.put("extraFileExtensions", "srt")
             ArrHttp.put("$base/config/mediamanagement/$id?apiKey=$apiKey", json.toString())
         } catch (e: Exception) {
@@ -155,7 +155,7 @@ object ArrApi {
             "\"configContract\":\"TransmissionSettings\"," +
             "\"fields\":[" +
             "{\"name\":\"host\",\"value\":\"127.0.0.1\"}," +
-            "{\"name\":\"port\",\"value\":9091}," +
+            "{\"name\":\"port\",\"value\":${Ports.transmission}}," +
             "{\"name\":\"urlBase\",\"value\":\"/transmission/\"}," +
             "{\"name\":\"$categoryField\",\"value\":\"\"}," +
             "{\"name\":\"$dirField\",\"value\":${JSONObject.quote(dir)}}," +
@@ -211,7 +211,7 @@ object ArrApi {
                 if (ArrHttp.put("$base/indexer/${o.optInt("id")}?forceSave=true&apiKey=$apiKey", o.toString())) fixed++
             }
             if (fixed > 0 && log != null) {
-                log.append("[OK] ").append(if (port == 7878) "Radarr" else "Sonarr").append(": ").append(fixed)
+                log.append("[OK] ").append(if (port == Ports.radarr) "Radarr" else "Sonarr").append(": ").append(fixed)
                     .append(" indexer(s) pointed to a removed download client, fixed\n")
             }
         } catch (t: Throwable) {
@@ -225,7 +225,7 @@ object ArrApi {
             fields.put(JSONObject().put("name", name).put("value", value))
         }
         field("host", "127.0.0.1")
-        field("port", 9092)
+        field("port", Ports.qbittorrent)
         field("useSsl", false)
         field("username", user)
         field("password", password)
@@ -295,12 +295,12 @@ object ArrApi {
     fun cleanupRadarrCorruptIndexers(radarrKey: String?) {
         if (radarrKey == null) return
         try {
-            val arr = arrayOrNull("http://127.0.0.1:7878/api/v3/indexer?apiKey=$radarrKey") ?: return
+            val arr = arrayOrNull("http://127.0.0.1:${Ports.radarr}/api/v3/indexer?apiKey=$radarrKey") ?: return
             for (i in 0 until arr.length()) {
                 val idx = arr.optJSONObject(i) ?: continue
                 val id = idx.optInt("id", -1)
-                if (idx.optString("name", "").contains("The Pirate Bay") && idx.toString().contains("/9696/1/")) {
-                    ArrHttp.delete("http://127.0.0.1:7878/api/v3/indexer/$id?apiKey=$radarrKey")
+                if (idx.optString("name", "").contains("The Pirate Bay") && idx.toString().contains("/${Ports.prowlarr}/1/")) {
+                    ArrHttp.delete("http://127.0.0.1:${Ports.radarr}/api/v3/indexer/$id?apiKey=$radarrKey")
                     Log.i(TAG, "[AutoWire] Cleaned up mis-mapped Radarr indexer id $id")
                 }
             }
@@ -319,7 +319,7 @@ object ArrApi {
             "\"implementationName\":\"$name\"," +
             "\"configContract\":\"$configContract\"," +
             "\"fields\":[" +
-            "{\"name\":\"prowlarrUrl\",\"value\":\"http://127.0.0.1:9696\"}," +
+            "{\"name\":\"prowlarrUrl\",\"value\":\"http://127.0.0.1:${Ports.prowlarr}\"}," +
             "{\"name\":\"baseUrl\",\"value\":\"$baseUrl\"}," +
             "{\"name\":\"apiKey\",\"value\":\"$apiKey\"}," +
             "{\"name\":\"syncCategories\",\"value\":$syncCategories}]," +
@@ -329,7 +329,7 @@ object ArrApi {
     @JvmStatic
     fun ensureProwlarrApp(prowlarrKey: String, name: String, baseUrl: String, appKey: String, configContract: String) {
         try {
-            val arr = arrayOrNull("http://127.0.0.1:9696/api/v1/applications?apiKey=$prowlarrKey")
+            val arr = arrayOrNull("http://127.0.0.1:${Ports.prowlarr}/api/v1/applications?apiKey=$prowlarrKey")
             var existingId = -1
             if (arr != null) {
                 for (i in 0 until arr.length()) {
@@ -344,9 +344,9 @@ object ArrApi {
             if (existingId > 0) {
                 val obj = JSONObject(body)
                 obj.put("id", existingId)
-                ArrHttp.put("http://127.0.0.1:9696/api/v1/applications/$existingId?apiKey=$prowlarrKey", obj.toString())
+                ArrHttp.put("http://127.0.0.1:${Ports.prowlarr}/api/v1/applications/$existingId?apiKey=$prowlarrKey", obj.toString())
             } else {
-                ArrHttp.post("http://127.0.0.1:9696/api/v1/applications?apiKey=$prowlarrKey", body)
+                ArrHttp.post("http://127.0.0.1:${Ports.prowlarr}/api/v1/applications?apiKey=$prowlarrKey", body)
             }
         } catch (t: Throwable) {
             Log.w(TAG, "ensureProwlarrApp error for $name: ${t.message}")
@@ -367,7 +367,7 @@ object ArrApi {
     }
 
     private fun findTag(apiKey: String, label: String): Int? {
-        val arr = arrayOrNull("http://127.0.0.1:9696/api/v1/tag?apiKey=$apiKey") ?: return null
+        val arr = arrayOrNull("http://127.0.0.1:${Ports.prowlarr}/api/v1/tag?apiKey=$apiKey") ?: return null
         for (i in 0 until arr.length()) {
             val t = arr.optJSONObject(i)
             if (t != null && label.equals(t.optString("label"), ignoreCase = true)) return t.optInt("id", -1)
@@ -380,7 +380,7 @@ object ArrApi {
     fun ensureProwlarrTag(apiKey: String, label: String): Int {
         try {
             findTag(apiKey, label)?.let { return it }
-            ArrHttp.post("http://127.0.0.1:9696/api/v1/tag?apiKey=$apiKey", "{\"label\":\"$label\"}")
+            ArrHttp.post("http://127.0.0.1:${Ports.prowlarr}/api/v1/tag?apiKey=$apiKey", "{\"label\":\"$label\"}")
             findTag(apiKey, label)?.let { return it }
         } catch (ignored: Throwable) {}
         return -1
@@ -402,12 +402,17 @@ object ArrApi {
     fun ensureProxyTagged(apiKey: String, name: String, tagId: Int) {
         if (tagId <= 0) return
         try {
-            val arr = arrayOrNull("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=$apiKey") ?: return
+            val arr = arrayOrNull("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexerproxy?apiKey=$apiKey") ?: return
             for (i in 0 until arr.length()) {
                 val p = arr.optJSONObject(i)
-                if (p != null && name.equals(p.optString("name"), ignoreCase = true) && addTag(p, tagId)) {
+                if (p == null || !name.equals(p.optString("name"), ignoreCase = true)) continue
+                val host = "http://127.0.0.1:${Ports.solver}/"
+                val field = p.optJSONArray("fields")?.let { f -> (0 until f.length()).mapNotNull { f.optJSONObject(it) }.firstOrNull { it.optString("name") == "host" } }
+                val moved = field != null && field.optString("value") != host
+                if (moved) field!!.put("value", host)
+                if (addTag(p, tagId) || moved) {
                     val id = p.optInt("id", -1)
-                    if (id > 0) ArrHttp.put("http://127.0.0.1:9696/api/v1/indexerproxy/$id?apiKey=$apiKey", p.toString())
+                    if (id > 0) ArrHttp.put("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexerproxy/$id?apiKey=$apiKey", p.toString())
                 }
             }
         } catch (ignored: Throwable) {}
@@ -420,7 +425,7 @@ object ArrApi {
     fun ensureIndexersTagged(apiKey: String, tagId: Int) {
         if (tagId <= 0) return
         try {
-            val arr = arrayOrNull("http://127.0.0.1:9696/api/v1/indexer?apiKey=$apiKey") ?: return
+            val arr = arrayOrNull("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexer?apiKey=$apiKey") ?: return
             for (i in 0 until arr.length()) {
                 val idx = arr.optJSONObject(i) ?: continue
                 val name = idx.optString("name", "").lowercase(Locale.ROOT)
@@ -430,7 +435,7 @@ object ArrApi {
                     raw.contains("flaresolverr") || raw.contains("cloudflare")
                 if (needsSolver && addTag(idx, tagId)) {
                     val id = idx.optInt("id", -1)
-                    if (id > 0) ArrHttp.put("http://127.0.0.1:9696/api/v1/indexer/$id?apiKey=$apiKey", idx.toString())
+                    if (id > 0) ArrHttp.put("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexer/$id?apiKey=$apiKey", idx.toString())
                 }
             }
         } catch (ignored: Throwable) {}

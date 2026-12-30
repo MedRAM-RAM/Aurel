@@ -1,5 +1,6 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.Ports
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -89,7 +90,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     }
 
     /** The page that was asked for. Null is the library's own, which follows the server ([checkServerState]). */
-    private fun pageOf(i: Intent?): String? = i?.getStringExtra(EXTRA_URL)?.takeUnless { it.isEmpty() || it.contains(":8096") }
+    private fun pageOf(i: Intent?): String? = i?.getStringExtra(EXTRA_URL)?.takeUnless { it.isEmpty() || it.contains(":${Ports.jellyfin}") }
 
     @SuppressLint("SetJavaScriptEnabled")
     public override fun onCreate(state: Bundle?) {
@@ -266,7 +267,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
                     connectionRetryCount++
                     Log.w(TAG, "WebView main frame error (attempt $connectionRetryCount): ${error?.description ?: "unknown"}, retrying...")
                     handler.postDelayed({
-                        if (!isDestroyedFlag) view.loadUrl(customUrl ?: "http://127.0.0.1:8096")
+                        if (!isDestroyedFlag) view.loadUrl(customUrl ?: "http://127.0.0.1:${Ports.jellyfin}")
                     }, 1500)
                 }
             }
@@ -389,11 +390,11 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
 
     /** The service behind the page: the one the caller named, else the one that answers on this port. */
     private fun serviceIdOf(url: String?): String? = intent?.getStringExtra(EXTRA_SERVICE_ID) ?: when {
-        url == null || url.contains(":8096") -> "jellyfin"
-        url.contains(":7878") -> "radarr"
-        url.contains(":8989") -> "sonarr"
-        url.contains(":9696") -> "prowlarr"
-        url.contains(":9091") || url.contains(":9092") -> "transmission"
+        url == null || url.contains(":${Ports.jellyfin}") -> "jellyfin"
+        url.contains(":${Ports.radarr}") -> "radarr"
+        url.contains(":${Ports.sonarr}") -> "sonarr"
+        url.contains(":${Ports.prowlarr}") -> "prowlarr"
+        url.contains(":${Ports.transmission}") || url.contains(":${Ports.qbittorrent}") -> "transmission"
         else -> null
     }
 
@@ -434,7 +435,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         try {
             val u = Uri.parse(url)
             val port = u.port
-            if (port == 9092 && isThisDevice(u.host)) {
+            if (port == Ports.qbittorrent && isThisDevice(u.host)) {
                 // qBittorrent: sign in natively with the account the app gave it and hand the session cookie to
                 // the web view, so its page opens signed in like the other services.
                 Thread({
@@ -451,7 +452,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
                 }, "qbit-sign-in").start()
                 return
             }
-            val arr = port == 8989 || port == 7878 || port == 9696
+            val arr = port == Ports.sonarr || port == Ports.radarr || port == Ports.prowlarr
             if (arr && isThisDevice(u.host) && UnifiedAccount.isConfigured(this)) {
                 val path = u.encodedPath.takeUnless { it.isNullOrEmpty() } ?: "/"
                 val base = "${u.scheme}://${u.host}:$port"
@@ -473,7 +474,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
      */
     private fun maybeAutoSignInJellyfin(view: WebView, url: String?) {
         try {
-            if (url == null || !url.contains(":8096") || jellyfinAutoSignInAttempts >= 2) return
+            if (url == null || !url.contains(":${Ports.jellyfin}") || jellyfinAutoSignInAttempts >= 2) return
             if (!UnifiedAccount.isConfigured(this)) return
             jellyfinAutoSignInAttempts++
             val u = JSONObject.quote(UnifiedAccount.getUsername(this))
@@ -487,7 +488,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
     /** Fallback when qBittorrent still shows its login form: fill in its account and submit once or twice. */
     private fun maybeAutoSignInQbit(view: WebView, url: String?) {
         try {
-            if (url == null || !url.contains(":9092") || qbitAutoSignInAttempts >= 2) return
+            if (url == null || !url.contains(":${Ports.qbittorrent}") || qbitAutoSignInAttempts >= 2) return
             qbitAutoSignInAttempts++
             val u = JSONObject.quote(com.medram.aurelserver.services.QBit.user(this))
             val p = JSONObject.quote(com.medram.aurelserver.services.QBit.password(this))
@@ -505,7 +506,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
             when (state) {
                 JellyfinController.State.RUNNING -> if (!loaded) {
                     showWeb()
-                    web?.loadUrl("http://127.0.0.1:8096/web/")
+                    web?.loadUrl("http://127.0.0.1:${Ports.jellyfin}/web/")
                 }
                 JellyfinController.State.STOPPED, JellyfinController.State.FAILED, JellyfinController.State.CRASHED,
                 JellyfinController.State.CRASH_LOOP -> showLibraryOff(state)
@@ -560,7 +561,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         titles.orientation = LinearLayout.VERTICAL
         titles.setPadding(dp(6), 0, dp(6), 0)
         titles.addView(UiKit.singleLine(UiKit.title(this, serviceIdOf(initialUrl)?.let { ServiceLooks.fullName(it) } ?: "Aurel Server")))
-        val address = (initialUrl ?: "http://127.0.0.1:8096").substringAfter("://").trimEnd('/').substringBefore('/')
+        val address = (initialUrl ?: "http://127.0.0.1:${Ports.jellyfin}").substringAfter("://").trimEnd('/').substringBefore('/')
         titles.addView(UiKit.singleLine(UiKit.caption(this, address)))
         bar.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f))
 
@@ -568,7 +569,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         icon(headerIcon(R.drawable.ic_open_in_browser, "Open in Browser", 9) {
             try {
                 val current = web?.url
-                val target = if (!current.isNullOrEmpty()) current else (initialUrl ?: "http://127.0.0.1:8096/web/")
+                val target = if (!current.isNullOrEmpty()) current else (initialUrl ?: "http://127.0.0.1:${Ports.jellyfin}/web/")
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
             } catch (_: Exception) {
             }
@@ -730,7 +731,7 @@ class JellyfinWebActivity : AppCompatActivity(), JellyfinController.Listener {
         const val EXTRA_URL = "extra_url"
         const val EXTRA_SERVICE_ID = "extra_service_id"
 
-        private val ALLOWED_PORTS = setOf(8096, 7878, 8989, 9696, 9091, 9092, 5055, 8686)
+        private val ALLOWED_PORTS get() = Ports.stack().map { it.first } + listOf(5055, 8686)
 
         private const val VIEWPORT_JS =
             "(function() {" +

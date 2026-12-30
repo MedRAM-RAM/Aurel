@@ -189,6 +189,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         val apiKey = getServiceApiKey(s.id)
         val urlStr = "http://127.0.0.1:$port$endpoint"
         val processAlive = activeProcesses.containsKey(s.id)
+        // The other services answer only to their own key; a download client of another app looks just like ours.
+        if (s.id == "transmission" && !processAlive && !PortReclaimer.ownRuns(s.id)) return false
         return healthMonitor.assessHealth(s.id, port, urlStr, apiKey, processAlive).state == ServiceHealthState.READY
     }
 
@@ -541,7 +543,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 .putBoolean("switch_radarr", true).putBoolean("switch_sonarr", true).apply()
             service.manifest = downloadManifest(qbit)
             serviceExecutor.execute {
-                for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+                for ((port, id) in Ports.arrs()) {
                     if (isPortOccupied(port)) getServiceApiKey(id)?.let {
                         ArrApi.ensureTransmissionClient(appContext, port, it, id, null)
                         ArrApi.repairIndexerDownloadClients(port, it, null)
@@ -596,6 +598,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 ss = ServiceState.RUNNING
                 jf.isHealthy = true
                 recordServiceActive("jellyfin", true)
+                if (Ports.relink) scheduleAutoWireDebounced(2500)
             }
             JellyfinController.State.STARTING, JellyfinController.State.INITIALIZING -> {
                 ss = ServiceState.STARTING
@@ -790,11 +793,8 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                     }
                 }
 
-                // Configuration exists and is sanitized before the process launches
-                ensureServiceConfigSanitized(id)
-
                 // 2. Pre-flight: port conflict
-                val port = ms.manifest.defaultPort
+                var port = ms.manifest.defaultPort
                 if (isPortOccupied(port)) {
                     ms.appendLog("Port $port is already active. Checking health...")
                     if (checkApiReadiness(ms)) {
@@ -805,25 +805,22 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         Log.i(TAG, "[ServiceManager] ${ms.displayName} RUNNING (port already active & healthy)")
                         callback?.onResult(ServiceLifecycleResult.Success(id, ms.displayName + " port already active & healthy"))
                         return@launch
-                    } else {
-                        // Port is occupied but unresponsive: reclaim it for this service
-                        Log.w(TAG, "[ServiceManager] Port $port is occupied by unresponsive process. Reclaiming port for ${ms.displayName}...")
-                        val reclaimed = reclaimPort(port, id)
-                        if (!reclaimed && isPortOccupied(port)) {
-                            if (checkApiReadiness(ms)) {
-                                ms.state = ServiceState.RUNNING
-                                ms.isHealthy = true
-                                ms.resetCrashCount()
-                                notifyListeners(id, ServiceState.RUNNING)
-                                callback?.onResult(ServiceLifecycleResult.Success(id, ms.displayName + " port active and ready"))
-                                return@launch
-                            }
-                            Log.e(TAG, "[ServiceManager] ${ms.displayName} PORT_CONFLICT on $port")
-                            fail(ServiceState.ERROR, "PORT_CONFLICT: Port $port is occupied by an external process.")
-                            return@launch
-                        }
                     }
                 }
+                if (!PortReclaimer(this).freeForStart(port, id)) {
+                    // Another app holds it and cannot be stopped from here: go on with a free port, and say so.
+                    val moved = Ports.move(Ports.keyOf(appContext, id))
+                    if (moved == null) {
+                        fail(ServiceState.ERROR, "PORT_CONFLICT: Port $port is occupied by an external process.")
+                        return@launch
+                    }
+                    port = moved.to
+                    Log.w(TAG, "[ServiceManager] ${ms.displayName}: port ${moved.from} is taken by another app, using ${moved.to}")
+                    ms.appendLog("Another app uses port ${moved.from}. Going on with port ${moved.to}.")
+                }
+                val usedPort = port
+                // Configuration exists, has the port and is sanitized before the process launches
+                ensureServiceConfigSanitized(id)
 
                 try {
                     val home = TermuxConstants.TERMUX_HOME_DIR
@@ -884,7 +881,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         }
                         makeExecutable(pythonBin)
                         makeExecutable(target)
-                        pb = ProcessBuilder(pythonBin.absolutePath, "-u", target.absolutePath, "--port=$port", "--host=127.0.0.1")
+                        pb = ProcessBuilder(pythonBin.absolutePath, "-u", target.absolutePath, "--port=$usedPort", "--host=127.0.0.1")
                     } else if (id == "transmission" && QBit.enabled(appContext)) {
                         ProcessControl.awaitOldQbit()
                         if (QBit.broken()) {
@@ -897,7 +894,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         }
                         QBit.configure(appContext, configDir)
                         makeExecutable(target)
-                        pb = ProcessBuilder(target.absolutePath, "--confirm-legal-notice", "--webui-port=9092")
+                        pb = ProcessBuilder(target.absolutePath, "--confirm-legal-notice", "--webui-port=$usedPort")
                     } else if ("transmission".equals(id, ignoreCase = true)) {
                         // Native BitTorrent daemon
                         sanitizeTransmissionConfig(configDir)
@@ -1017,7 +1014,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         val socketDeadline = System.currentTimeMillis() + socketTimeoutMs
                         var socketOk = false
                         while (System.currentTimeMillis() < socketDeadline && current()) {
-                            if (isPortOccupied(port)) { socketOk = true; break }
+                            if (isPortOccupied(usedPort)) { socketOk = true; break }
                             try { Thread.sleep(300) } catch (_: InterruptedException) { break }
                         }
                         if (!current()) return@ready // process died before the socket opened
@@ -1029,14 +1026,14 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                                 Log.w(TAG, "[ServiceManager] ${ms.displayName} socket still not bound after ${socketTimeoutMs / 1000}s, but process is alive. Granting 45s grace period...")
                                 val graceDeadline = System.currentTimeMillis() + 45000L
                                 while (System.currentTimeMillis() < graceDeadline && current()) {
-                                    if (isPortOccupied(port)) { socketOk = true; break }
+                                    if (isPortOccupied(usedPort)) { socketOk = true; break }
                                     try { Thread.sleep(500) } catch (_: InterruptedException) { break }
                                 }
                             }
                         }
                         if (!current()) return@ready
                         if (!socketOk) {
-                            ms.lastError = "SOCKET_TIMEOUT: Port $port did not bind within timeout window"
+                            ms.lastError = "SOCKET_TIMEOUT: Port $usedPort did not bind within timeout window"
                             ms.state = ServiceState.ERROR
                             destroyProcess(id)
                             notifyListeners(id, ServiceState.ERROR)
@@ -1047,7 +1044,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         ms.state = ServiceState.SOCKET_READY
                         notifyListeners(id, ServiceState.SOCKET_READY)
                         Log.i(TAG, "[ServiceManager] ${ms.displayName} SOCKET_READY")
-                        ms.appendLog("TCP port $port is open.")
+                        ms.appendLog("TCP port $usedPort is open.")
 
                         // Phase 2: HTTP API readiness
                         val apiTimeoutMs = 45000L
@@ -1102,7 +1099,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         // switch when either endpoint comes online, even without periodic sync.
                         if (id in listOf("transmission", "radarr", "sonarr")) {
                             val prefs = appContext.getSharedPreferences("fishbowl", 0)
-                            for ((arrPort, arr) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+                            for ((arrPort, arr) in Ports.arrs()) {
                                 if ((id == "transmission" || id == arr) && prefs.getBoolean("switch_$arr", false)
                                     && isPortOccupied(arrPort) && isPortOccupied(QBit.port(appContext))) {
                                     getServiceApiKey(arr)?.let { key ->
@@ -1233,7 +1230,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         }
 
         killRecordedPid(ms, withTerm = true)
-        check(reclaimPort(ms.manifest.defaultPort, id)) { "Port still occupied after stopping $id" }
+        check(reclaimPort(ms.manifest.defaultPort, id) || !PortReclaimer.ownRuns(id)) { "Port still occupied after stopping $id" }
 
         if (ms.state != ServiceState.NOT_INSTALLED) {
             ms.state = ServiceState.STOPPED
@@ -1352,7 +1349,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                         } else {
                             id !in pendingStops && activeProcesses[id]?.isAlive != true
                         }
-                        if (idle && !isPortOccupied(ms.manifest.defaultPort)) {
+                        if (idle && (!isPortOccupied(ms.manifest.defaultPort) || !PortReclaimer.ownRuns(id))) {
                             stopped = true
                             break
                         }
@@ -1379,6 +1376,29 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 callback?.onResult(ServiceLifecycleResult.Failure(id, "Lifecycle executor rejected restart wait task", rex))
             }
         })
+    }
+
+    /** The user gave [id] the free port [port]: it takes it at once, running or stopped by the old one, and is linked again. */
+    fun changePort(id: String, port: Int) {
+        val ms = services[id] ?: return
+        val key = Ports.keyOf(appContext, id)
+        if (id == "jellyfin") {
+            JellyfinController.getInstance().changePort(appContext, port)
+            return
+        }
+        val wanted = ms.isRunning || ms.isStarting || ms.state in setOf(ServiceState.ERROR, ServiceState.FAILED,
+            ServiceState.UNHEALTHY, ServiceState.RECOVERING, ServiceState.CRASH_LOOP_PROTECTION)
+        if (!wanted) {
+            Ports.set(key, port)
+            return
+        }
+        stopService(id) { result ->
+            if (result is ServiceLifecycleResult.Failure) ms.appendLog("The port was not changed: it did not stop.")
+            else {
+                Ports.set(key, port)
+                startService(id)
+            }
+        }
     }
 
     override fun isServiceRunning(id: String): Boolean = getService(id)?.isRunning == true
@@ -1798,9 +1818,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 }
             }
             sync("transmission", QBit.name(appContext), QBit.port(appContext)) { wireTransmission(it) }
-            sync("radarr", "Radarr", 7878) { wireRadarr(it) }
-            sync("sonarr", "Sonarr", 8989) { wireSonarr(it) }
-            sync("prowlarr", "Prowlarr", 9696) { wireProwlarr(it) }
+            sync("radarr", "Radarr", Ports.radarr) { wireRadarr(it) }
+            sync("sonarr", "Sonarr", Ports.sonarr) { wireSonarr(it) }
+            sync("prowlarr", "Prowlarr", Ports.prowlarr) { wireProwlarr(it) }
 
             // Shared folders: Transmission's download folders, the Radarr / Sonarr root folders and the Jellyfin
             // libraries are the same folders; Radarr and Sonarr get their own Jellyfin API key and connection.
@@ -1824,6 +1844,9 @@ class MediaServiceManager private constructor(private val appContext: Context) :
                 wired.isNotEmpty() -> "Linked: ${wired.joinToString(" · ")}"
                 else -> "No service is on, so there was nothing to link."
             }
+            // Every service that is installed was there to hear of a changed port.
+            if (failed.isEmpty() && services.values.all { it.manifest.isCore || !it.isInstalled || isPortOccupied(it.manifest.defaultPort) } &&
+                JellyfinController.getInstance().state == JellyfinController.State.RUNNING) Ports.relink = false
             postCallback(callback, failed.isEmpty(), summary)
         } catch (t: Throwable) {
             Log.e(TAG, "[AutoWire] Error during autoWireStack", t)
@@ -1836,7 +1859,7 @@ class MediaServiceManager private constructor(private val appContext: Context) :
         pendingAutoWireRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable {
             pendingAutoWireRunnable = null
-            if (AutomationPrefs.isStackAutoSync(appContext)) autoWireStack(null, null)
+            if (AutomationPrefs.isStackAutoSync(appContext) || Ports.relink) autoWireStack(null, null)
         }
         pendingAutoWireRunnable = r
         mainHandler.postDelayed(r, delayMs)

@@ -108,7 +108,7 @@ class LibraryTabView(activity: Activity) : PageScreen<Context>(
     private fun showError(err: Throwable) {
         when (err) {
             is JellyfinLibraryClient.UnreachableException ->
-                show(listOf(offlineBlock("jellyfin", { portOpen(8096) && JellyfinLibraryClient.isReachable() }, 180_000L)))
+                show(listOf(offlineBlock("jellyfin", { portOpen(com.medram.aurelserver.services.Ports.jellyfin) && JellyfinLibraryClient.isReachable() }, 180_000L)))
             is JellyfinLibraryClient.AuthException -> handleAuthError(err)
             else -> show(listOf(errorBlock("Could not load the library", F.firstLine(err))))
         }

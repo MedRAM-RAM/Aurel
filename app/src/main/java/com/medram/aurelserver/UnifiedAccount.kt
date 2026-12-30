@@ -1,5 +1,6 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
@@ -169,9 +170,9 @@ object UnifiedAccount {
         val pass = getPassword(c)
 
         if (force || due(c, "jellyfin")) applyJellyfin(c, user, pass, cb)
-        if (force || due(c, "sonarr")) applyArr(c, "sonarr", 8989, "/api/v3", user, pass, cb)
-        if (force || due(c, "radarr")) applyArr(c, "radarr", 7878, "/api/v3", user, pass, cb)
-        if (force || due(c, "prowlarr")) applyArr(c, "prowlarr", 9696, "/api/v1", user, pass, cb)
+        if (force || due(c, "sonarr")) applyArr(c, "sonarr", Ports.sonarr, "/api/v3", user, pass, cb)
+        if (force || due(c, "radarr")) applyArr(c, "radarr", Ports.radarr, "/api/v3", user, pass, cb)
+        if (force || due(c, "prowlarr")) applyArr(c, "prowlarr", Ports.prowlarr, "/api/v1", user, pass, cb)
         if (force || due(c, "transmission")) applyTransmission(c, cb)
         // Same automatic sync: one set of folders for Transmission, Radarr / Sonarr and Jellyfin, and the
         // Radarr / Sonarr -> Jellyfin API-key connections. (SYNC STACK runs it itself; here only on APPLY NOW.)
@@ -232,7 +233,7 @@ object UnifiedAccount {
             host.put("proxyEnabled", false)
         }
         val port = host.optInt("port", 0)
-        if (port <= 0 || port > 65535) host.put("port", if ("sonarr" == id) 8989 else if ("radarr" == id) 7878 else 9696)
+        if (port <= 0 || port > 65535) host.put("port", if ("sonarr" == id) Ports.sonarr else if ("radarr" == id) Ports.radarr else Ports.prowlarr)
     }
 
     private fun applyArr(c: Context, id: String, port: Int, api: String, user: String, pass: String, cb: Progress?) {
@@ -419,7 +420,7 @@ object UnifiedAccount {
         }
         var conn: HttpURLConnection? = null
         return try {
-            conn = URL("http://127.0.0.1:9091/transmission/rpc").openConnection() as HttpURLConnection
+            conn = URL("http://127.0.0.1:${Ports.transmission}/transmission/rpc").openConnection() as HttpURLConnection
             conn.connectTimeout = 3000
             conn.readTimeout = 5000
             conn.requestMethod = "POST"
@@ -436,16 +437,21 @@ object UnifiedAccount {
 
     // ---- Jellyfin
 
-    private const val JF = "http://127.0.0.1:8096"
+    private val JF get() = "http://127.0.0.1:${Ports.jellyfin}"
 
     private fun applyJellyfin(c: Context, userIn: String, pass: String, cb: Progress?) {
         var user = userIn
         try {
-            if (!portOpen(8096)) {
+            if (!portOpen(Ports.jellyfin)) {
                 setStatus(c, "jellyfin", "pending", "Not running", cb)
                 return
             }
             val pub = http("GET", "$JF/System/Info/Public", null, null, null)
+            if (!com.medram.aurelserver.services.JellyfinIdentity.isOurs(pub, com.medram.aurelserver.services.JellyfinIdentity.own()) &&
+                JellyfinController.getInstance().state != JellyfinController.State.RUNNING) {
+                setStatus(c, "jellyfin", "pending", "Not running", cb) // another app's server answers there, ours is on its way
+                return
+            }
             val wizardDone = JSONObject(pub).optBoolean("StartupWizardCompleted", true)
             if (!wizardDone) {
                 // Brand new server: finish the first-run wizard with this account.
@@ -516,7 +522,9 @@ object UnifiedAccount {
             JellyfinAccountManager.storeKnownPassword(c, user, pass)
             setStatus(c, "jellyfin", "ok", "", cb)
         } catch (t: Throwable) {
-            setStatus(c, "jellyfin", "failed", plain(t), cb)
+            // Not answering, or still busy with its first start: that passes, so it is tried again soon and not in six hours.
+            val passing = t is java.io.IOException || (t is HttpError && t.code >= 500)
+            setStatus(c, "jellyfin", if (passing) "pending" else "failed", plain(t), cb)
         }
     }
 

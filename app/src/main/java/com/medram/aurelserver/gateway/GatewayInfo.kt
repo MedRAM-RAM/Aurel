@@ -1,5 +1,6 @@
 package com.medram.aurelserver.gateway
 
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -20,7 +21,7 @@ object GatewayInfo {
         val cached = if (refresh) null else info
         if (!refresh && cached != null && System.currentTimeMillis() - infoAt < 60_000) return cached
         return try {
-            val c = URL("http://127.0.0.1:8096/System/Info/Public").openConnection() as HttpURLConnection
+            val c = URL("http://127.0.0.1:${Ports.jellyfin}/System/Info/Public").openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 1500
                 c.readTimeout = 4000
@@ -45,7 +46,7 @@ object GatewayInfo {
             .put("Id", i?.optString("Id").orEmpty())
             .put("Version", AurelGateway.VERSION)
             .put("GatewayPort", AurelGateway.PORT)
-            .put("JellyfinPort", 8096)
+            .put("JellyfinPort", Ports.jellyfin)
             // Every app on a link is a device of its own, so they can find and steer each other (5.3.01).
             .put("Devices", true)
             // The calls under /aurel/api, and /aurel/pair (5.3.02).

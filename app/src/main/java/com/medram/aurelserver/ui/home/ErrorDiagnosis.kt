@@ -38,7 +38,7 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
     var dismissed = false
 
     /** What happened, in one line, and what to do about it. */
-    class Diagnosis(val what: String, val fix: String, val storage: Boolean = false)
+    class Diagnosis(val what: String, val fix: String, val storage: Boolean = false, val port: Boolean = false)
 
     private var shown by mutableStateOf<Diagnosis?>(null)
     private var raw by mutableStateOf("")
@@ -117,6 +117,9 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
         val text = UiKit.body(act, I18n.tr(d.fix))
         if (full) {
             Widgets.dialog(act, I18n.tr(d.what), null, text, I18n.tr("Free up space"), AppTheme.accent(), { host.showClearCache() }, I18n.tr("Close"), null)
+        } else if (d.port) {
+            Widgets.dialog(act, I18n.tr(d.what), null, text, I18n.tr("Change the port"), AppTheme.accent(),
+                { com.medram.aurelserver.ui.services.PortDialog.ask(act, com.medram.aurelserver.services.Ports.JELLYFIN) }, I18n.tr("Close"), null)
         } else {
             Widgets.dialog(act, I18n.tr(d.what), null, text, I18n.tr("Copy the report"), AppTheme.accent(), { copyReport() }, I18n.tr("Close"), null)
         }
@@ -135,8 +138,10 @@ class ErrorDiagnosis(private val act: Activity, private val host: Host) {
             return when {
                 storageFull(err, freeMb, true) -> Diagnosis("The phone's storage is full",
                     "The server needs free space to run, so it stopped. Free up at least 500 MB, then start it again.", storage = true)
-                err.contains("8096") || e.contains("port") -> Diagnosis("Another app is using the server's port (8096)",
-                    "Start the server again. If it happens again, close other media server apps on this phone.")
+                e.contains("port_conflict") || e.contains("address already in use") -> Diagnosis("Another app is using the server's port",
+                    "Give the server another port, and it starts at once.", port = true)
+                e.contains("timeout") || e.contains("timed out") -> Diagnosis("The server took too long to start",
+                    "The phone was busy. Close other apps, then start the server again. If it happens again, send us the report.")
                 state == State.CRASH_LOOP || e.contains("crash loop") -> Diagnosis("The server stopped several times in a row",
                     "It was kept off to protect your library. Start it again. If it stops again, send us the report.")
                 e.contains("bootstrap") || e.contains("extract") || e.contains("runtime") -> Diagnosis("The server's files are not complete",

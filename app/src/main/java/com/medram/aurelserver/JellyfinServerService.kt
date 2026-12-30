@@ -1,5 +1,6 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.Ports
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -299,7 +300,7 @@ class JellyfinServerService : Service(), JellyfinController.Listener, MediaServi
             if (anyRunning || isStarting) {
                 hasStarted = true
                 acquireLocks()
-                val fullUrl = NetworkUtils.getLanAddress() ?: "http://127.0.0.1:8096"
+                val fullUrl = NetworkUtils.getLanAddress() ?: "http://127.0.0.1:${Ports.jellyfin}"
                 val title: String
                 val text: String
                 var more: String? = null

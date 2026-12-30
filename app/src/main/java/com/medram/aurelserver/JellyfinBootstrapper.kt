@@ -1,5 +1,6 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import android.os.PowerManager
 import android.os.StatFs
@@ -321,9 +322,9 @@ object JellyfinBootstrapper {
             val xmlContent = """<?xml version="1.0" encoding="utf-8"?>
 <NetworkConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <RequireHttps>false</RequireHttps>
-  <InternalHttpPort>8096</InternalHttpPort>
+  <InternalHttpPort>${Ports.jellyfin}</InternalHttpPort>
   <InternalHttpsPort>8920</InternalHttpsPort>
-  <PublicHttpPort>8096</PublicHttpPort>
+  <PublicHttpPort>${Ports.jellyfin}</PublicHttpPort>
   <PublicHttpsPort>8920</PublicHttpsPort>
   <AutoRunWebApp>false</AutoRunWebApp>
   <EnableRemoteAccess>true</EnableRemoteAccess>
@@ -343,6 +344,26 @@ object JellyfinBootstrapper {
             Log.e(TAG, "Failed to write network.xml: " + e.message, e)
         }
     }
+
+    /** Gives Jellyfin its port and leaves everything else in network.xml as it is. */
+    fun writeJellyfinPort(port: Int) {
+        val file = File(TermuxConstants.TERMUX_HOME_DIR, ".config/jellyfin/network.xml")
+        try {
+            if (!file.exists()) return ensureJellyfinNetworkXml()
+            val old = file.readText()
+            val new = withPort(old, port)
+            if (new != old) file.writeText(new)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to write the port to network.xml: " + e.message, e)
+        }
+    }
+
+    internal fun withPort(xml: String, port: Int): String =
+        listOf("InternalHttpPort", "PublicHttpPort").fold(xml) { text, tag ->
+            val line = Regex("<$tag>.*?</$tag>|<$tag\\s*/>")
+            if (line.containsMatchIn(text)) text.replace(line, "<$tag>$port</$tag>")
+            else text.replace("</NetworkConfiguration>", "  <$tag>$port</$tag>\n</NetworkConfiguration>")
+        }
 
     @JvmStatic
     fun ensureNativeLibrarySymlinks() {
@@ -392,6 +413,7 @@ object JellyfinBootstrapper {
 
     private fun initializeInternal(context: Context, callback: ProgressCallback?): Boolean {
         lastError = null
+        isInitializedCached = false // files can be deleted while the app runs: look again, and install what is missing
         ensureNetworkConfig(context)
         patchJellyfin124Version(context)
         if (isInitialized(context)) {

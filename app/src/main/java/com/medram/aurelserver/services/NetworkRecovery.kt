@@ -270,10 +270,10 @@ class NetworkRecovery private constructor(c: Context, private val manager: Media
                 var i = 0
                 while (i < 3 && !lanOk) {
                     if (i > 0) Thread.sleep(4000)
-                    lanOk = portOpen(ip, 8096)
+                    lanOk = portOpen(ip, Ports.jellyfin)
                     i++
                 }
-                if (lanOk || !portOpen("127.0.0.1", 8096)) return@execute
+                if (lanOk || !portOpen("127.0.0.1", Ports.jellyfin)) return@execute
                 val ms = manager.getService("jellyfin")
                 if (ms == null || ms.isUserStopped) return@execute
                 lastJellyfinRestart = System.currentTimeMillis()

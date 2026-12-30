@@ -11,7 +11,7 @@ import java.net.URL
  * CSRF handshake (HTTP 409 + `X-Transmission-Session-Id`) by repeating the call once with the new id.
  */
 object TransmissionRpc {
-    private const val URL_RPC = "http://127.0.0.1:9091/transmission/rpc"
+    private val URL_RPC get() = "http://127.0.0.1:${Ports.transmission}/transmission/rpc"
     private const val SESSION_HEADER = "X-Transmission-Session-Id"
 
     @Volatile private var sessionId: String? = null

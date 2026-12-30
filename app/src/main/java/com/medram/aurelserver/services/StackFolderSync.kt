@@ -34,9 +34,9 @@ import java.util.Locale
  */
 object StackFolderSync {
     private const val TAG = "StackFolderSync"
-    private const val RADARR = 7878
-    private const val SONARR = 8989
-    private const val JELLYFIN = 8096
+    private val RADARR get() = Ports.radarr
+    private val SONARR get() = Ports.sonarr
+    private val JELLYFIN get() = Ports.jellyfin
 
     private val EVENTS = arrayOf(
         "onDownload", "onUpgrade", "onRename", "onImportComplete",

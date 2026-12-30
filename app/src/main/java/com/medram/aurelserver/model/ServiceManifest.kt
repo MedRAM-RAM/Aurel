@@ -1,5 +1,6 @@
 package com.medram.aurelserver.model
 
+import com.medram.aurelserver.services.Ports
 import java.io.Serializable
 
 /**
@@ -12,7 +13,7 @@ class ServiceManifest(
     val category: String,
     val version: String,
     val description: String,
-    val defaultPort: Int,
+    private val usualPort: Int,
     val healthCheckPath: String,
     val webUiPath: String,
     val installDir: String,
@@ -25,6 +26,9 @@ class ServiceManifest(
     val storageRequiredMb: Long,
     val minAndroidSdk: Int
 ) : Serializable {
+
+    /** The port it answers on now: the usual one, unless that was taken or the user chose another. */
+    val defaultPort: Int get() = Ports.of(if (displayName == "qBittorrent") Ports.QBITTORRENT else id, usualPort)
 
     val webPath: String get() = webUiPath
 

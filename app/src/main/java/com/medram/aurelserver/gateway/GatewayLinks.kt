@@ -1,5 +1,6 @@
 package com.medram.aurelserver.gateway
 
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
@@ -24,7 +25,7 @@ import org.json.JSONObject
 object GatewayLinks {
     private const val TAG = "GatewayLinks"
     private const val PREFS = "aurel_gateway"
-    private const val JELLYFIN = "http://127.0.0.1:8096"
+    private val JELLYFIN get() = "http://127.0.0.1:${Ports.jellyfin}"
 
     /** At most this many apps are kept signed in on a link; the one unused for longest makes way. */
     private const val MOST_APPS = 24

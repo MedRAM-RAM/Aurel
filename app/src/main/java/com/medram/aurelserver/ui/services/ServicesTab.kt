@@ -422,6 +422,10 @@ class ServicesTab(act: Activity, private val host: Host) : PageScreen<Unit>(act,
         }
         if (dir != null) stat.add(Block.KV("Folder", dir.absolutePath, true))
         out.add(Block.Panel("Space and folder", stat))
+        if (installed) out.add(Block.Buttons(listOf(Act("Change the port", PillStyle.OUTLINE) {
+            sheet.dismiss()
+            PortDialog.ask(act, com.medram.aurelserver.services.Ports.keyOf(act, id)) { afterAction() }
+        })))
         return out
     }
 

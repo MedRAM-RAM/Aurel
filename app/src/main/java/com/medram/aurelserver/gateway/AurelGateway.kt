@@ -1,5 +1,6 @@
 package com.medram.aurelserver.gateway
 
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import android.util.Log
 import com.termux.BuildConfig
@@ -19,8 +20,8 @@ import java.util.concurrent.TimeUnit
  */
 object AurelGateway {
     private const val TAG = "AurelGateway"
-    const val PORT = 8097
-    private const val UPSTREAM_PORT = 8096
+    val PORT: Int get() = Ports.gateway
+    private val UPSTREAM_PORT: Int get() = Ports.jellyfin
     val VERSION: String = BuildConfig.VERSION_NAME
 
     @Volatile private var server: ServerSocket? = null
@@ -35,9 +36,13 @@ object AurelGateway {
         app = ctx.applicationContext
         if (!GatewayLinks.enabled(app) || isRunning) return
         try {
-            val ss = ServerSocket()
-            ss.reuseAddress = true
-            ss.bind(InetSocketAddress(PORT), 64)
+            val ss = try {
+                listen()
+            } catch (e: java.net.BindException) {
+                val moved = Ports.move(Ports.GATEWAY) ?: throw e
+                Log.w(TAG, "port ${moved.from} is taken, using ${moved.to}")
+                listen()
+            }
             val p = ThreadPoolExecutor(0, 96, 60, TimeUnit.SECONDS, java.util.concurrent.SynchronousQueue()) { r ->
                 Thread(r, "aurel-gateway").apply { isDaemon = true }
             }
@@ -48,6 +53,16 @@ object AurelGateway {
             GatewayDiscovery.register(app)
         } catch (t: Throwable) {
             Log.w(TAG, "could not listen on $PORT: ${t.message}")
+        }
+    }
+
+    private fun listen() = ServerSocket().apply {
+        try {
+            reuseAddress = true
+            bind(InetSocketAddress(PORT), 64)
+        } catch (t: Throwable) {
+            close()
+            throw t
         }
     }
 

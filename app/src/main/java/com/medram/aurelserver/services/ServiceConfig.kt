@@ -49,9 +49,9 @@ object ServiceConfig {
             return
         }
         val (baseName, port) = when {
-            "radarr".equals(serviceId, ignoreCase = true) -> "Radarr" to 7878
-            "sonarr".equals(serviceId, ignoreCase = true) -> "Sonarr" to 8989
-            "prowlarr".equals(serviceId, ignoreCase = true) -> "Prowlarr" to 9696
+            "radarr".equals(serviceId, ignoreCase = true) -> "Radarr" to Ports.radarr
+            "sonarr".equals(serviceId, ignoreCase = true) -> "Sonarr" to Ports.sonarr
+            "prowlarr".equals(serviceId, ignoreCase = true) -> "Prowlarr" to Ports.prowlarr
             else -> return
         }
         val dir = File(TermuxConstants.TERMUX_HOME_DIR, ".config/$baseName")
@@ -117,9 +117,9 @@ object ServiceConfig {
             if (!configDir.exists()) configDir.mkdirs()
             val configXml = File(configDir, "config.xml")
             val port = when {
-                "radarr".equals(baseName, ignoreCase = true) -> 7878
-                "sonarr".equals(baseName, ignoreCase = true) -> 8989
-                else -> 9696
+                "radarr".equals(baseName, ignoreCase = true) -> Ports.radarr
+                "sonarr".equals(baseName, ignoreCase = true) -> Ports.sonarr
+                else -> Ports.prowlarr
             }
             if (configXml.exists()) sanitizeConfigXml(configXml) else createInitialConfigXml(configXml, baseName, port)
 
@@ -250,6 +250,11 @@ object ServiceConfig {
         }
     }
 
+    internal fun withPort(xml: String, port: Int): String = when {
+        Regex("<Port>.*?</Port>").containsMatchIn(xml) -> xml.replace(Regex("<Port>.*?</Port>"), "<Port>$port</Port>")
+        else -> xml.replace("</Config>", "  <Port>$port</Port>\n</Config>")
+    }
+
     /** Bind on all interfaces, Forms login, login required with a unified account, allow all hosts and the LAN. */
     @JvmStatic
     fun sanitizeConfigXml(configXml: File) {
@@ -257,6 +262,14 @@ object ServiceConfig {
             if (!configXml.exists()) return
             val content = configXml.readLines(Charsets.UTF_8).joinToString("") { it + "\n" }
             var updated = content
+
+            // The port the app gave it, also after it moved away from one that another app holds.
+            when (configXml.parentFile?.name) {
+                "Radarr" -> Ports.radarr
+                "Sonarr" -> Ports.sonarr
+                "Prowlarr" -> Ports.prowlarr
+                else -> null
+            }?.let { updated = withPort(updated, it) }
 
             for (bad in arrayOf("*", "localhost", "127.0.0.1")) {
                 if (updated.contains("<BindAddress>$bad</BindAddress>")) {
@@ -347,6 +360,7 @@ object ServiceConfig {
 
             try {
                 val conf = JSONObject(settings.readLines().joinToString("") { it + "\n" })
+                conf.put("rpc-port", Ports.transmission)
                 conf.put("rpc-whitelist-enabled", false)
                 conf.put("rpc-host-whitelist-enabled", false)
                 val unifiedAuth = UnifiedAccount.isConfigured(ctx)

@@ -68,7 +68,7 @@ internal object ProcessControl {
         try {
             if (QBit.enabled(ctx)) QBit(ctx).post("app/shutdown")
             else {
-            val rpcUrl = "http://127.0.0.1:9091/transmission/rpc"
+            val rpcUrl = "http://127.0.0.1:${Ports.transmission}/transmission/rpc"
             var conn = postSessionClose(ctx, rpcUrl, null)
             if (conn.responseCode == 409) {
                 val sid = conn.getHeaderField("X-Transmission-Session-Id")
@@ -110,16 +110,9 @@ internal object ProcessControl {
 /** Frees the fixed ports of the companion services when something else (an old process) still holds them. */
 internal class PortReclaimer(private val mgr: MediaServiceManager) {
 
-    private val patterns = mapOf(
-        "jellyfin" to listOf("jellyfin.dll", "jellyfin"),
-        "radarr" to listOf("Radarr.dll", "radarr"),
-        "sonarr" to listOf("Sonarr.dll", "sonarr"),
-        "prowlarr" to listOf("Prowlarr.dll", "prowlarr"),
-        "transmission" to listOf("transmission-daemon", "qbittorrent-nox")
-    )
-
     fun reclaim(port: Int, serviceId: String?): Boolean {
         if (!mgr.isPortOccupied(port)) return true
+        val own = serviceId == null || ownRuns(serviceId)
 
         Log.w(TAG, "[PortReclaimer] Port $port is occupied. Reclaiming for $serviceId...")
 
@@ -135,6 +128,8 @@ internal class PortReclaimer(private val mgr: MediaServiceManager) {
             Log.i(TAG, "[PortReclaimer] Identified PID $listeningPid on port $port. Terminating...")
             ProcessTools.kill(listeningPid)
         }
+
+        if (!own && listeningPid <= 0) return false // another app holds it: waiting does not help
 
         // 3. Poll for port release up to 2500ms
         for (i in 0 until 10) {
@@ -152,8 +147,7 @@ internal class PortReclaimer(private val mgr: MediaServiceManager) {
     /** Reclaims every stack port whose service is not running under the manager. Returns how many were freed. */
     fun reclaimAllZombies(): Int {
         var reclaimed = 0
-        val stack = listOf(8096 to "jellyfin", 7878 to "radarr", 8989 to "sonarr", 9696 to "prowlarr", 9091 to "transmission", 9092 to "transmission")
-        for ((port, id) in stack) {
+        for ((port, id) in Ports.stack()) {
             val managedRunning = if (id == "jellyfin") {
                 when (JellyfinController.getInstance().state) {
                     JellyfinController.State.INITIALIZING, JellyfinController.State.STARTING,
@@ -168,7 +162,36 @@ internal class PortReclaimer(private val mgr: MediaServiceManager) {
         return reclaimed
     }
 
-    private companion object {
-        const val TAG = "PortReclaimer"
+    /**
+     * Before a start: true when the service's port is free, or was held by a process of ours that has ended now. One that
+     * still writes its last data gets a while. False means another app holds the port, and that one cannot be stopped.
+     */
+    fun freeForStart(port: Int, serviceId: String): Boolean {
+        if (Ports.isFree(port)) return true
+        reclaim(port, serviceId)
+        val end = android.os.SystemClock.elapsedRealtime() + 20_000L
+        while (!Ports.isFree(port)) {
+            if (!ownRuns(serviceId) || android.os.SystemClock.elapsedRealtime() > end) return Ports.isFree(port)
+            try { Thread.sleep(300) } catch (_: InterruptedException) { return false }
+        }
+        return true
+    }
+
+    companion object {
+        private const val TAG = "PortReclaimer"
+
+        private val patterns = mapOf(
+            "jellyfin" to listOf("jellyfin.dll", "jellyfin"),
+            "radarr" to listOf("Radarr.dll", "radarr"),
+            "sonarr" to listOf("Sonarr.dll", "sonarr"),
+            "prowlarr" to listOf("Prowlarr.dll", "prowlarr"),
+            "transmission" to listOf("transmission-daemon", "qbittorrent-nox")
+        )
+
+        /** A process of this app runs the service. Android shows an app its own processes only, never those of another app. */
+        fun ownRuns(serviceId: String): Boolean = when (serviceId) {
+            "transmission" -> patterns.getValue(serviceId)
+            else -> listOf("$serviceId.dll")
+        }.any { ProcessTools.findPidByPattern(it) > 0 }
     }
 }

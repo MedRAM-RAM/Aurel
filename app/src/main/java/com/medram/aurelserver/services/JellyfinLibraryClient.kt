@@ -35,7 +35,7 @@ import java.util.TimeZone
 object JellyfinLibraryClient {
 
     private const val TAG = "JellyfinLibraryClient"
-    private const val BASE = "http://127.0.0.1:8096"
+    private val BASE get() = "http://127.0.0.1:${Ports.jellyfin}"
     private const val KEY_NAME = "FishbowlLibrary"
     private const val PREFS = "jellyfin_library_client"
     private const val CLIENT = "Client=\"Aurel Server\", Device=\"Android\", DeviceId=\"fishbowl-library\", Version=\"1.0\""

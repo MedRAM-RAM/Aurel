@@ -1,5 +1,6 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.Ports
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.Locale
@@ -118,7 +119,7 @@ object NetworkUtils {
     @JvmStatic
     fun getLanAddress(port: Int): String? = getRawLanIp()?.let { "http://$it:$port" }
 
-    /** The primary Jellyfin HTTP LAN URL (port 8096). */
+    /** The primary Jellyfin HTTP LAN URL . */
     @JvmStatic
-    fun getLanAddress(): String? = getLanAddress(8096)
+    fun getLanAddress(): String? = getLanAddress(Ports.jellyfin)
 }

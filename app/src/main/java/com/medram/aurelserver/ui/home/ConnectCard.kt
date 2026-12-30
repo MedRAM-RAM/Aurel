@@ -1,5 +1,6 @@
 package com.medram.aurelserver.ui.home
 
+import com.medram.aurelserver.services.Ports
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -52,7 +53,7 @@ class ConnectCard(private val act: Activity) {
         render(rawLanIp)
         return composeView(act) {
             ConnectView(listOf(
-                ConnectRow("On this phone", "127.0.0.1:8096", true, true) { Widgets.copy(act, "Address", "http://127.0.0.1:8096") },
+                ConnectRow("On this phone", "127.0.0.1:${Ports.jellyfin}", true, true) { Widgets.copy(act, "Address", "http://127.0.0.1:${Ports.jellyfin}") },
                 ConnectRow("Account", accountText, accountOk, false) {
                     // Only the loaded user list is copied; the label may be "Checking..." or translated.
                     accountNames?.takeIf { it.isNotEmpty() }?.let { Widgets.copy(act, "Linked Account", it) }
@@ -65,11 +66,11 @@ class ConnectCard(private val act: Activity) {
         address?.let { Widgets.copy(act, "Address", "http://$it") }
     }
 
-    private fun signature(lan: String?): String = "$lan|" + (activeLan?.ip ?: "-")
+    private fun signature(lan: String?): String = "$lan|${Ports.jellyfin}|" + (activeLan?.ip ?: "-")
 
     private fun render(lan: String?) {
         renderedSignature = signature(lan)
-        address = (activeLan?.ip ?: lan)?.takeIf { it.isNotEmpty() }?.let { "$it:8096" }
+        address = (activeLan?.ip ?: lan)?.takeIf { it.isNotEmpty() }?.let { "$it:${Ports.jellyfin}" }
         built = true
         refreshAccounts()
     }

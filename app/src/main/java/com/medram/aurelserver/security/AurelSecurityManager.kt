@@ -1,5 +1,6 @@
 package com.medram.aurelserver.security
 
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import com.medram.aurelserver.JellyfinAccountManager
 import com.medram.aurelserver.JellyfinController
@@ -46,7 +47,7 @@ object AurelSecurityManager {
         ServiceSecurityProfile(
             serviceId = "jellyfin",
             displayName = "Jellyfin Media Server",
-            defaultPort = 8096,
+            defaultPort = Ports.jellyfin,
             defaultPath = "/web/",
             authMode = "Direct Database Auth (Salted Hash)",
             roleDescription = "Core media streaming engine and library catalog"
@@ -54,7 +55,7 @@ object AurelSecurityManager {
         ServiceSecurityProfile(
             serviceId = "radarr",
             displayName = "Radarr Movie Automator",
-            defaultPort = 7878,
+            defaultPort = Ports.radarr,
             defaultPath = "/",
             authMode = "API Key & Web Forms Auth",
             roleDescription = "Automated movie searching, downloading, and sorting"
@@ -62,7 +63,7 @@ object AurelSecurityManager {
         ServiceSecurityProfile(
             serviceId = "sonarr",
             displayName = "Sonarr TV Series Automator",
-            defaultPort = 8989,
+            defaultPort = Ports.sonarr,
             defaultPath = "/",
             authMode = "API Key & Web Forms Auth",
             roleDescription = "Automated TV show tracking, season management, and renaming"
@@ -70,7 +71,7 @@ object AurelSecurityManager {
         ServiceSecurityProfile(
             serviceId = "prowlarr",
             displayName = "Prowlarr Indexer Proxy",
-            defaultPort = 9696,
+            defaultPort = Ports.prowlarr,
             defaultPath = "/",
             authMode = "API Key & HTTP Basic Auth",
             roleDescription = "Centralized torrent & Usenet indexer synchronization"
@@ -78,7 +79,7 @@ object AurelSecurityManager {
         ServiceSecurityProfile(
             serviceId = "transmission",
             displayName = "Transmission BitTorrent Engine",
-            defaultPort = 9091,
+            defaultPort = Ports.transmission,
             defaultPath = "/transmission/web/",
             authMode = "RPC Authentication (fishbowl / fishbowl)",
             roleDescription = "High-performance BitTorrent download client with RPC control"

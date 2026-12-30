@@ -29,7 +29,7 @@ class SetupChecksTest {
             "Insufficient internal storage: 400 MB free, but at least 1000 MB is required to unpack Jellyfin runtime." to Problem.STORAGE,
             "write failed: ENOSPC (No space left on device)" to Problem.STORAGE,
             "The download does not match its published checksum. Nothing was installed." to Problem.DAMAGED,
-            "PORT 8096 UNAVAILABLE — another process is using it" to Problem.PORT,
+            "PORT_CONFLICT: Port 8096 is used by another app" to Problem.PORT,
             SetupChecks.CPU_ERROR to Problem.CPU,
             "STARTUP TIMEOUT (Process hung in STARTING for 180s)" to Problem.OTHER,
             "Service binary not found after extraction: Radarr" to Problem.OTHER,

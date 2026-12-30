@@ -175,6 +175,15 @@ class ScreensShots {
         dialog(act, "dialog_list_report")
     }
 
+    @Test fun portDialogs() {
+        val act = Shots.activity()
+        com.medram.aurelserver.ui.services.PortDialog.ask(act, "jellyfin", problem = "Another app uses this port. Choose another number.")
+        dialog(act, "dialog_port")
+        com.medram.aurelserver.services.Ports.move("jellyfin")
+        com.medram.aurelserver.ui.services.PortDialog.tellMoves(act)
+        dialog(act, "dialog_port_moved")
+    }
+
     @Test fun dialogs() {
         val act = Shots.activity()
         ThemedAlert(act).setTitle("Delete file?").setMessage("Delete the downloaded file of this episode from disk? This cannot be undone.")

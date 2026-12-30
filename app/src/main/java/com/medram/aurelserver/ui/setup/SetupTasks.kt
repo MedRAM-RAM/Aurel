@@ -1,5 +1,6 @@
 package com.medram.aurelserver.ui.setup
 
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -33,9 +34,8 @@ object SetupTasks {
     private val main = Handler(Looper.getMainLooper())
     private fun ui(r: () -> Unit) { main.post(r) }
 
-    /** The companion services in setup order, with the port each one answers on. */
-    val COMPANIONS = listOf("transmission" to 9091, "radarr" to 7878, "sonarr" to 8989, "prowlarr" to 9696)
-    const val JELLYFIN_PORT = 8096
+    /** The companion services in setup order. */
+    val COMPANIONS = listOf("transmission", "radarr", "sonarr", "prowlarr")
 
     /** Result of a tick in the services step: the new selection and, when it changed others, why. */
     data class Pick(val selected: Set<String>, val reason: String?)
@@ -83,7 +83,7 @@ object SetupTasks {
     fun clientInstalled(id: String) =
         if (id == QBITTORRENT) com.medram.aurelserver.services.QBit.installed() else com.medram.aurelserver.services.QBit.transmissionInstalled()
 
-    fun companions(c: Context) = COMPANIONS.mapNotNull { (id, _) -> MediaServiceManager.getInstance(c).getService(id) }
+    fun companions(c: Context) = COMPANIONS.mapNotNull { id -> MediaServiceManager.getInstance(c).getService(id) }
 
     // ------------------------------------------------------------------ install
 
@@ -186,7 +186,11 @@ object SetupTasks {
 
     /** Ids (Jellyfin first) that the setup waits for: Jellyfin and every installed companion. */
     fun startTargets(c: Context): List<Pair<String, Int>> =
-        listOf("jellyfin" to JELLYFIN_PORT) + COMPANIONS.map { (id, port) -> id to (MediaServiceManager.getInstance(c).getService(id)?.manifest?.defaultPort ?: port) }.filter { (id, _) -> MediaServiceManager.getInstance(c).getService(id)?.isInstalled == true }
+        listOf("jellyfin" to Ports.jellyfin) + companions(c).filter { it.isInstalled }.map { it.id to it.manifest.defaultPort }
+
+    /** An open port alone can be another app's: Jellyfin counts once the controller knows it as ours. */
+    private fun answers(mgr: MediaServiceManager, id: String, port: Int): Boolean =
+        if (id == "jellyfin") JellyfinController.getInstance().state == JellyfinController.State.RUNNING else mgr.isPortOccupied(port)
 
     /** Blocking: waits until every target answers or [timeoutMs] passes. */
     private fun waitForServices(app: Context, timeoutMs: Long): Boolean {
@@ -200,7 +204,7 @@ object SetupTasks {
             // After a short grace (queued starts), a service that ended in an error is not waited for.
             val graceOver = System.currentTimeMillis() - start > 20_000L
             for ((id, port) in startTargets(app)) { // re-read: a switch to the backup client changes the port
-                val up = mgr.isPortOccupied(port)
+                val up = answers(mgr, id, port)
                 val failed = !up && graceOver && id != "jellyfin" && mgr.getService(id)?.state in gaveUp
                 if (failed && id == "transmission" && !triedBackup && switchToBackupClient(app)) {
                     triedBackup = true
@@ -297,7 +301,7 @@ object SetupTasks {
                 StageState.RUNNING -> done += w * when (stage) {
                     Stage.JELLYFIN -> jellyfinPercent / 100.0
                     Stage.SERVICES -> {
-                        val ids = COMPANIONS.map { it.first }
+                        val ids = COMPANIONS
                         val finished = ids.count { installResults.containsKey(it) }
                         (finished + installPercent / 100.0) / ids.size
                     }
@@ -499,7 +503,7 @@ object SetupTasks {
     private fun runServices(app: Context) {
         set(Stage.SERVICES, StageState.RUNNING)
         val mgr = MediaServiceManager.getInstance(app)
-        val todo = COMPANIONS.map { it.first }.filter { id ->
+        val todo = COMPANIONS.filter { id ->
             val svc = mgr.getService(id)
             svc != null && !svc.isBlocked && !(if (id == "transmission") clientInstalled("transmission") else svc.isInstalled)
         }
@@ -518,8 +522,8 @@ object SetupTasks {
         set(Stage.ACCOUNT, StageState.RUNNING)
         startAll(app)
         applyAccountBlocking(app)
-        val bad = (listOf("jellyfin") + COMPANIONS.map { it.first }).filter { "failed" == UnifiedAccount.getStatus(app, it) }
-        val down = startTargets(app).filter { (_, port) -> !MediaServiceManager.getInstance(app).isPortOccupied(port) }.map { it.first }
+        val bad = (listOf("jellyfin") + COMPANIONS).filter { "failed" == UnifiedAccount.getStatus(app, it) }
+        val down = startTargets(app).filter { (id, port) -> !answers(MediaServiceManager.getInstance(app), id, port) }.map { it.first }
         val problems = bad.map { it to UnifiedAccount.getMessage(app, it).ifEmpty { "The sign-in did not work." } } + down.map { it to "It did not start." }
         problems.forEach { (id, what) -> log("✗ ${names[id] ?: id}: $what") }
         if (problems.isEmpty()) log("✓ Services started and signed in")

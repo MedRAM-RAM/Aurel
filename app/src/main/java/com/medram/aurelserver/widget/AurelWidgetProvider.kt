@@ -142,7 +142,7 @@ class AurelWidgetProvider : AppWidgetProvider() {
             kit.tint(v, R.id.widget_pill_bg, pillBg)
             v.setTextViewText(
                 R.id.widget_text_endpoint,
-                if (running) "http://${NetworkUtils.getRawLanIp() ?: "127.0.0.1"}:8096" else I18n.tr("Tap start to turn it on"),
+                if (running) "http://${NetworkUtils.getRawLanIp() ?: "127.0.0.1"}:${com.medram.aurelserver.services.Ports.jellyfin}" else I18n.tr("Tap start to turn it on"),
             )
             v.setTextColor(R.id.widget_text_endpoint, p.textSec)
             v.setTextViewText(R.id.widget_text_services, F.tf("{0} of {1} are on", online, installed))
