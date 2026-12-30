@@ -131,6 +131,7 @@ class NativeFlareSolver private constructor() {
                 val server = ServerSocket()
                 serverSocket = server
                 server.reuseAddress = true
+                if (!Ports.isFree(PORT)) Ports.move(Ports.SOLVER)
                 server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT), 50)
                 Log.i(TAG, "[NativeFlareSolver] Server listening on 127.0.0.1:$PORT")
 
@@ -550,7 +551,7 @@ class NativeFlareSolver private constructor() {
 
     companion object {
         private const val TAG = "NativeFlareSolver"
-        private const val PORT = 8191
+        private val PORT: Int get() = Ports.solver
         private const val VERSION = "v3.3.21"
         private const val MAX_BODY_CHARS = 1 shl 20
         private const val MAX_TIMEOUT_MS = 180_000L

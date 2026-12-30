@@ -42,8 +42,5 @@ object SettingsPages {
         "About Aurel Server" to Target(ABOUT),
     )
 
-    internal fun path(tab: String, name: String, page: String?): List<String> =
-        listOfNotNull(tab, find(name).section, page)
-
     fun find(name: String): Target = OLD[name] ?: Target(name, -1)
 }

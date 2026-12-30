@@ -499,9 +499,9 @@ class RadarrApi internal constructor(private val key: String, private val base: 
     }
 
     companion object {
-        const val PORT = 7878
-        private const val HOST = "http://127.0.0.1:$PORT"
-        private const val BASE = "$HOST/api/v3"
+        val PORT: Int get() = Ports.radarr
+        private val HOST get() = "http://127.0.0.1:$PORT"
+        private val BASE get() = "$HOST/api/v3"
         private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
         // Wanted sort keys are not documented and changed when Radarr moved metadata into MovieMetadata (v4+).

@@ -669,7 +669,7 @@ class SetupOverlay(private val act: Activity, private val host: Host) {
         }
     }
 
-    private fun companionInstalled(): List<Pair<String, Boolean>> = SetupTasks.COMPANIONS.map { (id, _) ->
+    private fun companionInstalled(): List<Pair<String, Boolean>> = SetupTasks.COMPANIONS.map { id ->
         id to (if (id == "transmission") com.medram.aurelserver.services.QBit.transmissionInstalled()
             else MediaServiceManager.getInstance(app).getService(id)?.isInstalled == true)
     }

@@ -16,7 +16,7 @@ import java.util.Locale
 object SonarrMissingSearch {
 
     private const val TAG = "SonarrMissingSearch"
-    private const val BASE = "http://127.0.0.1:8989/api/v3"
+    private val BASE get() = "http://127.0.0.1:${Ports.sonarr}/api/v3"
 
     class MissingEpisode {
         @JvmField var seriesTitle = ""

@@ -97,7 +97,7 @@ class FirstSteps(private val act: Activity, private val host: Host) {
     }
 
     private fun otherDevicesDialog(ip: String?) {
-        val address = if (ip.isNullOrEmpty()) null else "http://$ip:${SetupTasks.JELLYFIN_PORT}"
+        val address = if (ip.isNullOrEmpty()) null else "http://$ip:${com.medram.aurelserver.services.Ports.jellyfin}"
         val body = UiKit.body(act, otherDevicesSteps(address, UnifiedAccount.getUsername(act)))
         val title = I18n.tr("Watch on a TV or another device")
         if (address == null) Widgets.dialog(act, title, null, body, I18n.tr("Close"), AppTheme.accent(), null, null, null)

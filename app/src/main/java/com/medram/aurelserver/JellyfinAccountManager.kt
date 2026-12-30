@@ -1,5 +1,6 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.Ports
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -292,10 +293,10 @@ object JellyfinAccountManager {
     /** The service ID to port, role and security access mappings. */
     @JvmStatic
     fun getServiceSecurityMappings(): List<ServiceSecurityMapping> = listOf(
-        ServiceSecurityMapping("jellyfin", "Jellyfin Media Server", 8096, "Core Media Engine, Streaming & Transcoding", "Jellyfin User Account / Tokens", true),
-        ServiceSecurityMapping("radarr", "Radarr (Movies)", 7878, "Movie Library Automation & Quality Scoring", "API Key / Forms (Disabled for Local)", false),
-        ServiceSecurityMapping("sonarr", "Sonarr (TV Shows)", 8989, "TV Series PVR Automation & Season Tracking", "API Key / Forms (Disabled for Local)", false),
-        ServiceSecurityMapping("prowlarr", "Prowlarr (Indexers)", 9696, "Unified Torrent & Usenet Indexer Proxy", "API Key / Forms (Disabled for Local)", false),
-        ServiceSecurityMapping("transmission", "Transmission Daemon", 9091, "Headless BitTorrent Download Client", "RPC Loopback Whitelist / No Auth", false),
+        ServiceSecurityMapping("jellyfin", "Jellyfin Media Server", Ports.jellyfin, "Core Media Engine, Streaming & Transcoding", "Jellyfin User Account / Tokens", true),
+        ServiceSecurityMapping("radarr", "Radarr (Movies)", Ports.radarr, "Movie Library Automation & Quality Scoring", "API Key / Forms (Disabled for Local)", false),
+        ServiceSecurityMapping("sonarr", "Sonarr (TV Shows)", Ports.sonarr, "TV Series PVR Automation & Season Tracking", "API Key / Forms (Disabled for Local)", false),
+        ServiceSecurityMapping("prowlarr", "Prowlarr (Indexers)", Ports.prowlarr, "Unified Torrent & Usenet Indexer Proxy", "API Key / Forms (Disabled for Local)", false),
+        ServiceSecurityMapping("transmission", "Transmission Daemon", Ports.transmission, "Headless BitTorrent Download Client", "RPC Loopback Whitelist / No Auth", false),
     )
 }

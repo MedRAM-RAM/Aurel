@@ -1,5 +1,7 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.PortReclaimer
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import android.util.Log
 import com.termux.shared.termux.TermuxConstants
@@ -23,7 +25,6 @@ object MediaRootMigration {
     private const val OLD = "JellyarrMedia"
     private const val NEW = "AurelServerMedia"
     private val STORAGE_ROOTS = arrayOf("/storage/emulated/0", "/sdcard", "/storage/self/primary")
-    private val STACK_PORTS = intArrayOf(8096, 7878, 8989, 9696, 9091, 9092)
     private val SKIP_DIRS = setOf("metadata", "cache", "log", "logs", "transcodes", "transcoding-temp", "tmp")
     private const val MAX_BENCODE_BYTES = 8L * 1024 * 1024
 
@@ -87,9 +88,9 @@ object MediaRootMigration {
             ?.any { runCatching { it.readText().contains(needle) }.getOrDefault(false) } == true
     }
 
-    private fun anyServiceAnswers(): Boolean = STACK_PORTS.any { port ->
+    private fun anyServiceAnswers(): Boolean = Ports.stack().any { (port, id) ->
         try {
-            Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 250); true }
+            Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 250); PortReclaimer.ownRuns(id) }
         } catch (_: Throwable) {
             false
         }

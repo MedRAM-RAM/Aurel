@@ -27,7 +27,7 @@ import java.util.TimeZone
  */
 object TraktSync {
     private const val TAG = "TraktSync"
-    private const val JF = "http://127.0.0.1:8096"
+    private val JF get() = "http://127.0.0.1:${Ports.jellyfin}"
     private const val PULL_EVERY_MS = 10 * 60_000L
     private val LOCK = Any()
 

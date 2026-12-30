@@ -78,7 +78,7 @@ class SonarrTabView(activity: Activity) : ArrPage<SonarrApi>(
     override fun api(): SonarrApi = SonarrApi.get(act)
     override fun isOffline(t: Throwable) = SonarrApi.isNotRunning(t)
     override fun isPortOpen(): Boolean = try {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", 8989), 700) }
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", com.medram.aurelserver.services.Ports.sonarr), 700) }
         true
     } catch (t: Throwable) {
         false

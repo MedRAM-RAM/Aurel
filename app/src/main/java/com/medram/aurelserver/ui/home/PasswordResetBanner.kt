@@ -1,5 +1,6 @@
 package com.medram.aurelserver.ui.home
 
+import com.medram.aurelserver.services.Ports
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -32,7 +33,7 @@ class PasswordResetBanner(private val act: Activity) {
         if (shown) ResetCard(user, pin, timer,
             onCopy = { if (pin.isNotEmpty() && !pin.contains("-")) Widgets.copy(act, "Reset PIN", pin) },
             onOpen = {
-                val url = "http://127.0.0.1:8096/web/index.html#!/forgotpasswordpin.html"
+                val url = "http://127.0.0.1:${Ports.jellyfin}/web/index.html#!/forgotpasswordpin.html"
                 try {
                     act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 } catch (t: Throwable) {

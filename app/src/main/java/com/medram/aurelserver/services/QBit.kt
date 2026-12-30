@@ -22,9 +22,9 @@ internal class QBit(private val ctx: Context) {
         const val VERSION = "5.3.1"
         const val URL_BINARY = "https://github.com/MedRAM-RAM/Aurel/releases/download/qbit-5.3.1-android-34/qbittorrent-nox-android-arm64.tar.gz"
         const val SHA256 = "1bd699ae066d788f4bfbe1145a3fdfe1bb80f2a282dcd75658a935f906bf614d"
-        private const val BASE = "http://127.0.0.1:9092"
+        private val BASE get() = "http://127.0.0.1:${Ports.qbittorrent}"
         fun enabled(ctx: Context) = ctx.getSharedPreferences("fishbowl", 0).getBoolean("qbit", false)
-        fun port(ctx: Context) = if (enabled(ctx)) 9092 else 9091
+        fun port(ctx: Context) = if (enabled(ctx)) Ports.qbittorrent else Ports.transmission
         fun name(ctx: Context) = if (enabled(ctx)) "qBittorrent" else "Transmission"
         fun user(ctx: Context) = if (UnifiedAccount.isConfigured(ctx)) UnifiedAccount.getUsername(ctx) else "admin"
 
@@ -157,7 +157,7 @@ internal class QBit(private val ctx: Context) {
             // qBittorrent 5 reads the Web UI login from the [WebUI] group. Old Preferences\WebUI\* keys are dropped:
             // qBittorrent only migrates them on a first run, so later they were ignored and the login failed.
             val web = linkedMapOf(
-                "Enabled" to "true", "Address" to "*", "Port" to "9092", "LocalHostAuth" to "true",
+                "Enabled" to "true", "Address" to "*", "Port" to Ports.qbittorrent.toString(), "LocalHostAuth" to "true",
                 "Username" to "\"" + user.replace("\\", "\\\\").replace("\"", "\\\"") + "\"", "Password_PBKDF2" to "\"$hash\"",
             )
             val managed = mapOf("[WebUI]" to web, "[LegalNotice]" to mapOf("Accepted" to "true"))

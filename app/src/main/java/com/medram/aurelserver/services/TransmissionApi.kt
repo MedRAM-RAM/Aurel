@@ -307,7 +307,7 @@ class TransmissionApi private constructor() {
     fun blocklistUpdate(): Int = rpc("blocklist-update", null, 90000).optInt("blocklist-size", 0)
 
     companion object {
-        const val RPC_URL = "http://127.0.0.1:9091/transmission/rpc"
+        val RPC_URL get() = "http://127.0.0.1:${Ports.transmission}/transmission/rpc"
         private const val LEGACY_USER = "fishbowl"
         private const val LEGACY_PASS = "fishbowl"
         private const val CONNECT_TIMEOUT_MS = 4000

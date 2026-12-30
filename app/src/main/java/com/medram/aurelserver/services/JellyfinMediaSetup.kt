@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 object JellyfinMediaSetup {
     private const val TAG = "JellyfinMediaSetup"
     private const val PREFS = "aurel_media_setup"
-    private const val BASE = "http://127.0.0.1:8096"
+    private val BASE get() = "http://127.0.0.1:${Ports.jellyfin}"
 
     const val INTRO_GUID = "c83d86bb-a1e0-4c35-a113-e2101cf4ee6b"
     private const val INTRO_NAME = "Intro Skipper"

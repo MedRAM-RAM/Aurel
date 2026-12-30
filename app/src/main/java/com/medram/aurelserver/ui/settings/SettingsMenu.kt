@@ -21,8 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,8 +68,6 @@ internal class SettingsMenu(act: Activity, private val sections: List<SettingsSe
     private fun Menu() {
         version   // read here: a new version draws every summary again
         Column(Modifier.fillMaxWidth()) {
-            Text(tr("Settings"), color = Jx.text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp).semantics { heading() })
             SegmentedTabs(TABS.map { tr(it) }, tab, { tab = it })
             Spacer(Modifier.height(16.dp))
             Column(Modifier.fillMaxWidth().jxSurface(RoundedCornerShape(Jx.R_CARD))) {

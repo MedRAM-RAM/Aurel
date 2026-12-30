@@ -143,6 +143,11 @@ The owner wants every app build published as a GitHub **release**, not left as a
   (`QBit.broken`) is replaced before the start, so a new pack's predecessor goes into `QBit.WORKING`. The pack's tests are
   `test/emulator.sh` (x86_64, Android 8 to 17, from an app process) and `test/arm64.sh` (the ARM64 file itself, in QEMU).
   Commit words: `[qbit-publish]` releases the pack, `[qbit-compare]` also measures mapped files.
+- Ports: `services/Ports.kt` is the only place with a service's port number; never write 8096, 7878... anywhere else. Before a
+  start the manager takes back a port held by our own leftover process, and moves to a free one (`Ports.move`) when another app has it, then
+  links the services again and tells the user once (`ui/services/PortDialog`, which also changes a port by hand). An answer on the
+  Jellyfin port is ours only when its `Id` is (`services/JellyfinIdentity`). The Stremio addon (aurel-addons, `StremioBridge.JF`)
+  still expects Jellyfin on 8096. Keep `PortsTest` green.
 - Installed services (start/stop/install/remove) live in Settings > Start & stop services (`ui/services/ServicesTab.kt`,
   shown full page by `SettingsTab`), not in the Media tab.
 - Download quality has **one** screen and one Apply: Media > Download quality (`DownloadQualityView`), which shows the

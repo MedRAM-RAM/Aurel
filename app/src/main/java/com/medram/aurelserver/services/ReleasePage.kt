@@ -40,7 +40,7 @@ internal object ReleasePage {
     private fun viaSolver(url: String): String? {
         var c: HttpURLConnection? = null
         return try {
-            c = URL("http://127.0.0.1:8191/v1").openConnection() as HttpURLConnection
+            c = URL("http://127.0.0.1:${Ports.solver}/v1").openConnection() as HttpURLConnection
             c.connectTimeout = 3000
             c.readTimeout = 45000
             c.requestMethod = "POST"

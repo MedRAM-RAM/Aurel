@@ -1,5 +1,8 @@
 package com.medram.aurelserver
 
+import com.medram.aurelserver.services.JellyfinIdentity
+import com.medram.aurelserver.services.PortReclaimer
+import com.medram.aurelserver.services.Ports
 import android.content.Context
 import android.os.StatFs
 import android.util.Log
@@ -380,14 +383,6 @@ class JellyfinController private constructor() {
             synchronized(this) {
                 if (stopRequested || currentState != State.INITIALIZING) return@init
             }
-            if (isPortOccupied()) {
-                synchronized(this) {
-                    lastError = "PORT 8096 UNAVAILABLE — another process is using it"
-                    appendLogLocked("ERROR: $lastError")
-                    setStateLocked(State.FAILED)
-                }
-                return@init
-            }
             val ctx = context?.applicationContext ?: appContext
             if (ctx == null) {
                 synchronized(this) {
@@ -481,7 +476,7 @@ class JellyfinController private constructor() {
         executor.execute {
             stopAndWait()
             waitForPortRelease()
-            if (!isPortListening(8096)) onStopped()
+            if (!isPortListening(Ports.jellyfin) || !PortReclaimer.ownRuns("jellyfin")) onStopped()
         }
     }
 
@@ -543,7 +538,7 @@ class JellyfinController private constructor() {
                 existing.destroyForcibly()
                 jellyfinProcess = null
             } else if (isHealthy()) {
-                appendLogLocked("launchServer: Port 8096 occupied by external or unmanaged process. Reclaiming port before launch...")
+                appendLogLocked("launchServer: Port ${Ports.jellyfin} occupied by external or unmanaged process. Reclaiming port before launch...")
                 try { MediaServiceManager.getInstance(context).killProcessByPattern("jellyfin.dll") } catch (_: Throwable) {}
                 try { Thread.sleep(600) } catch (_: InterruptedException) {}
                 waitForPortRelease()
@@ -562,7 +557,12 @@ class JellyfinController private constructor() {
             startupStartTimeMs = System.currentTimeMillis()
             listeningStartTimeMs = 0
             setStateLocked(State.STARTING)
-            appendLogLocked("Launching Jellyfin server process")
+        }
+        if (!settlePort(context)) return
+        synchronized(this) {
+            if (stopRequested) { setStateLocked(State.STOPPED); return }
+            startupStartTimeMs = System.currentTimeMillis()
+            appendLogLocked("Launching Jellyfin server process on port ${Ports.jellyfin}")
         }
         try {
             val freeStorageMb = getAvailableInternalStorageMb()
@@ -781,7 +781,7 @@ class JellyfinController private constructor() {
         val ctx = appContext
         healthCheckFuture = scheduler.scheduleAtFixedRate(Runnable poll@{
             val ready = isReady()
-            val listening = isPortListening(8096)
+            val listening = isPortListening(Ports.jellyfin)
             val attempt = healthPollAttempt.incrementAndGet()
             synchronized(this) {
                 if (process !== jellyfinProcess || stopRequested) return@poll
@@ -823,7 +823,7 @@ class JellyfinController private constructor() {
 
                         // Port listening but HTTP readiness unresponsive
                         if (listeningElapsed > HEALTH_RESPONSE_DEADLINE_MS && !logProgressing) {
-                            appendLogLocked("HEALTH TIMEOUT: Port 8096 listening but /system/info/public unresponsive for ${listeningElapsed / 1000}s. No active log writes. Server hung.")
+                            appendLogLocked("HEALTH TIMEOUT: Port ${Ports.jellyfin} listening but /system/info/public unresponsive for ${listeningElapsed / 1000}s. No active log writes. Server hung.")
                             cancelHealthCheckLocked()
                             process.destroyForcibly()
                             jellyfinProcess = null
@@ -834,7 +834,7 @@ class JellyfinController private constructor() {
                             return@poll
                         }
                         if (attempt % 4 == 0) {
-                            appendLogLocked("Port 8096 listening — database migration & startup in progress (${listeningElapsed / 1000}s, log active: $logProgressing)...")
+                            appendLogLocked("Port ${Ports.jellyfin} listening — database migration & startup in progress (${listeningElapsed / 1000}s, log active: $logProgressing)...")
                         }
                     } else {
                         currentStage = StartupStage.WAITING_FOR_SERVER
@@ -843,13 +843,13 @@ class JellyfinController private constructor() {
 
                         // Process did not open the port within the deadline
                         if (totalElapsed > MAX_STARTUP_DEADLINE_MS && !logProgressing) {
-                            appendLogLocked("STARTUP TIMEOUT: Jellyfin process did not open port 8096 within ${totalElapsed / 1000}s. No active log writes.")
+                            appendLogLocked("STARTUP TIMEOUT: Jellyfin process did not open port ${Ports.jellyfin} within ${totalElapsed / 1000}s. No active log writes.")
                             cancelHealthCheckLocked()
                             process.destroyForcibly()
                             jellyfinProcess = null
                             lastError = "STARTUP TIMEOUT (Process did not open port within 90s)"
                             setStateLocked(State.FAILED)
-                            recordKillEvent(ctx, "Startup Timeout (Port 8096 not opened)", -1, totalElapsed / 1000)
+                            recordKillEvent(ctx, "Startup Timeout (Port ${Ports.jellyfin} not opened)", -1, totalElapsed / 1000)
                             handleCrashRecovery(ctx)
                             return@poll
                         }
@@ -896,7 +896,7 @@ class JellyfinController private constructor() {
         synchronized(this) {
             jellyfinProcess = null
             val portStillBound = isHealthy()
-            appendLogLocked("Server stopped. Port 8096 released: ${!portStillBound}")
+            appendLogLocked("Server stopped. Port ${Ports.jellyfin} released: ${!portStillBound}")
             lastError = null
             setStateLocked(State.STOPPED)
         }
@@ -906,7 +906,7 @@ class JellyfinController private constructor() {
     /** Wait until port 8096 is released before restart. */
     private fun waitForPortRelease() {
         try {
-            appContext?.let { MediaServiceManager.getInstance(it).reclaimPort(8096, "jellyfin") }
+            appContext?.let { MediaServiceManager.getInstance(it).reclaimPort(Ports.jellyfin, "jellyfin") }
         } catch (_: Throwable) {
         }
         val deadline = System.currentTimeMillis() + PORT_RELEASE_TIMEOUT_S * 1000L
@@ -917,7 +917,7 @@ class JellyfinController private constructor() {
                 return
             }
         }
-        synchronized(this) { appendLogLocked("WARNING: port 8096 may still be in use") }
+        synchronized(this) { appendLogLocked("WARNING: port ${Ports.jellyfin} may still be in use") }
     }
 
     // ── Crash recovery ─────────────────────────────────────────────────────────
@@ -982,14 +982,41 @@ class JellyfinController private constructor() {
 
     // ── Port conflict detection ────────────────────────────────────────────────
 
-    private fun isPortOccupied(): Boolean {
-        if (jellyfinProcess?.isAlive == true) return false
-        if (isReady()) return false
-        return try {
-            Socket().use { it.connect(InetSocketAddress("127.0.0.1", 8096), 500) }
-            true // something else holds port 8096
-        } catch (_: Exception) {
-            false
+    /**
+     * Before every launch: a port of our own. When another app holds it (often a second Jellyfin), the server moves to the
+     * next free one and goes on starting. False when no port is free.
+     */
+    private fun settlePort(context: Context?): Boolean {
+        val port = Ports.jellyfin
+        if (!PortReclaimer(MediaServiceManager.getInstance(context)).freeForStart(port, "jellyfin")) {
+            val moved = Ports.move(Ports.JELLYFIN)
+            synchronized(this) {
+                if (moved == null) {
+                    lastError = "PORT_CONFLICT: Port $port is used by another app"
+                    appendLogLocked("ERROR: $lastError")
+                    setStateLocked(State.FAILED)
+                    return false
+                }
+                appendLogLocked("Another app uses port ${moved.from}. Going on with port ${moved.to}.")
+            }
+        }
+        if (JellyfinIdentity.makeUnique()) {
+            synchronized(this) { appendLogLocked("Another server on this network has the same id (a restored backup). This one gets a new id.") }
+        }
+        JellyfinBootstrapper.writeJellyfinPort(Ports.jellyfin)
+        return true
+    }
+
+    /** The user chose [port]: the server takes it at once, and starts again when it was on or could not start. */
+    fun changePort(context: Context, port: Int) {
+        setContext(context)
+        executor.execute {
+            val wanted = state !in setOf(State.STOPPED, State.UNINITIALIZED)
+            stopAndWait()
+            try { MediaServiceManager.getInstance(context).killProcessByPattern("jellyfin.dll") } catch (_: Throwable) {}
+            Ports.set(Ports.JELLYFIN, port)
+            autoRestartCounter.set(0)
+            if (wanted) start(context)
         }
     }
 
@@ -1003,7 +1030,7 @@ class JellyfinController private constructor() {
     private fun isReady(): Boolean {
         var conn: HttpURLConnection? = null
         return try {
-            conn = URL("http://127.0.0.1:8096/system/info/public").openConnection() as HttpURLConnection
+            conn = URL("http://127.0.0.1:${Ports.jellyfin}/system/info/public").openConnection() as HttpURLConnection
             conn.connectTimeout = 2000
             conn.readTimeout = 2000
             conn.requestMethod = "GET"
@@ -1011,7 +1038,9 @@ class JellyfinController private constructor() {
                 val contentType = conn.contentType
                 if (contentType != null && contentType.contains("application/json")) {
                     val body = conn.inputStream.bufferedReader().use { it.readText().replace("\n", "").replace("\r", "") }
-                    return body.contains("\"ProductName\":\"Jellyfin\"") || body.lowercase().contains("jellyfin")
+                    if (!body.lowercase().contains("jellyfin")) return false
+                    // Our own process has the port. Without one, only the id tells ours from another app's Jellyfin.
+                    return jellyfinProcess?.isAlive == true || JellyfinIdentity.isOurs(body, JellyfinIdentity.own())
                 }
             }
             false
@@ -1025,7 +1054,7 @@ class JellyfinController private constructor() {
     private fun isHealthy(): Boolean {
         var conn: HttpURLConnection? = null
         return try {
-            conn = URL("http://127.0.0.1:8096/health").openConnection() as HttpURLConnection
+            conn = URL("http://127.0.0.1:${Ports.jellyfin}/health").openConnection() as HttpURLConnection
             conn.connectTimeout = 2000
             conn.readTimeout = 2000
             conn.requestMethod = "GET"

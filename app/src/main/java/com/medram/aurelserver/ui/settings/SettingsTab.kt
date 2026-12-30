@@ -78,7 +78,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
     private var detail: LinearLayout? = null
     private var detailBody: LinearLayout? = null
     private var detailScroll: ScrollView? = null
-    private var detailTitle: LinearLayout? = null
+    private var detailTitle: TextView? = null
+    private var detailTab: TextView? = null
     /** Holds a section that scrolls by itself instead of [detailScroll]. */
     private var detailPage: FrameLayout? = null
 
@@ -202,11 +203,13 @@ class SettingsTab(private val act: Activity, private val host: Host) {
             background = UiKit.rowRipple(act)
             setOnClickListener { closeSection() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        val trail = UiKit.row(act).also { detailTitle = it }
-        bar.addView(trail, LinearLayout.LayoutParams(0, dp(48), 1f))
-        kit.onPage = { key ->
-            if (key == openName) sections.firstOrNull { it.name == key }?.let { breadcrumb(it) }
-        }
+        // the section's name with the tab it belongs to under it; its own parts are the tabs of the page itself
+        val names = UiKit.column(act)
+        names.addView(UiKit.singleLine(UiKit.text(act, "", 20f, AppTheme.text(), UiKit.BOLD)).apply {
+            if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        }.also { detailTitle = it })
+        names.addView(UiKit.singleLine(UiKit.text(act, "", 13f, AppTheme.textMuted(), UiKit.REGULAR)).also { detailTab = it })
+        bar.addView(names, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
         d.addView(bar)
 
         val body = LinearLayout(act).apply {
@@ -237,34 +240,6 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         open(s)
     }
 
-    private fun breadcrumb(section: SettingsSection, page: String? = kit.pageTitles[section.name]) {
-        val row = detailTitle ?: return
-        row.removeAllViews()
-        val path = SettingsPages.path(SettingsMenu.TABS[section.tab], section.name, page)
-        path.forEachIndexed { index, name ->
-            if (index > 0) row.addView(UiKit.text(act, if (I18n.isArabic()) "‹" else "›", 18f, AppTheme.text(), UiKit.BOLD))
-            val label = UiKit.singleLine(UiKit.text(act, I18n.tr(name), 14f, AppTheme.text(), UiKit.BOLD))
-            label.gravity = android.view.Gravity.CENTER
-            label.ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
-            label.setPadding(dp(4), 0, dp(4), 0)
-            if (index < path.lastIndex) {
-                label.isFocusable = true
-                label.background = UiKit.rowRipple(act)
-                label.setOnClickListener {
-                    if (index == 0) {
-                        SettingsMenu.showTab(section.tab)
-                        closeSection()
-                    } else {
-                        detailScroll?.scrollTo(0, 0)
-                        breadcrumb(section, null)
-                        detailBody?.requestFocus(android.view.View.FOCUS_DOWN)
-                    }
-                }
-            }
-            row.addView(label, LinearLayout.LayoutParams(0, dp(48), if (index == 1) 1.8f else 1f))
-        }
-    }
-
     private fun open(s: SettingsSection) {
         val body = detailBody ?: return
         val page = detailPage ?: return
@@ -275,7 +250,8 @@ class SettingsTab(private val act: Activity, private val host: Host) {
         if (s.fullPage) page.addView(view, FrameLayout.LayoutParams(-1, -1)) else body.addView(view)
         detailScroll?.visibility = if (s.fullPage) View.GONE else View.VISIBLE
         page.visibility = if (s.fullPage) View.VISIBLE else View.GONE
-        breadcrumb(s)
+        detailTitle?.text = I18n.tr(s.name)
+        detailTab?.text = I18n.tr(SettingsMenu.TABS[s.tab])
         openName = s.name
         detailScroll?.scrollTo(0, 0)
         s.onShow()

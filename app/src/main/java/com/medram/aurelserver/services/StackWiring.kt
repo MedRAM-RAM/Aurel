@@ -19,16 +19,16 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
     private fun key(id: String): String? = ArrApi.serviceApiKey(id)
 
     private fun prowlarrCommandSync(prowlarrKey: String) {
-        ArrHttp.post("http://127.0.0.1:9696/api/v1/command?apiKey=$prowlarrKey", "{\"name\":\"ApplicationIndexerSync\"}")
+        ArrHttp.post("http://127.0.0.1:${Ports.prowlarr}/api/v1/command?apiKey=$prowlarrKey", "{\"name\":\"ApplicationIndexerSync\"}")
     }
 
     /** Registers [name] in Prowlarr when missing, then asks Prowlarr to sync. */
     private fun linkIntoProwlarr(name: String, baseUrl: String, appKey: String, contract: String, log: StringBuilder) {
-        if (!up(9696)) return
+        if (!up(Ports.prowlarr)) return
         val prowlarrKey = key("prowlarr") ?: return
         if (!ArrApi.hasProwlarrApp(prowlarrKey, name)) {
             val body = ArrApi.prowlarrAppJson(name, baseUrl, appKey, contract)
-            if (ArrHttp.post("http://127.0.0.1:9696/api/v1/applications?apiKey=$prowlarrKey", body)) {
+            if (ArrHttp.post("http://127.0.0.1:${Ports.prowlarr}/api/v1/applications?apiKey=$prowlarrKey", body)) {
                 log.append("[OK] $name registered in Prowlarr\n")
             }
         } else {
@@ -82,18 +82,18 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
     }
 
     fun radarr(log: StringBuilder): Boolean = wireArr(
-        "Radarr", 7878, "radarr", "RadarrSettings", storage().moviesDir,
-        { ArrLibraryImport.movies(7878, it, storage().moviesDir, log) }, log
+        "Radarr", Ports.radarr, "radarr", "RadarrSettings", storage().moviesDir,
+        { ArrLibraryImport.movies(Ports.radarr, it, storage().moviesDir, log) }, log
     )
 
     fun sonarr(log: StringBuilder): Boolean = wireArr(
-        "Sonarr", 8989, "sonarr", "SonarrSettings", storage().tvDir,
-        { ArrLibraryImport.series(8989, it, storage().tvDir, log) }, log
+        "Sonarr", Ports.sonarr, "sonarr", "SonarrSettings", storage().tvDir,
+        { ArrLibraryImport.series(Ports.sonarr, it, storage().tvDir, log) }, log
     )
 
     fun prowlarr(log: StringBuilder): Boolean {
-        if (!up(9696)) {
-            log.append("[SKIP] Prowlarr is not running (Port 9696 offline)\n")
+        if (!up(Ports.prowlarr)) {
+            log.append("[SKIP] Prowlarr is not running (Port ${Ports.prowlarr} offline)\n")
             return false
         }
         val prowlarrKey = key("prowlarr")
@@ -105,18 +105,18 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         syncRecommendedIndexers(prowlarrKey, log)
 
         // Link into Radarr if running
-        if (up(7878)) {
+        if (up(Ports.radarr)) {
             key("radarr")?.let {
-                ArrApi.ensureProwlarrApp(prowlarrKey, "Radarr", "http://127.0.0.1:7878", it, "RadarrSettings")
+                ArrApi.ensureProwlarrApp(prowlarrKey, "Radarr", "http://127.0.0.1:${Ports.radarr}", it, "RadarrSettings")
                 ArrApi.cleanupRadarrCorruptIndexers(it)
                 log.append("[OK] Radarr configured in Prowlarr (fullSync)\n")
             }
         }
 
         // Link into Sonarr if running
-        if (up(8989)) {
+        if (up(Ports.sonarr)) {
             key("sonarr")?.let {
-                ArrApi.ensureProwlarrApp(prowlarrKey, "Sonarr", "http://127.0.0.1:8989", it, "SonarrSettings")
+                ArrApi.ensureProwlarrApp(prowlarrKey, "Sonarr", "http://127.0.0.1:${Ports.sonarr}", it, "SonarrSettings")
                 log.append("[OK] Sonarr configured in Prowlarr (fullSync)\n")
             }
         }
@@ -125,11 +125,11 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         removeProxy(prowlarrKey, "Byparr")
 
         // Wire native in-app Chromium solver proxy (listening on 127.0.0.1:8191)
-        if (up(8191)) {
+        if (up(Ports.solver)) {
             val cfTagId = ArrApi.ensureProwlarrTag(prowlarrKey, "flaresolverr")
             if (!hasProxy(prowlarrKey, "FlareSolverr")) {
-                val proxyBody = ArrApi.flareSolverrProxyJson("FlareSolverr", "http://127.0.0.1:8191/", 60, cfTagId)
-                if (ArrHttp.post("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=$prowlarrKey", proxyBody)) {
+                val proxyBody = ArrApi.flareSolverrProxyJson("FlareSolverr", "http://127.0.0.1:${Ports.solver}/", 60, cfTagId)
+                if (ArrHttp.post("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexerproxy?apiKey=$prowlarrKey", proxyBody)) {
                     log.append("[OK] Native Cloudflare Solver registered in Prowlarr\n")
                 } else {
                     log.append("[WARN] Failed to register Native Cloudflare Solver in Prowlarr\n")
@@ -156,7 +156,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
         storage().setTransmissionSessionLimits(true, 0.0)
         log.append("[OK] ${QBit.name(ctx)} session configured\n")
 
-        for ((port, id) in listOf(7878 to "radarr", 8989 to "sonarr")) {
+        for ((port, id) in Ports.arrs()) {
             if (!up(port)) continue
             key(id)?.let {
                 ArrApi.useTransmission(ctx, port, it, id, log)
@@ -167,7 +167,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
     }
 
     private fun hasProxy(apiKey: String, name: String): Boolean = try {
-        val resp = ArrHttp.get("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=$apiKey")
+        val resp = ArrHttp.get("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexerproxy?apiKey=$apiKey")
         resp.contains("\"$name\"")
     } catch (e: Exception) {
         false
@@ -175,14 +175,14 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
 
     private fun removeProxy(apiKey: String, name: String) {
         try {
-            val resp = ArrHttp.get("http://127.0.0.1:9696/api/v1/indexerproxy?apiKey=$apiKey")
+            val resp = ArrHttp.get("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexerproxy?apiKey=$apiKey")
             if (!resp.contains(name)) return
             val arr = JSONArray(resp)
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 if (name.equals(obj.optString("name"), ignoreCase = true)) {
                     val id = obj.optInt("id", -1)
-                    if (id > 0) ArrHttp.delete("http://127.0.0.1:9696/api/v1/indexerproxy/$id?apiKey=$apiKey")
+                    if (id > 0) ArrHttp.delete("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexerproxy/$id?apiKey=$apiKey")
                 }
             }
         } catch (ignored: Throwable) {}
@@ -192,10 +192,10 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
 
     private fun syncRecommendedIndexers(prowlarrKey: String, log: StringBuilder): Boolean {
         try {
-            val existing = ArrHttp.get("http://127.0.0.1:9696/api/v1/indexer?apiKey=$prowlarrKey")
+            val existing = ArrHttp.get("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexer?apiKey=$prowlarrKey")
             val existingLower = existing.lowercase(Locale.ROOT)
 
-            val schemaResp = ArrHttp.get("http://127.0.0.1:9696/api/v1/indexer/schema?apiKey=$prowlarrKey")
+            val schemaResp = ArrHttp.get("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexer/schema?apiKey=$prowlarrKey")
             if (!schemaResp.trim().startsWith("[")) {
                 log.append("[WARN] Prowlarr schema fetch skipped\n")
                 return false
@@ -231,7 +231,7 @@ internal class StackWiring(private val ctx: Context, private val mgr: MediaServi
                         item.put("tags", JSONArray().put(cfTagId))
                     }
 
-                    if (ArrHttp.post("http://127.0.0.1:9696/api/v1/indexer?apiKey=$prowlarrKey", item.toString())) {
+                    if (ArrHttp.post("http://127.0.0.1:${Ports.prowlarr}/api/v1/indexer?apiKey=$prowlarrKey", item.toString())) {
                         added++
                         log.append("[OK] Added indexer: $target\n")
                     }

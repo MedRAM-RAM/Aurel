@@ -218,9 +218,9 @@ class ProwlarrApi private constructor(private val key: String) {
     fun simpleCommand(name: String) { command(JSONObject().put("name", name)) }
 
     companion object {
-        const val PORT = 9696
-        private const val HOST = "http://127.0.0.1:$PORT"
-        private const val BASE = "$HOST/api/v1"
+        val PORT: Int get() = Ports.prowlarr
+        private val HOST get() = "http://127.0.0.1:$PORT"
+        private val BASE get() = "$HOST/api/v1"
 
         @JvmStatic
         fun isOffline(t: Throwable?): Boolean = t is ApiException && t.offline

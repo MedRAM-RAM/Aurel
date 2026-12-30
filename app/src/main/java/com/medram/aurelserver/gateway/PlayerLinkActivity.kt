@@ -1,5 +1,6 @@
 package com.medram.aurelserver.gateway
 
+import com.medram.aurelserver.services.Ports
 import com.medram.aurelserver.ui.F
 import android.app.Activity
 import android.content.Intent
@@ -161,7 +162,7 @@ private fun Activity.showProfiles(
                 }, -1, -1)
                 addView(ImageView(ctx).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    load("http://127.0.0.1:8096/Users/${user.id}/Images/Primary?maxWidth=180")
+                    load("http://127.0.0.1:${Ports.jellyfin}/Users/${user.id}/Images/Primary?maxWidth=180")
                 }, -1, -1)
             }
             cell.addView(avatar, dp(76), dp(76))

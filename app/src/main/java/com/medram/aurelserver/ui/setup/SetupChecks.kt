@@ -33,7 +33,7 @@ object SetupChecks {
     private val STORAGE = listOf("insufficient internal storage", "no space left", "enospc", "storage_is_full", "storage is full")
     private val SERVER = Regex("http (error )?(403|408|429|5\\d\\d)")
     private val DAMAGED = listOf("checksum", "corrupt", "sha-256")
-    private val PORT = listOf("port 8096", "port_conflict", "address already in use")
+    private val PORT = listOf("port_conflict", "address already in use")
 
     fun classify(error: String?): Problem {
         val e = error.orEmpty().lowercase(Locale.ROOT)

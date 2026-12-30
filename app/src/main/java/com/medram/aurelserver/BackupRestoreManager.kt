@@ -74,7 +74,6 @@ object BackupRestoreManager {
     fun inspect(context: Context, uri: Uri): Map<BackupPart, Int> =
         (context.contentResolver.openInputStream(uri) ?: throw IOException("Failed to read selected backup stream.")).use { BackupPart.inspect(BufferedInputStream(it)) }
 
-    private val SERVICE_PORTS = intArrayOf(8096, 8989, 7878, 9696, 9091, 9092)
     private val EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor()
 
     private val ALLOWED_EXTENSIONS = setOf(
@@ -258,10 +257,10 @@ object BackupRestoreManager {
     // ---- waiting for services ----
 
     private fun anyServicePortOpen(): Boolean {
-        for (port in SERVICE_PORTS) {
+        for ((port, id) in com.medram.aurelserver.services.Ports.stack()) {
             try {
                 Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 400) }
-                return true
+                if (com.medram.aurelserver.services.PortReclaimer.ownRuns(id)) return true
             } catch (_: Throwable) {}
         }
         return false

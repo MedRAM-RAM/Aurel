@@ -1,4 +1,9 @@
-What's new in 5.6.4
+What's new in 5.6.5
 
-- "1080p only" now holds for every title: movies and series already in the library move onto your download quality profile, and a download in a quality it does not allow is cancelled and searched again. Turn it off in Download quality > Advanced > Apply to titles already in the library.
-- Find and copy the Downloader code in Watch in other apps to install the latest stable Aurel Player on Android TV.
+- A port used by another app no longer stops a service. It takes a free port by itself, goes on starting, is linked again with the other services, and the app tells you the new number once.
+- Change the port of any service yourself: open the service in Settings > Start & stop services. When the server cannot start because of its port, the same button is in the error message.
+- Signing in on a new phone is fixed when another Jellyfin server runs on the same phone: the app no longer mistakes it for its own.
+- Two phones on one network set up from the same backup are no longer taken for one server.
+- A server that starts slowly is no longer reported as a port problem, and signing in is tried again soon after a server that was still busy.
+- Server files that were deleted are put back at the next start.
+- Settings: the name is no longer shown twice, and a section shows its own name with a back arrow.

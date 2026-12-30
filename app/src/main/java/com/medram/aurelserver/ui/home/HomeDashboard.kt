@@ -140,7 +140,7 @@ class HomeDashboard(private val act: Activity, private val host: Host) {
 
     private fun addressOf(id: String): String {
         val m = MediaServiceManager.getInstance(act).getService(id)?.manifest
-        val port = m?.defaultPort ?: 8096
+        val port = m?.defaultPort ?: com.medram.aurelserver.services.Ports.jellyfin
         val path = m?.webPath
         val lan = try { com.medram.aurelserver.NetworkUtils.getAllAvailableLanEndpoints().firstOrNull() } catch (_: Throwable) { null }
         return lan?.getUrl(port, path) ?: ("http://127.0.0.1:" + port + (if (path == null || path == "/") "" else path))

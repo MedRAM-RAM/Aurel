@@ -328,6 +328,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
     private val serviceListener = MediaServiceManager.ServiceListener { _, _ ->
         runOnUiThread {
             requestThrottledServicesTabRefresh()
+            tellPortMoves()
             if (activeTab == 0) serverStatus().pollSoon(150) // companion startup rows follow service states
         }
     }
@@ -1270,6 +1271,11 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         }
     }
 
+    /** Something moved to another port because an app holds its own: said once, as soon as no setup is in front. */
+    private fun tellPortMoves() {
+        if (uiStarted && !isSetupShowing() && SetupState.isDone(this)) com.medram.aurelserver.ui.services.PortDialog.tellMoves(this)
+    }
+
     private fun renderCurrentState() {
         renderSetupOverlayState()
         serverStatus().render(controller)
@@ -1278,6 +1284,7 @@ class AurelActivity : AppCompatActivity(), JellyfinController.Listener, Jellyfin
         // Real-time server error diagnosis card
         errorDiagnosis().update(state)
         if (!isSetupShowing()) errorDiagnosis().maybePopup(state, controller.lastError)
+        tellPortMoves()
 
         // Power / restart circles and emergency buttons on Home
         homeTab().render(state)

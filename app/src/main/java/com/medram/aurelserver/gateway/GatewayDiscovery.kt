@@ -24,7 +24,7 @@ object GatewayDiscovery {
             serviceName = "Aurel Server " + (Build.MODEL ?: "Android")
             serviceType = SERVICE_TYPE
             port = AurelGateway.PORT
-            setAttribute("jellyfin", "8096")
+            setAttribute("jellyfin", com.medram.aurelserver.services.Ports.jellyfin.toString())
         }
         val l = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {}
