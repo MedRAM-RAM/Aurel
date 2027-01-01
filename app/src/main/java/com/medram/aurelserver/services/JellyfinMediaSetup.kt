@@ -118,6 +118,7 @@ object JellyfinMediaSetup {
     private fun tick(c: Context) {
         try {
             if (!JellyfinLibraryClient.isReachable()) return
+            try { SharedLibraries.tick(c) } catch (t: Throwable) { Log.w(TAG, "libraries: ${t.message}") }
             try { applyLanguages(c) } catch (t: Throwable) { Log.w(TAG, "languages: ${t.message}"); status(c, "lang_status", "Could not reach Jellyfin settings.") }
             try { ensureIntroSkip(c) } catch (t: Throwable) { Log.w(TAG, "intro: ${t.message}") }
             try { SeekPictures.tick(c) } catch (t: Throwable) { Log.w(TAG, "seek pictures: ${t.message}") }

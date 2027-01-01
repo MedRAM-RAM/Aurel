@@ -16,7 +16,7 @@
 
 ---
 
-**Latest release: [5.6.5](https://github.com/MedRAM-RAM/Aurel/releases)** · A service whose port is taken by another app moves to a free one and keeps running.
+**Latest release: [5.6.51](https://github.com/MedRAM-RAM/Aurel/releases)** · Aurelio on the same phone also finds the titles kept in other folders of your Jellyfin libraries.
 
 You can [support Aurel on Ko-fi](https://ko-fi.com/medram) from the Settings header, next to notifications.
 
